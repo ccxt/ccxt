@@ -10,1237 +10,1237 @@ abstract class coinbaseexchange extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_currencies($params = array()) {
+    public function public_get_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currencies', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_products($params = array()) {
+    public function public_get_products($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_products_id($params = array()) {
+    public function public_get_products_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_products_id_book($params = array()) {
+    public function public_get_products_id_book($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/book', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_products_id_candles($params = array()) {
+    public function public_get_products_id_candles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_products_id_stats($params = array()) {
+    public function public_get_products_id_stats($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/stats', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_products_id_ticker($params = array()) {
+    public function public_get_products_id_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_products_id_trades($params = array()) {
+    public function public_get_products_id_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_time($params = array()) {
+    public function public_get_time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_products_spark_lines($params = array()) {
+    public function public_get_products_spark_lines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/spark-lines', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_products_volume_summary($params = array()) {
+    public function public_get_products_volume_summary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/volume-summary', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_wrapped_assets($params = array()) {
+    public function public_get_wrapped_assets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_wrapped_assets_wrapped_asset_id($params = array()) {
+    public function public_get_wrapped_assets_wrapped_asset_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/{wrapped_asset_id}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_wrapped_assets_wrapped_asset_id_conversion_rate($params = array()) {
+    public function public_get_wrapped_assets_wrapped_asset_id_conversion_rate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/{wrapped_asset_id}/conversion-rate', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_address_book($params = array()) {
+    public function private_get_address_book($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_address_book_counterparty($params = array()) {
+    public function private_get_address_book_counterparty($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book/counterparty', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_accounts($params = array()) {
+    public function private_get_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_accounts_id($params = array()) {
+    public function private_get_accounts_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_accounts_id_holds($params = array()) {
+    public function private_get_accounts_id_holds($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}/holds', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_accounts_id_ledger($params = array()) {
+    public function private_get_accounts_id_ledger($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}/ledger', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_accounts_id_transfers($params = array()) {
+    public function private_get_accounts_id_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}/transfers', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_coinbase_accounts($params = array()) {
+    public function private_get_coinbase_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('coinbase-accounts', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_fills($params = array()) {
+    public function private_get_fills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_funding($params = array()) {
+    public function private_get_funding($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_fees($params = array()) {
+    public function private_get_fees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_margin_profile_information($params = array()) {
+    public function private_get_margin_profile_information($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/profile_information', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_buying_power($params = array()) {
+    public function private_get_margin_buying_power($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/buying_power', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_margin_withdrawal_power($params = array()) {
+    public function private_get_margin_withdrawal_power($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/withdrawal_power', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_withdrawal_power_all($params = array()) {
+    public function private_get_margin_withdrawal_power_all($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/withdrawal_power_all', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_exit_plan($params = array()) {
+    public function private_get_margin_exit_plan($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/exit_plan', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_liquidation_history($params = array()) {
+    public function private_get_margin_liquidation_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/liquidation_history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_position_refresh_amounts($params = array()) {
+    public function private_get_margin_position_refresh_amounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/position_refresh_amounts', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_margin_status($params = array()) {
+    public function private_get_margin_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/status', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_oracle($params = array()) {
+    public function private_get_oracle($params = array()): \React\Promise\PromiseInterface {
         return $this->request('oracle', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_orders($params = array()) {
+    public function private_get_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_orders_id($params = array()) {
+    public function private_get_orders_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_orders_client_client_oid($params = array()) {
+    public function private_get_orders_client_client_oid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/client:{client_oid}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_otc_orders($params = array()) {
+    public function private_get_otc_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('otc/orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_payment_methods($params = array()) {
+    public function private_get_payment_methods($params = array()): \React\Promise\PromiseInterface {
         return $this->request('payment-methods', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_position($params = array()) {
+    public function private_get_position($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_profiles($params = array()) {
+    public function private_get_profiles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_profiles_id($params = array()) {
+    public function private_get_profiles_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_reports_report_id($params = array()) {
+    public function private_get_reports_report_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('reports/{report_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_transfers($params = array()) {
+    public function private_get_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_transfers_transfer_id($params = array()) {
+    public function private_get_transfers_transfer_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/{transfer_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_travel_rules($params = array()) {
+    public function private_get_travel_rules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel-rules', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_users_self_exchange_limits($params = array()) {
+    public function private_get_users_self_exchange_limits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/self/exchange-limits', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_users_self_hold_balances($params = array()) {
+    public function private_get_users_self_hold_balances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/self/hold-balances', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_users_self_trailing_volume($params = array()) {
+    public function private_get_users_self_trailing_volume($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/self/trailing-volume', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_users_user_id_trading_volumes($params = array()) {
+    public function private_get_users_user_id_trading_volumes($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/{user_id}/trading-volumes', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_withdrawals_fee_estimate($params = array()) {
+    public function private_get_withdrawals_fee_estimate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/fee-estimate', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_conversions_conversion_id($params = array()) {
+    public function private_get_conversions_conversion_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions/{conversion_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_conversions($params = array()) {
+    public function private_get_conversions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_conversions_fees($params = array()) {
+    public function private_get_conversions_fees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions/fees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_lending_overview($params = array()) {
+    public function private_get_loans_lending_overview($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/lending-overview', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_lending_overview_xm($params = array()) {
+    public function private_get_loans_lending_overview_xm($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/lending-overview-xm', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_loan_preview($params = array()) {
+    public function private_get_loans_loan_preview($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/loan-preview', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_loan_preview_xm($params = array()) {
+    public function private_get_loans_loan_preview_xm($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/loan-preview-xm', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_repayment_preview($params = array()) {
+    public function private_get_loans_repayment_preview($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repayment-preview', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_repayment_preview_xm($params = array()) {
+    public function private_get_loans_repayment_preview_xm($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repayment-preview-xm', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_loans_interest_loan_id($params = array()) {
+    public function private_get_loans_interest_loan_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/interest/{loan_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_loans_interest_history_loan_id($params = array()) {
+    public function private_get_loans_interest_history_loan_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/interest/history/{loan_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_loans_interest($params = array()) {
+    public function private_get_loans_interest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/interest', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_loans_assets($params = array()) {
+    public function private_get_loans_assets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/assets', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_loans($params = array()) {
+    public function private_get_loans($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_loans_options($params = array()) {
+    public function private_get_loans_options($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/options', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_wrapped_assets_redeem($params = array()) {
+    public function private_get_wrapped_assets_redeem($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/redeem', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_wrapped_assets_redeem_redeem_id($params = array()) {
+    public function private_get_wrapped_assets_redeem_redeem_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/redeem/{redeem_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_get_wrapped_assets_stake_wrap($params = array()) {
+    public function private_get_wrapped_assets_stake_wrap($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/stake-wrap', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_wrapped_assets_stake_wrap_stake_wrap_id($params = array()) {
+    public function private_get_wrapped_assets_stake_wrap_stake_wrap_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/stake-wrap/{stake_wrap_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_conversions($params = array()) {
+    public function private_post_conversions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_deposits_coinbase_account($params = array()) {
+    public function private_post_deposits_coinbase_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/coinbase-account', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_deposits_payment_method($params = array()) {
+    public function private_post_deposits_payment_method($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/payment-method', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_coinbase_accounts_id_addresses($params = array()) {
+    public function private_post_coinbase_accounts_id_addresses($params = array()): \React\Promise\PromiseInterface {
         return $this->request('coinbase-accounts/{id}/addresses', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_address_book($params = array()) {
+    public function private_post_address_book($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_funding_repay($params = array()) {
+    public function private_post_funding_repay($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding/repay', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_orders($params = array()) {
+    public function private_post_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_position_close($params = array()) {
+    public function private_post_position_close($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position/close', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_profiles($params = array()) {
+    public function private_post_profiles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_profiles_margin_transfer($params = array()) {
+    public function private_post_profiles_margin_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/margin-transfer', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_profiles_transfer($params = array()) {
+    public function private_post_profiles_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/transfer', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_reports($params = array()) {
+    public function private_post_reports($params = array()): \React\Promise\PromiseInterface {
         return $this->request('reports', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawals_coinbase($params = array()) {
+    public function private_post_withdrawals_coinbase($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/coinbase', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawals_coinbase_account($params = array()) {
+    public function private_post_withdrawals_coinbase_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/coinbase-account', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawals_counterparty($params = array()) {
+    public function private_post_withdrawals_counterparty($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/counterparty', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawals_crypto($params = array()) {
+    public function private_post_withdrawals_crypto($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/crypto', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_withdrawals_payment_method($params = array()) {
+    public function private_post_withdrawals_payment_method($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/payment-method', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_transfers_transfer_id_travel_rules($params = array()) {
+    public function private_post_transfers_transfer_id_travel_rules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/{transfer_id}/travel-rules', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_travel_rules($params = array()) {
+    public function private_post_travel_rules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel-rules', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_users_user_id_settlement_preferences($params = array()) {
+    public function private_post_users_user_id_settlement_preferences($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/{user_id}/settlement-preferences', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wrapped_assets_redeem($params = array()) {
+    public function private_post_wrapped_assets_redeem($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/redeem', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_wrapped_assets_stake_wrap($params = array()) {
+    public function private_post_wrapped_assets_stake_wrap($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/stake-wrap', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_loans_open($params = array()) {
+    public function private_post_loans_open($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/open', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_loans_repay_interest($params = array()) {
+    public function private_post_loans_repay_interest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repay-interest', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_loans_repay_principal($params = array()) {
+    public function private_post_loans_repay_principal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repay-principal', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_delete_orders($params = array()) {
+    public function private_delete_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<string>
      */
-    public function private_delete_orders_client_client_oid($params = array()) {
+    public function private_delete_orders_client_client_oid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/client:{client_oid}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_delete_orders_id($params = array()) {
+    public function private_delete_orders_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/{id}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_delete_address_book_id($params = array()) {
+    public function private_delete_address_book_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book/{id}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_delete_travel_rules_id($params = array()) {
+    public function private_delete_travel_rules_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel-rules/{id}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_put_profiles_id_deactivate($params = array()) {
+    public function private_put_profiles_id_deactivate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/{id}/deactivate', array('private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_put_profiles_id($params = array()) {
+    public function private_put_profiles_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/{id}', array('private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_put_address_book_id($params = array()) {
+    public function private_put_address_book_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book/{id}', array('private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetCurrencies($params = array()) {
+    public function publicGetCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currencies', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetProducts($params = array()) {
+    public function publicGetProducts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetProductsId($params = array()) {
+    public function publicGetProductsId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetProductsIdBook($params = array()) {
+    public function publicGetProductsIdBook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/book', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetProductsIdCandles($params = array()) {
+    public function publicGetProductsIdCandles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetProductsIdStats($params = array()) {
+    public function publicGetProductsIdStats($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/stats', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetProductsIdTicker($params = array()) {
+    public function publicGetProductsIdTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetProductsIdTrades($params = array()) {
+    public function publicGetProductsIdTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/{id}/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTime($params = array()) {
+    public function publicGetTime($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetProductsSparkLines($params = array()) {
+    public function publicGetProductsSparkLines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/spark-lines', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetProductsVolumeSummary($params = array()) {
+    public function publicGetProductsVolumeSummary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('products/volume-summary', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetWrappedAssets($params = array()) {
+    public function publicGetWrappedAssets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetWrappedAssetsWrappedAssetId($params = array()) {
+    public function publicGetWrappedAssetsWrappedAssetId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/{wrapped_asset_id}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetWrappedAssetsWrappedAssetIdConversionRate($params = array()) {
+    public function publicGetWrappedAssetsWrappedAssetIdConversionRate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/{wrapped_asset_id}/conversion-rate', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetAddressBook($params = array()) {
+    public function privateGetAddressBook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetAddressBookCounterparty($params = array()) {
+    public function privateGetAddressBookCounterparty($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book/counterparty', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetAccounts($params = array()) {
+    public function privateGetAccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountsId($params = array()) {
+    public function privateGetAccountsId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetAccountsIdHolds($params = array()) {
+    public function privateGetAccountsIdHolds($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}/holds', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetAccountsIdLedger($params = array()) {
+    public function privateGetAccountsIdLedger($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}/ledger', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetAccountsIdTransfers($params = array()) {
+    public function privateGetAccountsIdTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{id}/transfers', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetCoinbaseAccounts($params = array()) {
+    public function privateGetCoinbaseAccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('coinbase-accounts', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetFills($params = array()) {
+    public function privateGetFills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetFunding($params = array()) {
+    public function privateGetFunding($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetFees($params = array()) {
+    public function privateGetFees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetMarginProfileInformation($params = array()) {
+    public function privateGetMarginProfileInformation($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/profile_information', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginBuyingPower($params = array()) {
+    public function privateGetMarginBuyingPower($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/buying_power', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetMarginWithdrawalPower($params = array()) {
+    public function privateGetMarginWithdrawalPower($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/withdrawal_power', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginWithdrawalPowerAll($params = array()) {
+    public function privateGetMarginWithdrawalPowerAll($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/withdrawal_power_all', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginExitPlan($params = array()) {
+    public function privateGetMarginExitPlan($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/exit_plan', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginLiquidationHistory($params = array()) {
+    public function privateGetMarginLiquidationHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/liquidation_history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginPositionRefreshAmounts($params = array()) {
+    public function privateGetMarginPositionRefreshAmounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/position_refresh_amounts', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetMarginStatus($params = array()) {
+    public function privateGetMarginStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('margin/status', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetOracle($params = array()) {
+    public function privateGetOracle($params = array()): \React\Promise\PromiseInterface {
         return $this->request('oracle', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetOrders($params = array()) {
+    public function privateGetOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetOrdersId($params = array()) {
+    public function privateGetOrdersId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetOrdersClientClientOid($params = array()) {
+    public function privateGetOrdersClientClientOid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/client:{client_oid}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetOtcOrders($params = array()) {
+    public function privateGetOtcOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('otc/orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetPaymentMethods($params = array()) {
+    public function privateGetPaymentMethods($params = array()): \React\Promise\PromiseInterface {
         return $this->request('payment-methods', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetPosition($params = array()) {
+    public function privateGetPosition($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetProfiles($params = array()) {
+    public function privateGetProfiles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetProfilesId($params = array()) {
+    public function privateGetProfilesId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetReportsReportId($params = array()) {
+    public function privateGetReportsReportId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('reports/{report_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTransfers($params = array()) {
+    public function privateGetTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTransfersTransferId($params = array()) {
+    public function privateGetTransfersTransferId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/{transfer_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetTravelRules($params = array()) {
+    public function privateGetTravelRules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel-rules', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetUsersSelfExchangeLimits($params = array()) {
+    public function privateGetUsersSelfExchangeLimits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/self/exchange-limits', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetUsersSelfHoldBalances($params = array()) {
+    public function privateGetUsersSelfHoldBalances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/self/hold-balances', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetUsersSelfTrailingVolume($params = array()) {
+    public function privateGetUsersSelfTrailingVolume($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/self/trailing-volume', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetUsersUserIdTradingVolumes($params = array()) {
+    public function privateGetUsersUserIdTradingVolumes($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/{user_id}/trading-volumes', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetWithdrawalsFeeEstimate($params = array()) {
+    public function privateGetWithdrawalsFeeEstimate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/fee-estimate', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetConversionsConversionId($params = array()) {
+    public function privateGetConversionsConversionId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions/{conversion_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetConversions($params = array()) {
+    public function privateGetConversions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetConversionsFees($params = array()) {
+    public function privateGetConversionsFees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions/fees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansLendingOverview($params = array()) {
+    public function privateGetLoansLendingOverview($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/lending-overview', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansLendingOverviewXm($params = array()) {
+    public function privateGetLoansLendingOverviewXm($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/lending-overview-xm', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansLoanPreview($params = array()) {
+    public function privateGetLoansLoanPreview($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/loan-preview', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansLoanPreviewXm($params = array()) {
+    public function privateGetLoansLoanPreviewXm($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/loan-preview-xm', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansRepaymentPreview($params = array()) {
+    public function privateGetLoansRepaymentPreview($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repayment-preview', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansRepaymentPreviewXm($params = array()) {
+    public function privateGetLoansRepaymentPreviewXm($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repayment-preview-xm', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetLoansInterestLoanId($params = array()) {
+    public function privateGetLoansInterestLoanId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/interest/{loan_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetLoansInterestHistoryLoanId($params = array()) {
+    public function privateGetLoansInterestHistoryLoanId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/interest/history/{loan_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetLoansInterest($params = array()) {
+    public function privateGetLoansInterest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/interest', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetLoansAssets($params = array()) {
+    public function privateGetLoansAssets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/assets', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetLoans($params = array()) {
+    public function privateGetLoans($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetLoansOptions($params = array()) {
+    public function privateGetLoansOptions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/options', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetWrappedAssetsRedeem($params = array()) {
+    public function privateGetWrappedAssetsRedeem($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/redeem', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetWrappedAssetsRedeemRedeemId($params = array()) {
+    public function privateGetWrappedAssetsRedeemRedeemId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/redeem/{redeem_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateGetWrappedAssetsStakeWrap($params = array()) {
+    public function privateGetWrappedAssetsStakeWrap($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/stake-wrap', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetWrappedAssetsStakeWrapStakeWrapId($params = array()) {
+    public function privateGetWrappedAssetsStakeWrapStakeWrapId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/stake-wrap/{stake_wrap_id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostConversions($params = array()) {
+    public function privatePostConversions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conversions', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDepositsCoinbaseAccount($params = array()) {
+    public function privatePostDepositsCoinbaseAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/coinbase-account', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostDepositsPaymentMethod($params = array()) {
+    public function privatePostDepositsPaymentMethod($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/payment-method', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCoinbaseAccountsIdAddresses($params = array()) {
+    public function privatePostCoinbaseAccountsIdAddresses($params = array()): \React\Promise\PromiseInterface {
         return $this->request('coinbase-accounts/{id}/addresses', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAddressBook($params = array()) {
+    public function privatePostAddressBook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostFundingRepay($params = array()) {
+    public function privatePostFundingRepay($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding/repay', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostOrders($params = array()) {
+    public function privatePostOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostPositionClose($params = array()) {
+    public function privatePostPositionClose($params = array()): \React\Promise\PromiseInterface {
         return $this->request('position/close', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostProfiles($params = array()) {
+    public function privatePostProfiles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostProfilesMarginTransfer($params = array()) {
+    public function privatePostProfilesMarginTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/margin-transfer', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostProfilesTransfer($params = array()) {
+    public function privatePostProfilesTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/transfer', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostReports($params = array()) {
+    public function privatePostReports($params = array()): \React\Promise\PromiseInterface {
         return $this->request('reports', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalsCoinbase($params = array()) {
+    public function privatePostWithdrawalsCoinbase($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/coinbase', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalsCoinbaseAccount($params = array()) {
+    public function privatePostWithdrawalsCoinbaseAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/coinbase-account', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalsCounterparty($params = array()) {
+    public function privatePostWithdrawalsCounterparty($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/counterparty', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalsCrypto($params = array()) {
+    public function privatePostWithdrawalsCrypto($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/crypto', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWithdrawalsPaymentMethod($params = array()) {
+    public function privatePostWithdrawalsPaymentMethod($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals/payment-method', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTransfersTransferIdTravelRules($params = array()) {
+    public function privatePostTransfersTransferIdTravelRules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/{transfer_id}/travel-rules', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTravelRules($params = array()) {
+    public function privatePostTravelRules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel-rules', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostUsersUserIdSettlementPreferences($params = array()) {
+    public function privatePostUsersUserIdSettlementPreferences($params = array()): \React\Promise\PromiseInterface {
         return $this->request('users/{user_id}/settlement-preferences', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWrappedAssetsRedeem($params = array()) {
+    public function privatePostWrappedAssetsRedeem($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/redeem', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostWrappedAssetsStakeWrap($params = array()) {
+    public function privatePostWrappedAssetsStakeWrap($params = array()): \React\Promise\PromiseInterface {
         return $this->request('wrapped-assets/stake-wrap', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLoansOpen($params = array()) {
+    public function privatePostLoansOpen($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/open', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLoansRepayInterest($params = array()) {
+    public function privatePostLoansRepayInterest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repay-interest', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostLoansRepayPrincipal($params = array()) {
+    public function privatePostLoansRepayPrincipal($params = array()): \React\Promise\PromiseInterface {
         return $this->request('loans/repay-principal', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privateDeleteOrders($params = array()) {
+    public function privateDeleteOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<string>
      */
-    public function privateDeleteOrdersClientClientOid($params = array()) {
+    public function privateDeleteOrdersClientClientOid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/client:{client_oid}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateDeleteOrdersId($params = array()) {
+    public function privateDeleteOrdersId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/{id}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateDeleteAddressBookId($params = array()) {
+    public function privateDeleteAddressBookId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book/{id}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateDeleteTravelRulesId($params = array()) {
+    public function privateDeleteTravelRulesId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel-rules/{id}', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePutProfilesIdDeactivate($params = array()) {
+    public function privatePutProfilesIdDeactivate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/{id}/deactivate', array('private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePutProfilesId($params = array()) {
+    public function privatePutProfilesId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('profiles/{id}', array('private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePutAddressBookId($params = array()) {
+    public function privatePutAddressBookId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('address-book/{id}', array('private'), 'PUT', $params, array("cost" => 1));
     }
 }

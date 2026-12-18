@@ -2803,7 +2803,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $this->filter_by_symbol_since_limit($results, $symbol, $since, $limit);
     }
 
-    public function calculate_fee_with_rate(string $symbol, string $type, string $side, float $amount, float $price, $takerOrMaker = 'taker', ?float $feeRate = null, $params = array()) {
+    public function calculate_fee_with_rate(string $symbol, string $type, string $side, float $amount, float $price, string $takerOrMaker = 'taker', ?float $feeRate = null, $params = array()) {
         if ($type === 'market' && $takerOrMaker === 'maker') {
             throw new ArgumentsRequired($this->id . ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
         }
@@ -2849,7 +2849,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         );
     }
 
-    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, $takerOrMaker = 'taker', $params = array()) {
+    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, string $takerOrMaker = 'taker', $params = array()) {
         /**
          * @method
          * @description calculates the presumptive fee that would be charged for an order
@@ -3711,7 +3711,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $this->parse_number($value, $d);
     }
 
-    public function parse_order_book(?array $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
+    public function parse_order_book(?array $orderbook, ?string $symbol, ?int $timestamp = null, string $bidsKey = 'bids', string $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
         $bids = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
         $asks = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
@@ -4393,6 +4393,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $results;
     }
 
+    /* eslint-enable no-unused-vars */
     public function filter_by_array(mixed $objects, string $key, mixed $values = null, bool $indexed = true) {
         $objectsValue = $this->to_array($objects);
         // return all of them if no values were passed
@@ -4469,11 +4470,11 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $results;
     }
 
-    public function fetch2(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    public function fetch2(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         return Async\async(self::do_fetch2(...))($path, $api, $method, $params, $config);
     }
 
-    protected function do_fetch2(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    protected function do_fetch2(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         if ($this->enableRateLimit) {
             $cost = $this->calculate_rate_limiter_cost($api, $method, $path, $params, $config);
             Async\await($this->throttle($cost));
@@ -4537,11 +4538,11 @@ class BaseExchange extends \ccxt\BaseExchange {
         return null; // this line is never reached, but exists for c# value return requirement
     }
 
-    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    public function request(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         return Async\async(self::do_request(...))($path, $api, $method, $params, $config);
     }
 
-    private function do_request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    private function do_request(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         return $this->do_fetch2($path, $api, $method, $params, $config);
     }
 
@@ -4977,7 +4978,7 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     /* eslint-enable no-unused-vars */
-    public function handle_option_and_params_2(array $params, string $methodName1, string $optionName1, string $optionName2, $defaultValue = null) {
+    public function handle_option_and_params_2(array $params, string $methodName1, string $optionName1, string $optionName2, mixed $defaultValue = null) {
         list($value, $paramsOption1) = $this->handle_option_and_params($params, $methodName1, $optionName1);
         if ($value !== null) {
             // omit optionName2 too from params
@@ -7213,7 +7214,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $reconstructedDate;
     }
 
-    public function load_markets_and_sign_in() {
+    public function load_markets_and_sign_in(): \React\Promise\PromiseInterface {
         return Async\async(self::do_load_markets_and_sign_in(...))();
     }
 
