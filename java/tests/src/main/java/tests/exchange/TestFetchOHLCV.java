@@ -96,7 +96,7 @@ public class TestFetchOHLCV extends BaseTest {
             if (!((skippedProperties != null && skippedProperties.containsKey("compareDuration")))) {
                 if ((i > 0)) {
                     Long barTsInt = exchange.safeInteger(ohlcv, 0);
-                    Long previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, (i - 1), (List<Object>) null), 0);
+                    Long previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, (i - 1), null), 0);
                     Assert((!Objects.isNull(barTsInt) && !Objects.isNull(previousBarTs)), ("Bar timestamp should be defined" + logText));
                     if ((!Objects.isNull(barTsInt) && !Objects.isNull(previousBarTs))) {
                         long diffBetweenCurrentAndPrevious = (barTsInt - previousBarTs);

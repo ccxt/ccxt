@@ -532,17 +532,17 @@ public class TestSharedMethods extends BaseTest {
             if ((!Objects.isNull((exchange.has == null ? null : exchange.has.get("fetchOrderBook"))) && !Objects.equals((exchange.has == null ? null : exchange.has.get("fetchOrderBook")), false))) {
                 usedMethod = "fetchOrderBook";
                 Object orderbook = exchange.fetchOrderBook(symbol, null, new HashMap<String, Object>()).join();
-                Object bids = exchange.safeList(orderbook, "bids", (List<Object>) null);
-                Object asks = exchange.safeList(orderbook, "asks", (List<Object>) null);
-                Object bestBidArray = exchange.safeList(bids, 0, (List<Object>) null);
-                Object bestAskArray = exchange.safeList(asks, 0, (List<Object>) null);
+                Object bids = exchange.safeList(orderbook, "bids", null);
+                Object asks = exchange.safeList(orderbook, "asks", null);
+                Object bestBidArray = exchange.safeList(bids, 0, null);
+                Object bestAskArray = exchange.safeList(asks, 0, null);
                 bestBid = exchange.safeNumber(bestBidArray, 0, null);
                 bestAsk = exchange.safeNumber(bestAskArray, 0, null);
             } else {
                 if ((!Objects.isNull((exchange.has == null ? null : exchange.has.get("fetchBidsAsks"))) && !Objects.equals((exchange.has == null ? null : exchange.has.get("fetchBidsAsks")), false))) {
                     usedMethod = "fetchBidsAsks";
                     Object tickers = exchange.fetchBidsAsks(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>()).join();
-                    Object ticker = exchange.safeDict(tickers, symbol, (Map<String, Object>) null);
+                    Object ticker = exchange.safeDict(tickers, symbol, null);
                     bestBid = exchange.safeNumber(ticker, "bid", null);
                     bestAsk = exchange.safeNumber(ticker, "ask", null);
                 } else {
@@ -555,7 +555,7 @@ public class TestSharedMethods extends BaseTest {
                         if ((!Objects.isNull((exchange.has == null ? null : exchange.has.get("fetchTickers"))) && !Objects.equals((exchange.has == null ? null : exchange.has.get("fetchTickers")), false))) {
                             usedMethod = "fetchTickers";
                             Object tickers = exchange.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>()).join();
-                            Object ticker = exchange.safeDict(tickers, symbol, (Map<String, Object>) null);
+                            Object ticker = exchange.safeDict(tickers, symbol, null);
                             bestBid = exchange.safeNumber(ticker, "bid", null);
                             bestAsk = exchange.safeNumber(ticker, "ask", null);
                         }
@@ -601,7 +601,7 @@ public class TestSharedMethods extends BaseTest {
                             Object orders = exchange.safeList(mapLiteral1, "orders", new ArrayList<Object>());
                             Object found = false;
                             for (int j = 0; j < ((List<?>) orders).size(); j += 1) {
-                                Object currentOrder = exchange.safeDict(orders, j, (Map<String, Object>) null);
+                                Object currentOrder = exchange.safeDict(orders, j, null);
                                 if (Objects.equals(exchange.safeString(currentOrder, "id"), originalId)) {
                                     fetchedOrder = currentOrder;
                                     found = true;

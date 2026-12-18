@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Revolutx extends RevolutxApi {
     public Revolutx() {
@@ -35,13 +34,13 @@ public class Revolutx extends RevolutxApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "revolutx"); put("name", "Revolut X"); put("countries", new ArrayList<String>(Arrays.asList("GB"))); put("rateLimit", 1000L); put("certified", false); put("pro", false); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", false); put("future", false); put("option", false); put("cancelAllOrders", true); put("cancelOrder", true); put("createOrder", true); put("editOrder", true); put("fetchBalance", true); put("fetchClosedOrders", true); put("fetchCurrencies", true); put("fetchMarkets", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTrades", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", 1L); put("5m", 5L); put("15m", 15L); put("30m", 30L); put("1h", 60L); put("4h", 240L); put("1d", 1440L); put("2d", 2880L); put("4d", 5760L); put("1w", 10080L); put("2w", 20160L); put("4w", 40320L); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/594ab1a5-3985-4f79-89f4-c40ef7c33867"); put("api", new HashMap<String, Object>() {{ put("public", "https://revx.revolut.com/api"); put("private", "https://revx.revolut.com/api"); }}); put("www", "https://exchange.revolut.com"); put("doc", "https://developer.revolut.com/docs/api/revolut-x-crypto-exchange"); put("fees", "https://exchange.revolut.com/fees"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("2.0/public/order-book/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/public/tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/public/candles/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/public/trades/all", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/public/configuration/currencies", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/public/configuration/pairs", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("1.0/balances", 1L); put("1.0/orders/active", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/orders/historical", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/orders/{venue_order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/orders/fills/{venue_order_id}", 1L); put("1.0/trades/private/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("1.0/transactions", 1L); }}); put("post", new HashMap<String, Object>() {{ put("1.0/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("put", new HashMap<String, Object>() {{ put("1.0/orders/{venue_order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("1.0/orders", 1L); put("1.0/orders/{venue_order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", false); put("privateKey", true); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", false); put("percentage", true); put("taker", Revolutx.this.parseNumber("0.0009")); put("maker", Revolutx.this.parseNumber("0")); }}); }}); put("options", new HashMap<String, Object>() {{ put("region", null); }}); put("precisionMode", TICK_SIZE); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("GTC", true); put("IOC", true); put("FOK", false); put("PO", false); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", true); put("marketBuyRequiresPrice", false); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1900L); put("daysBack", 30L); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 300L); put("trigger", true); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1900L); put("daysBack", 30L); put("untilDays", null); put("trigger", true); put("trailing", false); put("symbolRequired", false); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1900L); put("daysBack", 30L); put("daysBackCanceled", null); put("untilDays", null); put("trigger", true); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 50000L); }}); }}); }}); put("httpExceptions", new HashMap<String, Object>() {{ put("400", BadRequest.class); put("403", PermissionDenied.class); put("404", OrderNotFound.class); put("409", ExchangeError.class); put("429", RateLimitExceeded.class); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); put("broad", new HashMap<String, Object>() {{ put("insufficient", InsufficientFunds.class); put("invalid order", InvalidOrder.class); put("not found", OrderNotFound.class); put("timestamp is in the future", InvalidNonce.class); }}); }}); }});
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
-        String implodedPath = this.implodeParams(path, parameters);
-        Object query = this.omit(parameters, this.extractParams(path));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> requestHeaders = null;
+        String implodedPath = this.implodeParams(path, params);
+        Object query = this.omit(params, this.extractParams(path));
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((baseApiUrl) == null)) {
@@ -102,12 +101,8 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#parseMarket
      * @description parses a market from the exchange's market data
-     * @ignore
      * @param {object} market the raw market data from the exchange
-     * @returns {object} a [market structure]{@link https://docs.ccxt.com/?id=market-structure}
      */
     public MarketInterface parseMarket(Object market) {
         String id = this.safeString(market, "id");
@@ -182,26 +177,22 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#fetchMarkets
      * @description retrieves all available markets on the exchange
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.region] the region to filter markets by (e.g. EEA, UK)
-     * @returns {object[]} an array of [market structures]{@link https://docs.ccxt.com/?id=market-structure}
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        String region = this.safeString2(parameters, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
+        String region = this.safeString2(params, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
         if (((region) != null)) {
             (request).put("region", region);
         }
-        Map<String, Object> response = (this.publicGet10PublicConfigurationPairs(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGet10PublicConfigurationPairs(this.extend(request, params))).join();
         //
         //     {
         //         "BTC/USD": {
@@ -233,12 +224,8 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#parseCurrency
      * @description parses a currency from the exchange's currency data
-     * @ignore
      * @param {object} currency the raw currency data from the exchange
-     * @returns {object} a [currency structure]{@link https://docs.ccxt.com/?id=currency-structure}
      */
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object currency) {
         String id = this.safeString2(currency, "id", "symbol", "");
@@ -281,26 +268,22 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#fetchCurrencies
      * @description fetches all available currencies on the exchange
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.region] the region to filter currencies by
-     * @returns {object} a dictionary of [currency structures]{@link https://docs.ccxt.com/?id=currency-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        String region = this.safeString2(parameters, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
+        String region = this.safeString2(params, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
         if (((region) != null)) {
             (request).put("region", region);
         }
-        Map<String, Object> response = (this.publicGet10PublicConfigurationCurrencies(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGet10PublicConfigurationCurrencies(this.extend(request, params))).join();
         //
         //     {
         //         "BTC": { "symbol": "BTC", "name": "Bitcoin", "scale": 8, "asset_type": "crypto", "status": "active" },
@@ -327,13 +310,9 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#parseTicker
      * @description parses a ticker from the exchange's ticker data
-     * @ignore
      * @param {object} ticker the raw ticker data from the exchange
      * @param {object} [market] the market the ticker is for
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
         String tickerSymbol = this.safeString(ticker, "symbol");
@@ -380,27 +359,23 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.region] the region to fetch tickers for (e.g. EEA, UK)
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbols) != null)) {
-            List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> marketIds = new ArrayList<String>();
             for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
                 String symbol = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
                 Map<String, Object> market = this.market(symbol);
@@ -408,11 +383,11 @@ public class Revolutx extends RevolutxApi {
             }
             (request).put("symbols", String.join(",", marketIds));
         }
-        String region = this.safeString2(parameters, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
+        String region = this.safeString2(params, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
         if (((region) != null)) {
             (request).put("region", region);
         }
-        Map<String, Object> response = (this.publicGet10PublicTickers(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGet10PublicTickers(this.extend(request, params))).join();
         //
         //     {
         //         "data": [
@@ -423,14 +398,14 @@ public class Revolutx extends RevolutxApi {
         //         "metadata": { "timestamp": 1785313433816 }
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> metadata = this.safeDict(response, "metadata", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(metadata, "timestamp");
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i2 = 0; i2 < (int) ((long) (data).size()); i2++) {
             Map<String, Object> tickerData = this.safeDict(data, i2, new HashMap<String, Object>());
             (tickerData).put("timestamp", timestamp);
-            Map<String, Object> ticker = this.parseTicker(tickerData, (Map<String, Object>) null);
+            Map<String, Object> ticker = this.parseTicker(tickerData, null);
             String symbol2 = this.safeString(ticker, "symbol", "");
             if (java.util.Objects.equals(symbol2, "")) {
                 continue;
@@ -445,55 +420,45 @@ public class Revolutx extends RevolutxApi {
                     (filtered).put(s, ((result) == null ? null : (result).get(s)));
                 }
             }
-            return filtered;
+            return new Tickers(filtered);
         }
-        return result;
+        return new Tickers(result);
     }
 
     /**
-     * @method
-     * @name revolutx#fetchTicker
      * @description fetches a price ticker for a given market symbol
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.region] the region to fetch the ticker for
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
-        Map<String, Object> ticker = this.safeDict(tickers, symbol, (Map<String, Object>) null);
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+        Map<String, Object> ticker = this.safeDict(tickers, symbol, null);
         if (((ticker) == null)) {
             throw new ExchangeError(((this.id + " fetchTicker() could not find ticker for symbol ") + symbol));
         }
-        return ticker;
+        return new Ticker(ticker);
     }
 
     /**
-     * @method
-     * @name revolutx#fetchOrderBook
      * @description fetches the current order book snapshot for a given market symbol
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum number of orders to return (1-50, default 50)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.region] the region to fetch the order book for
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -503,11 +468,11 @@ public class Revolutx extends RevolutxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        String region = this.safeString2(parameters, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
+        String region = this.safeString2(params, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
         if (((region) != null)) {
             (request).put("region", region);
         }
-        Map<String, Object> response = (this.publicGet20PublicOrderBookSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGet20PublicOrderBookSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "data": {
@@ -520,17 +485,13 @@ public class Revolutx extends RevolutxApi {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> metadata = this.safeDict(response, "metadata", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(metadata, "timestamp");
-        return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null);
+        return new OrderBook(this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null));
     }
 
     /**
-     * @method
-     * @name revolutx#parseOHLCV
      * @description parses an OHLCV candle from the exchange's candle data
-     * @ignore
      * @param {object} ohlcv the raw candle data from the exchange
      * @param {object} [market] the market the candle is for
-     * @returns {int[]} an [OHLCV structure]{@link https://docs.ccxt.com/?id=ohlcv-structure}
      */
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
         Long timestamp = this.safeInteger(ohlcv, "start");
@@ -543,26 +504,19 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#fetchOHLCV
      * @description fetches historical candlestick data for a given market symbol
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents (e.g. 1m, 5m, 1h, 1d)
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {string} [params.region] the region to fetch candles for
-     * @returns {int[][]} a list of [OHLCV structures]{@link https://docs.ccxt.com/?id=ohlcv-structure}
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -576,7 +530,7 @@ public class Revolutx extends RevolutxApi {
         Long defaultLimit = 1000L;
         Long limitValue = (((((limit) != null))) ? (limit) : (defaultLimit));
         Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
-        Long until = this.safeInteger2(parameters, "until", "until");
+        Long until = this.safeInteger2(params, "until", "until");
         if (((until) != null)) {
             (request).put("until", until);
         }
@@ -585,11 +539,11 @@ public class Revolutx extends RevolutxApi {
         } else if (((((since) == null)) && (((until) != null)))) {
             (request).put("since", (java.util.Objects.requireNonNullElse(until, 0L).longValue() - (java.util.Objects.requireNonNullElse(limitValue, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue())));
         }
-        String region = this.safeString2(parameters, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
+        String region = this.safeString2(params, "region", "region", ((this.options) == null ? null : (this.options).get("region")));
         if (((region) != null)) {
             (request).put("region", region);
         }
-        Map<String, Object> response = (this.publicGet10PublicCandlesSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGet10PublicCandlesSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "data": [
@@ -599,18 +553,14 @@ public class Revolutx extends RevolutxApi {
         //         "metadata": { "region": "EEA", "timestamp": 1785313433816 }
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name revolutx#parseTrade
      * @description parses a trade from the exchange's public trade data
-     * @ignore
      * @param {object} trade the raw trade data from the exchange
      * @param {object} [market] the market the trade was executed in
-     * @returns {object} a [trade structure]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public Trade parseTrade(Object trade, Map<String, Object> market) {
         String id = this.safeString(trade, "id");
@@ -646,24 +596,18 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#fetchTrades
      * @description fetches the public trade history for a given market symbol
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum number of trades to return (1-100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {string} [params.cursor] pagination cursor from the previous response
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -675,7 +619,7 @@ public class Revolutx extends RevolutxApi {
         if (((since) != null)) {
             (request).put("start_date", since);
         }
-        Long until = this.safeInteger2(parameters, "until", "until");
+        Long until = this.safeInteger2(params, "until", "until");
         if (((until) != null)) {
             (request).put("end_date", until);
         } else if (((since) != null)) {
@@ -684,11 +628,11 @@ public class Revolutx extends RevolutxApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        String cursor = this.safeString(parameters, "cursor");
+        String cursor = this.safeString(params, "cursor");
         if (((cursor) != null)) {
             (request).put("cursor", cursor);
         }
-        Map<String, Object> response = (this.publicGet10PublicTradesAll(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGet10PublicTradesAll(this.extend(request, params))).join();
         //
         //     {
         //         "data": [
@@ -698,33 +642,29 @@ public class Revolutx extends RevolutxApi {
         //         "metadata": { "timestamp": 1785313433816, "next_cursor": "..." }
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> trade = this.safeDict(data, i, new HashMap<String, Object>());
             (result).add(this.parseTrade(trade, market));
         }
-        return this.filterBySymbolSinceLimit(this.sortBy(result, "timestamp"), symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(this.sortBy(result, "timestamp"), symbol, since, limit, false), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name revolutx#fetchBalance
      * @description fetches the current balance for the authenticated user
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Object response = (this.privateGet10Balances(parameters)).join();
+        Object response = (this.privateGet10Balances(params)).join();
         //
         //     [
         //         { "currency": "BTC", "available": "1.25000000", "reserved": "0.10000000", "total": "1.35000000" },
@@ -737,7 +677,7 @@ public class Revolutx extends RevolutxApi {
             _m0.put("data", payload);
             payload = _m0;
         }
-        List<Object> data = (List<Object>) (Object) (this.safeList(payload, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(payload, "data", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
@@ -759,14 +699,11 @@ public class Revolutx extends RevolutxApi {
             (account).put("total", this.safeString(balance, "total"));
             (result).put(code, account);
         }
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name revolutx#parseOrderStatus
      * @description parses the order status from the exchange's status to the unified ccxt status
-     * @ignore
      * @param {string} status the exchange-specific order status
      * @returns {string|undefined} the unified order status
      */
@@ -784,13 +721,9 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#parseOrder
      * @description parses an order from the exchange's order data
-     * @ignore
      * @param {object} order the raw order data from the exchange
      * @param {object} [market] the market the order was placed in
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
         String orderId = this.safeString2(order, "id", "venue_order_id");
@@ -811,9 +744,9 @@ public class Revolutx extends RevolutxApi {
         //     "take_profit": { "trigger_price": "125000.00", "type": "limit", "trigger_direction": "ge", "limit_price": "124900.00", ... }
         //     "stop_loss": { "trigger_price": "115000.00", "type": "market", "trigger_direction": "le", ... }
         //
-        Map<String, Object> conditional = this.safeDict(order, "conditional", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(order, "take_profit", (Map<String, Object>) null);
-        Map<String, Object> stopLoss = this.safeDict(order, "stop_loss", (Map<String, Object>) null);
+        Map<String, Object> conditional = this.safeDict(order, "conditional", null);
+        Map<String, Object> takeProfit = this.safeDict(order, "take_profit", null);
+        Map<String, Object> stopLoss = this.safeDict(order, "stop_loss", null);
         String triggerPrice = null;
         if (java.util.Objects.equals(orderType, "conditional")) {
             triggerPrice = this.safeString(conditional, "trigger_price");
@@ -823,7 +756,7 @@ public class Revolutx extends RevolutxApi {
             }
         } else if (java.util.Objects.equals(orderType, "tpsl")) {
             // a single leg tells us the order type and limit price, with both legs they can differ
-            Map<String, Object> leg = (Map<String, Object>) null;
+            Map<String, Object> leg = null;
             if ((((((takeProfit) != null))) && ((((stopLoss) == null))))) {
                 leg = takeProfit;
             } else if ((((((stopLoss) != null))) && ((((takeProfit) == null))))) {
@@ -845,7 +778,7 @@ public class Revolutx extends RevolutxApi {
         String timeInForce = this.safeStringUpper(order, "time_in_force");
         Long createdDate = this.safeInteger(order, "created_date");
         Long updatedDate = this.safeInteger(order, "updated_date");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((totalFee) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", this.parseNumber(totalFee));
@@ -893,16 +826,12 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#createOrder
      * @description create a trade order
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'limit' or 'market'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the base currency you want to trade
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a custom client order id (UUID)
      * @param {float} [params.cost] the order cost in units of the quote currency (alternative to amount)
      * @param {string} [params.timeInForce] 'gtc' or 'ioc' for limit orders
@@ -912,27 +841,26 @@ public class Revolutx extends RevolutxApi {
      * @param {float} [params.takeProfitPrice] place a Take Profit/Stop Loss order with a take profit leg that triggers at this price
      * @param {object} [params.stopLoss] stop loss leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg
      * @param {object} [params.takeProfit] take profit leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg; with a single leg, type 'limit' and `price` do the same
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id", this.uuid());
-        String cost = this.safeString2(parameters, "cost", "quote_size");
-        String timeInForce = this.safeStringLower2(parameters, "timeInForce", "time_in_force");
-        List<Object> executionInstructions = (List<Object>) (Object) (this.safeList(parameters, "executionInstructions", this.safeList(parameters, "execution_instructions", (List<Object>) null)));
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice");
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_order_id", this.uuid());
+        String cost = this.safeString2(params, "cost", "quote_size");
+        String timeInForce = this.safeStringLower2(params, "timeInForce", "time_in_force");
+        List<Object> executionInstructions = (List<Object>) (Object) (this.safeList(params, "executionInstructions", this.safeList(params, "execution_instructions", null)));
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice");
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
         Boolean hasStopLoss = (((((stopLossPrice) != null))) || ((((stopLoss) != null))));
         Boolean hasTakeProfit = (((((takeProfitPrice) != null))) || ((((takeProfit) != null))));
         Boolean isTpsl = ((Boolean.TRUE.equals(hasStopLoss)) || (Boolean.TRUE.equals(hasTakeProfit)));
@@ -1013,7 +941,7 @@ public class Revolutx extends RevolutxApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("side", side);
         request.put("order_configuration", orderConfiguration);
-        Map<String, Object> response = (this.privatePost10Orders(this.extend(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("cost", "quote_size", "clientOrderId", "client_order_id", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit")))))).join();
+        Map<String, Object> response = (this.privatePost10Orders(this.extend(request, this.omit(params, new ArrayList<String>(Arrays.asList("cost", "quote_size", "clientOrderId", "client_order_id", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit")))))).join();
         //
         //     {
         //         "data": [
@@ -1021,7 +949,7 @@ public class Revolutx extends RevolutxApi {
         //         ]
         //     }
         //
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
+        List<Object> orders = this.safeList(response, "data", null);
         Map<String, Object> orderData = (((((orders) != null))) ? (this.safeDict(orders, 0L, new HashMap<String, Object>())) : (this.safeDict(response, "data", new HashMap<String, Object>())));
         String venueOrderId = this.safeString(orderData, "venue_order_id");
         String state = this.safeString(orderData, "state");
@@ -1032,15 +960,11 @@ public class Revolutx extends RevolutxApi {
         _m0.put("side", side);
         _m0.put("type", type);
         Map<String, Object> order = this.parseOrder(this.extend(orderData, _m0), market);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name revolutx#createTriggerLegRequest
      * @description builds the take profit or stop loss leg of a TP/SL order request
-     * @ignore
-     * @param {string} symbol unified market symbol
      * @param {string} type 'limit' or 'market'
      * @param {float} [price] the createOrder price, used as the limit price of a single limit leg
      * @param {string} [triggerPrice] the stopLossPrice or takeProfitPrice param
@@ -1069,78 +993,66 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#cancelOrder
      * @description cancels an open order by its id
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
      * @param {string} id the order id (venue order id)
      * @param {string} symbol not used by this exchange
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("venue_order_id", id);
-        Map<String, Object> response = (this.privateDelete10OrdersVenueOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDelete10OrdersVenueOrderId(this.extend(request, params))).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("id", id);
         _m0.put("status", "canceled");
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name revolutx#cancelAllOrders
      * @description cancels all open orders
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
      * @param {string} [symbol] not used by this exchange
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an empty [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        (this.privateDelete10Orders(parameters)).join();
+        (this.privateDelete10Orders(params)).join();
         return new ArrayList<Order>();
     }
 
     /**
-     * @method
-     * @name revolutx#fetchOrder
      * @description fetches an order by its id
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
      * @param {string} id the order id (venue order id)
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("venue_order_id", id);
-        Map<String, Object> response = (this.privateGet10OrdersVenueOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGet10OrdersVenueOrderId(this.extend(request, params))).join();
         //
         //     {
         //         "data": {
@@ -1155,35 +1067,30 @@ public class Revolutx extends RevolutxApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        return this.parseOrder(data, market);
+        return new Order(this.parseOrder(data, market));
     }
 
     /**
-     * @method
-     * @name revolutx#fetchOpenOrders
      * @description fetches all open orders for the authenticated user
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
      * @param {string|undefined} symbol unified symbol of the market to fetch open orders for
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
      * @param {int} [limit] the maximum number of orders to return (1-300, default 300)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.cursor] pagination cursor from the previous response
      * @param {string[]} [params.orderStates] filter by order states, e.g. ['new', 'partially_filled']
      * @param {string[]} [params.orderTypes] filter by order types, e.g. ['limit', 'market']
      * @param {boolean} [params.trigger] set to true to fetch only conditional and TP/SL orders
      * @param {string} [params.side] filter by side, 'buy' or 'sell'
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1195,64 +1102,60 @@ public class Revolutx extends RevolutxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        String cursor = this.safeString(parameters, "cursor");
+        String cursor = this.safeString(params, "cursor");
         if (((cursor) != null)) {
             (request).put("cursor", cursor);
         }
-        List<String> orderStates = (List<String>) (Object) (this.safeList2(parameters, "orderStates", "order_states", (List<Object>) null));
+        List<String> orderStates = this.safeList2(params, "orderStates", "order_states", null);
         if (((orderStates) != null)) {
             (request).put("order_states", String.join(",", orderStates));
         }
-        Boolean trigger = this.safeBool(parameters, "trigger", false);
-        List<String> orderTypes = (List<String>) (Object) (this.safeList2(parameters, "orderTypes", "order_types", (List<Object>) null));
+        Boolean trigger = this.safeBool(params, "trigger", false);
+        List<String> orderTypes = this.safeList2(params, "orderTypes", "order_types", null);
         if ((((((orderTypes) == null))) && (Boolean.TRUE.equals(trigger)))) {
             orderTypes = new ArrayList<String>(Arrays.asList("conditional", "tpsl"));
         }
         if (((orderTypes) != null)) {
             (request).put("order_types", String.join(",", orderTypes));
         }
-        String side = this.safeString(parameters, "side");
+        String side = this.safeString(params, "side");
         if (((side) != null)) {
             (request).put("side", side);
         }
-        Map<String, Object> response = (this.privateGet10OrdersActive(this.extend(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("cursor", "orderStates", "order_states", "orderTypes", "order_types", "side", "trigger")))))).join();
+        Map<String, Object> response = (this.privateGet10OrdersActive(this.extend(request, this.omit(params, new ArrayList<String>(Arrays.asList("cursor", "orderStates", "order_states", "orderTypes", "order_types", "side", "trigger")))))).join();
         //
         //     {
         //         "data": [ { "id": "uuid", "client_order_id": "uuid", "symbol": "BTC/USD", ... } ],
         //         "metadata": { "timestamp": 1785313433816, "next_cursor": "..." }
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> order = this.safeDict(data, i, new HashMap<String, Object>());
-            (result).add(this.parseOrder(order, (Map<String, Object>) null));
+            (result).add(this.parseOrder(order, null));
         }
-        return this.filterBySymbolSinceLimit(result, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(result, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name revolutx#fetchOrders
      * @description fetches historical orders for the authenticated user
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
      * @param {string|undefined} symbol unified symbol of the market to fetch orders for
      * @param {int} [since] timestamp in ms of the earliest order to fetch, the lookup window is limited to 30 days
      * @param {int} [limit] the maximum number of orders to return (1-1900, default 1900)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest order to fetch
      * @param {string} [params.cursor] pagination cursor from the previous response
      * @param {string[]} [params.orderStates] filter by order states, e.g. ['filled', 'cancelled', 'rejected']
      * @param {string[]} [params.orderTypes] filter by order types, e.g. ['limit', 'market']
      * @param {boolean} [params.trigger] set to true to fetch only conditional and TP/SL orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1262,7 +1165,7 @@ public class Revolutx extends RevolutxApi {
             (request).put("symbols", ((market) == null ? null : (market).get("id")));
         }
         Long thirtyDays = Long.valueOf(((((30L * 24L) * 60L) * 60L) * 1000L));
-        Long until = this.safeInteger2(parameters, "until", "until");
+        Long until = this.safeInteger2(params, "until", "until");
         if (((since) != null)) {
             (request).put("start_date", since);
         } else if (((until) != null)) {
@@ -1278,64 +1181,55 @@ public class Revolutx extends RevolutxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        String cursor = this.safeString(parameters, "cursor");
+        String cursor = this.safeString(params, "cursor");
         if (((cursor) != null)) {
             (request).put("cursor", cursor);
         }
-        List<String> orderStates = (List<String>) (Object) (this.safeList2(parameters, "orderStates", "order_states", (List<Object>) null));
+        List<String> orderStates = this.safeList2(params, "orderStates", "order_states", null);
         if (((orderStates) != null)) {
             (request).put("order_states", String.join(",", orderStates));
         }
-        Boolean trigger = this.safeBool(parameters, "trigger", false);
-        List<String> orderTypes = (List<String>) (Object) (this.safeList2(parameters, "orderTypes", "order_types", (List<Object>) null));
+        Boolean trigger = this.safeBool(params, "trigger", false);
+        List<String> orderTypes = this.safeList2(params, "orderTypes", "order_types", null);
         if ((((((orderTypes) == null))) && (Boolean.TRUE.equals(trigger)))) {
             orderTypes = new ArrayList<String>(Arrays.asList("conditional", "tpsl"));
         }
         if (((orderTypes) != null)) {
             (request).put("order_types", String.join(",", orderTypes));
         }
-        Map<String, Object> response = (this.privateGet10OrdersHistorical(this.extend(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("until", "cursor", "orderStates", "order_states", "orderTypes", "order_types", "trigger")))))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGet10OrdersHistorical(this.extend(request, this.omit(params, new ArrayList<String>(Arrays.asList("until", "cursor", "orderStates", "order_states", "orderTypes", "order_types", "trigger")))))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> order = this.safeDict(data, i, new HashMap<String, Object>());
-            (result).add(this.parseOrder(order, (Map<String, Object>) null));
+            (result).add(this.parseOrder(order, null));
         }
-        return this.filterBySymbolSinceLimit(result, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(result, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name revolutx#fetchClosedOrders
      * @description fetches closed (filled, cancelled, rejected) orders for the authenticated user
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
      * @param {string|undefined} symbol unified symbol of the market to fetch orders for
      * @param {int} [since] timestamp in ms of the earliest order to fetch, the lookup window is limited to 30 days
-     * @param {int} [limit] the maximum number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> orderStates = (List<Object>) (Object) (this.safeList2(parameters, "orderStates", "order_states", new ArrayList<Object>(Arrays.asList("filled", "cancelled", "rejected", "replaced"))));
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> orderStates = this.safeList2(params, "orderStates", "order_states", new ArrayList<Object>(Arrays.asList("filled", "cancelled", "rejected", "replaced")));
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("order_states", orderStates);
-        Map<String, Object> requestParams = this.extend(this.omit(parameters, new ArrayList<String>(Arrays.asList("orderStates", "order_states"))), _m0);
+        Map<String, Object> requestParams = this.extend(this.omit(params, new ArrayList<String>(Arrays.asList("orderStates", "order_states"))), _m0);
         return (this.fetchOrders(symbol, since, limit, requestParams)).join();
     }
 
     /**
-     * @method
-     * @name revolutx#parseMyTrade
      * @description parses a trade from the exchange's private trade format
-     * @ignore
      * @param {object} trade the raw trade data from the exchange
      * @param {object} [market] the market the trade was executed in
-     * @returns {object} a [trade structure]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public Trade parseMyTrade(Map<String, Object> trade, Map<String, Object> market) {
         String id = this.safeString(trade, "tid");
@@ -1373,24 +1267,19 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#fetchMyTrades
      * @description fetches the trade history for the authenticated user
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
-     * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch, the lookup window is limited to 30 days
      * @param {int} [limit] the maximum number of trades to return (1-1900, default 1900)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {string} [params.cursor] pagination cursor from the previous response
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1401,7 +1290,7 @@ public class Revolutx extends RevolutxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Long thirtyDays = Long.valueOf(((((30L * 24L) * 60L) * 60L) * 1000L));
-        Long until = this.safeInteger2(parameters, "until", "until");
+        Long until = this.safeInteger2(params, "until", "until");
         if (((since) != null)) {
             (request).put("start_date", since);
         } else if (((until) != null)) {
@@ -1417,11 +1306,11 @@ public class Revolutx extends RevolutxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        String cursor = this.safeString(parameters, "cursor");
+        String cursor = this.safeString(params, "cursor");
         if (((cursor) != null)) {
             (request).put("cursor", cursor);
         }
-        Map<String, Object> response = (this.privateGet10TradesPrivateSymbol(this.extend(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("until")))))).join();
+        Map<String, Object> response = (this.privateGet10TradesPrivateSymbol(this.extend(request, this.omit(params, new ArrayList<String>(Arrays.asList("until")))))).join();
         //
         //     {
         //         "data": [
@@ -1432,7 +1321,7 @@ public class Revolutx extends RevolutxApi {
         //         "metadata": { "timestamp": 1785313433816, "next_cursor": "..." }
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> trade = this.safeDict(data, i, new HashMap<String, Object>());
@@ -1442,38 +1331,33 @@ public class Revolutx extends RevolutxApi {
     }
 
     /**
-     * @method
-     * @name revolutx#editOrder
      * @description replaces an existing order
      * @see https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
      * @param {string} id the order id (venue order id) to replace
-     * @param {string} symbol unified symbol of the market
      * @param {string} type 'limit' or 'market'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount the new amount
      * @param {float} [price] the new price
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a custom client order id (UUID)
      * @param {float} [params.cost] the new order cost in units of the quote currency
      * @param {string} [params.timeInForce] e.g. gtc
      * @param {string[]} [params.executionInstructions] e.g. ['post_only']
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // note: the exchange assigns a new venue_order_id on replace — the returned order carries the new id
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id", this.uuid());
-        String cost = this.safeString2(parameters, "cost", "quote_size");
-        String timeInForce = this.safeStringLower2(parameters, "timeInForce", "time_in_force");
-        List<Object> executionInstructions = (List<Object>) (Object) (this.safeList(parameters, "executionInstructions", this.safeList(parameters, "execution_instructions", (List<Object>) null)));
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_order_id", this.uuid());
+        String cost = this.safeString2(params, "cost", "quote_size");
+        String timeInForce = this.safeStringLower2(params, "timeInForce", "time_in_force");
+        List<Object> executionInstructions = (List<Object>) (Object) (this.safeList(params, "executionInstructions", this.safeList(params, "execution_instructions", null)));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("client_order_id", clientOrderId);
         request.put("venue_order_id", id);
@@ -1491,7 +1375,7 @@ public class Revolutx extends RevolutxApi {
         if (((executionInstructions) != null)) {
             (request).put("execution_instructions", executionInstructions);
         }
-        Map<String, Object> response = (this.privatePut10OrdersVenueOrderId(this.extend(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_order_id", "cost", "quote_size", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions")))))).join();
+        Map<String, Object> response = (this.privatePut10OrdersVenueOrderId(this.extend(request, this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_order_id", "cost", "quote_size", "timeInForce", "time_in_force", "executionInstructions", "execution_instructions")))))).join();
         //
         //     {
         //         "data": [
@@ -1499,7 +1383,7 @@ public class Revolutx extends RevolutxApi {
         //         ]
         //     }
         //
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
+        List<Object> orders = this.safeList(response, "data", null);
         Map<String, Object> orderData = (((((orders) != null))) ? (this.safeDict(orders, 0L, new HashMap<String, Object>())) : (this.safeDict(response, "data", new HashMap<String, Object>())));
         String newVenueOrderId = this.safeString(orderData, "venue_order_id");
         String state = this.safeString(orderData, "state");
@@ -1510,7 +1394,7 @@ public class Revolutx extends RevolutxApi {
         _m0.put("side", side);
         _m0.put("type", type);
         Map<String, Object> order = this.parseOrder(this.extend(orderData, _m0), market);
-        return order;
+        return new Order(order);
     }
 
     public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody) {

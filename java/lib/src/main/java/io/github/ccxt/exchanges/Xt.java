@@ -55,20 +55,17 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the xt server
      * @see https://doc.xt.com/docs/spot/Market/GetServerTime
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the xt server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicSpotGetTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicSpotGetTime(params)).join();
         //
         //     {
         //         "rc": 0,
@@ -79,25 +76,22 @@ public class Xt extends XtApi {
         //         }
         //     }
         //
-        Map<String, Object> data = this.safeDict(response, "result", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "result", null);
         return this.safeInteger(data, "serverTime");
     }
 
     /**
-     * @method
-     * @name xt#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetSupportedCurrencies
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<CompletableFuture<?>> promisesRaw = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicSpotGetWalletSupportCurrency(parameters), this.publicSpotGetCurrencies(parameters)));
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<CompletableFuture<?>> promisesRaw = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicSpotGetWalletSupportCurrency(params), this.publicSpotGetCurrencies(params)));
         List<Object> _arr0 = (CompletableFuture.allOf(promisesRaw.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promisesRaw.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> chainsResponse = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> currenciesResponse = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
@@ -152,9 +146,9 @@ public class Xt extends XtApi {
         //
         // note: individual network's full data is available on per-currency endpoint: https://www.xt.com/sapi/v4/balance/public/currency/11
         //
-        List<Object> chainsData = (List<Object>) (Object) (this.safeList(chainsResponse, "result", new ArrayList<Object>()));
+        List<Object> chainsData = this.safeList(chainsResponse, "result", new ArrayList<Object>());
         Map<String, Object> currenciesResult = this.safeDict(currenciesResponse, "result", new HashMap<String, Object>());
-        List<Object> currenciesData = (List<Object>) (Object) (this.safeList(currenciesResult, "currencies", new ArrayList<Object>()));
+        List<Object> currenciesData = this.safeList(currenciesResult, "currencies", new ArrayList<Object>());
         Map<String, Object> chainsDataIndexed = this.indexBy(chainsData, "currency");
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (currenciesData).size()); i++) {
@@ -162,7 +156,7 @@ public class Xt extends XtApi {
             String currencyId = this.safeString(entry, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> networkEntry = this.safeDict(chainsDataIndexed, currencyId, new HashMap<String, Object>());
-            List<Object> rawNetworks = (List<Object>) (Object) (this.safeList(networkEntry, "supportChains", new ArrayList<Object>()));
+            List<Object> rawNetworks = this.safeList(networkEntry, "supportChains", new ArrayList<Object>());
             Map<String, Object> networks = new HashMap<String, Object>();
             for (int j = 0; j < (int) ((long) (rawNetworks).size()); j++) {
                 Object rawNetwork = ((rawNetworks) == null || (j) < 0 || (j) >= (rawNetworks).size() ? null : (rawNetworks).get(j));
@@ -237,37 +231,33 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchMarkets
      * @description retrieves data on all markets for xt
      * @see https://doc.xt.com/docs/spot/Market/GetSymbolInformation
      * @see https://doc.xt.com/docs/futures/MarketData/get-configuration-information-for-listed-and-tradeable-symbols
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        List<CompletableFuture<?>> promisesUnresolved = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchSpotMarkets(parameters), this.fetchSwapAndFutureMarkets(parameters)));
+        List<CompletableFuture<?>> promisesUnresolved = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchSpotMarkets(params), this.fetchSwapAndFutureMarkets(params)));
         List<Object> _arr0 = (CompletableFuture.allOf(promisesUnresolved.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promisesUnresolved.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> spotMarkets = (List<Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         List<Object> swapAndFutureMarkets = (List<Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         return this.arrayConcat(spotMarkets, swapAndFutureMarkets);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicSpotGetSymbol(parameters)).join();
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicSpotGetSymbol(params)).join();
         //
         //     {
         //         "rc": 0,
@@ -321,18 +311,18 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> symbols = (List<Object>) (Object) (this.safeList(data, "symbols", new ArrayList<Object>()));
+        List<Object> symbols = this.safeList(data, "symbols", new ArrayList<Object>());
         return (List<MarketInterface>) (Object) (this.parseMarkets(symbols));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSwapAndFutureMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapAndFutureMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSwapAndFutureMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapAndFutureMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSwapAndFutureMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        CompletableFuture<?> _f0 = this.publicLinearGetFutureMarketV1PublicSymbolList(parameters);
-        CompletableFuture<?> _f1 = this.publicInverseGetFutureMarketV1PublicSymbolList(parameters);
+    private List<MarketInterface> fetchSwapAndFutureMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        CompletableFuture<?> _f0 = this.publicLinearGetFutureMarketV1PublicSymbolList(params);
+        CompletableFuture<?> _f1 = this.publicInverseGetFutureMarketV1PublicSymbolList(params);
         List<Object> markets = (CompletableFuture.allOf(_f0, _f1).thenApply(_v2 -> (List<Object>) new ArrayList<Object>(Arrays.asList((_f0).join(), (_f1).join())))).join();
         //
         //     {
@@ -538,7 +528,7 @@ public class Xt extends XtApi {
         }
         String state = this.safeString(market, "state");
         String symbol = ((base + "/") + quote);
-        List<Object> filters = (List<Object>) (Object) (this.safeList(market, "filters", new ArrayList<Object>()));
+        List<Object> filters = this.safeList(market, "filters", new ArrayList<Object>());
         Double minAmount = null;
         Double maxAmount = null;
         Double minCost = null;
@@ -547,7 +537,7 @@ public class Xt extends XtApi {
         Double maxPrice = null;
         Double amountPrecision = null;
         for (int i = 0; i < (int) ((long) (filters).size()); i++) {
-            Map<String, Object> entry = this.safeDict(filters, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(filters, i, null);
             String filter = this.safeString(entry, "filter");
             if (java.util.Objects.equals(filter, "QUANTITY")) {
                 minAmount = this.safeNumber(entry, "min", null);
@@ -669,35 +659,28 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://doc.xt.com/docs/spot/Market/GetKlineData
      * @see https://doc.xt.com/docs/futures/MarketData/get-trading-pair-information-of-kline
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -765,8 +748,8 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false);
+        List<Object> ohlcvs = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public CompletableFuture<Map<String, Object>> fetchOHLCVResponse(Map<String, Object> market, Map<String, Object> request) {
@@ -820,22 +803,17 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchOrderBook
      * @see https://doc.xt.com/docs/spot/Market/GetDepthData
      * @see https://doc.xt.com/docs/futures/MarketData/get-depth-data-of-trading-pairs
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string} symbol unified market symbol to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -851,7 +829,7 @@ public class Xt extends XtApi {
         } else {
             (request).put("level", 50L);
         }
-        Map<String, Object> response = (this.fetchOrderBookResponse(market, this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fetchOrderBookResponse(market, this.extend(request, params))).join();
         //
         // spot
         //
@@ -903,11 +881,11 @@ public class Xt extends XtApi {
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
             Map<String, Object> ob = this.parseOrderBook(orderBook, symbol, timestamp, null, null, null, null, null);
             (ob).put("nonce", this.safeInteger(orderBook, "lastUpdateId"));
-            return ob;
+            return new OrderBook(ob);
         }
         Map<String, Object> swapOb = this.parseOrderBook(orderBook, symbol, timestamp, "b", "a", null, null, null);
         (swapOb).put("nonce", this.safeInteger2(orderBook, "u", "lastUpdateId"));
-        return swapOb;
+        return new OrderBook(swapOb);
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrderBookResponse(Map<String, Object> market, Map<String, Object> request) {
@@ -928,28 +906,24 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://doc.xt.com/docs/spot/Market/Get24hStatisticsTicker
      * @see https://doc.xt.com/docs/futures/MarketData/get-aggregated-market-information-for-specific-trading-pair
      * @param {string} symbol unified market symbol to fetch the ticker for
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.fetchTickerResponse(market, this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fetchTickerResponse(market, this.extend(request, params))).join();
         //
         // spot
         //
@@ -997,11 +971,11 @@ public class Xt extends XtApi {
         //     }
         //
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-            return this.parseTicker(this.safeDict(tickers, 0L, new HashMap<String, Object>()), market);
+            List<Object> tickers = this.safeList(response, "result", new ArrayList<Object>());
+            return new Ticker(this.parseTicker(this.safeDict(tickers, 0L, new HashMap<String, Object>()), market));
         }
         Map<String, Object> ticker = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     public CompletableFuture<Map<String, Object>> fetchTickerResponse(Map<String, Object> market, Map<String, Object> request) {
@@ -1019,25 +993,21 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchTickers
      * @description fetches price tickers for multiple markets, statistical calculations with the information calculated over the past 24 hours each market
      * @see https://doc.xt.com/docs/spot/Market/Get24hStatisticsTicker
      * @see https://doc.xt.com/docs/futures/MarketData/get_aggregated_market_information_for_all_trading_pairs
      * @param {string} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} an array of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (((symbolsNormalized) != null)) {
             Long normalizedLength = Long.valueOf((long) (symbolsNormalized).size());
@@ -1046,7 +1016,7 @@ public class Xt extends XtApi {
             }
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchTickers", market, paramsMarketType, null);
@@ -1101,7 +1071,7 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(response, "result", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (tickers).size()); i++) {
             Map<String, Object> ticker = this.parseTicker(this.safeDict(tickers, i, new HashMap<String, Object>()), market);
@@ -1110,7 +1080,7 @@ public class Xt extends XtApi {
                 (result).put(symbol, ticker);
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public CompletableFuture<Map<String, Object>> fetchTickersResponse(String marketType, String subType, Map<String, Object> request) {
@@ -1128,34 +1098,30 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://doc.xt.com/docs/spot/Market/GetBestPendingOrderTicker
      * @see https://doc.xt.com/docs/futures/MarketData/get-ask-bid-market-information-for-all-trading-pairs
      * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             Long normalizedLength = Long.valueOf((long) (symbolsNormalized).size());
             if (((normalizedLength) != null && ((normalizedLength).longValue() > (0L)))) {
                 market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchBidsAsks", market, paramsMarketType, null);
@@ -1202,7 +1168,7 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(response, "result", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (tickers).size()); i++) {
             // the spot and contract payloads share the same field names, so
@@ -1219,7 +1185,7 @@ public class Xt extends XtApi {
                 (result).put(symbol, ticker);
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public CompletableFuture<Map<String, Object>> fetchBidsAsksResponse(Boolean isInverse, Boolean isLinear, Map<String, Object> request) {
@@ -1338,23 +1304,17 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://doc.xt.com/docs/spot/Market/QueryRecentTransactions
      * @see https://doc.xt.com/docs/futures/MarketData/get-latest-transaction-information-of-trading-pairs
      * @param {string} symbol unified market symbol to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1368,7 +1328,7 @@ public class Xt extends XtApi {
                 (request).put("num", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
             }
         }
-        Map<String, Object> response = (this.fetchTradesResponse(market, this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fetchTradesResponse(market, this.extend(request, params))).join();
         //
         // spot
         //
@@ -1405,8 +1365,8 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, null, null, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, null, null, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public CompletableFuture<Map<String, Object>> fetchTradesResponse(Map<String, Object> market, Map<String, Object> request) {
@@ -1427,28 +1387,22 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://doc.xt.com/docs/spot/Trade/QueryTrade
      * @see https://doc.xt.com/docs/futures/Order/see-transaction-details
      * @param {string} [symbol] unified market symbol to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1456,7 +1410,7 @@ public class Xt extends XtApi {
         if (((since) != null)) {
             (request).put("startTime", since);
         }
-        Map<String, Object> response = (this.fetchMyTradesResponse(market, request, limit, parameters)).join();
+        Map<String, Object> response = (this.fetchMyTradesResponse(market, request, limit, params)).join();
         //
         // spot and margin
         //
@@ -1516,17 +1470,17 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "items", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(data, "items", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchMyTradesResponse(Map<String, Object> market, Map<String, Object> request, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesResponseCore(market, request, limit, parameters));
+    public CompletableFuture<Map<String, Object>> fetchMyTradesResponse(Map<String, Object> market, Map<String, Object> request, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesResponseCore(market, request, limit, params));
     }
 
-    private Map<String, Object> fetchMyTradesResponseCore(Map<String, Object> market, Map<String, Object> request, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters, null);
+    private Map<String, Object> fetchMyTradesResponseCore(Map<String, Object> market, Map<String, Object> request, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchMyTrades", market, paramsMarketType, null);
@@ -1727,27 +1681,23 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://doc.xt.com/docs/spot/Balance/GetBalances
      * @see https://doc.xt.com/docs/futures/User/GetUserFunds
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
-        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsMarketType, null);
+        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchBalance", null, paramsMarketType, null);
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
         Boolean isContractWallet = ((((java.util.Objects.equals(type, "swap"))) || ((java.util.Objects.equals(type, "future")))));
@@ -1798,27 +1748,27 @@ public class Xt extends XtApi {
         //
         List<Object> balances = new ArrayList<Object>();
         if ((((((subType) != null))) || (Boolean.TRUE.equals(isContractWallet)))) {
-            balances = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+            balances = this.safeList(response, "result", new ArrayList<Object>());
         } else {
             Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-            balances = (List<Object>) (Object) (this.safeList(data, "assets", new ArrayList<Object>()));
+            balances = this.safeList(data, "assets", new ArrayList<Object>());
         }
-        return this.parseBalanceList(balances);
+        return new Balances(this.parseBalanceList(balances));
     }
 
-    public CompletableFuture<Map<String, Object>> fetchBalanceResponse(String subType, Boolean isContractWallet, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceResponseCore(subType, isContractWallet, parameters));
+    public CompletableFuture<Map<String, Object>> fetchBalanceResponse(String subType, Boolean isContractWallet, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceResponseCore(subType, isContractWallet, params));
     }
 
-    private Map<String, Object> fetchBalanceResponseCore(String subType, Boolean isContractWallet, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchBalanceResponseCore(String subType, Boolean isContractWallet, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (java.util.Objects.equals(subType, "inverse")) {
-            return (this.privateInverseGetFutureUserV1BalanceList(parameters)).join();
+            return (this.privateInverseGetFutureUserV1BalanceList(params)).join();
         }
         if ((((java.util.Objects.equals(subType, "linear"))) || (Boolean.TRUE.equals(isContractWallet)))) {
-            return (this.privateLinearGetFutureUserV1BalanceList(parameters)).join();
+            return (this.privateLinearGetFutureUserV1BalanceList(params)).join();
         }
-        return (this.privateSpotGetBalances(parameters)).join();
+        return (this.privateSpotGetBalances(params)).join();
     }
 
     public Balances parseBalanceList(List<Object> response) {
@@ -1851,7 +1801,7 @@ public class Xt extends XtApi {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> balance = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, i, null);
             String currencyId = this.safeString2(balance, "currency", "coin");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -1873,21 +1823,16 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#createMarketBuyOrderWithCost
      * @see https://doc.xt.com/docs/spot/Order/SubmitOrder
      * @description create a market buy order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1895,24 +1840,20 @@ public class Xt extends XtApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
             throw new NotSupported((this.id + " createMarketBuyOrderWithCost() supports spot orders only"));
         }
-        return (this.createOrder(symbol, "market", "buy", cost, 1.0, parameters)).join();
+        return new Order((this.createOrder(symbol, "market", "buy", cost, 1.0, params)).join());
     }
 
     /**
-     * @method
-     * @name xt#createOrder
      * @description create a trade order
      * @see https://doc.xt.com/docs/spot/Order/SubmitOrder
      * @see https://doc.xt.com/docs/futures/Order/Create%20Orders
      * @see https://doc.xt.com/docs/futures/Entrust/CreateTriggerOrders
      * @see https://doc.xt.com/docs/futures/Entrust/CreateStopLimit
      * @see https://doc.xt.com/docs/futures/Entrust/CreateTrack
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price to fulfill the order, in units of the quote currency, can be ignored in market orders
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'GTC', 'IOC', 'FOK', 'PO' or 'GTX'
      * @param {bool} [params.postOnly] true or false whether the order is post-only, mapped to timeInForce GTX
      * @param {string} [params.entrustType] 'TAKE_PROFIT', 'STOP', 'TAKE_PROFIT_MARKET', 'STOP_MARKET', 'TRAILING_STOP_MARKET', required if stopPrice is defined, currently isn't functioning on xt's side
@@ -1925,37 +1866,36 @@ public class Xt extends XtApi {
      * @param {float} [params.trailingAmount] the quote amount to trail away from the current market price, swap markets only
      * @param {float} [params.trailingTriggerPrice] the price to activate a trailing order, swap markets only
      * @param {string} [params.marginMode] 'cross' or 'isolated', for trailing orders only, default is 'cross'
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Boolean isTrailing = (((((((parameters) != null && (parameters).containsKey("trailingPercent")))) || ((((parameters) != null && (parameters).containsKey("trailingAmount")))))) || ((((parameters) != null && (parameters).containsKey("trailingTriggerPrice")))));
+            Boolean isTrailing = (((((((params) != null && (params).containsKey("trailingPercent")))) || ((((params) != null && (params).containsKey("trailingAmount")))))) || ((((params) != null && (params).containsKey("trailingTriggerPrice")))));
             if (Boolean.TRUE.equals(isTrailing)) {
                 // do not silently place a regular spot order when a trailing order was requested
                 throw new NotSupported((this.id + " createOrder() trailing orders are only supported on swap markets"));
             }
-            return (this.createSpotOrder(symbolValue, type, side, amount, price, parameters)).join();
+            return new Order((this.createSpotOrder(symbolValue, type, side, amount, price, params)).join());
         } else {
-            return (this.createContractOrder(symbolValue, type, side, amount, price, parameters)).join();
+            return new Order((this.createContractOrder(symbolValue, type, side, amount, price, params)).join());
         }
     }
 
-    public CompletableFuture<Order> createSpotOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createSpotOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createSpotOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createSpotOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((side) == null)) {
             throw new ArgumentsRequired((this.id + " createOrder() requires a side argument"));
         }
@@ -1968,7 +1908,7 @@ public class Xt extends XtApi {
         request.put("side", (side).toUpperCase());
         request.put("type", (type).toUpperCase());
         String timeInForce = null;
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("createOrder", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("createOrder", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         String marginOrSpotRequest = "SPOT";
@@ -2032,15 +1972,15 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> order = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
-    public CompletableFuture<Order> createContractOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createContractOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createContractOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createContractOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createContractOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createContractOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2048,7 +1988,7 @@ public class Xt extends XtApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("origQty", this.amountToPrecision(symbol, amount));
-        Map<String, Object> response = (this.createContractOrderResponse(market, symbol, type, side, request, price, parameters)).join();
+        Map<String, Object> response = (this.createContractOrderResponse(market, symbol, type, side, request, price, params)).join();
         //
         //     {
         //         "returnCode": 0,
@@ -2057,17 +1997,17 @@ public class Xt extends XtApi {
         //         "result": "206410760006650176"
         //     }
         //
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
-    public CompletableFuture<Map<String, Object>> createContractOrderResponse(Map<String, Object> market, String symbol, String orderType, String side, Map<String, Object> request, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createContractOrderResponseCore(market, symbol, orderType, side, request, price, parameters));
+    public CompletableFuture<Map<String, Object>> createContractOrderResponse(Map<String, Object> market, String symbol, String orderType, String side, Map<String, Object> request, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createContractOrderResponseCore(market, symbol, orderType, side, request, price, params));
     }
 
-    private Map<String, Object> createContractOrderResponseCore(Map<String, Object> market, String symbol, String orderType, String side, Map<String, Object> request, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(orderType, "market"), java.util.Objects.equals(timeInForce, "GTX"), parameters);
+    private Map<String, Object> createContractOrderResponseCore(Map<String, Object> market, String symbol, String orderType, String side, Map<String, Object> request, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(orderType, "market"), java.util.Objects.equals(timeInForce, "GTX"), params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
         if (Boolean.TRUE.equals(postOnly)) {
@@ -2177,36 +2117,30 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://doc.xt.com/docs/spot/Order/GetSingleOrder
      * @see https://doc.xt.com/docs/futures/Order/see-orders-by-id
      * @see https://doc.xt.com/docs/futures/Entrust/SeeTriggerOrdersByEntrustId
      * @see https://doc.xt.com/docs/futures/Entrust/SeeStopLimitByProfitId
      * @see https://doc.xt.com/docs/futures/Entrust/GetSingleTrackDetail
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
      * @param {bool} [params.trailing] if the order is a trailing order or not
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Map<String, Object> response = (this.fetchOrderResponse(id, market, parameters)).join();
+        Map<String, Object> response = (this.fetchOrderResponse(id, market, params)).join();
         //
         // spot
         //
@@ -2325,17 +2259,17 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> order = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
-    public CompletableFuture<Map<String, Object>> fetchOrderResponse(String orderId, Map<String, Object> market, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderResponseCore(orderId, market, parameters));
+    public CompletableFuture<Map<String, Object>> fetchOrderResponse(String orderId, Map<String, Object> market, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderResponseCore(orderId, market, params));
     }
 
-    private Map<String, Object> fetchOrderResponseCore(String orderId, Map<String, Object> market, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchOrderResponseCore(String orderId, Map<String, Object> market, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchOrder", market, paramsMarketType, null);
@@ -2385,8 +2319,6 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://doc.xt.com/docs/spot/Order/QueryHistoricalOrders
      * @see https://doc.xt.com/docs/futures/Order/see-order-history
@@ -2394,23 +2326,20 @@ public class Xt extends XtApi {
      * @see https://doc.xt.com/docs/futures/Entrust/GetHistoryTrackListInactive
      * @param {string} [symbol] unified market symbol of the market the orders were made in
      * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.trailing] if the orders are trailing orders or not
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2421,7 +2350,7 @@ public class Xt extends XtApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.fetchOrdersResponse(market, request, parameters)).join();
+        Map<String, Object> response = (this.fetchOrdersResponse(market, request, params)).join();
         //
         //  spot and margin
         //
@@ -2533,17 +2462,17 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "items", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "items", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchOrdersResponse(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersResponseCore(market, request, parameters));
+    public CompletableFuture<Map<String, Object>> fetchOrdersResponse(Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersResponseCore(market, request, params));
     }
 
-    private Map<String, Object> fetchOrdersResponseCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrders", market, parameters, null);
+    private Map<String, Object> fetchOrdersResponseCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchOrders", market, paramsMarketType, null);
@@ -2588,17 +2517,17 @@ public class Xt extends XtApi {
         return (this.privateSpotGetHistoryOrder(this.extend(request, paramsMarginMode))).join();
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2609,7 +2538,7 @@ public class Xt extends XtApi {
         if (((since) != null)) {
             (request).put("startTime", since);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrdersByStatus", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrdersByStatus", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchOrdersByStatus", market, paramsMarketType, null);
@@ -2806,31 +2735,31 @@ public class Xt extends XtApi {
         //     }
         //
         List<Object> orders = new ArrayList<Object>();
-        Map<String, Object> resultDict = this.safeDict(response, "result", (Map<String, Object>) null);
+        Map<String, Object> resultDict = this.safeDict(response, "result", null);
         if (((resultDict) != null)) {
-            orders = (List<Object>) (Object) (this.safeList(resultDict, "items", new ArrayList<Object>()));
+            orders = this.safeList(resultDict, "items", new ArrayList<Object>());
         } else {
-            orders = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+            orders = this.safeList(response, "result", new ArrayList<Object>());
         }
         if (Boolean.TRUE.equals(trailing)) {
             // the track endpoints do not support a server-side state filter
             // and return entries in every state, so filter by status first,
             // otherwise since/limit could cut off matching rows
             List<Object> parsedOrders = this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
-            List<Object> filteredOrders = (List<Object>) (Object) (this.filterBy(parsedOrders, "status", status));
-            return this.filterBySinceLimit(filteredOrders, since, limit, "timestamp", false);
+            List<Object> filteredOrders = this.filterBy(parsedOrders, "status", status);
+            return BaseExchange.toArray(this.filterBySinceLimit(filteredOrders, since, limit, "timestamp", false), Order.class, Order::new);
         }
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchOrdersByStatusResponse(String status, String marketType, String subType, Boolean trailing, Map<String, Object> request, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusResponseCore(status, marketType, subType, trailing, request, limit, parameters));
+    public CompletableFuture<Map<String, Object>> fetchOrdersByStatusResponse(String status, String marketType, String subType, Boolean trailing, Map<String, Object> request, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusResponseCore(status, marketType, subType, trailing, request, limit, params));
     }
 
-    private Map<String, Object> fetchOrdersByStatusResponseCore(String status, String marketType, String subType, Boolean trailing, Map<String, Object> request, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Boolean stopLossTakeProfit = this.safeBool(parameters, "stopLossTakeProfit", false);
+    private Map<String, Object> fetchOrdersByStatusResponseCore(String status, String marketType, String subType, Boolean trailing, Map<String, Object> request, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Boolean stopLossTakeProfit = this.safeBool(params, "stopLossTakeProfit", false);
         if (!(Boolean.TRUE.equals(trailing))) {
             if (java.util.Objects.equals(status, "open")) {
                 if ((((java.util.Objects.equals(trigger, true))) || (Boolean.TRUE.equals(stopLossTakeProfit)))) {
@@ -2855,21 +2784,21 @@ public class Xt extends XtApi {
             }
         }
         if (java.util.Objects.equals(trigger, true)) {
-            Map<String, Object> paramsOmitted3 = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+            Map<String, Object> paramsOmitted3 = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
             if (java.util.Objects.equals(subType, "inverse")) {
                 return (this.privateInverseGetFutureTradeV1EntrustPlanList(this.extend(request, paramsOmitted3))).join();
             }
             return (this.privateLinearGetFutureTradeV1EntrustPlanList(this.extend(request, paramsOmitted3))).join();
         }
         if (Boolean.TRUE.equals(stopLossTakeProfit)) {
-            Map<String, Object> paramsOmitted2 = this.omit(parameters, "stopLossTakeProfit");
+            Map<String, Object> paramsOmitted2 = this.omit(params, "stopLossTakeProfit");
             if (java.util.Objects.equals(subType, "inverse")) {
                 return (this.privateInverseGetFutureTradeV1EntrustProfitList(this.extend(request, paramsOmitted2))).join();
             }
             return (this.privateLinearGetFutureTradeV1EntrustProfitList(this.extend(request, paramsOmitted2))).join();
         }
         if (Boolean.TRUE.equals(trailing)) {
-            Map<String, Object> paramsOmitted = this.omit(parameters, "trailing");
+            Map<String, Object> paramsOmitted = this.omit(params, "trailing");
             if (java.util.Objects.equals(status, "open")) {
                 if (java.util.Objects.equals(subType, "inverse")) {
                     return (this.privateInverseGetFutureTradeV1EntrustTrackList(this.extend(request, paramsOmitted))).join();
@@ -2882,12 +2811,12 @@ public class Xt extends XtApi {
             return (this.privateLinearGetFutureTradeV1EntrustTrackListHistory(this.extend(request, paramsOmitted))).join();
         }
         if (java.util.Objects.equals(subType, "inverse")) {
-            return (this.privateInverseGetFutureTradeV1OrderList(this.extend(request, parameters))).join();
+            return (this.privateInverseGetFutureTradeV1OrderList(this.extend(request, params))).join();
         }
         if ((((((((subType) != null))) || ((java.util.Objects.equals(marketType, "swap"))))) || ((java.util.Objects.equals(marketType, "future"))))) {
-            return (this.privateLinearGetFutureTradeV1OrderList(this.extend(request, parameters))).join();
+            return (this.privateLinearGetFutureTradeV1OrderList(this.extend(request, params))).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchOrdersByStatus", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchOrdersByStatus", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         String marginOrSpotRequest = "SPOT";
@@ -2906,8 +2835,6 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://doc.xt.com/docs/spot/Order/QueryOpenOrders
      * @see https://doc.xt.com/docs/futures/Order/see-orders
@@ -2917,24 +2844,20 @@ public class Xt extends XtApi {
      * @param {string} [symbol] unified market symbol of the market the orders were made in
      * @param {int} [since] timestamp in ms of the earliest order
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
      * @param {bool} [params.trailing] if the orders are trailing orders or not
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatus("open", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatus("open", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name xt#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://doc.xt.com/docs/spot/Order/QueryHistoricalOrders
      * @see https://doc.xt.com/docs/futures/Order/see-orders
@@ -2943,25 +2866,20 @@ public class Xt extends XtApi {
      * @see https://doc.xt.com/docs/futures/Entrust/GetHistoryTrackListInactive
      * @param {string} [symbol] unified market symbol of the market the orders were made in
      * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
      * @param {bool} [params.trailing] if the orders are trailing orders or not
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatus("closed", symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatus("closed", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name xt#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://doc.xt.com/docs/spot/Order/QueryHistoricalOrders
      * @see https://doc.xt.com/docs/futures/Order/see-orders
@@ -2970,53 +2888,44 @@ public class Xt extends XtApi {
      * @see https://doc.xt.com/docs/futures/Entrust/GetHistoryTrackListInactive
      * @param {string} [symbol] unified market symbol of the market the orders were made in
      * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
      * @param {bool} [params.trailing] if the orders are trailing orders or not
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatus("canceled", symbol, since, limit, parameters)).join();
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatus("canceled", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name xt#cancelOrder
      * @description cancels an open order
      * @see https://doc.xt.com/docs/spot/Order/CancelOrder
      * @see https://doc.xt.com/docs/futures/Order/cancel-orders
      * @see https://doc.xt.com/docs/futures/Entrust/CancelTriggerOrders
      * @see https://doc.xt.com/docs/futures/Entrust/CancelStopLimit
      * @see https://doc.xt.com/docs/futures/Entrust/CancelSingleTrack
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
      * @param {bool} [params.trailing] if the order is a trailing order or not
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("cancelOrder", market, paramsMarketType, null);
@@ -3046,21 +2955,21 @@ public class Xt extends XtApi {
         //
         Boolean isContractResponse = ((((((((subType) != null))) || ((java.util.Objects.equals(type, "swap"))))) || ((java.util.Objects.equals(type, "future")))));
         if (Boolean.TRUE.equals(isContractResponse)) {
-            return this.parseOrder(response, market);
+            return new Order(this.parseOrder(response, market));
         }
-        return this.parseOrder(this.safeDict(response, "result", new HashMap<String, Object>()), market);
+        return new Order(this.parseOrder(this.safeDict(response, "result", new HashMap<String, Object>()), market));
     }
 
-    public CompletableFuture<Map<String, Object>> cancelOrderResponse(String orderId, String marketType, String subType, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderResponseCore(orderId, marketType, subType, parameters));
+    public CompletableFuture<Map<String, Object>> cancelOrderResponse(String orderId, String marketType, String subType, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderResponseCore(orderId, marketType, subType, params));
     }
 
-    private Map<String, Object> cancelOrderResponseCore(String orderId, String marketType, String subType, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelOrderResponseCore(String orderId, String marketType, String subType, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        Boolean trigger = this.safeBool2(parameters, "trigger", "stop", null);
-        Boolean stopLossTakeProfit = this.safeBool(parameters, "stopLossTakeProfit", false);
-        Boolean trailing = this.safeBool(parameters, "trailing", false);
+        Boolean trigger = this.safeBool2(params, "trigger", "stop", null);
+        Boolean stopLossTakeProfit = this.safeBool(params, "stopLossTakeProfit", false);
+        Boolean trailing = this.safeBool(params, "trailing", false);
         if (Boolean.TRUE.equals(trailing)) {
             Boolean isContract = (((((((subType) != null))) || ((java.util.Objects.equals(marketType, "swap"))))) || ((java.util.Objects.equals(marketType, "future"))));
             if (!(Boolean.TRUE.equals(isContract))) {
@@ -3069,7 +2978,7 @@ public class Xt extends XtApi {
         }
         if (java.util.Objects.equals(trigger, true)) {
             (request).put("entrustId", orderId);
-            Map<String, Object> paramsOmitted3 = this.omit(parameters, new ArrayList<String>(Arrays.asList("trigger", "stop")));
+            Map<String, Object> paramsOmitted3 = this.omit(params, new ArrayList<String>(Arrays.asList("trigger", "stop")));
             if (java.util.Objects.equals(subType, "inverse")) {
                 return (this.privateInversePostFutureTradeV1EntrustCancelPlan(this.extend(request, paramsOmitted3))).join();
             }
@@ -3077,7 +2986,7 @@ public class Xt extends XtApi {
         }
         if (Boolean.TRUE.equals(stopLossTakeProfit)) {
             (request).put("profitId", orderId);
-            Map<String, Object> paramsOmitted2 = this.omit(parameters, "stopLossTakeProfit");
+            Map<String, Object> paramsOmitted2 = this.omit(params, "stopLossTakeProfit");
             if (java.util.Objects.equals(subType, "inverse")) {
                 return (this.privateInversePostFutureTradeV1EntrustCancelProfitStop(this.extend(request, paramsOmitted2))).join();
             }
@@ -3085,7 +2994,7 @@ public class Xt extends XtApi {
         }
         if (Boolean.TRUE.equals(trailing)) {
             (request).put("trackId", orderId);
-            Map<String, Object> paramsOmitted = this.omit(parameters, "trailing");
+            Map<String, Object> paramsOmitted = this.omit(params, "trailing");
             if (java.util.Objects.equals(subType, "inverse")) {
                 return (this.privateInversePostFutureTradeV1EntrustCancelTrack(this.extend(request, paramsOmitted))).join();
             }
@@ -3093,17 +3002,15 @@ public class Xt extends XtApi {
         }
         (request).put("orderId", orderId);
         if (java.util.Objects.equals(subType, "inverse")) {
-            return (this.privateInversePostFutureTradeV1OrderCancel(this.extend(request, parameters))).join();
+            return (this.privateInversePostFutureTradeV1OrderCancel(this.extend(request, params))).join();
         }
         if ((((((java.util.Objects.equals(subType, "linear"))) || ((java.util.Objects.equals(marketType, "swap"))))) || ((java.util.Objects.equals(marketType, "future"))))) {
-            return (this.privateLinearPostFutureTradeV1OrderCancel(this.extend(request, parameters))).join();
+            return (this.privateLinearPostFutureTradeV1OrderCancel(this.extend(request, params))).join();
         }
-        return (this.privateSpotDeleteOrderOrderId(this.extend(request, parameters))).join();
+        return (this.privateSpotDeleteOrderOrderId(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name xt#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://doc.xt.com/docs/spot/Order/CancelCurrentPendingOrder
      * @see https://doc.xt.com/docs/futures/Order/cancel-all-orders
@@ -3111,28 +3018,26 @@ public class Xt extends XtApi {
      * @see https://doc.xt.com/docs/futures/Entrust/CancelAllStopLimit
      * @see https://doc.xt.com/docs/futures/Entrust/CancelAllTrack
      * @param {string} [symbol] unified market symbol of the market to cancel orders in
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] if the order is a trigger order or not
      * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
      * @param {bool} [params.trailing] if the orders are trailing orders or not
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.cancelAllOrdersResponse(market, request, parameters)).join();
+        Map<String, Object> response = (this.cancelAllOrdersResponse(market, request, params)).join();
         //
         // spot and margin
         //
@@ -3155,13 +3060,13 @@ public class Xt extends XtApi {
         return new ArrayList<Order>(Arrays.asList(this.safeOrder(response, null)));
     }
 
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersResponse(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersResponseCore(market, request, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersResponse(Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersResponseCore(market, request, params));
     }
 
-    private Map<String, Object> cancelAllOrdersResponseCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, null);
+    private Map<String, Object> cancelAllOrdersResponseCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("cancelAllOrders", market, paramsMarketType, null);
@@ -3215,31 +3120,27 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#cancelOrders
      * @description cancel multiple orders
      * @see https://doc.xt.com/docs/spot/Order/CancelBatchOrder
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol of the market to cancel orders in
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderIds", ids);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("cancelOrders", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("cancelOrders", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         if (((subType) != null)) {
@@ -3494,27 +3395,22 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://doc.xt.com/docs/futures/User/Get%20User's%20Account%20Flow%20Information
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest ledger entry
      * @param {int} [limit] max number of ledger entries to return
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/en/latest/manual.html#ledger-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -3524,10 +3420,10 @@ public class Xt extends XtApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLedger", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLedger", null, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
-        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchLedger", (Map<String, Object>) null, paramsMarketType, null);
+        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchLedger", null, paramsMarketType, null);
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
         if ((((((((!java.util.Objects.equals(subType, "inverse"))) && ((!java.util.Objects.equals(subType, "linear"))))) && ((!java.util.Objects.equals(type, "swap"))))) && ((!java.util.Objects.equals(type, "future"))))) {
@@ -3558,8 +3454,8 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> ledger = (List<Object>) (Object) (this.safeList(data, "items", new ArrayList<Object>()));
-        return this.parseLedger(ledger, currency, since, limit, new HashMap<String, Object>());
+        List<Object> ledger = this.safeList(data, "items", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(ledger, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -3619,25 +3515,20 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetDepositAddress
-     * @param {string} code unified currency code
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} params.network required network id
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/en/latest/manual.html#address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> currency = this.currency(code);
@@ -3659,7 +3550,7 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseDepositAddress(result, currency);
+        return new DepositAddress(this.parseDepositAddress(result, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -3681,27 +3572,21 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetDepositHistory
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
      * @param {int} [limit] the maximum number of transaction structures to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -3712,7 +3597,7 @@ public class Xt extends XtApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateSpotGetDepositHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateSpotGetDepositHistory(this.extend(request, params))).join();
         //
         //     {
         //         "rc": 0,
@@ -3740,32 +3625,26 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> deposits = (List<Object>) (Object) (this.safeList(data, "items", new ArrayList<Object>()));
-        return this.parseTransactions(deposits, currency, since, limit, parameters);
+        List<Object> deposits = this.safeList(data, "items", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(deposits, currency, since, limit, params), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name xt#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/WithdrawHistory
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
      * @param {int} [limit] the maximum number of transaction structures to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -3776,7 +3655,7 @@ public class Xt extends XtApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateSpotGetWithdrawHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateSpotGetWithdrawHistory(this.extend(request, params))).join();
         //
         //     {
         //         "rc": 0,
@@ -3804,33 +3683,28 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> withdrawals = (List<Object>) (Object) (this.safeList(data, "items", new ArrayList<Object>()));
-        return this.parseTransactions(withdrawals, currency, since, limit, parameters);
+        List<Object> withdrawals = this.safeList(data, "items", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(withdrawals, currency, since, limit, params), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name xt#withdraw
      * @description make a withdrawal
      * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/Withdraw
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -3859,7 +3733,7 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTransaction(result, currency);
+        return new Transaction(this.parseTransaction(result, currency));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -3951,26 +3825,21 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#setLeverage
      * @description set the level of leverage for a market
      * @see https://doc.xt.com/docs/futures/User/Adjust%20Leverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} params.positionSide 'LONG' or 'SHORT'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
-        String positionSide = this.safeString(parameters, "positionSide");
+        String positionSide = this.safeString(params, "positionSide");
         this.checkRequiredArgument("setLeverage", positionSide, "positionSide", new ArrayList<String>(Arrays.asList("LONG", "SHORT")));
         if ((((((leverage) != null && ((leverage).longValue() < (1L))))) || ((((leverage) != null && ((leverage).longValue() > (125L))))))) {
             throw new BadRequest((this.id + " setLeverage() leverage should be between 1 and 125"));
@@ -3986,7 +3855,7 @@ public class Xt extends XtApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("positionSide", positionSide);
         request.put("leverage", leverage);
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("setLeverage", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("setLeverage", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.privateInversePostFutureUserV1PositionAdjustLeverage(this.extend(request, paramsSubType))).join()) : ((this.privateLinearPostFutureUserV1PositionAdjustLeverage(this.extend(request, paramsSubType))).join()));
@@ -4002,52 +3871,42 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#addMargin
      * @description add margin to a position
      * @see https://doc.xt.com/docs/futures/User/Alter%20Margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} params.positionSide 'LONG' or 'SHORT'
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "ADD", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "ADD", params)).join());
     }
 
     /**
-     * @method
-     * @name xt#reduceMargin
      * @description remove margin from a position
      * @see https://doc.xt.com/docs/futures/User/Alter%20Margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} params.positionSide 'LONG' or 'SHORT'
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "SUB", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "SUB", params)).join());
     }
 
-    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String addOrReduce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String addOrReduce, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String addOrReduce, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String positionSide = this.safeString(parameters, "positionSide");
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String addOrReduce, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String positionSide = this.safeString(params, "positionSide");
         String methodName = "reduceMargin";
         if (java.util.Objects.equals(addOrReduce, "ADD")) {
             methodName = "addMargin";
@@ -4062,7 +3921,7 @@ public class Xt extends XtApi {
         request.put("margin", amount);
         request.put("type", addOrReduce);
         request.put("positionSide", positionSide);
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("modifyMarginHelper", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("modifyMarginHelper", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.privateInversePostFutureUserV1PositionMargin(this.extend(request, paramsSubType))).join()) : ((this.privateLinearPostFutureUserV1PositionMargin(this.extend(request, paramsSubType))).join()));
@@ -4074,7 +3933,7 @@ public class Xt extends XtApi {
         //         "result": null
         //     }
         //
-        return this.parseMarginModification(response, market);
+        return new MarginModification(this.parseMarginModification(response, market));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -4093,24 +3952,19 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchLeverageTiers
      * @description retrieve information on the maximum leverage for different trade sizes
      * @see https://doc.xt.com/docs/futures/MarketData/see-leverage-stratification-of-single-trading-pair
-     * @param {string} [symbols] a list of unified market symbols
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
-    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, parameters)).thenApply(LeverageTiers::new);
+    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, params));
     }
 
-    private Object fetchLeverageTiersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LeverageTiers fetchLeverageTiersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchLeverageTiers", (Map<String, Object>) null, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchLeverageTiers", null, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.publicInverseGetFutureMarketV1PublicLeverageBracketList(paramsSubType)).join()) : ((this.publicLinearGetFutureMarketV1PublicLeverageBracketList(paramsSubType)).join()));
@@ -4138,9 +3992,9 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "result", new ArrayList<Object>());
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        return this.parseLeverageTiers(data, symbolsNormalized, "symbol");
+        return new LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
     public Object parseLeverageTiers(Object response, List<String> symbols, String marketIdKey) {
@@ -4163,9 +4017,9 @@ public class Xt extends XtApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
-            Map<String, Object> entry = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(response, i, null);
             String marketId = this.safeString(entry, "symbol");
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, "_", "contract");
+            Map<String, Object> market = this.safeMarket(marketId, null, "_", "contract");
             String symbol = this.safeSymbol(marketId, market, null, null);
             if (((symbols) != null)) {
                 if (this.inArray(symbol, symbols)) {
@@ -4179,27 +4033,22 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchMarketLeverageTiers
      * @description retrieve information on the maximum leverage for different trade sizes of a single market
      * @see https://doc.xt.com/docs/futures/MarketData/see-leverage-stratification-of-single-trading-pair
-     * @param {string} symbol unified market symbol
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
-    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, params));
     }
 
-    private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarketLeverageTiers", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchMarketLeverageTiers", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(this.extend(request, paramsSubType))).join()) : ((this.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(this.extend(request, paramsSubType))).join()));
@@ -4226,7 +4075,7 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseMarketLeverageTiers(data, market);
+        return BaseExchange.toArray(this.parseMarketLeverageTiers(data, market), LeverageTier.class, LeverageTier::new);
     }
 
     public List<Object> parseMarketLeverageTiers(Object info, Map<String, Object> market) {
@@ -4248,12 +4097,12 @@ public class Xt extends XtApi {
         //     }
         //
         List<Object> tiers = new ArrayList<Object>();
-        List<Object> brackets = (List<Object>) (Object) (this.safeList(info, "leverageBrackets", new ArrayList<Object>()));
+        List<Object> brackets = this.safeList(info, "leverageBrackets", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (brackets).size()); i++) {
-            Map<String, Object> tier = this.safeDict(brackets, i, (Map<String, Object>) null);
+            Map<String, Object> tier = this.safeDict(brackets, i, null);
             String marketId = this.safeString(info, "symbol");
             Map<String, Object> marketResolved = this.safeMarket(marketId, market, "_", "contract");
-            Double minNotional = this.safeNumber(this.safeDict(brackets, ((long) (i) - 1L), (Map<String, Object>) null), "maxNominalValue", 0L);
+            Double minNotional = this.safeNumber(this.safeDict(brackets, ((long) (i) - 1L), null), "maxNominalValue", 0L);
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("tier", this.safeInteger(tier, "bracket"));
             _m0.put("symbol", this.safeSymbol(marketId, marketResolved, "_", "contract"));
@@ -4269,34 +4118,30 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchFundingRateHistory
      * @description fetches historical funding rates
      * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-records
      * @param {string} [symbol] unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures] to fetch
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {bool} params.paginate true/false whether to use the pagination helper to aumatically paginate through the results
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/en/latest/manual.html?#funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, limit, paramsPaginate, "id", "id", 1L, 200L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, limit, paramsPaginate, "id", "id", 1L, 200L)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -4334,7 +4179,7 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> items = (List<Object>) (Object) (this.safeList(result, "items", new ArrayList<Object>()));
+        List<Object> items = this.safeList(result, "items", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (items).size()); i++) {
             Object entry = ((items) == null || (i) < 0 || (i) >= (items).size() ? null : (items).get(i));
@@ -4349,43 +4194,33 @@ public class Xt extends XtApi {
             _m2.put("datetime", this.iso8601(timestamp));
             (rates).add(_m2);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name xt#fetchFundingInterval
      * @description fetch the current funding rate interval
      * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-information
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private Object fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchFundingRate(symbol, parameters)).join();
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new FundingRate((this.fetchFundingRate(symbol, params)).join());
     }
 
     /**
-     * @method
-     * @name xt#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-information
-     * @param {string} symbol unified market symbol
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4395,7 +4230,7 @@ public class Xt extends XtApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingRate", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingRate", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.publicInverseGetFutureMarketV1PublicQFundingRate(this.extend(request, paramsSubType))).join()) : ((this.publicLinearGetFutureMarketV1PublicQFundingRate(this.extend(request, paramsSubType))).join()));
@@ -4413,7 +4248,7 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseFundingRate(result, market);
+        return new FundingRate(this.parseFundingRate(result, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -4453,20 +4288,15 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://doc.xt.com/docs/futures/MarketData/get-the-open-position-of-a-trading-pair
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -4474,7 +4304,7 @@ public class Xt extends XtApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchOpenInterest", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchOpenInterest", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.publicInverseGetFutureMarketV1PublicContractOpenInterest(this.extend(request, paramsSubType))).join()) : ((this.publicLinearGetFutureMarketV1PublicContractOpenInterest(this.extend(request, paramsSubType))).join()));
@@ -4492,7 +4322,7 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOpenInterest(result, market);
+        return new OpenInterest(this.parseOpenInterest(result, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -4518,26 +4348,21 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchTradingFee
      * @description fetch the trading fees for a contract market, the same account-level rate applies to all contract markets of the same subtype
      * @see https://doc.xt.com/docs/futures/User/Get%20User's%20Step%20Rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
             throw new NotSupported((this.id + " fetchTradingFee() supports contract markets only"));
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchTradingFee", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchTradingFee", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.privateInverseGetFutureUserV1UserStepRate(paramsSubType)).join()) : ((this.privateLinearGetFutureUserV1UserStepRate(paramsSubType)).join()));
@@ -4564,26 +4389,23 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTradingFee(result, market);
+        return new TradingFeeInterface(this.parseTradingFee(result, market));
     }
 
     /**
-     * @method
-     * @name xt#fetchTradingFees
      * @description fetch the trading fees for multiple markets, the same account-level rate applies to all contract markets of the requested subtype
      * @see https://doc.xt.com/docs/futures/User/Get%20User's%20Step%20Rate
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] 'linear' (default) or 'inverse'
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbol
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchTradingFees", (Map<String, Object>) null, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchTradingFees", null, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Boolean isInverse = (java.util.Objects.equals(subType, "inverse"));
@@ -4602,7 +4424,7 @@ public class Xt extends XtApi {
                 (result).put(symbol, this.parseTradingFee(fee, market));
             }
         }
-        return result;
+        return new TradingFees(result);
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -4618,22 +4440,17 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchFundingHistory
      * @description fetch the funding history
      * @see https://doc.xt.com/docs/futures/User/Get%20Fund%20Fee%20Information
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the starting timestamp in milliseconds
      * @param {int} [limit] the number of entries to return
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4649,7 +4466,7 @@ public class Xt extends XtApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingHistory", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchFundingHistory", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.privateInverseGetFutureUserV1BalanceFundingRateList(this.extend(request, paramsSubType))).join()) : ((this.privateLinearGetFutureUserV1BalanceFundingRateList(this.extend(request, paramsSubType))).join()));
@@ -4675,14 +4492,14 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> items = (List<Object>) (Object) (this.safeList(data, "items", new ArrayList<Object>()));
+        List<Object> items = this.safeList(data, "items", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (items).size()); i++) {
-            Map<String, Object> entry = this.safeDict(items, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(items, i, null);
             (result).add(this.parseFundingHistory(entry, market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
-        return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
+        List<Object> sorted = this.sortBy(result, "timestamp");
+        return BaseExchange.toArray(this.filterBySinceLimit(sorted, since, limit, "timestamp", false), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseFundingHistory(Map<String, Object> contract, Map<String, Object> market) {
@@ -4712,11 +4529,7 @@ public class Xt extends XtApi {
         return _m0;
     }
 
-    /**
-     * @ignore
-     * @method
-     * @param {object[]} breakList the "result" array of a position/break-list response
-     */
+    /** @param {object[]} breakList the "result" array of a position/break-list response */
     public Map<String, Object> indexPositionBreakList(List<Object> breakList) {
         Map<String, Object> breakBySymbolSide = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (breakList).size()); i++) {
@@ -4732,14 +4545,12 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @ignore
-     * @method
      * @param {object} entry a single entry from a position/list response
      * @param {object} breakBySymbolSide the result of indexPositionBreakList()
      */
     public Map<String, Object> mergePositionBreakInfo(Map<String, Object> entry, Map<String, Object> breakBySymbolSide) {
         String breakKey = ((this.safeString(entry, "symbol", "") + "_") + this.safeString(entry, "positionSide", ""));
-        Map<String, Object> breakEntry = this.safeDict(breakBySymbolSide, breakKey, (Map<String, Object>) null);
+        Map<String, Object> breakEntry = this.safeDict(breakBySymbolSide, breakKey, null);
         Map<String, Object> extra = new HashMap<String, Object>();
         if (((breakEntry) != null)) {
             (extra).put("breakPrice", this.safeString(breakEntry, "breakPrice"));
@@ -4749,28 +4560,24 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://doc.xt.com/docs/futures/User/Get%20Position%20Information
      * @see https://doc.xt.com/docs/futures/User/Get%20Margin%20Call%20Information
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchPosition", market, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchPosition", market, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         List<CompletableFuture<?>> promisesUnresolved = new ArrayList<CompletableFuture<?>>();
@@ -4826,42 +4633,38 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        List<Object> breakList = (List<Object>) (Object) (this.safeList(breakResponse, "result", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "result", new ArrayList<Object>());
+        List<Object> breakList = this.safeList(breakResponse, "result", new ArrayList<Object>());
         Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
             Map<String, Object> entry = (Map<String, Object>) (((positions) == null || (i) < 0 || (i) >= (positions).size() ? null : (positions).get(i)));
             String marketId = this.safeString(entry, "symbol");
-            Map<String, Object> marketInner = this.safeMarket(marketId, (Map<String, Object>) null, null, "contract");
+            Map<String, Object> marketInner = this.safeMarket(marketId, null, null, "contract");
             String positionSize = this.safeString(entry, "positionSize");
             if (!java.util.Objects.equals(positionSize, "0")) {
                 Map<String, Object> merged = this.mergePositionBreakInfo(entry, breakBySymbolSide);
-                return this.parsePosition(merged, marketInner);
+                return new Position(this.parsePosition(merged, marketInner));
             }
         }
         throw new NullResponse(((this.id + " fetchPosition() could not find a position for ") + symbol));
     }
 
     /**
-     * @method
-     * @name xt#fetchPositions
      * @description fetch all open positions
      * @see https://doc.xt.com/docs/futures/User/Get%20Position%20Information
      * @see https://doc.xt.com/docs/futures/User/Get%20Margin%20Call%20Information
      * @param {string} [symbols] list of unified market symbols, not supported with xt
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchPositions", (Map<String, Object>) null, parameters, null);
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchPositions", null, params, null);
         String subType = (String) (_arr0.first());
         Map<String, Object> paramsSubType = _arr0.second();
         List<CompletableFuture<?>> promisesUnresolved = new ArrayList<CompletableFuture<?>>();
@@ -4917,42 +4720,38 @@ public class Xt extends XtApi {
         //         ]
         //     }
         //
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        List<Object> breakList = (List<Object>) (Object) (this.safeList(breakResponse, "result", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "result", new ArrayList<Object>());
+        List<Object> breakList = this.safeList(breakResponse, "result", new ArrayList<Object>());
         Map<String, Object> breakBySymbolSide = this.indexPositionBreakList(breakList);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
             Map<String, Object> entry = (Map<String, Object>) (((positions) == null || (i) < 0 || (i) >= (positions).size() ? null : (positions).get(i)));
             String marketId = this.safeString(entry, "symbol");
-            Map<String, Object> marketInner = this.safeMarket(marketId, (Map<String, Object>) null, null, "contract");
+            Map<String, Object> marketInner = this.safeMarket(marketId, null, null, "contract");
             Map<String, Object> merged = this.mergePositionBreakInfo(entry, breakBySymbolSide);
             (result).add(this.parsePosition(merged, marketInner));
         }
-        return this.filterByArrayPositions(result, "symbol", symbols);
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", symbols), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name xt#fetchPositionsHistory
      * @description fetches historical closed positions
      * @see https://doc.xt.com/docs/futures/Entrust/GetPositionHistory
      * @param {string[]} [symbols] unified market symbols, all closed positions are returned if not assigned
      * @param {int} [since] timestamp in ms of the earliest position to fetch
      * @param {int} [limit] the maximum amount of records to fetch, default=10
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest position to fetch
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, params));
     }
 
-    private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             Long symbolsLength = Long.valueOf((long) (symbolsNormalized).size());
             if (java.util.Objects.equals(symbolsLength, 1L)) {
@@ -4966,7 +4765,7 @@ public class Xt extends XtApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchPositionsHistory", market, paramsUntil, null);
@@ -5008,9 +4807,9 @@ public class Xt extends XtApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> items = (List<Object>) (Object) (this.safeList(result, "items", new ArrayList<Object>()));
+        List<Object> items = this.safeList(result, "items", new ArrayList<Object>());
         List<Object> positions = this.parsePositions(items, symbolsNormalized, new HashMap<String, Object>());
-        return this.filterBySinceLimit(positions, since, limit, "timestamp", false);
+        return BaseExchange.toArray(this.filterBySinceLimit(positions, since, limit, "timestamp", false), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -5112,23 +4911,18 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://doc.xt.com/docs/spot/Transfer/TransferBetweenUserSystems
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from -  spot, swap, leverage, finance
      * @param {string} toAccount account to transfer to - spot, swap, leverage, finance
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5143,7 +4937,7 @@ public class Xt extends XtApi {
         request.put("amount", amountString);
         request.put("from", fromAccountId);
         request.put("to", toAccountId);
-        Map<String, Object> response = (this.privateSpotPostBalanceTransfer(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateSpotPostBalanceTransfer(this.extend(request, params))).join();
         //
         //   {
         //       info: { rc: '0', mc: 'SUCCESS', ma: [], result: '226971333791398656' },
@@ -5157,7 +4951,7 @@ public class Xt extends XtApi {
         //       status: undefined
         //   }
         //
-        return this.parseTransfer(response, currency);
+        return new TransferEntry(this.parseTransfer(response, currency));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -5175,22 +4969,18 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://doc.xt.com/docs/futures/User/Change%20Position%20Type
      * @param {string} marginMode 'cross' or 'isolated'
      * @param {string} [symbol] required
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.positionSide] *required* "long" or "short"
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -5206,9 +4996,9 @@ public class Xt extends XtApi {
             throw new BadRequest((this.id + " setMarginMode() marginMode argument should be isolated or cross"));
         }
         String positionType = (((java.util.Objects.equals(marginModeLower, "cross"))) ? ("CROSSED") : ("ISOLATED"));
-        String posSide = this.safeStringUpper(parameters, "positionSide");
+        String posSide = this.safeStringUpper(params, "positionSide");
         this.checkRequiredArgument("setMarginMode", posSide, "positionSide", new ArrayList<String>(Arrays.asList("LONG", "SHORT")));
-        Map<String, Object> paramsOmitted = this.omit(parameters, "positionSide");
+        Map<String, Object> paramsOmitted = this.omit(params, "positionSide");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("positionType", positionType);
         request.put("positionSide", posSide);
@@ -5232,29 +5022,23 @@ public class Xt extends XtApi {
     }
 
     /**
-     * @method
-     * @name xt#editOrder
      * @description cancels an order and places a new order
      * @see https://doc.xt.com/docs/spot/Order/UpdateOrderLimit
      * @see https://doc.xt.com/docs/futures/Order/update-orders
      * @see https://doc.xt.com/docs/futures/Entrust/AlterStopLimit
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.stopLoss] price to set a stop-loss on an open position
      * @param {float} [params.takeProfit] price to set a take-profit on an open position
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((amount) == null)) {
             throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument"));
         }
@@ -5263,9 +5047,9 @@ public class Xt extends XtApi {
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
-        Double stopLoss = this.safeNumber2(parameters, "stopLoss", "triggerStopPrice", null);
-        Double takeProfit = this.safeNumber2(parameters, "takeProfit", "triggerProfitPrice", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stopLoss", "takeProfit")));
+        Double stopLoss = this.safeNumber2(params, "stopLoss", "triggerStopPrice", null);
+        Double takeProfit = this.safeNumber2(params, "takeProfit", "triggerProfitPrice", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stopLoss", "takeProfit")));
         Boolean isStopLoss = (((stopLoss) != null));
         Boolean isTakeProfit = (((takeProfit) != null));
         if (((Boolean.TRUE.equals(isStopLoss)) || (Boolean.TRUE.equals(isTakeProfit)))) {
@@ -5287,7 +5071,7 @@ public class Xt extends XtApi {
             Map<String, Object> paramsSubType = _arr0.second();
             if (((Boolean.TRUE.equals(isStopLoss)) || (Boolean.TRUE.equals(isTakeProfit)))) {
                 Map<String, Object> profitResponse = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.privateInversePostFutureTradeV1EntrustUpdateProfitStop(this.extend(request, paramsSubType))).join()) : ((this.privateLinearPostFutureTradeV1EntrustUpdateProfitStop(this.extend(request, paramsSubType))).join()));
-                return this.parseOrder(profitResponse, market);
+                return new Order(this.parseOrder(profitResponse, market));
             }
             Map<String, Object> response = (((java.util.Objects.equals(subType, "inverse"))) ? ((this.privateInversePostFutureTradeV1OrderUpdate(this.extend(request, paramsSubType))).join()) : ((this.privateLinearPostFutureTradeV1OrderUpdate(this.extend(request, paramsSubType))).join()));
             //
@@ -5298,7 +5082,7 @@ public class Xt extends XtApi {
             //         "result": "483869474947826752"
             //     }
             //
-            return this.parseOrder(response, market);
+            return new Order(this.parseOrder(response, market));
         } else {
             (request).put("quantity", this.amountToPrecision(symbol, amount));
             Map<String, Object> response2 = (this.privateSpotPutOrderOrderId(this.extend(request, paramsOmitted))).join();
@@ -5314,7 +5098,7 @@ public class Xt extends XtApi {
             //         }
             //     }
             //
-            return this.parseOrder(this.safeDict(response2, "result", new HashMap<String, Object>()), market);
+            return new Order(this.parseOrder(this.safeDict(response2, "result", new HashMap<String, Object>()), market));
         }
     }
 
@@ -5386,13 +5170,13 @@ public class Xt extends XtApi {
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
-        if (api == null) { api = (List<String>) (Object) (new ArrayList<Object>()); }
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
+        if (api == null) { api = new ArrayList<String>(); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean signed = java.util.Objects.equals(((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0)), "private");
         String endpoint = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
-        String request = ("/" + this.implodeParams(path, parameters));
+        String request = ("/" + this.implodeParams(path, params));
         String payload = null;
         if ((((java.util.Objects.equals(endpoint, "spot"))) || ((java.util.Objects.equals(endpoint, "user"))))) {
             if (Boolean.TRUE.equals(signed)) {
@@ -5408,7 +5192,7 @@ public class Xt extends XtApi {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (apiUrl + payload);
-        Map<String, Object> query = this.extend(this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = this.extend(this.omit(params, this.extractParams(path)));
         String urlencoded = this.urlencode(this.keysort(query));
         Map<String, Object> headersValue = new HashMap<String, Object>();
         headersValue.put("Content-Type", "application/json");

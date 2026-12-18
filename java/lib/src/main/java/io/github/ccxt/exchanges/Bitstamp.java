@@ -30,7 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitstamp extends BitstampApi {
     public Bitstamp() {
@@ -46,20 +45,16 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchMarkets
      * @description retrieves data on all markets for bitstamp
      * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetTradingPairsInfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.fetchMarketsFromCache(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.fetchMarketsFromCache(params)).join();
         //
         //    [
         //
@@ -107,7 +102,7 @@ public class Bitstamp extends BitstampApi {
         //
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> market = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(response, i, null);
             String baseId = this.safeString(market, "base_currency");
             String quoteId = this.safeString(market, "counter_currency");
             String base = this.safeCurrencyCode(baseId, null);
@@ -234,12 +229,12 @@ public class Bitstamp extends BitstampApi {
         return _m0;
     }
 
-    public CompletableFuture<List<Object>> fetchMarketsFromCache(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromCacheCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarketsFromCache(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromCacheCore(params));
     }
 
-    private List<Object> fetchMarketsFromCacheCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsFromCacheCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this method is now redundant
         // currencies are now fetched before markets
         Map<String, Object> options = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>());
@@ -247,7 +242,7 @@ public class Bitstamp extends BitstampApi {
         Long expires = this.safeInteger(options, "expires", 1000L);
         Long now = this.milliseconds();
         if ((((((timestamp) == null))) || (((((((expires) != null))) && ((((expires) != null && ((((java.util.Objects.requireNonNullElse(now, 0L).longValue() - java.util.Objects.requireNonNullElse(timestamp, 0L).longValue()))) > (expires).longValue()))))))))) {
-            List<Object> response = (this.publicGetMarkets(parameters)).join();
+            List<Object> response = (this.publicGetMarkets(params)).join();
             //
             //    [
             //        {
@@ -271,25 +266,22 @@ public class Bitstamp extends BitstampApi {
             (this.options).put("fetchMarkets", this.extend(options, _m0));
         }
         Map<String, Object> cache = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>());
-        List<Object> markets = (List<Object>) (Object) (this.safeList(cache, "response", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(cache, "response", new ArrayList<Object>());
         return markets;
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetTradingPairsInfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.fetchMarketsFromCache(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.fetchMarketsFromCache(params)).join();
         //
         //     [
         //         {
@@ -313,7 +305,7 @@ public class Bitstamp extends BitstampApi {
         // because the shared scratch key raced between concurrent
         // fetchCurrencies invocations in the multi threaded runtimes
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> arr = (List<Object>) (Object) (this.toArray(rawCurrencies));
+        List<Object> arr = this.toArray(rawCurrencies);
         for (int i = 0; i < (int) ((long) (arr).size()); i++) {
             Map<String, Object> market = this.safeDict(arr, i, new HashMap<String, Object>());
             String baseId = this.safeString(market, "base_currency");
@@ -346,28 +338,22 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.bitstamp.net/api/#tag/Order-book/operation/GetOrderBook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetOrderBookPair(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderBookPair(this.extend(request, params))).join();
         //
         //     {
         //         "timestamp": "1583652948",
@@ -391,7 +377,7 @@ public class Bitstamp extends BitstampApi {
         Long timestamp = this.parseToInt((java.util.Objects.requireNonNullElse(microtimestamp, 0L).doubleValue() / 1000.0));
         Map<String, Object> orderbook = this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null);
         (orderbook).put("nonce", microtimestamp);
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -443,27 +429,22 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.bitstamp.net/api/#tag/Tickers/operation/GetMarketTicker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> ticker = (this.publicGetTickerPair(this.extend(request, parameters))).join();
+        Map<String, Object> ticker = (this.publicGetTickerPair(this.extend(request, params))).join();
         //
         // {
         //     "timestamp": "1686068944",
@@ -479,28 +460,24 @@ public class Bitstamp extends BitstampApi {
         //     "percent_change_24": "1.24"
         // }
         //
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.bitstamp.net/api/#tag/Tickers/operation/GetCurrencyPairTickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.publicGetTicker(parameters)).join();
+        List<Object> response = (this.publicGetTicker(params)).join();
         //
         // {
         //     "timestamp": "1686068944",
@@ -517,7 +494,7 @@ public class Bitstamp extends BitstampApi {
         //     "pair": "BTC/USD"
         // }
         //
-        return this.parseTickers(response, symbols, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbols, new HashMap<String, Object>()));
     }
 
     public String getCurrencyIdFromTransaction(Map<String, Object> transaction) {
@@ -703,7 +680,7 @@ public class Bitstamp extends BitstampApi {
         if (((costString) != null)) {
             costString = Precise.stringAbs(costString);
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCostString) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCostString);
@@ -728,22 +705,15 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.bitstamp.net/api/#tag/Transactions-public/operation/GetTransactions
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -751,7 +721,7 @@ public class Bitstamp extends BitstampApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
         request.put("time", "hour");
-        List<Object> response = (this.publicGetTransactionsPair(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetTransactionsPair(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -770,7 +740,7 @@ public class Bitstamp extends BitstampApi {
         //         },
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -788,25 +758,18 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetOHLCData
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -815,7 +778,7 @@ public class Bitstamp extends BitstampApi {
         request.put("pair", ((market) == null ? null : (market).get("id")));
         request.put("step", this.safeString(this.timeframes, timeframe, timeframe));
         Long duration = Long.valueOf(this.parseTimeframe(timeframe));
-        Long until = this.safeInteger(parameters, "until");
+        Long until = this.safeInteger(params, "until");
         Boolean untilIsDefined = (((until) != null));
         Long limitResolved = (((((limit) == null))) ? (Long.valueOf(1000L)) : (limit));
         if (((limit) != null)) {
@@ -852,7 +815,7 @@ public class Bitstamp extends BitstampApi {
             }
             (request).put("limit", 1000L);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         Map<String, Object> response = (this.publicGetOhlcPair(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -867,8 +830,8 @@ public class Bitstamp extends BitstampApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> ohlc = (List<Object>) (Object) (this.safeList(data, "ohlc", new ArrayList<Object>()));
-        return this.parseOHLCVs(ohlc, market, timeframe, since, limitResolved, false);
+        List<Object> ohlc = this.safeList(data, "ohlc", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(ohlc, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public Balances parseBalanceList(List<Object> response) {
@@ -877,9 +840,9 @@ public class Bitstamp extends BitstampApi {
         result.put("info", finalResponse);
         result.put("timestamp", null);
         result.put("datetime", null);
-        List<Object> responseEntries = (List<Object>) (Object) (this.toArray(response));
+        List<Object> responseEntries = this.toArray(response);
         for (int i = 0; i < (int) ((long) (responseEntries).size()); i++) {
-            Map<String, Object> currencyBalance = this.safeDict(responseEntries, i, (Map<String, Object>) null);
+            Map<String, Object> currencyBalance = this.safeDict(responseEntries, i, null);
             String currencyId = this.safeString(currencyBalance, "currency");
             String currencyCode = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -894,23 +857,19 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.bitstamp.net/api/#tag/Account-balances/operation/GetAccountBalances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privatePostAccountBalances(parameters)).join();
+        List<Object> response = (this.privatePostAccountBalances(params)).join();
         //
         //     [
         //         {
@@ -922,31 +881,26 @@ public class Bitstamp extends BitstampApi {
         //         ...
         //     ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetTradingFeesForCurrency
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market_symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.privatePostFeesTrading(this.extend(request, parameters))).join();
+        List<Object> response = (this.privatePostFeesTrading(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -962,11 +916,11 @@ public class Bitstamp extends BitstampApi {
         //     ]
         //
         Map<String, Object> tradingFeesByMarketId = this.indexBy(response, "currency_pair");
-        Map<String, Object> tradingFee = this.safeDict(tradingFeesByMarketId, ((market) == null ? null : (market).get("id")), (Map<String, Object>) null);
+        Map<String, Object> tradingFee = this.safeDict(tradingFeesByMarketId, ((market) == null ? null : (market).get("id")), null);
         if (((tradingFee) == null)) {
             tradingFee = new HashMap<String, Object>();
         }
-        return this.parseTradingFee(tradingFee, market);
+        return new TradingFeeInterface(this.parseTradingFee(tradingFee, market));
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -985,10 +939,10 @@ public class Bitstamp extends BitstampApi {
     public Map<String, Object> parseTradingFees(List<Object> fees) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", fees);
-        List<Object> feesList = (List<Object>) (Object) (this.toArray(fees));
+        List<Object> feesList = this.toArray(fees);
         for (int i = 0; i < (int) ((long) (feesList).size()); i++) {
             Map<String, Object> feeRow = this.safeDict(feesList, i, new HashMap<String, Object>());
-            Map<String, Object> fee = this.parseTradingFee(feeRow, (Map<String, Object>) null);
+            Map<String, Object> fee = this.parseTradingFee(feeRow, null);
             String symbol = this.safeString(fee, "symbol");
             if (((symbol) != null)) {
                 (result).put(symbol, fee);
@@ -998,23 +952,20 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllTradingFees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privatePostFeesTrading(parameters)).join();
+        List<Object> response = (this.privatePostFeesTrading(params)).join();
         //
         //     [
         //         {
@@ -1029,30 +980,25 @@ public class Bitstamp extends BitstampApi {
         //         ...
         //     ]
         //
-        return this.parseTradingFees(response);
+        return new TradingFees(this.parseTradingFees(response));
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchTransactionFees
-     * @deprecated
      * @description please use fetchDepositWithdrawFees instead
      * @see https://www.bitstamp.net/api/#tag/Fees
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     @Deprecated
-    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters));
+    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, params));
     }
 
-    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privatePostFeesWithdrawal(parameters)).join();
+        List<Object> response = (this.privatePostFeesWithdrawal(params)).join();
         //
         //     [
         //         {
@@ -1063,7 +1009,7 @@ public class Bitstamp extends BitstampApi {
         //         ...
         //     ]
         //
-        return this.parseTransactionFees(response, (List<String>) null);
+        return this.parseTransactionFees(response, null);
     }
 
     public Map<String, Object> parseTransactionFees(List<Object> response, List<String> codes) {
@@ -1081,7 +1027,7 @@ public class Bitstamp extends BitstampApi {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("withdraw_fee", this.safeNumber(fees, "fee", null));
                 _m0.put("deposit", new HashMap<String, Object>());
-                _m0.put("info", this.safeDict(currencies, id, (Map<String, Object>) null));
+                _m0.put("info", this.safeDict(currencies, id, null));
                 (result).put(code, _m0);
             }
         }
@@ -1089,24 +1035,20 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllWithdrawalFees
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privatePostFeesWithdrawal(parameters)).join();
+        List<Object> response = (this.privatePostFeesWithdrawal(params)).join();
         //
         //     [
         //         {
@@ -1125,12 +1067,12 @@ public class Bitstamp extends BitstampApi {
             Map<String, Object> currency = this.safeCurrency(currencyId, null);
             String code = this.safeString(currency, "code");
             if ((((((codes) == null))) || ((this.inArray(code, codes))))) {
-                List<Object> feeEntries = (List<Object>) (Object) (this.safeList(responseByCurrencyId, currencyId, new ArrayList<Object>()));
+                List<Object> feeEntries = this.safeList(responseByCurrencyId, currencyId, new ArrayList<Object>());
                 Long feeEntriesLength = Long.valueOf((long) (feeEntries).size());
                 Map<String, Object> networks = new HashMap<String, Object>();
                 Double withdrawFee = null;
                 for (int j = 0; j < java.util.Objects.requireNonNullElse(feeEntriesLength, 0L).intValue(); j++) {
-                    Map<String, Object> networkEntry = this.safeDict(feeEntries, j, (Map<String, Object>) null);
+                    Map<String, Object> networkEntry = this.safeDict(feeEntries, j, null);
                     String networkCode = this.networkIdToCode(this.safeString(networkEntry, "network"), code);
                     withdrawFee = this.safeNumber(networkEntry, "fee", null);
                     if (((networkCode) != null)) {
@@ -1157,12 +1099,10 @@ public class Bitstamp extends BitstampApi {
                 (depositWithdrawFees).put(code, result);
             }
         }
-        return depositWithdrawFees;
+        return new DepositWithdrawFees(depositWithdrawFees);
     }
 
     /**
-     * @method
-     * @name bitstamp#createOrder
      * @description create a trade order
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenInstantBuyOrder
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenMarketBuyOrder
@@ -1170,20 +1110,17 @@ public class Bitstamp extends BitstampApi {
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenInstantSellOrder
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenMarketSellOrder
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenLimitSellOrder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1191,11 +1128,11 @@ public class Bitstamp extends BitstampApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
         request.put("amount", this.amountToPrecision(symbol, amount));
-        String clientOrderId = this.safeString2(parameters, "client_order_id", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "client_order_id", "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
-        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId")))) : (params));
         if ((((!java.util.Objects.equals(type, "market"))) && ((!java.util.Objects.equals(type, "instant"))))) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
@@ -1203,7 +1140,7 @@ public class Bitstamp extends BitstampApi {
         Map<String, Object> orderResponse = (((((response) == null))) ? (new HashMap<String, Object>()) : (response));
         Map<String, Object> order = this.parseOrder(orderResponse, market);
         (order).put("type", type);
-        return order;
+        return new Order(order);
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(String type, String capitalizedSide, Map<String, Object> request) {
@@ -1229,28 +1166,22 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#editOrder
      * @description edit a trade order
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/ReplaceOrder
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market to create an order in
      * @param {string} [type] 'market', 'limit' or 'stop_limit'
      * @param {string} [side] 'buy' or 'sell'
      * @param {float} [amount] how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price for the order, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.triggerPrice] the price to trigger a stop order
      * @param {string} [params.timeInForce] for crypto trading either 'gtc' or 'ioc' can be used
      * @param {string} [params.clientOrderId] a unique identifier for the order, automatically generated if not sent
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1258,41 +1189,35 @@ public class Bitstamp extends BitstampApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("amount", this.amountToPrecision(symbol, amount));
         request.put("price", this.priceToPrecision(symbol, price));
-        String clientOrderId = this.safeString2(parameters, "client_order_id", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "client_order_id", "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         } else {
             (request).put("id", id);
         }
-        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId")))) : (params));
         Map<String, Object> response = (this.privatePostReplaceOrder(this.extend(request, paramsOmitted))).join();
         Map<String, Object> order = this.parseOrder(response, market);
         (order).put("type", type);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name bitstamp#cancelOrder
      * @description cancels an open order
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/CancelOrder
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.privatePostCancelOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostCancelOrder(this.extend(request, params))).join();
         //
         //    {
         //        "id": 1453282316578816,
@@ -1302,35 +1227,31 @@ public class Bitstamp extends BitstampApi {
         //        "market": "BTC/USD"
         //    }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name bitstamp#cancelAllOrders
      * @description cancel all open orders
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/CancelAllOrders
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/CancelOrdersForMarket
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         Map<String, Object> response = (((((symbol) != null))) ? ((this.privatePostCancelAllOrdersPair(requestParams)).join()) : ((this.privatePostCancelAllOrders(requestParams)).join()));
         //
         //    {
@@ -1347,8 +1268,8 @@ public class Bitstamp extends BitstampApi {
         //        "success": true
         //    }
         //
-        List<Object> canceled = (List<Object>) (Object) (this.safeList(response, "canceled", (List<Object>) null));
-        return this.parseOrders(canceled, null, null, null, new HashMap<String, Object>());
+        List<Object> canceled = this.safeList(response, "canceled", null);
+        return BaseExchange.toArray(this.parseOrders(canceled, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public String parseOrderStatus(String status) {
@@ -1361,58 +1282,53 @@ public class Bitstamp extends BitstampApi {
         return this.safeString(statuses, status, status);
     }
 
-    public CompletableFuture<String> fetchOrderStatus(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderStatusCore(id, symbol, parameters));
+    public CompletableFuture<String> fetchOrderStatus(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderStatusCore(id, symbol, params));
     }
 
-    private String fetchOrderStatusCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String fetchOrderStatusCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String clientOrderId = this.safeString2(parameters, "client_order_id", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "client_order_id", "clientOrderId");
         Map<String, Object> request = new HashMap<String, Object>();
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         } else {
             (request).put("id", id);
         }
-        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("client_order_id", "clientOrderId")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("client_order_id", "clientOrderId")))) : (params));
         Map<String, Object> response = (this.privatePostOrderStatus(this.extend(request, paramsOmitted))).join();
         return this.parseOrderStatus(this.safeString(response, "status"));
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/GetOrderStatus
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        String clientOrderId = this.safeString2(parameters, "client_order_id", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "client_order_id", "clientOrderId");
         Map<String, Object> request = new HashMap<String, Object>();
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         } else {
             (request).put("id", id);
         }
-        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("client_order_id", "clientOrderId")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("client_order_id", "clientOrderId")))) : (params));
         Map<String, Object> response = (this.privatePostOrderStatus(this.extend(request, paramsOmitted))).join();
         //
         //      {
@@ -1432,32 +1348,25 @@ public class Bitstamp extends BitstampApi {
         //         ]
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactions
      * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactionsForMarket
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
@@ -1465,43 +1374,39 @@ public class Bitstamp extends BitstampApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         List<Object> response = (((((symbol) != null))) ? ((this.privatePostUserTransactionsPair(requestParams)).join()) : ((this.privatePostUserTransactions(requestParams)).join()));
-        List<Object> result = (List<Object>) (Object) (this.filterBy(response, "type", "2"));
-        return this.parseTrades(result, market, since, limit, new HashMap<String, Object>());
+        List<Object> result = this.filterBy(response, "type", "2");
+        return BaseExchange.toArray(this.parseTrades(result, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetFundingRateHistory
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {string} [params.subType] "linear" or "inverse"
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
@@ -1527,8 +1432,8 @@ public class Bitstamp extends BitstampApi {
         //         ]
         //     }
         //
-        List<Object> values = (List<Object>) (Object) (this.safeList(response, "funding_rate_history", new ArrayList<Object>()));
-        return this.parseFundingRateHistories(values, market, since, limit);
+        List<Object> values = this.safeList(response, "funding_rate_history", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseFundingRateHistories(values, market, since, limit), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseFundingRateHistory(Map<String, Object> contract, Map<String, Object> market) {
@@ -1549,22 +1454,18 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactions
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1572,7 +1473,7 @@ public class Bitstamp extends BitstampApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privatePostUserTransactions(this.extend(request, parameters))).join();
+        List<Object> response = (this.privatePostUserTransactions(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1599,31 +1500,24 @@ public class Bitstamp extends BitstampApi {
         //         },
         //     ]
         //
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
         List<Object> transactions = (List<Object>) (this.filterByArray(response, "type", new ArrayList<String>(Arrays.asList("0", "1")), false));
-        return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://www.bitstamp.net/api/#tag/Withdrawals/operation/GetWithdrawalRequests
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1633,7 +1527,7 @@ public class Bitstamp extends BitstampApi {
         } else {
             (request).put("timedelta", 50000000L);
         }
-        List<Object> response = (this.privatePostWithdrawalRequests(this.extend(request, parameters))).join();
+        List<Object> response = (this.privatePostWithdrawalRequests(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1658,7 +1552,7 @@ public class Bitstamp extends BitstampApi {
         //         },
         //     ]
         //
-        return this.parseTransactions(response, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -1876,7 +1770,7 @@ public class Bitstamp extends BitstampApi {
         String symbol = this.safeSymbol(marketId, market, "/", null);
         String status = this.parseOrderStatus(this.safeString(order, "status"));
         String amount = this.safeString(order, "amount");
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(order, "transactions", new ArrayList<Object>()));
+        List<Object> transactions = this.safeList(order, "transactions", new ArrayList<Object>());
         String price = this.safeString(order, "price");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
@@ -1941,8 +1835,8 @@ public class Bitstamp extends BitstampApi {
         //
         String type = this.parseLedgerEntryType(this.safeString(item, "type"));
         if (java.util.Objects.equals(type, "trade")) {
-            Map<String, Object> parsedTrade = this.parseTrade(item, (Map<String, Object>) null);
-            Map<String, Object> market = (Map<String, Object>) null;
+            Map<String, Object> parsedTrade = this.parseTrade(item, null);
+            Map<String, Object> market = null;
             Map<String, Object> itemDict = this.extend(new HashMap<String, Object>(), item);
             List<String> keys = new ArrayList<String>((itemDict).keySet());
             for (int i = 0; i < (int) ((long) (keys).size()); i++) {
@@ -2012,22 +1906,18 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactions
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2035,36 +1925,31 @@ public class Bitstamp extends BitstampApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privatePostUserTransactions(this.extend(request, parameters))).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        List<Object> response = (this.privatePostUserTransactions(this.extend(request, params))).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        return this.parseLedger(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(response, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetFundingRate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market_symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetFundingRateMarketSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetFundingRateMarketSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "funding_rate": "0.0024",
@@ -2073,7 +1958,7 @@ public class Bitstamp extends BitstampApi {
         //         "next_funding_time": "1644406050"
         //     }
         //
-        return this.parseFundingRate(response, market);
+        return new FundingRate(this.parseFundingRate(response, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> fundingRate, Map<String, Object> market) {
@@ -2113,31 +1998,25 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/GetAllOpenOrders
      * @see https://www.bitstamp.net/api/#tag/Orders/operation/GetOpenOrdersForMarket
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> market = (Map<String, Object>) null;
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> market = null;
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> response = (this.privatePostOpenOrdersAll(parameters)).join();
+        List<Object> response = (this.privatePostOpenOrdersAll(params)).join();
         //
         //     [
         //         {
@@ -2154,16 +2033,11 @@ public class Bitstamp extends BitstampApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "open");
         _m0.put("type", "limit");
-        return this.parseOrders(response, market, since, limit, _m0);
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, _m0), Order.class, Order::new);
     }
 
     public String getCurrencyName(String code) {
-        /**
-         * @ignore
-         * @method
-         * @param {string} code Unified currency code
-         * @returns {string} lowercase version of code
-         */
+        /** @returns {string} lowercase version of code */
         return (code).toLowerCase();
     }
 
@@ -2172,26 +2046,21 @@ public class Bitstamp extends BitstampApi {
     }
 
     /**
-     * @method
-     * @name bitstamp#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.bitstamp.net/api/#tag/Deposits/operation/GetCryptoDepositAddress
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.isFiat(code))) {
             throw new NotSupported((((this.id + " fiat fetchDepositAddress() for ") + code) + " is not supported!"));
         }
         // the per-currency implicit methods (privatePostBtcAddress etc.) all route
         // through request(), called here directly to avoid dynamic dispatch
-        Object response = (this.request((this.getCurrencyName(code) + "_address/"), new ArrayList<String>(Arrays.asList("private")), "POST", parameters, new HashMap<String, Object>())).join();
+        Object response = (this.request((this.getCurrencyName(code) + "_address/"), new ArrayList<String>(Arrays.asList("private")), "POST", params, new HashMap<String, Object>())).join();
         String address = this.safeString(response, "address");
         String tag = this.safeString2(response, "memo_id", "destination_tag");
         this.checkAddress(address, null, null);
@@ -2201,31 +2070,26 @@ public class Bitstamp extends BitstampApi {
         _m0.put("network", null);
         _m0.put("address", address);
         _m0.put("tag", tag);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     /**
-     * @method
-     * @name bitstamp#withdraw
      * @description make a withdrawal
      * @see https://www.bitstamp.net/api/#tag/Withdrawals/operation/RequestFiatWithdrawal
      * @see https://www.bitstamp.net/api/#tag/Withdrawals/operation/RequestCryptoWithdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // For fiat withdrawals please provide all required additional parameters in the 'params'
         // Check https://www.bitstamp.net/api/ under 'Open bank withdrawal' for list and description.
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -2248,35 +2112,30 @@ public class Bitstamp extends BitstampApi {
             // the per-currency implicit methods (privatePostBtcWithdrawal etc.) all
             // route through request(), called here directly to avoid dynamic dispatch
             Object response = (this.request((this.getCurrencyName(code) + "_withdrawal/"), new ArrayList<String>(Arrays.asList("private")), "POST", this.extend(request, paramsWithdrawTag), new HashMap<String, Object>())).join();
-            return this.parseTransaction(this.extend(new HashMap<String, Object>(), response), (Map<String, Object>) null);
+            return new Transaction(this.parseTransaction(this.extend(new HashMap<String, Object>(), response), null));
         } else {
             Map<String, Object> currency = this.currency(code);
             (request).put("iban", address);
             (request).put("account_currency", ((currency) == null ? null : (currency).get("id")));
             Map<String, Object> response2 = (this.privatePostWithdrawalOpen(this.extend(request, paramsWithdrawTag))).join();
-            return this.parseTransaction(this.extend(new HashMap<String, Object>(), response2), currency);
+            return new Transaction(this.parseTransaction(this.extend(new HashMap<String, Object>(), response2), currency));
         }
     }
 
     /**
-     * @method
-     * @name bitstamp#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.bitstamp.net/api/#tag/Sub-account/operation/TransferFromMainToSub
      * @see https://www.bitstamp.net/api/#tag/Sub-account/operation/TransferFromSubToMain
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2291,7 +2150,7 @@ public class Bitstamp extends BitstampApi {
         } else {
             throw new BadRequest((this.id + " transfer() only supports from or to main"));
         }
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(fromAccount, "main"))) ? ((this.privatePostTransferFromMain(requestParams)).join()) : ((this.privatePostTransferToMain(requestParams)).join()));
         //
         //    { status: 'ok' }
@@ -2300,7 +2159,7 @@ public class Bitstamp extends BitstampApi {
         (transfer).put("amount", amount);
         (transfer).put("fromAccount", fromAccount);
         (transfer).put("toAccount", toAccount);
-        return transfer;
+        return new TransferEntry(transfer);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -2335,10 +2194,10 @@ public class Bitstamp extends BitstampApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
@@ -2346,8 +2205,8 @@ public class Bitstamp extends BitstampApi {
         }
         String url = (apiUrl + "/");
         url = (url + (this.version + "/"));
-        url = (url + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        url = (url + this.implodeParams(path, params));
+        Object query = this.omit(params, this.extractParams(path));
         Boolean isPrivatePost = (((!java.util.Objects.equals(apiName, "public"))) && ((java.util.Objects.equals(method, "POST"))));
         // an empty POST triggers an API0020 error, so empty requests send a dummy object
         // https://github.com/ccxt/ccxt/issues/6846
@@ -2411,12 +2270,12 @@ public class Bitstamp extends BitstampApi {
         //     reuse of a nonce gives: { status: 'error', reason: 'Invalid nonce', code: 'API0004' }
         //
         String status = this.safeString(response, "status");
-        Map<String, Object> errorDict = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> errorDict = this.safeDict(response, "error", null);
         String errorMessage = this.safeString(response, "error");
         if ((((((java.util.Objects.equals(status, "error"))) || ((((errorDict) != null))))) || ((((errorMessage) != null))))) {
-            Map<String, Object> reasonDict = this.safeDict(response, "reason", (Map<String, Object>) null);
+            Map<String, Object> reasonDict = this.safeDict(response, "reason", null);
             String reasonMessage = this.safeString(response, "reason");
-            List<String> errors = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> errors = new ArrayList<String>();
             if (((errorDict) != null)) {
                 List<String> messages = this.parseErrorMessages(errorDict, new HashMap<String, Object>());
                 for (int i = 0; i < (int) ((long) (messages).size()); i++) {
@@ -2426,7 +2285,7 @@ public class Bitstamp extends BitstampApi {
                 (errors).add(errorMessage);
             }
             if (((reasonDict) != null)) {
-                List<Object> reasons = (List<Object>) (Object) (this.safeList(reasonDict, "__all__", new ArrayList<Object>()));
+                List<Object> reasons = this.safeList(reasonDict, "__all__", new ArrayList<Object>());
                 for (int i2 = 0; i2 < (int) ((long) (reasons).size()); i2++) {
                     (errors).add((String) (((reasons) == null || (i2) < 0 || (i2) >= (reasons).size() ? null : (reasons).get(i2))));
                 }
@@ -2449,7 +2308,7 @@ public class Bitstamp extends BitstampApi {
     }
 
     public List<String> parseErrorMessages(Object error, Object reasonInner) {
-        List<String> errors = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> errors = new ArrayList<String>();
         if (((error) instanceof String)) {
             (errors).add((String) (error));
         } else if (((error) != null)) {
@@ -2457,7 +2316,7 @@ public class Bitstamp extends BitstampApi {
             List<String> keys = new ArrayList<String>((errorDict).keySet());
             for (int i = 0; i < (int) ((long) (keys).size()); i++) {
                 String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-                List<Object> values = (List<Object>) (Object) (this.safeList(errorDict, key, (List<Object>) null));
+                List<Object> values = this.safeList(errorDict, key, null);
                 if (((values) != null)) {
                     errors = (List<String>) (Object) (this.arrayConcat(errors, values));
                 } else {
@@ -2468,7 +2327,7 @@ public class Bitstamp extends BitstampApi {
         if (((reasonInner) instanceof String)) {
             (errors).add((String) (reasonInner));
         } else {
-            List<Object> all = (List<Object>) (Object) (this.safeList(reasonInner, "__all__", new ArrayList<Object>()));
+            List<Object> all = this.safeList(reasonInner, "__all__", new ArrayList<Object>());
             for (int i2 = 0; i2 < (int) ((long) (all).size()); i2++) {
                 (errors).add((String) (((all) == null || (i2) < 0 || (i2) >= (all).size() ? null : (all).get(i2))));
             }

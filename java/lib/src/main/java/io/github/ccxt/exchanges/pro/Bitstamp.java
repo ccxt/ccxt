@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
     public Bitstamp() {
@@ -32,21 +31,13 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", false); put("watchFundingRate", true); put("watchFundingRates", false); put("watchMyTrades", true); put("watchOrderBook", true); put("watchOrders", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchOHLCV", false); put("watchTicker", false); put("watchTickers", false); put("unWatchMyTrades", true); put("unWatchOrderBook", true); put("unWatchOrders", true); put("unWatchTrades", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://ws.bitstamp.net"); }}); }}); put("options", new HashMap<String, Object>() {{ put("expiresIn", ""); put("userId", ""); put("wsSessionToken", ""); put("watchOrderBook", new HashMap<String, Object>() {{ put("snapshotDelay", 6L); put("snapshotMaxRetries", 3L); }}); put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("4009", AuthenticationError.class); }}); }}); }});
     }
 
-    /**
-     * @method
-     * @name bitstamp#watchOrderBook
-     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    /** @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data */
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -59,26 +50,23 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("channel", ("diff_order_book_" + this.safeString(market, "id", "")));
         request.put("data", _m1);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, null)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     /**
-     * @method
-     * @name bitstamp#unWatchOrderBook
      * @description unsubscribe from the order book channel
      * @see https://www.bitstamp.net/websocket/v2/
      * @param {string} symbol unified symbol of the market to unwatch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -86,26 +74,23 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String channel = ("diff_order_book_" + this.safeString(market, "id", ""));
         String subHash = ("orderbook:" + symbolValue);
-        return (this.unWatchChannel(channel, subHash, "orderbook", new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
+        return (this.unWatchChannel(channel, subHash, "orderbook", new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
     }
 
     /**
-     * @ignore
-     * @method
      * @description sends an unsubscribe request for a channel and cleans the related caches on confirmation
      * @param {string} channel the raw channel name to unsubscribe from
      * @param {string} subHash the subscription hash whose future and cache entry should be cleaned
      * @param {string} topic the cache topic, one of 'trades', 'orderbook', 'orders' or 'myTrades'
      * @param {string[]} symbols the symbols to clean from the cache
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchChannel(String channel, String subHash, String topic, List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchChannelCore(channel, subHash, topic, symbols, parameters));
+    public CompletableFuture<Object> unWatchChannel(String channel, String subHash, String topic, List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchChannelCore(channel, subHash, topic, symbols, params));
     }
 
-    private Object unWatchChannelCore(String channel, String subHash, String topic, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchChannelCore(String channel, String subHash, String topic, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String unsubHash = ("unsubscribe:" + channel);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -117,7 +102,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         subscription.put("subHash", subHash);
         subscription.put("topic", topic);
         subscription.put("symbols", symbols);
-        return (this.<Object>watch(url, unsubHash, this.extend(request, parameters), unsubHash, subscription)).join();
+        return (this.<Object>watch(url, unsubHash, this.extend(request, params), unsubHash, subscription)).join();
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -156,7 +141,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         }
         Map<String, Object> storedOrderBook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
         Long nonce = this.safeInteger(storedOrderBook, "nonce");
-        Map<String, Object> delta = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> delta = this.safeDict(message, "data", null);
         Long deltaNonce = this.safeInteger(delta, "microtimestamp");
         if (((deltaNonce) == null)) {
             return;
@@ -186,8 +171,8 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         (book).put("timestamp", timestamp);
         (book).put("datetime", this.iso8601(timestamp));
         (book).put("nonce", this.safeInteger(delta, "microtimestamp"));
-        List<Object> bids = (List<Object>) (Object) (this.safeList(delta, "bids", new ArrayList<Object>()));
-        List<Object> asks = (List<Object>) (Object) (this.safeList(delta, "asks", new ArrayList<Object>()));
+        List<Object> bids = this.safeList(delta, "bids", new ArrayList<Object>());
+        List<Object> asks = this.safeList(delta, "asks", new ArrayList<Object>());
         this.handleBidAsks((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), bids);
         this.handleBidAsks((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), asks);
     }
@@ -201,7 +186,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
 
     public Long getCacheIndex(Object orderbook, Object deltas) {
         // we will consider it a fail
-        Map<String, Object> firstElement = this.safeDict(deltas, 0L, (Map<String, Object>) null);
+        Map<String, Object> firstElement = this.safeDict(deltas, 0L, null);
         Long firstElementNonce = this.safeInteger(firstElement, "microtimestamp");
         if (((firstElementNonce) == null)) {
             return Long.valueOf((-(1L)));
@@ -211,7 +196,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
             return Long.valueOf((-(1L)));
         }
         for (int i = 0; i < (int) ((long) ((List<?>) (deltas)).size()); i++) {
-            Map<String, Object> delta = this.safeDict(deltas, i, (Map<String, Object>) null);
+            Map<String, Object> delta = this.safeDict(deltas, i, null);
             Long deltaNonce = this.safeInteger(delta, "microtimestamp");
             if (java.util.Objects.equals(deltaNonce, nonce)) {
                 return Long.valueOf(((long) (i) + 1L));
@@ -220,22 +205,13 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         return Long.valueOf((long) ((List<?>) (deltas)).size());
     }
 
-    /**
-     * @method
-     * @name bitstamp#watchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    /** @description get the list of most recent trades for a particular symbol */
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -248,30 +224,27 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("channel", ("live_trades_" + this.safeString(market, "id", "")));
         request.put("data", _m1);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, message, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitstamp#unWatchTrades
      * @description unsubscribe from the trades channel
      * @see https://www.bitstamp.net/websocket/v2/
      * @param {string} symbol unified symbol of the market to unwatch the trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -279,7 +252,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String channel = ("live_trades_" + this.safeString(market, "id", ""));
         String subHash = ("trades:" + symbolValue);
-        return (this.unWatchChannel(channel, subHash, "trades", new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
+        return (this.unWatchChannel(channel, subHash, "trades", new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
     }
 
     public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market) {
@@ -356,7 +329,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("trades:" + symbol);
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         Map<String, Object> trade = this.parseWsTrade(data, market);
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
@@ -368,20 +341,16 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
     }
 
     /**
-     * @method
-     * @name bitstamp#watchFundingRate
      * @description watch the current funding rate
      * @see https://www.bitstamp.net/websocket/v2/
      * @param {string} symbol unified market symbol of a swap market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchFundingRateCore(symbol, params));
     }
 
-    private Object watchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate watchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -394,8 +363,8 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("channel", ("funding_rate_" + this.safeString(market, "id", "")));
         request.put("data", _m1);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join();
+        Map<String, Object> message = this.extend(request, params);
+        return new FundingRate((this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join());
     }
 
     public void handleFundingRate(Client client, Map<String, Object> message) {
@@ -427,22 +396,13 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         (client).resolve(fundingRate, ("fundingRate:" + symbol));
     }
 
-    /**
-     * @method
-     * @name bitstamp#watchOrders
-     * @description watches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    /** @description watches information on multiple orders made by the user */
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchOrders() requires a symbol argument"));
         }
@@ -456,30 +416,27 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         subscription.put("symbol", symbolValue);
         subscription.put("limit", limit);
         subscription.put("type", channel);
-        subscription.put("params", parameters);
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (this.subscribePrivate(subscription, ((channel + "_") + this.safeString(market, "id", "")), parameters)).join();
+        subscription.put("params", params);
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (this.subscribePrivate(subscription, ((channel + "_") + this.safeString(market, "id", "")), params)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolValue, limit);
         }
-        return this.filterBySinceLimit(orders, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(orders, since, limitResolved, "timestamp", true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitstamp#unWatchOrders
      * @description unsubscribe from the orders channel
      * @see https://www.bitstamp.net/websocket/v2/
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrdersCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrdersCore(symbol, params));
     }
 
-    private Object unWatchOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " unWatchOrders() requires a symbol argument"));
         }
@@ -494,26 +451,20 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
             throw new AuthenticationError((this.id + " unWatchOrders() requires a userId from authenticate()"));
         }
         String channel = ((("private-my_orders_" + this.safeString(market, "id", "")) + "-") + userId);
-        return (this.unWatchChannel(channel, channel, "orders", new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
+        return (this.unWatchChannel(channel, channel, "orders", new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
     }
 
     /**
-     * @method
-     * @name bitstamp#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://www.bitstamp.net/websocket/v2/
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchMyTrades() requires a symbol argument"));
         }
@@ -528,30 +479,27 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         subscription.put("symbol", symbolValue);
         subscription.put("limit", limit);
         subscription.put("type", channel);
-        subscription.put("params", parameters);
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (this.subscribePrivate(subscription, messageHash, parameters)).join();
+        subscription.put("params", params);
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (this.subscribePrivate(subscription, messageHash, params)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitstamp#unWatchMyTrades
      * @description unsubscribe from the myTrades channel
      * @see https://www.bitstamp.net/websocket/v2/
      * @param {string} symbol unified market symbol of the market the trades were made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchMyTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchMyTradesCore(symbol, params));
     }
 
-    private Object unWatchMyTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchMyTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " unWatchMyTrades() requires a symbol argument"));
         }
@@ -566,7 +514,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
             throw new AuthenticationError((this.id + " unWatchMyTrades() requires a userId from authenticate()"));
         }
         String channel = ((("private-my_trades_" + this.safeString(market, "id", "")) + "-") + userId);
-        return (this.unWatchChannel(channel, channel, "myTrades", new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
+        return (this.unWatchChannel(channel, channel, "myTrades", new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
     }
 
     public void handleMyTrades(Client client, Map<String, Object> message) {
@@ -589,7 +537,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         //
         String channel = this.safeString(message, "channel");
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> subscription = (((((channel) == null))) ? (null) : (this.safeDict(client.subscriptions, channel, (Map<String, Object>) null)));
+        Map<String, Object> subscription = (((((channel) == null))) ? (null) : (this.safeDict(client.subscriptions, channel, null)));
         String symbol = this.safeString(subscription, "symbol");
         if (((symbol) == null)) {
             // cleanUnsubscription deletes the subscription, so a trade frame
@@ -630,7 +578,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         Map<String, Object> marketResolved = this.safeMarket(null, market, null, null);
         String symbol = this.safeString(marketResolved, "symbol", "");
         String feeCost = this.safeString(trade, "fee");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCost);
@@ -683,7 +631,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         //
         String channel = this.safeString(message, "channel");
         Map<String, Object> order = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> subscription = (((((channel) == null))) ? (null) : (this.safeDict(client.subscriptions, channel, (Map<String, Object>) null)));
+        Map<String, Object> subscription = (((((channel) == null))) ? (null) : (this.safeDict(client.subscriptions, channel, null)));
         String symbol = this.safeString(subscription, "symbol");
         if (((symbol) == null)) {
             // cleanUnsubscription deletes the subscription, so an order frame
@@ -849,13 +797,13 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
             return;
         }
         String unsubHash = ("unsubscribe:" + channel);
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, unsubHash, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, unsubHash, null);
         if (((subscription) == null)) {
             return;
         }
         String subHash = this.safeString(subscription, "subHash");
         String topic = this.safeString(subscription, "topic");
-        List<Object> symbols = (List<Object>) (Object) (this.safeList(subscription, "symbols", new ArrayList<Object>()));
+        List<Object> symbols = this.safeList(subscription, "symbols", new ArrayList<Object>());
         // the base cleanCache only prunes trades/orderbooks per symbol and
         // would wipe the whole orders/myTrades cache - rebuild those without
         // the unsubscribed symbols instead, so the markets that are still
@@ -877,8 +825,6 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
     }
 
     /**
-     * @ignore
-     * @method
      * @description refills a fresh ArrayCacheBySymbolById with the entries of the old cache except the given symbols, so unsubscribing one market keeps the cached entries of the others
      * @param {object} newCache an empty ArrayCacheBySymbolById to fill
      * @param {object} cache the old ArrayCacheBySymbolById to prune
@@ -886,7 +832,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
      * @returns {object} the new cache holding the remaining entries
      */
     public io.github.ccxt.ws.ArrayCache pruneCachedBySymbols(io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById newCache, io.github.ccxt.ws.ArrayCache cache, List<String> symbols) {
-        List<Object> entries = (List<Object>) (Object) (this.toArray(cache));
+        List<Object> entries = this.toArray(cache);
         for (int i = 0; i < (int) ((long) (entries).size()); i++) {
             Map<String, Object> entry = (Map<String, Object>) (((entries) == null || (i) < 0 || (i) >= (entries).size() ? null : (entries).get(i)));
             String entrySymbol = this.safeString(entry, "symbol");
@@ -1024,12 +970,12 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         }
     }
 
-    public CompletableFuture<Object> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Object> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Long time = this.milliseconds();
         Long expiresIn = this.safeInteger(this.options, "expiresIn");
@@ -1055,7 +1001,7 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
             }
             io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
             try {
-                Map<String, Object> response = (this.privatePostWebsocketsToken(parameters)).join();
+                Map<String, Object> response = (this.privatePostWebsocketsToken(params)).join();
                 //
                 // {
                 //     "valid_sec":60,
@@ -1092,12 +1038,12 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         return null;
     }
 
-    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById> subscribePrivate(Map<String, Object> subscription, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribePrivateCore(subscription, messageHash, parameters));
+    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById> subscribePrivate(Map<String, Object> subscription, String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribePrivateCore(subscription, messageHash, params));
     }
 
-    private io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById subscribePrivateCore(Map<String, Object> subscription, String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById subscribePrivateCore(Map<String, Object> subscription, String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         (this.authenticate(new HashMap<String, Object>())).join();
         String userId = this.safeString(this.options, "userId");
@@ -1112,6 +1058,6 @@ public class Bitstamp extends io.github.ccxt.exchanges.Bitstamp {
         _m1.put("auth", this.safeString(this.options, "wsSessionToken"));
         request.put("data", _m1);
         (subscription).put("messageHash", messageHashValue);
-        return (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById>watch(url, messageHashValue, this.extend(request, parameters), messageHashValue, subscription)).join();
+        return (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById>watch(url, messageHashValue, this.extend(request, params), messageHashValue, subscription)).join();
     }
 }
