@@ -9,6 +9,7 @@
 
 pub mod error;
 pub mod value;
+mod json_decoder;
 pub mod types;
 pub mod params;
 pub mod exchange;

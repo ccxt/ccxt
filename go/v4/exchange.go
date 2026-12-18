@@ -2075,17 +2075,13 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	url := GetArgString(args, 0, "")
 	messageHash := GetArgString(args, 1, "")
 	var message any
-	var subscribeHash any
+	subscribeHash := GetArgString(args, 3, messageHash)
 	var subscription any
 
 	if len(args) >= 3 {
 		message = args[2]
 	}
-	if len(args) >= 4 {
-		subscribeHash = GetArg(args, 3, nil)
-	} else {
-		subscribeHash = messageHash
-	}
+
 	if len(args) >= 5 {
 		subscription = args[4]
 	}
@@ -2102,25 +2098,21 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	//                                 |               |
 	//                             subscribe -----→ receive
 	//
-	if subscribeHash == nil {
+	if len(args) < 4 || derefScalar(args[3]) == nil {
 		// the client store hands back the pending consumer channel, nil when none
 		if pending := client.AwaitExistingFuture(messageHash); pending != nil {
 			return pending
 		}
 	}
-	future := client.NewFuture(messageHash)
 	// read and write subscription, this is done before connecting the client
 	// to avoid race conditions when other parts of the code read or write to the client.subscriptions
 	var subValue any = true
 	if subscription != nil {
 		subValue = subscription
 	}
-	// atomically register the subscription; alreadySubscribed is true if it existed before
-	existing, alreadySubscribed := client.SubscriptionLoadOrStore(subscribeHash.(string), subValue)
-	var clientSubscription any
-	if alreadySubscribed {
-		clientSubscription = existing
-	}
+	// Frame handlers can start routing as soon as the pending future is visible.
+	_, alreadySubscribed := client.SubscriptionLoadOrStore(subscribeHash, subValue)
+	future := client.NewFuture(messageHash)
 	// we intentionally do not use await here to avoid unhandled exceptions
 	// the policy is to make sure that 100% of promises are resolved or rejected
 	// either with a call to client.resolve or client.reject with
@@ -2131,17 +2123,19 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 		return this.CalculateWsBackoffDelay(url)
 	})
 	if err != nil {
-		client.SubscriptionDel(subscribeHash.(string))
+		if !alreadySubscribed {
+			client.SubscriptionDel(subscribeHash)
+		}
 		future.Reject(err)
 		return future.Await()
 	}
 	// the following is executed only if the catch-clause does not
 	// catch any connection-level exceptions from the client
 	// (connection established successfully)
-	if clientSubscription == nil {
+	if !alreadySubscribed {
 		go func() {
 			if err := (<-connected.Await()).Err; err != nil {
-				client.SubscriptionDel(subscribeHash.(string))
+				client.SubscriptionDel(subscribeHash)
 				future.Reject(err)
 				return
 			}
@@ -2161,7 +2155,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					client.OnError(err)
-					client.SubscriptionDel(subscribeHash.(string))
+					client.SubscriptionDel(subscribeHash)
 				}
 			}
 		}()
@@ -2399,11 +2393,6 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 	//                                 |               |
 	//                             subscribe -----→ receive
 	//
-	futures := make([]*Future, len(messageHashes))
-	for i, messageHash := range messageHashes {
-		futures[i] = client.NewFuture(messageHash)
-	}
-	future := FutureRace(futures)
 	// read and write subscription, this is done before connecting the client
 	// to avoid race conditions when other parts of the code read or write to the client.subscriptions
 	missingSubscriptions := []string{}
@@ -2417,6 +2406,11 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 			missingSubscriptions = append(missingSubscriptions, hashStr)
 		}
 	}
+	futures := make([]*Future, len(messageHashes))
+	for i, messageHash := range messageHashes {
+		futures[i] = client.NewFuture(messageHash)
+	}
+	future := FutureRace(futures)
 	// we intentionally do not use await here to avoid unhandled exceptions
 	// the policy is to make sure that 100% of promises are resolved or rejected
 	// either with a call to client.resolve or client.reject with

@@ -7,13 +7,13 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitbank import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import InvalidNonce
 from ccxt.base.decimal_to_precision import TICK_SIZE
 
 
@@ -25,7 +25,7 @@ class bitbank(Exchange, ImplicitAPI):
             'name': 'bitbank',
             'countries': ['JP'],
             'version': 'v1',
-            'rateLimit': 100,  # https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
+            'rateLimit': 100,
             'has': {
                 'CORS': None,
                 'spot': True,
@@ -147,45 +147,103 @@ class bitbank(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        '{pair}/ticker': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'tickers_jpy': {'cost': 1},
-                        '{pair}/depth': {'cost': 1},
-                        '{pair}/transactions': {'cost': 1},
-                        '{pair}/transactions/{yyyymmdd}': {'cost': 1},
-                        '{pair}/candlestick/{candletype}/{yyyymmdd}': {'cost': 1},
-                        '{pair}/circuit_break_info': {'cost': 1},
+                        '{pair}/ticker': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'tickers_jpy': {
+                            'cost': 1,
+                        },
+                        '{pair}/depth': {
+                            'cost': 1,
+                        },
+                        '{pair}/transactions': {
+                            'cost': 1,
+                        },
+                        '{pair}/transactions/{yyyymmdd}': {
+                            'cost': 1,
+                        },
+                        '{pair}/candlestick/{candletype}/{yyyymmdd}': {
+                            'cost': 1,
+                        },
+                        '{pair}/circuit_break_info': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'user/assets': {'cost': 1},
-                        'user/spot/order': {'cost': 1},
-                        'user/spot/active_orders': {'cost': 1},
-                        'user/margin/status': {'cost': 1},
-                        'user/margin/positions': {'cost': 1},
-                        'user/spot/trade_history': {'cost': 1},
-                        'user/deposit_history': {'cost': 1},
-                        'user/unconfirmed_deposits': {'cost': 1},
-                        'user/deposit_originators': {'cost': 1},
-                        'user/withdrawal_account': {'cost': 1},
-                        'user/withdrawal_history': {'cost': 1},
-                        'spot/status': {'cost': 1},
-                        'spot/pairs': {'cost': 1},
+                        'user/assets': {
+                            'cost': 1,
+                        },
+                        'user/spot/order': {
+                            'cost': 1,
+                        },
+                        'user/spot/active_orders': {
+                            'cost': 1,
+                        },
+                        'user/margin/status': {
+                            'cost': 1,
+                        },
+                        'user/margin/positions': {
+                            'cost': 1,
+                        },
+                        'user/spot/trade_history': {
+                            'cost': 1,
+                        },
+                        'user/deposit_history': {
+                            'cost': 1,
+                        },
+                        'user/unconfirmed_deposits': {
+                            'cost': 1,
+                        },
+                        'user/deposit_originators': {
+                            'cost': 1,
+                        },
+                        'user/withdrawal_account': {
+                            'cost': 1,
+                        },
+                        'user/withdrawal_history': {
+                            'cost': 1,
+                        },
+                        'spot/status': {
+                            'cost': 1,
+                        },
+                        'spot/pairs': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'user/spot/order': {'cost': 1.66},
-                        'user/spot/cancel_order': {'cost': 1.66},
-                        'user/spot/cancel_orders': {'cost': 1.66},
-                        'user/spot/orders_info': {'cost': 1.66},  # might be 10/s, based on docs at https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
-                        'user/confirm_deposits': {'cost': 1.66},  # might be 10/s, based on docs at https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
-                        'user/confirm_deposits_all': {'cost': 1.66},  # might be 10/s, based on docs at https://github.com/bitbankinc/bitbank-api-docs/blob/master/rest-api.md#rate-limit
-                        'user/request_withdrawal': {'cost': 1.66},
+                        'user/spot/order': {
+                            'cost': 1.66,
+                        },
+                        'user/spot/cancel_order': {
+                            'cost': 1.66,
+                        },
+                        'user/spot/cancel_orders': {
+                            'cost': 1.66,
+                        },
+                        'user/spot/orders_info': {
+                            'cost': 1.66,
+                        },
+                        'user/confirm_deposits': {
+                            'cost': 1.66,
+                        },
+                        'user/confirm_deposits_all': {
+                            'cost': 1.66,
+                        },
+                        'user/request_withdrawal': {
+                            'cost': 1.66,
+                        },
                     },
                 },
                 'markets': {
                     'get': {
-                        'spot/pairs': {'cost': 1},
+                        'spot/pairs': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -194,7 +252,7 @@ class bitbank(Exchange, ImplicitAPI):
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,  # todo implement
+                        'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
                         'stopLossPrice': False,
@@ -203,7 +261,7 @@ class bitbank(Exchange, ImplicitAPI):
                         'timeInForce': {
                             'IOC': False,
                             'FOK': False,
-                            'PO': True,  # todo: implement
+                            'PO': True,
                             'GTD': False,
                         },
                         'hedged': False,
@@ -422,7 +480,7 @@ class bitbank(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#depth
 
@@ -567,7 +625,7 @@ class bitbank(Exchange, ImplicitAPI):
             }
         return result
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "0.02501786",
@@ -930,7 +988,7 @@ class bitbank(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-withdrawal-accounts
 
@@ -1055,7 +1113,7 @@ class bitbank(Exchange, ImplicitAPI):
         query = self.extend({}, self.omit(params, self.extract_params(path)))
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_hostname(apiUrl) + '/'
         requestBody = None
         requestHeaders = None
@@ -1094,14 +1152,24 @@ class bitbank(Exchange, ImplicitAPI):
                 'ACCESS-SIGNATURE': self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256),
             }
             if isTimeWindow:
-                requestHeaders = self.extend(requestHeaders, {'ACCESS-REQUEST-TIME': requestTime, 'ACCESS-TIME-WINDOW': timeWindow})
+                requestHeaders = self.extend(requestHeaders, {
+                    'ACCESS-REQUEST-TIME': requestTime,
+                    'ACCESS-TIME-WINDOW': timeWindow,
+                })
             else:
-                requestHeaders = self.extend(requestHeaders, {'ACCESS-NONCE': nonce})
+                requestHeaders = self.extend(requestHeaders, {
+                    'ACCESS-NONCE': nonce,
+                })
         bodyResolved = requestBody
         headersResolved = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         success = self.safe_integer(response, 'success')
@@ -1146,10 +1214,10 @@ class bitbank(Exchange, ImplicitAPI):
                 '40025': 'Incorrect asset name',
                 '40028': 'uuid is invalid',
                 '40048': 'The amount of withdrawal is illegal',
-                '50003': 'Currently, self account is in a state where you can not perform the operation you specified. Please contact support',
-                '50004': 'Currently, self account is temporarily registered. Please try again after registering your account',
-                '50005': 'Currently, self account is locked. Please contact support',
-                '50006': 'Currently, self account is locked. Please contact support',
+                '50003': 'Currently, this account is in a state where you can not perform the operation you specified. Please contact support',
+                '50004': 'Currently, this account is temporarily registered. Please try again after registering your account',
+                '50005': 'Currently, this account is locked. Please contact support',
+                '50006': 'Currently, this account is locked. Please contact support',
                 '50008': 'User identification has not been completed',
                 '50009': 'Your order does not exist',
                 '50010': 'Can not cancel specified order',

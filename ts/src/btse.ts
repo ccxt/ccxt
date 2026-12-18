@@ -6,7 +6,7 @@ import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, Exchange
 import { sha384 } from '@noble/hashes/sha2.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { NullableDict, Balances, Dict, Endpoint, Fee, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
+import type { NullableDict, BalanceAccount, Balances, Dict, Endpoint, Fee, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -747,29 +747,34 @@ export default class btse extends Exchange {
                 type = 'swap';
             }
         }
-        let fees: Dict = this.safeDict (this.fees, 'contract', {});
+        let fees: Dict = this.fees['contract'];
         if (isSpot) {
-            fees = this.safeDict (this.fees, 'spot', {});
+            fees = this.fees['spot'];
         }
+        const settle = isSpot ? undefined : quote;
+        const settleId = isSpot ? undefined : quoteId;
+        const margin = isSpot ? false : undefined;
+        const linear = isSpot ? undefined : true;
+        const inverse = isSpot ? undefined : false;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
             'base': base,
             'quote': quote,
-            'settle': isSpot ? undefined : quote,
+            'settle': settle,
             'baseId': baseId,
             'quoteId': quoteId,
-            'settleId': isSpot ? undefined : quoteId,
+            'settleId': settleId,
             'type': type,
             'spot': isSpot,
-            'margin': isSpot ? false : undefined,
+            'margin': margin,
             'swap': isSwap,
             'future': isFuture,
             'option': false,
             'active': active,
             'contract': isSwap || isFuture,
-            'linear': isSpot ? undefined : true,
-            'inverse': isSpot ? undefined : false,
+            'linear': linear,
+            'inverse': inverse,
             'taker': this.safeNumber (fees, 'taker'),
             'maker': this.safeNumber (fees, 'maker'),
             'contractSize': this.parseNumber (contractSize),
@@ -878,7 +883,7 @@ export default class btse extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "1786600800", // timestamp in seconds
@@ -960,7 +965,7 @@ export default class btse extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchFundingRateHistory() supports contract markets only');
         }
         let period: Str = undefined;
@@ -1046,7 +1051,6 @@ export default class btse extends Exchange {
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params, 'spot');
-        let response: List = [];
         if (marketType === 'spot') {
             const walletResponse = await this.privateGetPublicApiWalletV1UserAssets (paramsMarketType);
             //
@@ -1067,13 +1071,14 @@ export default class btse extends Exchange {
             //         "time": 1624989977940
             //     }
             //
-            response = this.safeList (walletResponse, 'data', []);
+            const assets = this.safeList (walletResponse, 'data', []);
+            return this.parseBalanceList (assets);
         } else {
             const [ wallet, paramsWallet ] = this.handleOptionStringAndParams (paramsMarketType, 'fetchBalance', 'wallet', 'CROSS@');
             const request: Dict = {
                 'wallet': wallet,
             };
-            response = await this.privateGetFuturesApiV23UserWallet (this.extend (request, paramsWallet));
+            const wallets: List = await this.privateGetFuturesApiV23UserWallet (this.extend (request, paramsWallet));
             //
             //     [
             //         {
@@ -1091,8 +1096,8 @@ export default class btse extends Exchange {
             //         }
             //     ]
             //
+            return this.parseBalanceList (wallets);
         }
-        return this.parseBalanceList (response);
     }
 
     parseBalanceList (response: Dict[]): Balances {
@@ -1140,7 +1145,7 @@ export default class btse extends Exchange {
         const codes = Object.keys (totals);
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (totals, code);
             account['free'] = this.safeString (frees, code);
             account['used'] = this.safeString (useds, code);
@@ -1208,11 +1213,12 @@ export default class btse extends Exchange {
                     const maxNotional = this.safeNumber (level, 'value');
                     // the endpoint only reports the notional ladder, the
                     // per-tier leverage and margin rates are not available
+                    const minNotionalValue = (j === 0) ? 0 : minNotional;
                     tiers.push ({
                         'tier': this.safeInteger (level, 'level'),
                         'symbol': symbol,
                         'currency': market['settle'],
-                        'minNotional': (j === 0) ? 0 : minNotional,
+                        'minNotional': minNotionalValue,
                         'maxNotional': maxNotional,
                         'maintenanceMarginRate': undefined,
                         'maxLeverage': undefined,
@@ -1238,7 +1244,7 @@ export default class btse extends Exchange {
     override async fetchMarketLeverageTiers (symbol: string, params: Dict = {}): Promise<LeverageTier[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() supports contract markets only');
         }
         const result = await this.fetchLeverageTiers ([ symbol ], params);
@@ -1328,7 +1334,7 @@ export default class btse extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const last = this.safeString (ticker, 'lastPrice');
         let baseVolume = this.safeString (ticker, 'amount');
-        if ((baseVolume !== undefined) && (marketResolved !== undefined) && (this.safeBool (marketResolved, 'contract', false))) {
+        if ((baseVolume !== undefined) && (marketResolved !== undefined) && (marketResolved['contract'])) {
             // for contract markets the amount field is denominated in contracts, verified live -
             // scaling by contractSize converts it into base currency units
             const contractSizeString = this.numberToString (marketResolved['contractSize']);
@@ -1377,7 +1383,7 @@ export default class btse extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() symbol does not support market ' + symbol);
         }
         const request: Dict = {
@@ -1443,7 +1449,7 @@ export default class btse extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new BadRequest (this.id + ' fetchFundingRate() symbol does not support spot markets');
         }
         const request: Dict = {
@@ -1625,7 +1631,7 @@ export default class btse extends Exchange {
         let request: Dict = {};
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = this.safeString (market, 'id');
+            request['symbol'] = market['id'];
         }
         if (since !== undefined) {
             request['startTime'] = since;
@@ -1636,7 +1642,6 @@ export default class btse extends Exchange {
         let paramsUntil: NullableDict = undefined;
         [ request, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, paramsUntil, 'spot');
-        let response = undefined;
         if (marketType === 'spot') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol argument for spot markets');
@@ -1670,7 +1675,8 @@ export default class btse extends Exchange {
             //         "time": 1786610160164
             //     }
             //
-            response = await this.privateGetSpotApiV4TradeTradeHistory (this.extend (request, paramsMarketType));
+            const rows = this.parseResponseRows (await this.privateGetSpotApiV4TradeTradeHistory (this.extend (request, paramsMarketType)));
+            return this.parseTrades (rows, market, since, limit);
         } else {
             // the futures endpoint does not support a count parameter, the limit is applied client-side
             request = this.omit (request, 'count');
@@ -1712,10 +1718,20 @@ export default class btse extends Exchange {
             //         "time": 1786610160164
             //     }
             //
-            response = await this.privateGetFuturesApiV3TradeTradeHistory (this.extend (request, paramsMarketType));
+            const rows = this.parseResponseRows (await this.privateGetFuturesApiV3TradeTradeHistory (this.extend (request, paramsMarketType)));
+            return this.parseTrades (rows, market, since, limit);
         }
-        const rows = this.safeList (response, 'data', response as any);
-        return this.parseTrades (rows, market, since, limit);
+    }
+
+    parseResponseRows (response: Dict | List): List {
+        // Both spot and futures may return a bare array or a data envelope.
+        let rows: List = [];
+        if (Array.isArray (response)) {
+            rows = response;
+        } else {
+            rows = this.safeList (response, 'data', []);
+        }
+        return rows;
     }
 
     /**
@@ -1885,7 +1901,7 @@ export default class btse extends Exchange {
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return await this.createSpotOrder (symbol, type, side, amount, price, params);
         } else {
             return await this.createContractOrder (symbol, type, side, amount, price, params);
@@ -1984,7 +2000,6 @@ export default class btse extends Exchange {
         } else {
             request['orderSize'] = this.amountToPrecision (symbol, amount);
         }
-        let response = undefined;
         if (!isAlgoOrder) {
             request['orderType'] = typeValue;
             if (isLimitOrder) {
@@ -2019,7 +2034,6 @@ export default class btse extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privatePostSpotApiV4TradeOrders (this.extend (request, query));
         } else {
             if (isConditionalOrder) {
                 request['orderType'] = 'CONDITIONAL';
@@ -2085,8 +2099,9 @@ export default class btse extends Exchange {
                 }
                 // TWAP orders require the timePeriod param which passes through
             }
-            response = await this.privatePostSpotApiV4TradeOrdersAlgo (this.extend (request, query));
         }
+        const orderRequest: Dict = this.extend (request, query);
+        const response: List = isAlgoOrder ? await this.privatePostSpotApiV4TradeOrdersAlgo (orderRequest) : await this.privatePostSpotApiV4TradeOrders (orderRequest);
         const order = this.safeDict (response, 0, {});
         return this.parseOrder (order, market);
     }
@@ -2205,7 +2220,6 @@ export default class btse extends Exchange {
             }
             query = this.omit (query, [ 'takeProfit', 'stopLoss' ]);
         }
-        let response = undefined;
         if (!isAlgoOrder) {
             request['orderType'] = typeValue;
             if (isLimitOrder) {
@@ -2235,7 +2249,6 @@ export default class btse extends Exchange {
             //         "timeInForce": "GTC"
             //     }
             //
-            response = await this.privatePostFuturesApiV3TradeOrders (this.extend (request, query));
         } else {
             if (isConditionalOrder) {
                 // the futures conditional variant has no trigger direction field,
@@ -2294,8 +2307,9 @@ export default class btse extends Exchange {
                 }
                 // TWAP orders require the timePeriod param which passes through
             }
-            response = await this.privatePostFuturesApiV3TradeOrdersAlgo (this.extend (request, query));
         }
+        const orderRequest: Dict = this.extend (request, query);
+        const response: Dict = isAlgoOrder ? await this.privatePostFuturesApiV3TradeOrdersAlgo (orderRequest) : await this.privatePostFuturesApiV3TradeOrders (orderRequest);
         return this.parseOrder (response, market);
     }
 
@@ -2342,19 +2356,20 @@ export default class btse extends Exchange {
             market = this.market (symbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, paramsOmitted, 'spot');
-        let response = undefined;
+        const query: Dict = this.extend (request, paramsMarketType);
         if (marketType === 'spot') {
-            response = await this.privateGetSpotApiV4TradeOrder (this.extend (request, paramsMarketType));
-        } else {
-            // the futures endpoint doubles as the single order lookup when an
-            // order id is sent and responds with a bare array
-            response = await this.privateGetFuturesApiV3TradeOrders (this.extend (request, paramsMarketType));
+            return this.parseOpenOrderResponse (await this.privateGetSpotApiV4TradeOrder (query), market);
         }
-        // accept a bare order dict, a data envelope and a one element array
-        let order = this.safeValue (response, 'data', response);
-        if (Array.isArray (order)) {
-            order = this.safeDict (order, 0, {});
+        // The futures lookup by order id returns a one-element array.
+        return this.parseOpenOrderResponse (await this.privateGetFuturesApiV3TradeOrders (query), market);
+    }
+
+    parseOpenOrderResponse (response: Dict | List, market: Market): Order {
+        if (Array.isArray (response)) {
+            return this.parseOrder (this.safeDict (response, 0, {}), market);
         }
+        const rows = this.safeList (response, 'data');
+        const order = (rows !== undefined) ? this.safeDict (rows, 0, {}) : this.safeDict (response, 'data', response);
         return this.parseOrder (this.extend ({}, order), market);
     }
 
@@ -2405,10 +2420,9 @@ export default class btse extends Exchange {
         if ((amount === undefined) && (price === undefined) && (triggerPrice === undefined) && (!isSlide)) {
             throw new ArgumentsRequired (this.id + ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter');
         }
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        const spot = market['spot'];
+        if (spot) {
             request['symbol'] = market['id'];
-            response = await this.privatePutSpotApiV4TradeOrders (this.extend (request, query));
         } else {
             // the futures amend requires an explicit amendType discriminator
             // which can change the price and size together or a single field
@@ -2425,8 +2439,9 @@ export default class btse extends Exchange {
             } else {
                 request['amendType'] = 'PRICE';
             }
-            response = await this.privatePutFuturesApiV3TradeOrders (this.extend (request, query));
         }
+        const orderRequest: Dict = this.extend (request, query);
+        const response: List = spot ? await this.privatePutSpotApiV4TradeOrders (orderRequest) : await this.privatePutFuturesApiV3TradeOrders (orderRequest);
         const order = this.safeDict (response, 0, {});
         return this.parseOrder (order, market);
     }
@@ -2459,10 +2474,9 @@ export default class btse extends Exchange {
             request['orderId'] = id;
         }
         const paramsOmitted = (clientOrderId !== undefined) ? this.omit (params, 'clientOrderId') : params;
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        const spot = market['spot'];
+        if (spot) {
             request['symbol'] = market['id'];
-            response = await this.privateDeleteSpotApiV4TradeOrders (this.extend (request, paramsOmitted));
         } else {
             //
             //     [
@@ -2481,8 +2495,9 @@ export default class btse extends Exchange {
             //     ]
             //
             request['symbol'] = this.futuresRequestId (market);
-            response = await this.privateDeleteFuturesApiV3TradeOrders (this.extend (request, paramsOmitted));
         }
+        const orderRequest: Dict = this.extend (request, paramsOmitted);
+        const response: List = spot ? await this.privateDeleteSpotApiV4TradeOrders (orderRequest) : await this.privateDeleteFuturesApiV3TradeOrders (orderRequest);
         const order = this.safeDict (response, 0, {});
         return this.parseOrder (order, market);
     }
@@ -2507,14 +2522,12 @@ export default class btse extends Exchange {
         const marketType = 'spot';
         const [ marketTypeOption, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params, marketType);
         const request: Dict = {};
-        let response = undefined;
         if (marketTypeOption === 'spot') {
             // the literal ALL value cancels every open order across all pairs
             request['symbol'] = 'ALL';
             if (symbol !== undefined) {
                 request['symbol'] = this.safeString (market, 'id');
             }
-            response = await this.privateDeleteSpotApiV4TradeOrdersAll (this.extend (request, paramsMarketType));
         } else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument for contract markets');
@@ -2523,8 +2536,9 @@ export default class btse extends Exchange {
             // endpoint cancels every order for the symbol when no order id is
             // sent, and it identifies contracts by the short symbol form
             request['symbol'] = this.futuresRequestId (this.market (symbol));
-            response = await this.privateDeleteFuturesApiV23Order (this.extend (request, paramsMarketType));
         }
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: List = (marketTypeOption === 'spot') ? await this.privateDeleteSpotApiV4TradeOrdersAll (query) : await this.privateDeleteFuturesApiV23Order (query);
         return this.parseOrders (response, market);
     }
 
@@ -2539,21 +2553,19 @@ export default class btse extends Exchange {
      * @param {string} [params.type] 'spot', 'swap' or 'future', default is 'spot'
      * @returns {object} the api result
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}) {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
         const request: Dict = {};
-        let response = undefined;
         const marketType = 'spot';
         const [ marketTypeOption, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrdersAfter', undefined, params, marketType);
         if (marketTypeOption === 'spot') {
             request['timeout'] = timeout;
-            response = await this.privatePostSpotApiV4TradeOrdersCancelAllAfter (this.extend (request, paramsMarketType));
+            return await this.privatePostSpotApiV4TradeOrdersCancelAllAfter (this.extend (request, paramsMarketType));
         } else {
             // the futures param is named timeoutMs and is required, zero disarms
             request['timeoutMs'] = timeout;
-            response = await this.privatePostFuturesApiV3TradeOrdersCancelAllAfter (this.extend (request, paramsMarketType));
+            return await this.privatePostFuturesApiV3TradeOrdersCancelAllAfter (this.extend (request, paramsMarketType));
         }
-        return response;
     }
 
     /**
@@ -2578,21 +2590,18 @@ export default class btse extends Exchange {
         }
         const marketType = 'spot';
         const [ marketTypeOption, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params, marketType);
-        let response = undefined;
         if (marketTypeOption === 'spot') {
             if (symbol !== undefined) {
                 request['symbol'] = this.safeString (market, 'id');
             }
-            response = await this.privateGetSpotApiV4TradeOrders (this.extend (request, paramsMarketType));
         } else {
             if (symbol !== undefined) {
                 request['symbol'] = this.futuresRequestId (this.market (symbol));
             }
-            response = await this.privateGetFuturesApiV3TradeOrders (this.extend (request, paramsMarketType));
         }
-        // the endpoints have no server side time filters, accept a bare array
-        // and a data envelope and filter client-side
-        const rows = this.safeList (response, 'data', response as any);
+        // The endpoints have no server side time filters, filter client-side.
+        const query: Dict = this.extend (request, paramsMarketType);
+        const rows: List = (marketTypeOption === 'spot') ? this.parseResponseRows (await this.privateGetSpotApiV4TradeOrders (query)) : this.parseResponseRows (await this.privateGetFuturesApiV3TradeOrders (query));
         return this.parseOrders (rows, market, since, limit);
     }
 
@@ -2770,16 +2779,9 @@ export default class btse extends Exchange {
      */
     override async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
         await this.loadMarkets ();
-        let response = undefined;
         const marketType = 'spot';
         const [ marketTypeOption, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTradingFees', undefined, params, marketType);
-        if (marketTypeOption === 'spot') {
-            response = await this.privateGetSpotApiV4TradeFees (paramsMarketType);
-        } else {
-            // the futures fees stay on the legacy endpoint, the unified futures
-            // api has no fees route
-            response = await this.privateGetFuturesApiV23UserFees (paramsMarketType);
-        }
+        const responseList = await this.fetchTradingFeeRows (marketTypeOption === 'spot', paramsMarketType);
         //
         //     [
         //         {
@@ -2789,8 +2791,6 @@ export default class btse extends Exchange {
         //         }
         //     ]
         //
-        const rows = this.safeList (response, 'data', response as any);
-        const responseList = this.arrayConcat ([], rows);
         const result: Dict = {};
         for (let i = 0; i < responseList.length; i++) {
             const feeInfo = this.safeDict (responseList, i, {});
@@ -2809,6 +2809,14 @@ export default class btse extends Exchange {
             };
         }
         return result;
+    }
+
+    async fetchTradingFeeRows (spot: boolean, request: Dict): Promise<List> {
+        if (spot) {
+            return this.parseResponseRows (await this.privateGetSpotApiV4TradeFees (request));
+        }
+        // The unified futures API has no fees route, use the legacy endpoint.
+        return this.parseResponseRows (await this.privateGetFuturesApiV23UserFees (request));
     }
 
     async requestWalletHistoryRows (methodName: string, historyTypes: string[], code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
@@ -2871,7 +2879,7 @@ export default class btse extends Exchange {
         //         "success": true
         //     }
         //
-        const rawRows: Dict[] = this.safeList (response, 'data', response as any);
+        const rawRows: Dict[] = this.parseResponseRows (response);
         // the requested types are also filtered client side over both the legacy
         // and the unified enum vocabularies as the legacy endpoint ignored the
         // filter and returned the whole mixed ledger
@@ -3080,7 +3088,7 @@ export default class btse extends Exchange {
         //         }
         //     ]
         //
-        const rows = this.safeList (response, 'data', response as any);
+        const rows = this.parseResponseRows (response);
         return this.parseLedger (rows, currency, since, limit);
     }
 
@@ -3192,15 +3200,7 @@ export default class btse extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateGetSpotApiV4TradeFees (this.extend (request, params));
-        } else {
-            // the futures fees stay on the legacy endpoint, the unified futures
-            // api has no fees route
-            response = await this.privateGetFuturesApiV23UserFees (this.extend (request, params));
-        }
-        const rows = this.safeList (response, 'data', response as any);
+        const rows = await this.fetchTradingFeeRows (market['spot'], this.extend (request, params));
         const feeInfo = this.safeDict (rows, 0, {});
         const makerFee = this.safeNumber (feeInfo, 'makerFee');
         const takerFee = this.safeNumber (feeInfo, 'takerFee');
@@ -3230,7 +3230,7 @@ export default class btse extends Exchange {
         //
         // the response is a bare array of position rows
         //
-        const rows = this.safeList (response, 'data', response as any);
+        const rows = this.parseResponseRows (response);
         return this.parsePositions (rows, symbolsNormalized);
     }
 
@@ -3483,7 +3483,7 @@ export default class btse extends Exchange {
      * @param {bool} [params.hedged] set to true to use dualSidePosition, required for setting marginMode to cross on btse
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         // btse do not have specific endpoint for marginMode
         // both marginMode and positionMode are set and get with the same endpoints
         // it terms of btse positionMode could be HEDGE, ONE_WAY or ISOLATED
@@ -3576,6 +3576,10 @@ export default class btse extends Exchange {
             'symbol': this.futuresRequestId (market),
         };
         const response = await this.privateGetFuturesApiV3TradeLeverage (this.extend (request, params));
+        return this.parseLeverageResponse (response, symbol);
+    }
+
+    parseLeverageResponse (response: Dict | List, symbol: string): Leverage {
         //
         //     [
         //         {
@@ -3592,10 +3596,7 @@ export default class btse extends Exchange {
         //         }
         //     ]
         //
-        let safeResponse: Dict[] = [];
-        if (Array.isArray (response)) {
-            safeResponse = response;
-        }
+        const safeResponse: List = Array.isArray (response) ? response : [];
         const result: Dict = {
             'info': response,
             'symbol': symbol,
@@ -3604,10 +3605,10 @@ export default class btse extends Exchange {
         let shortLeverage: Int = undefined;
         let marginMode: Str = undefined;
         for (let i = 0; i < safeResponse.length; i++) {
-            const entrty = this.safeDict (safeResponse, i);
-            const leverageValue = this.safeInteger (entrty, 'leverage');
-            const positionDirection = this.safeString (entrty, 'positionDirection');
-            marginMode = this.safeStringLower (entrty, 'marginMode');
+            const entry = this.safeDict (safeResponse, i);
+            const leverageValue = this.safeInteger (entry, 'leverage');
+            const positionDirection = this.safeString (entry, 'positionDirection');
+            marginMode = this.safeStringLower (entry, 'marginMode');
             if (positionDirection === 'LONG') {
                 longLeverage = leverageValue;
             } else if (positionDirection === 'SHORT') {
@@ -3636,7 +3637,7 @@ export default class btse extends Exchange {
      * @param {string} [params.positionId] existing position id to update, disambiguates the target position in hedge mode
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -3657,7 +3658,7 @@ export default class btse extends Exchange {
         return response;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -3733,10 +3734,10 @@ export default class btse extends Exchange {
         return undefined;
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params = {}) {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         let requestBody: Str = undefined;
-        let requestHeaders = undefined;
+        let requestHeaders: NullableDict = undefined;
         const apiUrl = this.safeString (this.urls['api'], apiName);
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');

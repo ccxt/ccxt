@@ -7,9 +7,9 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 
 
 class grvt(ccxt.async_support.grvt):
@@ -40,17 +40,17 @@ class grvt(ccxt.async_support.grvt):
             },
             'options': {
                 'watchOrderBookForSymbols': {
-                    'depth': 100,  # 5, 10, 20, 50, 100
-                    'interval': 500,  # 100, 200, 500, 1000
-                    'channel': 'v1.book.s',  # v1.book.s | v1.book.d
+                    'depth': 100,
+                    'interval': 500,
+                    'channel': 'v1.book.s',
                 },
                 'watchTickers': {
-                    'channel': 'v1.ticker.s',  # v1.ticker.s | v1.ticker.d | v1.mini.s | v1.mini.d
-                    'interval': 500,  # raw, 50, 100, 200, 500, 1000, 5000
+                    'channel': 'v1.ticker.s',
+                    'interval': 500,
                 },
             },
             'streaming': {
-                'keepAlive': 300000,  # 5 minutes
+                'keepAlive': 300000,
             },
         })
 
@@ -88,29 +88,27 @@ class grvt(ccxt.async_support.grvt):
         #
         if self.handle_error_message(client, message) is True:
             return
-        methods = {
-            'v1.ticker.s': self.handle_ticker,
-            'v1.ticker.d': self.handle_ticker,
-            'v1.mini.d': self.handle_ticker,
-            'v1.mini.s': self.handle_ticker,
-            'v1.trade': self.handle_trades,
-            'v1.candle': self.handle_ohlcv,
-            'v1.book.s': self.handle_order_book,
-            'v1.book.d': self.handle_order_book,
-            'v1.fill': self.handle_my_trade,
-            'v1.position': self.handle_position,
-            'v1.order': self.handle_order,
-        }
         methodName = self.safe_string(message, 'method')
         if methodName == 'subscribe':
             # return from confirmation
             return
         channel = self.safe_string(message, 'stream')
-        method = self.safe_value(methods, channel)
-        if method is not None:
-            method(client, message)
+        if (channel == 'v1.ticker.s') or (channel == 'v1.ticker.d') or (channel == 'v1.mini.d') or (channel == 'v1.mini.s'):
+            self.handle_ticker(client, message)
+        elif channel == 'v1.trade':
+            self.handle_trades(client, message)
+        elif channel == 'v1.candle':
+            self.handle_ohlcv(client, message)
+        elif (channel == 'v1.book.s') or (channel == 'v1.book.d'):
+            self.handle_order_book(client, message)
+        elif channel == 'v1.fill':
+            self.handle_my_trade(client, message)
+        elif channel == 'v1.position':
+            self.handle_position(client, message)
+        elif channel == 'v1.order':
+            self.handle_order(client, message)
 
-    async def subscribe_multiple(self, messageHashes: list[str], request: dict, rawHashes: list[str], publicOrPrivate=True) -> object:
+    async def subscribe_multiple(self, messageHashes: list[str], request: dict, rawHashes: list[str], publicOrPrivate: bool = True) -> object:
         payload = {
             'jsonrpc': '2.0',
             'method': 'subscribe',
@@ -124,7 +122,7 @@ class grvt(ccxt.async_support.grvt):
 
     def request_id(self) -> int:
         self.lock_id()
-        newValue = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+        newValue = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = newValue
         self.unlock_id()
         return newValue
@@ -142,7 +140,9 @@ class grvt(ccxt.async_support.grvt):
         if self.markets is None:
             await self.load_markets()
         symbolValue = self.symbol(symbol)
-        tickers = await self.watch_tickers([symbolValue], self.extend(params, {'callerMethodName': 'watchTicker'}))
+        tickers = await self.watch_tickers([symbolValue], self.extend(params, {
+            'callerMethodName': 'watchTicker',
+        }))
         return tickers[symbolValue]
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -297,7 +297,7 @@ class grvt(ccxt.async_support.grvt):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.limit]: 50, 200, 500, 1000(default 50)
+        :param str [params.limit]: 50, 200, 500, 1000 (default 50)
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -381,11 +381,13 @@ class grvt(ccxt.async_support.grvt):
             await self.load_markets()
         symbolValue = self.symbol(symbol)
         params['callerMethodName'] = 'watchOHLCV'
-        result = await self.watch_ohlcv_for_symbols([[symbolValue, timeframe]], since, limit, params)
+        result = await self.watch_ohlcv_for_symbols([
+            [symbolValue, timeframe],
+        ], since, limit, params)
         bySymbol = result[symbolValue]
         return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -463,13 +465,13 @@ class grvt(ccxt.async_support.grvt):
         resolveData = [symbol, timeframe, stored]
         client.resolve(resolveData, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict | list, market: Market = None) -> list:
         # same as REST api
         return self.parse_ohlcv(ohlcv, market)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.grvt.io/market_data_streams/#orderbook-snap
         https://api-docs.grvt.io/market_data_streams/#orderbook-delta
@@ -486,7 +488,7 @@ class grvt(ccxt.async_support.grvt):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.grvt.io/market_data_streams/#orderbook-snap
         https://api-docs.grvt.io/market_data_streams/#orderbook-delta
@@ -615,7 +617,7 @@ class grvt(ccxt.async_support.grvt):
                 },
             }
             self.extend_exchange_options(defaultOptions)
-            self.client(self.safe_string(self.urls['api']['ws'], 'privateTrading'))
+            self.client(self.urls['api']['ws']['privateTrading'])
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -633,7 +635,7 @@ class grvt(ccxt.async_support.grvt):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        subAccountId = self.getSubAccountId(params)
+        subAccountId = self.get_sub_account_id(params)
         messageHashes = []
         rawHashes = []
         if symbol is not None:
@@ -703,7 +705,6 @@ class grvt(ccxt.async_support.grvt):
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://api-docs.grvt.io/trading_streams/#positions
 
         watch all open positions
@@ -716,7 +717,7 @@ class grvt(ccxt.async_support.grvt):
         await self.authenticate()
         if self.markets is None:
             await self.load_markets()
-        subAccountId = self.getSubAccountId(params)
+        subAccountId = self.get_sub_account_id(params)
         symbolsNormalized = self.market_symbols(symbols)
         rawHashes = []
         messageHashes = []
@@ -792,7 +793,7 @@ class grvt(ccxt.async_support.grvt):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        subAccountId = self.getSubAccountId(params)
+        subAccountId = self.get_sub_account_id(params)
         messageHashes = []
         rawHashes = []
         if symbol is None:

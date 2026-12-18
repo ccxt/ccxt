@@ -240,7 +240,7 @@ class binance extends binance$1["default"] {
             const previousStreams = this.safeDict(this.options, 'streamBySubscriptionsHash', {});
             const existingIndex = this.safeInteger(previousStreams, subscriptionHash, -1);
             const previousStreamIndex = this.safeInteger(this.options, 'streamIndex', -1);
-            const streamLimits = this.safeDict(this.options, 'streamLimits');
+            const streamLimits = this.options['streamLimits'];
             const streamLimit = this.safeInteger(streamLimits, type, 50);
             const streamIndex = previousStreamIndex + 1;
             const newIndex = streamIndex % streamLimit;
@@ -277,14 +277,12 @@ class binance extends binance$1["default"] {
         return stream;
     }
     getWsUrl(type, category) {
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(urlsApi, 'ws', {});
         if ((type === 'option') || (type === 'optionMarket') || (type === 'optionPrivate')) {
             // eOptions urls are stored as full public/market/private paths, no category rewrite needed,
             // see https://github.com/ccxt/ccxt/pull/27982 and https://github.com/ccxt/ccxt/issues/26333
-            return this.safeString(wsUrls, type, '');
+            return this.safeString(this.urls['api']['ws'], type, '');
         }
-        const baseUrl = this.safeString(wsUrls, type, '');
+        const baseUrl = this.safeString(this.urls['api']['ws'], type, '');
         if (type === 'linear') {
             // skip URL manipulation for proxied/bridge URLs (contain an embedded protocol)
             // const firstProtocol = baseUrl.indexOf ('://');
@@ -319,18 +317,14 @@ class binance extends binance$1["default"] {
         if (type === 'linear') {
             return this.getWsUrl('linear', 'private') + '?listenKey=' + listenKey;
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsUrl = this.safeString(wsUrls, type);
+        const wsUrl = this.safeString(this.urls['api']['ws'], type);
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' getPrivateWsUrl() has no websocket url for this market type');
         }
         return wsUrl + '/' + listenKey;
     }
     getStockWsUrl(streamType = 'market') {
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsUrls = this.safeDict(urlsApi, 'ws', {});
-        const baseUrl = this.safeString(wsUrls, 'stock', '');
+        const baseUrl = this.safeString(this.urls['api']['ws'], 'stock', '');
         if (streamType === 'combined') {
             return baseUrl.replace('/ws', '/stream');
         }
@@ -510,7 +504,9 @@ class binance extends binance$1["default"] {
         const cache = this.liquidations;
         cache.append(liquidation);
         client.resolve([liquidation], 'liquidations');
-        client.resolve([liquidation], 'liquidations::' + symbol);
+        if (symbol !== undefined) {
+            client.resolve([liquidation], 'liquidations::' + symbol);
+        }
     }
     parseWsLiquidation(liquidation, market = undefined) {
         //
@@ -783,12 +779,12 @@ class binance extends binance$1["default"] {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, true);
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = this.safeString(firstMarket, 'type', '');
-        if (this.safeBool(firstMarket, 'option', false)) {
+        let type = firstMarket['type'];
+        if (firstMarket['option']) {
             type = 'option';
         }
-        else if (this.safeBool(firstMarket, 'contract', false)) {
-            type = (this.safeBool(firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         let name = 'depth';
         let streamHash = 'multipleOrderbook';
@@ -883,12 +879,12 @@ class binance extends binance$1["default"] {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, true);
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = this.safeString(firstMarket, 'type', '');
-        if (this.safeBool(firstMarket, 'option', false)) {
+        let type = firstMarket['type'];
+        if (firstMarket['option']) {
             type = 'option';
         }
-        else if (this.safeBool(firstMarket, 'contract', false)) {
-            type = (this.safeBool(firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         const name = 'depth';
         let streamHash = 'multipleOrderbook';
@@ -975,10 +971,7 @@ class binance extends binance$1["default"] {
         if (marketType !== 'linear') {
             throw new errors.BadRequest(this.id + ' fetchOrderBookWs only supports swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, marketType);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], marketType);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -1043,11 +1036,11 @@ class binance extends binance$1["default"] {
             // todo: this is a synch blocking call - make it async
             // default 100, max 1000, valid limits 5, 10, 20, 50, 100, 500, 1000
             const snapshot = await this.fetchRestOrderBookSafe(symbol, limit, params);
-            if (this.safeValue(this.orderbooks, symbol) === undefined) {
+            if (!(symbol in this.orderbooks)) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            const orderbook = this.safeValue(this.orderbooks, symbol);
+            const orderbook = this.orderbooks[symbol];
             orderbook.reset(snapshot);
             // unroll the accumulated deltas
             const messages = orderbook.cache;
@@ -1274,8 +1267,8 @@ class binance extends binance$1["default"] {
         const id = this.safeString(message, 'id');
         const subscriptionsById = this.indexBy(client.subscriptions, 'id');
         const subscription = this.safeDict(subscriptionsById, id, {});
-        const method = this.safeValue(subscription, 'method');
-        if (method !== undefined) {
+        if ('method' in subscription) {
+            const method = (subscription['method']);
             method.call(this, client, message, subscription);
         }
         const isUnSubMessage = this.safeBool(subscription, 'unsubscribe', false);
@@ -1329,13 +1322,13 @@ class binance extends binance$1["default"] {
         const [name, paramsName] = this.handleOptionStringAndParams(params, 'watchTradesForSymbols', 'name', 'trade');
         const paramsOmitted = this.omit(paramsName, 'callerMethodName');
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = this.safeString(firstMarket, 'type', '');
+        let type = firstMarket['type'];
         const isOption = firstMarket['option'];
         if (isOption === true) {
             type = 'option';
         }
-        else if (this.safeBool(firstMarket, 'contract', false)) {
-            type = (this.safeBool(firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         const messageHashes = [];
         const subscribeHashes = [];
@@ -1420,13 +1413,13 @@ class binance extends binance$1["default"] {
         const [name, paramsName] = this.handleOptionStringAndParams(params, 'watchTradesForSymbols', 'name', 'trade');
         const paramsOmitted = this.omit(paramsName, 'callerMethodName');
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = this.safeString(firstMarket, 'type', '');
+        let type = firstMarket['type'];
         const isOption = firstMarket['option'];
         if (isOption === true) {
             type = 'option';
         }
-        else if (this.safeBool(firstMarket, 'contract', false)) {
-            type = (this.safeBool(firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
         }
         const subMessageHashes = [];
         const subParams = [];
@@ -1702,13 +1695,12 @@ class binance extends binance$1["default"] {
         const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trade::' + symbol;
         const trade = this.parseWsTrade(message, market);
-        let tradesArray = this.safeValue(this.trades, symbol);
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            tradesArray = new Cache.ArrayCache(limit);
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const tradesArray = this.trades[symbol];
         tradesArray.append(trade);
-        this.trades[symbol] = tradesArray;
         client.resolve(tradesArray, messageHash);
     }
     /**
@@ -1735,7 +1727,7 @@ class binance extends binance$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const [stock, paramsStock] = this.handleOptionBoolAndParams(params, 'watchOHLCV', 'stock', false);
         if (stock === true) {
             if ((timeframe !== '5m') && (timeframe !== '1h') && (timeframe !== '1d') && (timeframe !== '1w') && (timeframe !== '1M')) {
@@ -1801,14 +1793,14 @@ class binance extends binance$1["default"] {
         const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
-        let type = this.safeString(firstMarket, 'type', '');
+        let type = firstMarket['type'];
         let wsUrlType = type;
-        if (this.safeBool(firstMarket, 'option', false)) {
+        if (firstMarket['option']) {
             type = 'option';
             wsUrlType = 'optionMarket'; // eOptions klines are served from /market/ws
         }
-        else if (this.safeBool(firstMarket, 'contract', false)) {
-            type = (this.safeBool(firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
             wsUrlType = type;
         }
         const isSpot = (type === 'spot');
@@ -1838,8 +1830,8 @@ class binance extends binance$1["default"] {
                 utcSuffix = suffix;
             }
             rawHashes.push(marketId + '@' + klineType + '_' + interval + utcSuffix);
-            messageHashes.push('ohlcv::' + this.safeString(market, 'symbol', '') + '::' + timeframeString);
-            subscribeHashes.push('ohlcv::' + this.safeString(market, 'symbol', '') + '::' + timeframeString);
+            messageHashes.push('ohlcv::' + market['symbol'] + '::' + timeframeString);
+            subscribeHashes.push('ohlcv::' + market['symbol'] + '::' + timeframeString);
         }
         const url = this.getWsUrl(wsUrlType, this.getFutureWsCategory(klineType)) + '/' + this.stream(wsUrlType, 'multipleOHLCV');
         const requestId = this.requestId(url);
@@ -1883,14 +1875,14 @@ class binance extends binance$1["default"] {
         const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
-        let type = this.safeString(firstMarket, 'type', '');
+        let type = firstMarket['type'];
         let wsUrlType = type;
-        if (this.safeBool(firstMarket, 'option', false)) {
+        if (firstMarket['option']) {
             type = 'option';
             wsUrlType = 'optionMarket'; // eOptions klines are served from /market/ws
         }
-        else if (this.safeBool(firstMarket, 'contract', false)) {
-            type = (this.safeBool(firstMarket, 'linear', false)) ? 'linear' : 'inverse';
+        else if (firstMarket['contract']) {
+            type = (firstMarket['linear']) ? 'linear' : 'inverse';
             wsUrlType = type;
         }
         const isSpot = (type === 'spot');
@@ -1920,8 +1912,8 @@ class binance extends binance$1["default"] {
                 utcSuffix = suffix;
             }
             rawHashes.push(marketId + '@' + klineType + '_' + interval + utcSuffix);
-            subMessageHashes.push('ohlcv::' + this.safeString(market, 'symbol', '') + '::' + timeframeString);
-            messageHashes.push('unsubscribe::ohlcv::' + this.safeString(market, 'symbol', '') + '::' + timeframeString);
+            subMessageHashes.push('ohlcv::' + market['symbol'] + '::' + timeframeString);
+            messageHashes.push('unsubscribe::ohlcv::' + market['symbol'] + '::' + timeframeString);
         }
         const url = this.getWsUrl(wsUrlType, this.getFutureWsCategory(klineType)) + '/' + this.stream(wsUrlType, 'multipleOHLCV');
         const requestId = this.requestId(url);
@@ -1962,7 +1954,7 @@ class binance extends binance$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         params['callerMethodName'] = 'watchOHLCV';
         return await this.unWatchOHLCVForSymbols([[symbolValue, timeframe]], params);
     }
@@ -2018,7 +2010,7 @@ class binance extends binance$1["default"] {
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         const symbol = this.safeString(market, 'symbol', '');
         // coin-margined contracts count "v" in contracts, "q" is the base asset volume that fetchOHLCV returns
-        const inverse = this.safeBool(market, 'inverse');
+        const inverse = market['inverse'];
         const volumeKey = (inverse === true) ? 'q' : 'v';
         const parsed = [
             this.safeInteger(kline, 't'),
@@ -2028,19 +2020,19 @@ class binance extends binance$1["default"] {
             this.safeFloat(kline, 'c'),
             this.safeFloat(kline, volumeKey),
         ];
-        const messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe;
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), unifiedTimeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            if (symbol !== undefined && unifiedTimeframe !== undefined) {
-                this.ohlcvs[symbol][unifiedTimeframe] = stored;
+        if (unifiedTimeframe !== undefined) {
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(unifiedTimeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][unifiedTimeframe] = new Cache.ArrayCacheByTimestamp(limit);
             }
+            const stored = this.ohlcvs[symbol][unifiedTimeframe];
+            stored.append(parsed);
+            const messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe;
+            const resolveData = [symbol, unifiedTimeframe, stored];
+            client.resolve(resolveData, messageHash);
         }
-        stored.append(parsed);
-        const resolveData = [symbol, unifiedTimeframe, stored];
-        client.resolve(resolveData, messageHash);
     }
     /**
      * @method
@@ -2064,10 +2056,7 @@ class binance extends binance$1["default"] {
         if (type !== 'linear') {
             throw new errors.BadRequest(this.id + ' fetchTickerWs only supports swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -2113,10 +2102,7 @@ class binance extends binance$1["default"] {
         if (marketType !== 'spot' && marketType !== 'linear') {
             throw new errors.BadRequest(this.id + ' fetchOHLCVWs only supports spot or swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, marketType);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], marketType);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -2212,7 +2198,8 @@ class binance extends binance$1["default"] {
         }
         const symbolValue = this.symbol(symbol);
         const tickers = await this.watchTickers([symbolValue], this.extend(params, { 'callerMethodName': 'watchTicker' }));
-        return this.safeValue(tickers, symbolValue);
+        const ticker = this.safeDict(tickers, symbolValue);
+        return ticker;
     }
     /**
      * @method
@@ -2231,7 +2218,8 @@ class binance extends binance$1["default"] {
         }
         const symbolValue = this.symbol(symbol);
         const tickers = await this.watchMarkPrices([symbolValue], this.extend(params, { 'callerMethodName': 'watchMarkPrice' }));
-        return this.safeValue(tickers, symbolValue);
+        const ticker = this.safeDict(tickers, symbolValue);
+        return ticker;
     }
     /**
      * @method
@@ -2476,7 +2464,7 @@ class binance extends binance$1["default"] {
         // eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)
         // so only the subscription arg changes — channel stays as-is to keep messageHashes aligned
         const isOptionTicker = (marketType === 'option' && !isMarkPrice && !isBidAsk);
-        if (isMarkPrice && !this.inArray(marketType, ['swap', 'future', 'option'])) {
+        if (isMarkPrice && (marketType !== 'swap') && (marketType !== 'future') && (marketType !== 'option')) {
             throw new errors.NotSupported(this.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet');
         }
         const subscriptionArgs = [];
@@ -2578,11 +2566,18 @@ class binance extends binance$1["default"] {
         }
         const url = this.getWsUrl(rawMarketType, this.getFutureWsCategory(channel)) + '/' + this.stream(rawMarketType, streamHash);
         const requestId = this.requestId(url);
-        const request = {
-            'method': isUnsubscribe ? 'UNSUBSCRIBE' : 'SUBSCRIBE',
+        let request = {
+            'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
             'id': requestId,
         };
+        if (isUnsubscribe) {
+            request = {
+                'method': 'UNSUBSCRIBE',
+                'params': subscriptionArgs,
+                'id': requestId,
+            };
+        }
         let hashes = messageHashes;
         let subscription = {
             'id': requestId,
@@ -2727,7 +2722,7 @@ class binance extends binance$1["default"] {
         // carries `w`, so a miniTicker uses the contract size.
         let baseVolume = this.safeString(message, 'v');
         let quoteVolume = this.safeString(message, 'q');
-        if (this.safeBool(market, 'inverse', false)) {
+        if (market['inverse']) {
             const contracts = baseVolume;
             baseVolume = quoteVolume;
             const weightedAverage = this.safeString(message, 'w');
@@ -2859,14 +2854,9 @@ class binance extends binance$1["default"] {
         let channelName = undefined;
         let batchMessageHash = '';
         const resolvedMessageHashes = [];
-        let rawTickers = [];
+        const frames = [message];
+        const rawTickers = this.safeList(frames, 0, frames);
         const newTickers = {};
-        if (Array.isArray(message)) {
-            rawTickers = message;
-        }
-        else {
-            rawTickers.push(message);
-        }
         for (let i = 0; i < rawTickers.length; i++) {
             const ticker = this.safeDict(rawTickers, i);
             let event = this.safeString(ticker, 'e');
@@ -2894,7 +2884,7 @@ class binance extends binance$1["default"] {
                 tickerMarketType = this.safeString(tickerMarketById, 'type');
             }
             const parsedTicker = this.parseWsTicker(ticker, tickerMarketType);
-            const symbol = this.safeString(parsedTicker, 'symbol');
+            const symbol = parsedTicker['symbol'];
             if (symbol !== undefined) {
                 newTickers[symbol] = parsedTicker;
             }
@@ -2939,11 +2929,12 @@ class binance extends binance$1["default"] {
         const query = this.rawencode(extendedParams);
         let signature = undefined;
         if (this.secret.indexOf('PRIVATE KEY') > -1) {
-            if (this.secret.length > 120) {
-                signature = rsa.rsa(query, this.secret, sha2_js.sha256);
+            const privateKey = this.secret;
+            if (privateKey.length > 120) {
+                signature = rsa.rsa(query, privateKey, sha2_js.sha256);
             }
             else {
-                signature = crypto.eddsa(this.encode(query), this.secret, ed25519_js.ed25519);
+                signature = crypto.eddsa(this.encode(query), privateKey, ed25519_js.ed25519);
             }
         }
         else {
@@ -2957,13 +2948,10 @@ class binance extends binance$1["default"] {
      * @description watches best bid & ask for symbols
      * @param {string} [marketType] only supports 'spot'
      * @see {@link https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/user-data-stream-requests#subscribe-to-user-data-stream-through-signature-subscription-user_data Binance User Data Stream Documentation}
-     * @returns Promise<number> The subscription ID for the user data stream
+     * @returns Promise<void>
      */
     async ensureUserDataStreamWsSubscribeSignature(marketType = 'spot') {
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, marketType);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], marketType);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -3042,10 +3030,7 @@ class binance extends binance$1["default"] {
      * @returns Promise<void>
      */
     async ensureUserDataStreamWsSubscribeListenToken(marketType, params = {}) {
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, 'spot');
+        const url = this.urls['api']['ws']['ws-api']['spot'];
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -3150,6 +3135,30 @@ class binance extends binance$1["default"] {
         }
         await this.ensureUserDataStreamWsSubscribeListenToken(type, renewParams);
     }
+    async requestListenKey(type, isPortfolioMargin, params) {
+        if (type === 'stock') {
+            const stockResponse = await this.sapiPostEquityListenKey(this.omit(params, ['stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe']));
+            return stockResponse;
+        }
+        if (isPortfolioMargin === true) {
+            const portfolioResponse = await this.papiPostListenKey(params);
+            return portfolioResponse;
+        }
+        if (type === 'linear') {
+            const linearResponse = await this.fapiPrivatePostListenKey(params);
+            return linearResponse;
+        }
+        if (type === 'inverse') {
+            const inverseResponse = await this.dapiPrivatePostListenKey(params);
+            return inverseResponse;
+        }
+        if (type === 'option') {
+            const optionResponse = await this.eapiPrivatePostListenKey(params);
+            return optionResponse;
+        }
+        const streamResponse = await this.publicPostUserDataStream(params);
+        return streamResponse;
+    }
     async authenticate(params = {}) {
         const time = this.milliseconds();
         const resolvedAuth = this.resolveAuthType('authenticate', undefined, params);
@@ -3207,27 +3216,7 @@ class binance extends binance$1["default"] {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture(messageHash);
             try {
-                let response = undefined;
-                if (isStock) {
-                    const requestParams = this.omit(paramsOmitted, ['stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe']);
-                    response = await this.sapiPostEquityListenKey(requestParams);
-                }
-                else if (isPortfolioMargin) {
-                    response = await this.papiPostListenKey(paramsOmitted);
-                }
-                else if (type === 'linear') {
-                    response = await this.fapiPrivatePostListenKey(paramsOmitted);
-                }
-                else if (type === 'inverse') {
-                    response = await this.dapiPrivatePostListenKey(paramsOmitted);
-                }
-                else if (type === 'option') {
-                    response = await this.eapiPrivatePostListenKey(paramsOmitted);
-                }
-                else {
-                    response = await this.publicPostUserDataStream(paramsOmitted);
-                }
-                const listenKey = this.safeString(response, 'listenKey');
+                const listenKey = this.safeString(await this.requestListenKey(type, isPortfolioMargin, paramsOmitted), 'listenKey');
                 if (listenKey === undefined) {
                     // reject the flight BEFORE any cache write: a hollow 200
                     // otherwise caches an empty credential AND stamps
@@ -3346,7 +3335,7 @@ class binance extends binance$1["default"] {
                 url = this.getPrivateWsUrl(urlType, cachedListenKey);
             }
             const client = this.client(url);
-            const messageHashes = Object.keys(client.futures);
+            const messageHashes = this.findMessageHashes(client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject(error, messageHash);
@@ -3362,6 +3351,9 @@ class binance extends binance$1["default"] {
             'lastAuthenticatedTime': time,
         });
         // whether or not to schedule another listenKey keepAlive request
+        if (this.clients === undefined) {
+            return;
+        }
         const clients = Object.values(this.clients);
         let refreshRateKey = 'listenKeyRefreshRate';
         if (isStock) {
@@ -3393,7 +3385,7 @@ class binance extends binance$1["default"] {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -3417,9 +3409,9 @@ class binance extends binance$1["default"] {
         this.balance[type] = this.extend(response, this.safeDict(this.balance, type, {}));
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
-            const future = this.safeValue(client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve();
-            client.resolve(this.balance[type], type + ':balance');
+            client.resolve(this.safeDict(this.balance, type), type + ':balance');
         }
     }
     /**
@@ -3444,10 +3436,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot' && type !== 'linear' && type !== 'inverse') {
             throw new errors.BadRequest(this.id + ' fetchBalanceWs only supports spot or swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -3573,7 +3562,7 @@ class binance extends binance$1["default"] {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 market = this.market(symbolsNormalized[0]);
-                payload['symbol'] = this.safeString(market, 'id');
+                payload['symbol'] = market['id'];
             }
         }
         let type = this.getMarketType('fetchPositionsWs', market, params);
@@ -3585,10 +3574,7 @@ class binance extends binance$1["default"] {
         if (type !== 'linear' && type !== 'inverse') {
             throw new errors.BadRequest(this.id + ' fetchPositionsWs only supports swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -3674,10 +3660,7 @@ class binance extends binance$1["default"] {
         let urlType = type;
         if (type === 'spot' || type === 'margin') {
             // route to WebSocket API connection where the user data stream is subscribed
-            const urlsApi = this.safeDict(this.urls, 'api', {});
-            const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-            const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-            url = this.safeString(wsApiDict, 'spot', '');
+            url = this.urls['api']['ws']['ws-api']['spot'];
         }
         else {
             if (isPortfolioMargin) {
@@ -3696,7 +3679,7 @@ class binance extends binance$1["default"] {
         const client = this.client(url);
         this.setBalanceCache(client, type, isPortfolioMargin);
         this.setPositionsCache(client, type, undefined, isPortfolioMargin);
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool(options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -3775,7 +3758,8 @@ class binance extends binance$1["default"] {
         // each account is connected to a different endpoint
         const accountType = this.getAccountTypeFromClient(client);
         const messageHash = accountType + ':balance';
-        if (this.balance[accountType] === undefined) {
+        const accountBalance = this.safeDict(this.balance, accountType);
+        if (accountBalance === undefined) {
             this.balance[accountType] = {};
         }
         const balance = this.safeDict(this.balance, accountType, {});
@@ -3821,7 +3805,7 @@ class binance extends binance$1["default"] {
         balance['timestamp'] = timestamp;
         balance['datetime'] = this.iso8601(timestamp);
         this.balance[accountType] = this.safeBalance(balance);
-        client.resolve(this.balance[accountType], messageHash);
+        client.resolve(this.safeDict(this.balance, accountType), messageHash);
     }
     /**
      * @ignore
@@ -3912,10 +3896,7 @@ class binance extends binance$1["default"] {
         if (marketType !== 'spot' && marketType !== 'linear' && marketType !== 'inverse') {
             throw new errors.BadRequest(this.id + ' createOrderWs only supports spot or swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, marketType);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], marketType);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -3924,7 +3905,7 @@ class binance extends binance$1["default"] {
         const sor = this.safeBool2(params, 'sor', 'SOR', false);
         const paramsOmitted = this.omit(params, 'sor', 'SOR');
         const isConditional = this.isConditionalOrder(paramsOmitted);
-        if ((this.safeBool(market, 'inverse', false)) && isConditional) {
+        if ((market['inverse']) && isConditional) {
             throw new errors.NotSupported(this.id + ' createOrderWs() does not support conditional orders for inverse markets, the exchange only accepts them through the REST API, use createOrder() instead');
         }
         const isAlgoOrder = (market['linear'] === true) && ((market['swap'] === true) || (market['future'] === true)) && isConditional;
@@ -4078,10 +4059,7 @@ class binance extends binance$1["default"] {
         if (marketType !== 'spot' && marketType !== 'linear' && marketType !== 'inverse') {
             throw new errors.BadRequest(this.id + ' editOrderWs only supports spot or swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, marketType);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], marketType);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -4097,11 +4075,19 @@ class binance extends binance$1["default"] {
         }
         const [returnRateLimits, paramsReturnRateLimits] = this.handleOptionBoolAndParams(params, 'editOrderWs', 'returnRateLimits', false);
         const payloadWithLimits = this.extend(payload, { 'returnRateLimits': returnRateLimits });
-        const message = {
+        const signedParams = this.signParams(this.extend(payloadWithLimits, paramsReturnRateLimits));
+        let message = {
             'id': messageHash,
-            'method': (isSwap) ? 'order.modify' : 'order.cancelReplace',
-            'params': this.signParams(this.extend(payloadWithLimits, paramsReturnRateLimits)),
+            'method': 'order.cancelReplace',
+            'params': signedParams,
         };
+        if (isSwap) {
+            message = {
+                'id': messageHash,
+                'method': 'order.modify',
+                'params': signedParams,
+            };
+        }
         const subscription = {
             'method': this.handleEditOrderWs,
         };
@@ -4242,10 +4228,7 @@ class binance extends binance$1["default"] {
         }
         const market = this.market(symbol);
         const type = this.getMarketType('cancelOrderWs', market, params);
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -4310,10 +4293,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot') {
             throw new errors.BadRequest(this.id + ' cancelAllOrdersWs only supports spot markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -4358,10 +4338,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot' && type !== 'linear' && type !== 'inverse') {
             throw new errors.BadRequest(this.id + ' fetchOrderWs only supports spot or swap markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -4416,10 +4393,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot') {
             throw new errors.BadRequest(this.id + ' fetchOrdersWs only supports spot markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -4483,10 +4457,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot') {
             throw new errors.BadRequest(this.id + ' fetchOpenOrdersWs only supports spot markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -4586,10 +4557,7 @@ class binance extends binance$1["default"] {
         let url = '';
         if (type === 'spot' || type === 'margin') {
             // route orders to ws-api user data stream
-            const urlsApi = this.safeDict(this.urls, 'api', {});
-            const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-            const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-            url = this.safeString(wsApiDict, 'spot', '');
+            url = this.urls['api']['ws']['ws-api']['spot'];
         }
         else {
             if (isPortfolioMargin) {
@@ -5253,7 +5221,7 @@ class binance extends binance$1["default"] {
         this.setPositionsCache(client, type, symbolsNormalized, isPortfolioMargin);
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption('watchPositions', 'awaitPositionsSnapshot', true);
-        const cache = this.safeValue(this.positionsByType, type);
+        const cache = (type in this.positionsByType) ? this.positionsByType[type] : undefined;
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future(type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
@@ -5304,12 +5272,15 @@ class binance extends binance$1["default"] {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        const currentClient = this.safeValue(this.clients, client.url);
+        if (!(client.url in this.clients)) {
+            return;
+        }
+        const currentClient = this.clients[client.url];
         if (currentClient !== client) {
             return;
         }
-        this.positionsByType[type] = new Cache.ArrayCacheBySymbolBySide();
-        const cache = this.positionsByType[type];
+        const cache = new Cache.ArrayCacheBySymbolBySide();
+        this.positionsByType[type] = cache;
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             const contracts = this.safeNumber(position, 'contracts', 0);
@@ -5319,7 +5290,7 @@ class binance extends binance$1["default"] {
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
-            const future = this.safeValue(client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve(cache);
             client.resolve(cache, type + ':position');
         }
@@ -5512,10 +5483,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot' && type !== 'linear') {
             throw new errors.BadRequest(this.id + ' fetchMyTradesWs does not support ' + type + ' markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -5570,10 +5538,7 @@ class binance extends binance$1["default"] {
         if (type !== 'spot' && type !== 'linear') {
             throw new errors.BadRequest(this.id + ' fetchTradesWs does not support ' + type + ' markets');
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-        const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-        const url = this.safeString(wsApiDict, type);
+        const url = this.safeString(this.urls['api']['ws']['ws-api'], type);
         if (url === undefined) {
             throw new errors.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -5688,10 +5653,7 @@ class binance extends binance$1["default"] {
         const isPortfolioMargin = portfolioMarginAndParams[0];
         let url = '';
         if (type === 'spot' || type === 'margin') {
-            const urlsApi = this.safeDict(this.urls, 'api', {});
-            const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
-            const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
-            url = this.safeString(wsApiDict, 'spot', '');
+            url = this.urls['api']['ws']['ws-api']['spot'];
         }
         else {
             if (isPortfolioMargin) {
@@ -5724,7 +5686,7 @@ class binance extends binance$1["default"] {
             const trade = this.parseWsTrade(message);
             const orderId = this.safeString(trade, 'order');
             const tradeFee = this.extend({}, this.safeDict(trade, 'fee', {}));
-            const symbol = this.safeString(trade, 'symbol');
+            const symbol = trade['symbol'];
             if (orderId !== undefined && tradeFee !== undefined && symbol !== undefined) {
                 const cachedOrders = this.orders;
                 if (cachedOrders !== undefined) {
@@ -5800,7 +5762,9 @@ class binance extends binance$1["default"] {
             const myTrades = this.myTrades;
             myTrades.append(trade);
             client.resolve(this.myTrades, messageHash);
-            client.resolve(this.myTrades, 'myTrades:' + symbol);
+            if (symbol !== undefined) {
+                client.resolve(this.myTrades, 'myTrades:' + symbol);
+            }
         }
     }
     handleOrder(client, message) {
@@ -5816,7 +5780,7 @@ class binance extends binance$1["default"] {
             const orders = this.safeDict(cachedOrders.hashmap, symbol, {});
             const order = this.safeDict(orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue(order, 'fee');
+                const fee = this.safeDict(order, 'fee');
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -5824,7 +5788,7 @@ class binance extends binance$1["default"] {
                 if (fees !== undefined) {
                     parsed['fees'] = fees;
                 }
-                parsed['trades'] = this.safeValue(order, 'trades');
+                parsed['trades'] = this.safeList(order, 'trades');
                 const timestamp = this.safeInteger(parsed, 'timestamp');
                 if (timestamp === undefined) {
                     parsed['timestamp'] = this.safeInteger(order, 'timestamp');
@@ -5866,7 +5830,8 @@ class binance extends binance$1["default"] {
         //
         // --- balance ---
         const accountType = 'option';
-        if (this.balance[accountType] === undefined) {
+        const accountBalance = this.safeDict(this.balance, accountType);
+        if (accountBalance === undefined) {
             this.balance[accountType] = {};
         }
         const balance = this.safeDict(this.balance, accountType, {});
@@ -5939,11 +5904,12 @@ class binance extends binance$1["default"] {
             // private endpoint uses id as messageHash
             client.reject(e, id);
             // public endpoint stores messageHash in subscriptions
-            const subscriptionKeys = Object.keys(client.subscriptions);
+            const subscriptionsByHash = client.subscriptions;
+            const subscriptionKeys = Object.keys(subscriptionsByHash);
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscriptionHash = subscriptionKeys[i];
-                const subscriptionId = this.safeString(client.subscriptions[subscriptionHash], 'id');
-                const subscription = this.safeString(client.subscriptions[subscriptionHash], 'subscription');
+                const subscriptionId = this.safeString(subscriptionsByHash[subscriptionHash], 'id');
+                const subscription = this.safeString(subscriptionsByHash[subscriptionHash], 'subscription');
                 if (id === subscriptionId) {
                     client.reject(e, subscriptionHash);
                     if (subscription !== undefined) {
@@ -6002,17 +5968,14 @@ class binance extends binance$1["default"] {
     handleListMessage(client, message) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
         // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
-        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
-        const wrapper = { 'frames': message };
-        const frames = this.safeValue(wrapper, 'frames');
         const first = this.safeDict(message, 0, {});
         const event = this.safeString(first, 'e');
         const tickerEvents = ['1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker'];
         if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
-            this.handleMarkPrices(client, frames);
+            this.handleMarkPrices(client, message);
         }
         else if (this.inArray(event, tickerEvents)) {
-            this.handleTickers(client, frames);
+            this.handleTickers(client, message);
         }
     }
     handleMessage(client, message) {
@@ -6034,10 +5997,10 @@ class binance extends binance$1["default"] {
         }
         // user subscription wraps message in subscriptionId and event
         const id = this.safeString(messageValue, 'id');
-        const subscriptions = this.safeDict(client.subscriptions, id);
-        let method = this.safeValue(subscriptions, 'method');
-        if (method !== undefined) {
-            method.call(this, client, messageValue);
+        const subscriptions = this.safeDict(client.subscriptions, id, {});
+        if ('method' in subscriptions) {
+            const subscriptionMethod = subscriptions['method'];
+            subscriptionMethod.call(this, client, messageValue);
             return;
         }
         // handle other APIs
@@ -6085,10 +6048,8 @@ class binance extends binance$1["default"] {
             const arrayEvent = this.safeString(arrayMessage, 'e', '');
             event = arrayEvent + '@arr';
         }
-        method = this.safeValue(methods, event);
-        if (method === undefined) {
-            const requestId = this.safeString(messageValue, 'id');
-            if (requestId !== undefined) {
+        if ((event === undefined) || !(event in methods)) {
+            if (id !== undefined) {
                 this.handleSubscriptionStatus(client, messageValue);
                 return;
             }
@@ -6108,6 +6069,7 @@ class binance extends binance$1["default"] {
             }
         }
         else {
+            const method = methods[event];
             method.call(this, client, messageValue);
         }
     }

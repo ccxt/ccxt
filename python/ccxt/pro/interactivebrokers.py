@@ -7,8 +7,8 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 
 
 class interactivebrokers(ccxt.async_support.interactivebrokers):
@@ -49,33 +49,49 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 'tradesLimit': 1000,
                 'ordersLimit': 1000,
                 'OHLCVLimit': 1000,
-                'awaitAuthenticated': True,  # wait for {"topic":"sts","args":{"authenticated":true}} before subscribing
-                'tickleInterval': 240000,  # POST /tickle and refresh the market data streams every 4 minutes (they expire after 15 minutes)
+                'awaitAuthenticated': True,
+                'tickleInterval': 240000,
                 'watchTickers': {
                     # 31 last, 55 symbol, 70 high, 71 low, 82 change, 83 change %, 84 bid, 85 ask size, 86 ask, 88 bid size,
                     # 7059 last size, 7295 open, 7635 mark, 7741 prior close, 7762 volume
-                    'fields': ['31', '55', '70', '71', '82', '83', '84', '85', '86', '88', '7059', '7295', '7635', '7741', '7762'],
+                    'fields': [
+                        '31',
+                        '55',
+                        '70',
+                        '71',
+                        '82',
+                        '83',
+                        '84',
+                        '85',
+                        '86',
+                        '88',
+                        '7059',
+                        '7295',
+                        '7635',
+                        '7741',
+                        '7762',
+                    ],
                 },
                 'watchOHLCV': {
                     'exchange': 'SMART',
-                    'source': 'trades',  # 'midpoint', 'trades', 'bid_ask', 'bid', 'ask'
+                    'source': 'trades',
                     'outsideRth': False,
                 },
                 'watchOrderBook': {
-                    'skipFirstItem': True,  # skip the first ladders that carry only the best bid and ask, the deeper sizes arrive a few seconds after subscribing
-                    'skipFirstItemTimeout': 10000,  # ms, the top-of-book-only ladder is emitted anyway after this time (e.g. illiquid markets)
+                    'skipFirstItem': True,
+                    'skipFirstItemTimeout': 10000,
                 },
                 'watchOrders': {
-                    'warnIfWithoutSymbol': True,  # throw when watchOrders is called with a symbol, the updates of the orders not created on this connection can not be matched to a symbol, set to false to acknowledge and proceed
-                    'fetchOrdersSnapshot': True,  # seed the full orders from GET /iserver/account/orders, the sor updates of the orders not created on this connection carry only the orderId and the status
+                    'warnIfWithoutSymbol': True,
+                    'fetchOrdersSnapshot': True,
                 },
                 'watchMyTrades': {
-                    'realtimeUpdatesOnly': True,  # return only the executions made after subscribing (filtered client-side, the server always gets false), false also returns the executions of the last options.watchMyTrades.days days
+                    'realtimeUpdatesOnly': True,
                     'days': 1,
-                    'skipDuplicates': True,  # an execution that is sent again unchanged (same id and same raw content as the cached one) is not emitted again
+                    'skipDuplicates': True,
                 },
                 'watchBalance': {
-                    'fetchBalanceSnapshot': True,  # the ledger stream has cash only, the snapshot adds the crypto holdings and the locked amounts
+                    'fetchBalanceSnapshot': True,
                 },
             },
             'streaming': {
@@ -85,8 +101,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
 
     async def ibkr_connect(self) -> str:
         """
-        opens(or reuses) the authenticated websocket connection, the brokerage session cookie is obtained via POST /tickle
- @ignore
+        opens (or reuses) the authenticated websocket connection, the brokerage session cookie is obtained via POST /tickle
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/ws/connection-guide
         https://www.interactivebrokers.com/docs/web-api/ws/auth-status
@@ -96,12 +112,12 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         await self.authenticate()
         useGateway = self.safe_bool(self.options, 'useGateway', False)
         url = ''
-        wsUrl = self.safe_string(self.urls['api'], 'ws', '')
+        wsUrl = self.urls['api']['ws']
         if useGateway:
             # wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
             gatewayUrl = self.safe_string(self.options, 'gatewayUrl')
             replacedUrl = wsUrl.replace('wss://', 'https://')
-            restUrl = self.ibkrGatewayBaseUrl(replacedUrl, gatewayUrl)
+            restUrl = self.ibkr_gateway_base_url(replacedUrl, gatewayUrl)
             url = restUrl.replace('https://', 'wss://')
             url = url.replace('http://', 'ws://')
         else:
@@ -129,41 +145,54 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             userAgent = self.safe_string(self.options, 'wsUserAgent', 'ClientPortalGW/1')
             cookie = 'api=' + session
             if useGateway:
-                cookie = 'api=' + self.json({'session': session})
+                cookie = 'api=' + self.json({
+                    'session': session,
+                })
             headers = self.extend(self.safe_dict(self.safe_dict(wsOptions, 'options'), 'headers'), {
                 'Cookie': cookie,
                 'User-Agent': userAgent,
             })
-            self.options['ws'] = self.extend(wsOptions, {'options': self.extend(self.safe_dict(wsOptions, 'options'), {'headers': headers})})
+            self.options['ws'] = self.extend(wsOptions, {
+                'options': self.extend(self.safe_dict(wsOptions, 'options'), {
+                    'headers': headers,
+                }),
+            })
             # instantiate client
-            newClient = self.client(url)
+            client = self.client(url)
             self.options['ws'] = wsOptions
+            # A replacement connection can reuse the same URL while an old timer is still pending.
+            client.subscriptions['ibkrConnectionId'] = self.uuid()
             tickleInterval = self.safe_integer(self.options, 'tickleInterval', 240000)
-            self.delay(tickleInterval, self.ibkr_keep_alive_session, newClient)
-        client = self.client(url)
+            self.delay(tickleInterval, self.ibkr_keep_alive_session, client)
+        activeClient = self.client(url)
         awaitAuthenticated = self.safe_bool(self.options, 'awaitAuthenticated', True)
-        isAuthenticated = self.safe_bool(client.subscriptions, 'ibkrAuthenticated', False)
+        isAuthenticated = self.safe_bool(activeClient.subscriptions, 'ibkrAuthenticated', False)
         # watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
         if awaitAuthenticated and not isAuthenticated:
             # resolved by the sts message
             messageHash = 'authenticated'
             await self.watch(url, messageHash, None, messageHash)
-        elif not self.safe_bool(client.subscriptions, 'ibkrConnected', False):
+        elif not self.safe_bool(activeClient.subscriptions, 'ibkrConnected', False):
             # resolved by the first system message, sent by IBKR right after the connection opens
             messageHash = 'connected'
             await self.watch(url, messageHash, None, messageHash)
         return url
 
-    async def ibkr_keep_alive_session(self, client: Client) -> object:
+    async def ibkr_keep_alive_session(self, client: Client):
         """
         keeps the brokerage session alive with POST /tickle and refreshes the market data streams, which expire after 15 minutes
- @ignore
+        @ignore
         :param dict client: the websocket client
         :returns None:
         """
-        current = self.safe_value(self.clients, client.url)
-        if current != client:
-            return None  # the connection was closed or replaced
+        url = str(client.url)
+        if not (url in self.clients):
+            return None  # the connection was closed
+        current = self.client(url)
+        connectionId = self.safe_string(client.subscriptions, 'ibkrConnectionId')
+        currentId = self.safe_string(current.subscriptions, 'ibkrConnectionId')
+        if (connectionId is None) or (currentId != connectionId):
+            return None  # the connection was replaced
         try:
             await self.webapiPostV1ApiTickle()
         except Exception as e:
@@ -172,9 +201,10 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 self.log('ibkrKeepAliveSession tickle failed ' + self.exception_message(e))
         # resubscribe the market data streams before they expire
         sent = {}
-        keys = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
         for i in range(0, len(keys)):
-            request = self.safe_string(client.subscriptions[keys[i]], 'request')
+            request = self.safe_string(subscriptionsByHash[keys[i]], 'request')
             if (request is not None) and request.startswith('smd+') and not (request in sent):
                 sent[request] = True
                 try:
@@ -187,10 +217,10 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         self.delay(tickleInterval, self.ibkr_keep_alive_session, client)
         return None
 
-    async def ibkr_subscribe(self, client: Client, subscribeHash: str, request: str, subscription: dict = {}) -> object:
+    async def ibkr_subscribe(self, client: Client, subscribeHash: str, request: str, subscription: dict = {}):
         """
         sends a raw subscription message once per subscribe hash, IBKR does not acknowledge subscriptions
- @ignore
+        @ignore
         :param dict client: the websocket client
         :param str subscribeHash: the key of the subscription
         :param str request: the raw message, e.g. 'smd+265598+{"fields":["31"]}'
@@ -199,7 +229,9 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         if subscribeHash in client.subscriptions:
             return None
-        client.subscriptions[subscribeHash] = self.extend(subscription, {'request': request})
+        client.subscriptions[subscribeHash] = self.extend(subscription, {
+            'request': request,
+        })
         try:
             await client.send(request)
         except Exception as e:
@@ -207,10 +239,10 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             raise e
         return None
 
-    async def ibkr_unsubscribe(self, client: Client, subHashes: list[str], request: Str, subscription: dict = {}) -> object:
+    async def ibkr_unsubscribe(self, client: Client, subHashes: list[str], request: Str, subscription: dict = {}) -> bool:
         """
         removes the subscriptions and rejects the pending futures of the given hashes, then sends the raw unsubscribe message, IBKR does not acknowledge unsubscriptions
- @ignore
+        @ignore
         :param dict client: the websocket client
         :param str[] subHashes: the message hashes and subscribe hashes to clean
         :param str request: the raw unsubscribe message, e.g. 'umd+265598+{}', None to only clean
@@ -227,21 +259,22 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             await client.send(request)
         return True
 
-    async def ibkr_unsubscribe_market_data(self, client: Client, marketId: Str) -> object:
+    async def ibkr_unsubscribe_market_data(self, client: Client, marketId: Str):
         """
         sends umd for a conid when no ticker, bidask or ohlcv subscription of the market is left
- @ignore
+        @ignore
         :param dict client: the websocket client
         :param str marketId: the conid
         :returns None:
         """
         if marketId is None:
             return None  # nothing to release without a conid
-        keys = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
         for i in range(0, len(keys)):
-            request = self.safe_string(client.subscriptions[keys[i]], 'request')
+            request = self.safe_string(subscriptionsByHash[keys[i]], 'request')
             if (request is not None) and request.startswith('smd+'):
-                conid = self.safe_string(client.subscriptions[keys[i]], 'conid')
+                conid = self.safe_string(subscriptionsByHash[keys[i]], 'conid')
                 if conid == marketId:
                     return None  # still in use
         # the connection is open, the callers get the client from ibkrConnect ()
@@ -252,17 +285,19 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
     def ibkr_market_data_request(self, marketId: str, params: dict = {}) -> list:
         """
         builds the smd subscription message of a market
- @ignore
+        @ignore
         :param str marketId: the conid
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str[] [params.fields]: the market data fields to stream
         :returns Array: the raw message and the params without fields
         """
-        options = self.safe_dict(self.options, 'watchTickers', {})
+        options = self.options['watchTickers']
         defaultFields = self.safe_list(options, 'fields', [])
         fields = self.safe_list(params, 'fields', defaultFields)
         query = self.extend({}, self.omit(params, 'fields'))
-        request = 'smd+' + marketId + '+' + self.json({'fields': fields})
+        request = 'smd+' + marketId + '+' + self.json({
+            'fields': fields,
+        })
         return [request, query]
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -305,7 +340,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
     async def ibkr_watch_market_data(self, topic: str, symbols: Strings = None, params: dict = {}) -> Ticker:
         """
         subscribes to the smd streams of the markets
- @ignore
+        @ignore
         :param str topic: 'ticker' or 'bidask'
         :param str[] symbols: unified symbols of the markets
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -326,12 +361,15 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         for i in range(0, len(marketSymbols)):
             market = self.market(marketSymbols[i])
             request, query = self.ibkr_market_data_request(self.safe_string(market, 'id', ''), params)
-            subscription = self.extend({'conid': market['id'], 'symbol': market['symbol']}, query)
-            await self.ibkr_subscribe(client, messageHashes[i], request, subscription)
+            subscription = self.extend({
+                'conid': market['id'],
+                'symbol': market['symbol'],
+            }, query)
+            await self.ibkr_subscribe(client, self.safe_string(messageHashes, i, ''), request, subscription)
         ticker = await self.watch_multiple(url, messageHashes)
         return ticker
 
-    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> bool:
         """
         unWatches the price tickers of the markets
 
@@ -343,7 +381,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         return await self.ibkr_un_watch_market_data('ticker', symbols, params)
 
-    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> bool:
         """
         unWatches the best bids & asks of the markets
 
@@ -355,10 +393,10 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         return await self.ibkr_un_watch_market_data('bidask', symbols, params)
 
-    async def ibkr_un_watch_market_data(self, topic: str, symbols: Strings = None, params: dict = {}) -> object:
+    async def ibkr_un_watch_market_data(self, topic: str, symbols: Strings = None, params: dict = {}) -> bool:
         """
         removes the ticker or bidask subscriptions, umd is sent when the market has no other subscription left
- @ignore
+        @ignore
         :param str topic: 'ticker' or 'bidask'
         :param str[] symbols: unified symbols of the markets
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -371,14 +409,15 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         subHashes = []
         for i in range(0, len(marketSymbols)):
             subHashes.append(topic + '::' + marketSymbols[i])
+        cacheTopic = 'bidsasks' if (topic == 'bidask') else 'ticker'
         subscription = {
-            'topic': 'bidsasks' if (topic == 'bidask') else 'ticker',  # the cache names of cleanCache
+            'topic': cacheTopic,
             'symbols': marketSymbols,
         }
         await self.ibkr_unsubscribe(client, subHashes, None, subscription)
         for i in range(0, len(marketSymbols)):
             market = self.market(marketSymbols[i])
-            await self.ibkr_unsubscribe_market_data(client, self.safe_string(market, 'id'))
+            await self.ibkr_unsubscribe_market_data(client, market['id'])
         return True
 
     def handle_ticker(self, client: Client, message: dict):
@@ -443,13 +482,13 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.source]: 'trades'(default), 'midpoint', 'bid_ask', 'bid' or 'ask'
+        :param str [params.source]: 'trades' (default), 'midpoint', 'bid_ask', 'bid' or 'ask'
         :param boolean [params.outsideRth]: include data outside regular trading hours
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         await self.load_markets()
         market = self.market(symbol)
-        unifiedSymbol = self.safe_string(market, 'symbol', '')
+        unifiedSymbol = market['symbol']
         historyMarketId = self.safe_string(market, 'id', '')
         url = await self.ibkr_connect()
         client = self.client(url)
@@ -458,7 +497,11 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         future = client.reusableFuture(messageHash)
         # the last price stream, it builds the current candles
         marketDataRequest, query = self.ibkr_market_data_request(self.safe_string(market, 'id', ''), params)
-        await self.ibkr_subscribe(client, messageHash, marketDataRequest, {'conid': market['id'], 'symbol': unifiedSymbol, 'timeframe': timeframe})
+        await self.ibkr_subscribe(client, messageHash, marketDataRequest, {
+            'conid': market['id'],
+            'symbol': unifiedSymbol,
+            'timeframe': timeframe,
+        })
         # the history, it seeds the candles
         historyHash = 'smh::' + historyMarketId + '::' + timeframe
         if not (historyHash in client.subscriptions):
@@ -467,7 +510,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             ohlcvLimit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             if not (timeframe in self.ohlcvs[unifiedSymbol]):
                 self.ohlcvs[unifiedSymbol][timeframe] = ArrayCacheByTimestamp(ohlcvLimit)
-            options = self.safe_dict(self.options, 'watchOHLCV', {})
+            options = self.options['watchOHLCV']
             duration = self.parse_timeframe(timeframe)
             historyLimit = 100
             if limit is not None:
@@ -478,18 +521,22 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 'bar': self.safe_string(self.timeframes, timeframe, timeframe),
                 'outsideRth': self.safe_bool(options, 'outsideRth', False),
                 'source': self.safe_string(options, 'source', 'trades'),
-                # no 'format', the bars carry the "t" timestamp only with the default format
             }
             # keysort: the dict key order is not preserved in every language (java HashMap), the raw frame must be identical
             request = 'smh+' + historyMarketId + '+' + self.json(self.keysort(self.extend(historyRequest, query)))
-            await self.ibkr_subscribe(client, historyHash, request, {'conid': market['id'], 'symbol': unifiedSymbol, 'timeframe': timeframe, 'duration': duration})
+            await self.ibkr_subscribe(client, historyHash, request, {
+                'conid': market['id'],
+                'symbol': unifiedSymbol,
+                'timeframe': timeframe,
+                'duration': duration,
+            })
         ohlcv = await future
         resultLimit = limit
         if self.newUpdates:
             resultLimit = ohlcv.getLimit(unifiedSymbol, limit)
         return self.filter_by_since_limit(ohlcv, since, resultLimit, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> bool:
         """
         unWatches historical candlestick data
 
@@ -502,7 +549,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         await self.load_markets()
         market = self.market(symbol)
-        unifiedSymbol = self.safe_string(market, 'symbol', '')
+        unifiedSymbol = market['symbol']
         historyMarketId = self.safe_string(market, 'id', '')
         url = await self.ibkr_connect()
         client = self.client(url)
@@ -510,7 +557,9 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         seedHash = 'smh::' + historyMarketId + '::' + timeframe
         subscription = {
             'topic': 'ohlcv',
-            'symbolsAndTimeframes': [[unifiedSymbol, timeframe]],
+            'symbolsAndTimeframes': [
+                [unifiedSymbol, timeframe],
+            ],
         }
         await self.ibkr_unsubscribe(client, [candlesHash, seedHash], None, subscription)
         await self.ibkr_unsubscribe_market_data(client, historyMarketId)
@@ -538,7 +587,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             self.spawn(self.ibkr_cancel_history, client, serverId)
         barLength = self.safe_integer(message, 'barLength')
         # several timeframes of a market share the topic, they are told apart by the bar length
-        keys = list(client.subscriptions.keys())
+        subscriptionsByHash = client.subscriptions
+        keys = list(subscriptionsByHash.keys())
         subscription = None
         for i in range(0, len(keys)):
             key = keys[i]
@@ -553,10 +603,14 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             return
         symbol = self.safe_string(subscription, 'symbol')
         timeframe = self.safe_string(subscription, 'timeframe')
-        market = self.safe_market(marketId)
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
+        if (symbol is None) or (timeframe is None):
             return
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
+            return
+        liveCache = self.ohlcvs[symbol][timeframe]
+        market = self.safe_market(marketId)
+        stored = self.to_array(liveCache)
         data = self.safe_list(message, 'data', [])
         bars = []
         lastHistoryTimestamp = None
@@ -567,7 +621,14 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             timestamp = self.safe_integer(parsed, 0, 0)
             if timestamp < 100000000000:
                 timestamp = timestamp * 1000  # seconds
-                parsed = [timestamp, self.safe_number(parsed, 1), self.safe_number(parsed, 2), self.safe_number(parsed, 3), self.safe_number(parsed, 4), self.safe_number(parsed, 5)]
+                parsed = [
+                    timestamp,
+                    self.safe_number(parsed, 1),
+                    self.safe_number(parsed, 2),
+                    self.safe_number(parsed, 3),
+                    self.safe_number(parsed, 4),
+                    self.safe_number(parsed, 5),
+                ]
             bars.append(parsed)
             if lastHistoryTimestamp is None:
                 lastHistoryTimestamp = timestamp
@@ -575,14 +636,14 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 lastHistoryTimestamp = timestamp
         # the live candles built from smd before the history arrived are kept only when they are newer than the history
         for i in range(0, len(stored)):
-            candle = stored[i]
+            candle = self.safe_list(stored, i)
             candleTimestamp = self.safe_integer(candle, 0, 0)
             if (lastHistoryTimestamp is None) or (candleTimestamp > lastHistoryTimestamp):
                 bars.append(candle)
         sorted = self.sort_by(bars, 0)
         ohlcvLimit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-        self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(ohlcvLimit)
-        cache = self.ohlcvs[symbol][timeframe]
+        cache = ArrayCacheByTimestamp(ohlcvLimit)
+        self.ohlcvs[symbol][timeframe] = cache
         for i in range(0, len(sorted)):
             cache.append(sorted[i])
         client.resolve(cache, 'ohlcv::' + symbol + '::' + timeframe)
@@ -590,7 +651,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
     def ibkr_ws_period(self, duration: float, limit: float) -> str:
         """
         builds the smh period, it accepts {1-30}min, {1-8}h, {1-1000}d, {1-792}w, {1-182}m and {1-15}y only, so the period is rounded up to the smallest fitting unit
- @ignore
+        @ignore
 
         https://www.interactivebrokers.com/docs/web-api/ws/historical-data
 
@@ -621,10 +682,10 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             return '15y'  # the documented maximum period
         return self.number_to_string(years) + 'y'
 
-    async def ibkr_cancel_history(self, client: Client, serverId: str) -> object:
+    async def ibkr_cancel_history(self, client: Client, serverId: str):
         """
         cancels a historical data request with umh
- @ignore
+        @ignore
         :param dict client: the websocket client
         :param str serverId: the serverId of the smh response
         :returns None:
@@ -635,19 +696,19 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
     def ibkr_update_ohlcvs(self, client: Client, symbol: str, delta: dict):
         """
         updates the current candles of the watched timeframes of a market with the last price of a market data delta
- @ignore
+        @ignore
         :param dict client: the websocket client
         :param str symbol: unified market symbol
         :param dict delta: the raw smd message
         """
-        lastString = self.ibkrParseValue(self.safe_string(delta, '31'))
+        lastString = self.ibkr_parse_value(self.safe_string(delta, '31'))
         if lastString is None:
             return
         ohlcvsBySymbol = self.safe_dict(self.ohlcvs, symbol)
         if ohlcvsBySymbol is None:
             return
         price = self.parse_number(lastString)
-        sizeString = self.ibkrParseValue(self.safe_string(delta, '7059'))
+        sizeString = self.ibkr_parse_value(self.safe_string(delta, '7059'))
         size = 0
         if sizeString is not None:
             size = self.parse_number(sizeString)
@@ -655,12 +716,13 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         timeframes = list(ohlcvsBySymbol.keys())
         for i in range(0, len(timeframes)):
             timeframe = timeframes[i]
-            stored = ohlcvsBySymbol[timeframe]
+            stored = self.ohlcvs[symbol][timeframe]
             duration = self.parse_timeframe(timeframe) * 1000
             candleTimestamp = self.parse_to_int(timestamp / duration) * duration
-            length = len(stored)
+            candles = stored
+            length = len(candles)
             if length > 0:
-                candle = stored[length - 1]
+                candle = self.safe_list(candles, length - 1)
                 lastTimestamp = self.safe_integer(candle, 0, 0)
                 if lastTimestamp > candleTimestamp:
                     continue
@@ -673,7 +735,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                     prevLow = self.safe_number(candle, 3)
                     if (prevLow is not None) and (price is not None) and (price > prevLow):
                         low = prevLow
-                    volume = self.sum(self.safe_number(candle, 5), size)
+                    volume = sum(x for x in (self.safe_number(candle, 5), size) if isinstance(x, (int, float)))
                     stored.append([candleTimestamp, self.safe_number(candle, 1), high, low, price, volume])
                     client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe)
                     continue
@@ -682,7 +744,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data, requires a level 2 market data subscription, one price ladder per account
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, requires a level 2 market data subscription, one price ladder per account
 
         https://www.interactivebrokers.com/docs/web-api/ws/booktrader
 
@@ -695,8 +757,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         await self.load_markets()
         market = self.market(symbol)
-        unifiedSymbol = self.safe_string(market, 'symbol', '')
-        accountId, query = await self.loadAccountId(params)
+        unifiedSymbol = market['symbol']
+        accountId, query = await self.load_account_id(params)
         bookExchange = self.safe_string(query, 'exchange')
         url = await self.ibkr_connect()
         client = self.client(url)
@@ -707,11 +769,15 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         request = 'sbd+' + accountId + '+' + bookMarketId
         if bookExchange is not None:
             request = request + '+' + bookExchange
-        await self.ibkr_subscribe(client, messageHash, request, {'conid': market['id'], 'symbol': unifiedSymbol, 'accountId': accountId})
+        await self.ibkr_subscribe(client, messageHash, request, {
+            'conid': market['id'],
+            'symbol': unifiedSymbol,
+            'accountId': accountId,
+        })
         orderbook = await future
         return orderbook.limit()
 
-    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> bool:
         """
         unWatches the order book of a market, ubd cancels the price ladder of the account
 
@@ -724,8 +790,8 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         """
         await self.load_markets()
         market = self.market(symbol)
-        unifiedSymbol = self.safe_string(market, 'symbol', '')
-        accountId, query = await self.loadAccountId(params)
+        unifiedSymbol = market['symbol']
+        accountId, query = await self.load_account_id(params)
         url = await self.ibkr_connect()
         client = self.client(url)
         subscription = self.extend({
@@ -780,7 +846,9 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 'bid': self.safe_string(entry, 'bid'),
                 'ask': self.safe_string(entry, 'ask'),
             }
-        subscription = self.extend(subscription, {'ladder': ladder})
+        subscription = self.extend(subscription, {
+            'ladder': ladder,
+        })
         # the order book is rebuilt from all the rows of the ladder
         bids = []
         asks = []
@@ -796,11 +864,11 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 pricePart = priceParts[1]
                 priceWords = pricePart.split(' ')
                 rawPrice = ''.join(priceWords)
-            price = self.ibkrParseValue(rawPrice)
+            price = self.ibkr_parse_value(rawPrice)
             if price is None:
                 continue
-            bid = self.ibkrParseValue(self.safe_string(row, 'bid'))
-            ask = self.ibkrParseValue(self.safe_string(row, 'ask'))
+            bid = self.ibkr_parse_value(self.safe_string(row, 'bid'))
+            ask = self.ibkr_parse_value(self.safe_string(row, 'ask'))
             if bid is not None:
                 bids.append([price, bid])
             if ask is not None:
@@ -816,25 +884,31 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         # the first filled ladders carry only the best bid and ask, the deeper sizes arrive a few seconds later,
         # the top-of-book-only ladders are skipped until a deeper level arrives or skipFirstItemTimeout elapses
         if not emitted:
-            options = self.safe_dict(self.options, 'watchOrderBook', {})
+            options = self.options['watchOrderBook']
             skipFirstItem = self.safe_bool(options, 'skipFirstItem', True)
             isTopOfBookOnly = (bidsLength <= 1) and (asksLength <= 1)
             if skipFirstItem and isTopOfBookOnly:
                 now = self.milliseconds()
                 firstFilled = self.safe_integer(subscription, 'firstFilled', now)
-                subscription = self.extend(subscription, {'firstFilled': firstFilled})
+                subscription = self.extend(subscription, {
+                    'firstFilled': firstFilled,
+                })
                 client.subscriptions[messageHash] = subscription
                 skipTimeout = self.safe_integer(options, 'skipFirstItemTimeout', 10000)
                 if (now - firstFilled) < skipTimeout:
                     return
-        subscription = self.extend(subscription, {'emitted': True})
+        subscription = self.extend(subscription, {
+            'emitted': True,
+        })
         client.subscriptions[messageHash] = subscription
         timestamp = self.milliseconds()
-        snapshot = self.parse_order_book({'bids': bids, 'asks': asks}, symbol, timestamp)
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
-            orderbook = self.order_book({})
-            self.orderbooks[symbol] = orderbook
+        snapshot = self.parse_order_book({
+            'bids': bids,
+            'asks': asks,
+        }, symbol, timestamp)
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book({})
+        orderbook = self.orderbooks[symbol]
         orderbook.reset(snapshot)
         client.resolve(orderbook, messageHash)
 
@@ -848,20 +922,19 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str[] [params.filters]: order status filters, e.g. ['Submitted', 'Filled']
+        :param str[] [params.filters]: order status filters, e.g. [ 'Submitted', 'Filled' ]
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
 
         https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-live-orders
-
         """
         await self.load_markets()
         messageHash = 'orders'
         unifiedSymbol = None
         if symbol is not None:
-            watchOrdersOptions = self.safe_dict(self.options, 'watchOrders', {})
+            watchOrdersOptions = self.options['watchOrders']
             warnIfWithoutSymbol = self.safe_bool(watchOrdersOptions, 'warnIfWithoutSymbol', True)
             if warnIfWithoutSymbol:
-                raise ExchangeError(self.id + ' watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on self connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge self, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = False')
+                raise ExchangeError(self.id + ' watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = false')
             unifiedSymbol = self.symbol(symbol)
             messageHash = messageHash + '::' + unifiedSymbol
         url = await self.ibkr_connect()
@@ -870,10 +943,10 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         # the full raw orders are seeded from the rest snapshot, the updates are merged into them by orderId
         rawOrders = {}
         if not ('sor' in client.subscriptions):
-            options = self.safe_dict(self.options, 'watchOrders', {})
+            options = self.options['watchOrders']
             fetchOrdersSnapshot = self.safe_bool(options, 'fetchOrdersSnapshot', True)
             if fetchOrdersSnapshot:
-                snapshot = await self.fetchLiveOrdersRaw()
+                snapshot = await self.fetch_live_orders_raw()
                 for i in range(0, len(snapshot)):
                     rawOrder = snapshot[i]
                     orderId = self.safe_string(rawOrder, 'orderId')
@@ -889,14 +962,16 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 'filters': filters,
             }
             requestArgs = self.json(requestParams)
-        await self.ibkr_subscribe(client, 'sor', 'sor+' + requestArgs, {'rawOrders': rawOrders})
+        await self.ibkr_subscribe(client, 'sor', 'sor+' + requestArgs, {
+            'rawOrders': rawOrders,
+        })
         orders = await future
         resultLimit = limit
         if self.newUpdates:
             resultLimit = orders.getLimit(unifiedSymbol, limit)
         return self.filter_by_symbol_since_limit(orders, unifiedSymbol, since, resultLimit, True)
 
-    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> object:
+    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> bool:
         """
         unWatches information on multiple orders made by the user
 
@@ -910,7 +985,9 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         client = self.client(url)
         self.clean_unsubscription(client, 'orders', 'unsubscribe::orders', True)
         emptyArgs = '{}'  # a separate literal, the php transpiler turns '+{}' into '+array()'
-        return await self.ibkr_unsubscribe(client, ['sor'], 'uor+' + emptyArgs, {'topic': 'orders'})
+        return await self.ibkr_unsubscribe(client, ['sor'], 'uor+' + emptyArgs, {
+            'topic': 'orders',
+        })
 
     def handle_orders(self, client: Client, message: dict):
         #
@@ -958,11 +1035,13 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 rawOrders[orderId] = merged
             parsed = self.parse_order(self.extend({}, merged))
             orders.append(parsed)
-            orderSymbol = self.safe_string(parsed, 'symbol')
+            orderSymbol = parsed['symbol']
             if orderSymbol is not None:
                 symbols[orderSymbol] = True
         if subscription is not None:
-            client.subscriptions['sor'] = self.extend(subscription, {'rawOrders': rawOrders})
+            client.subscriptions['sor'] = self.extend(subscription, {
+                'rawOrders': rawOrders,
+            })
         client.resolve(orders, 'orders')
         keys = list(symbols.keys())
         for i in range(0, len(keys)):
@@ -992,7 +1071,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         client = self.client(url)
         # reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         future = client.reusableFuture(messageHash)
-        options = self.safe_dict(self.options, 'watchMyTrades', {})
+        options = self.options['watchMyTrades']
         realtimeUpdatesOnly = self.safe_bool(params, 'realtimeUpdatesOnly', self.safe_bool(options, 'realtimeUpdatesOnly', True))
         # the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
         # sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
@@ -1012,7 +1091,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             resultLimit = trades.getLimit(unifiedSymbol, limit)
         return self.filter_by_symbol_since_limit(trades, unifiedSymbol, since, resultLimit, True)
 
-    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> object:
+    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> bool:
         """
         unWatches information on multiple trades made by the user
 
@@ -1025,7 +1104,9 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         url = await self.ibkr_connect()
         client = self.client(url)
         self.clean_unsubscription(client, 'myTrades', 'unsubscribe::myTrades', True)
-        return await self.ibkr_unsubscribe(client, ['str'], 'utr', {'topic': 'myTrades'})
+        return await self.ibkr_unsubscribe(client, ['str'], 'utr', {
+            'topic': 'myTrades',
+        })
 
     def handle_my_trades(self, client: Client, message: dict):
         #
@@ -1067,7 +1148,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
                 threshold = self.parse_to_int(subscribedAt / 1000) * 1000
         # the same execution can be sent several times, first without the commission, then with it, then again unchanged,
         # an execution identical to the cached one with the same id is not emitted again
-        options = self.safe_dict(self.options, 'watchMyTrades', {})
+        options = self.options['watchMyTrades']
         skipDuplicates = self.safe_bool(options, 'skipDuplicates', True)
         symbols = {}
         for i in range(0, len(args)):
@@ -1105,13 +1186,13 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         await self.load_markets()
-        accountId, query = await self.loadAccountId(params)
+        accountId, query = await self.load_account_id(params)
         url = await self.ibkr_connect()
         client = self.client(url)
         messageHash = 'balance'
         subscribeHash = 'sld::' + accountId
         if not (subscribeHash in client.subscriptions):
-            options = self.safe_dict(self.options, 'watchBalance', {})
+            options = self.options['watchBalance']
             fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', True)
             if fetchBalanceSnapshot:
                 snapshotRequest = {
@@ -1124,11 +1205,13 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         # reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         future = client.reusableFuture(messageHash)
         emptyArgs = '{}'  # a separate literal, the php transpiler turns '+{}' into '+array()'
-        await self.ibkr_subscribe(client, subscribeHash, 'sld+' + accountId + '+' + emptyArgs, {'accountId': accountId})
+        await self.ibkr_subscribe(client, subscribeHash, 'sld+' + accountId + '+' + emptyArgs, {
+            'accountId': accountId,
+        })
         balance = await future
         return balance
 
-    async def un_watch_balance(self, params: dict = {}) -> object:
+    async def un_watch_balance(self, params: dict = {}) -> bool:
         """
         unWatches the balance of the account
 
@@ -1138,7 +1221,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         :param str [params.accountId]: the account id, defaults to options["accountId"]
         :returns boolean: True
         """
-        accountId, query = await self.loadAccountId(params)
+        accountId, query = await self.load_account_id(params)
         url = await self.ibkr_connect()
         client = self.client(url)
         self.balance = {}
@@ -1199,7 +1282,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             client.subscriptions['ibkrAuthenticated'] = False
             if self.safe_bool(self.options, 'useGateway', False):
                 # e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
-                self.ibkrGatewayOnSessionLost()
+                self.ibkr_gateway_on_session_lost()
             error = AuthenticationError(self.id + ' the brokerage session is not authenticated ' + self.json(message))
             client.reject(error)
 
@@ -1218,7 +1301,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             client.reject(error)
         return True
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> str:
         # https://www.interactivebrokers.com/docs/web-api/ws/ping - "tic" keeps the websocket session alive, no response is sent
         return 'tic'
 
@@ -1254,4 +1337,3 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             self.handle_balance(client, message)
         elif topic == 'sts':
             self.handle_session_status(client, message)
-        # system only marks the connection as open, act, blt, ntf, spl and ssd are not used

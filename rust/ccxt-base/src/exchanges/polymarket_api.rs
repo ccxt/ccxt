@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::polymarket::Polymarket;
 use crate::exchange::ExchangeRuntime;
 
@@ -28,22 +29,22 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `publicGetInfoAssets` implicit endpoint.
-    pub async fn public_get_info_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_info_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_info_assets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetInfoInstruments` implicit endpoint.
-    pub async fn public_get_info_instruments(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_info_instruments(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_info_instruments", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetInfoTickers` implicit endpoint.
-    pub async fn public_get_info_tickers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_info_tickers(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_info_tickers", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetInfoStatistics` implicit endpoint.
-    pub async fn public_get_info_statistics(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_info_statistics(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_info_statistics", optional_args).await
     }
 
@@ -58,7 +59,7 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `publicGetInfoBbo` implicit endpoint.
-    pub async fn public_get_info_bbo(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_info_bbo(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_info_bbo", optional_args).await
     }
 
@@ -98,7 +99,7 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `publicGetInfoLimitTiers` implicit endpoint.
-    pub async fn public_get_info_limit_tiers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_info_limit_tiers(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_info_limit_tiers", optional_args).await
     }
 
@@ -113,17 +114,17 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `privateGetAccountOrders` implicit endpoint.
-    pub async fn private_get_account_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_account_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_account_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAccountOpenOrders` implicit endpoint.
-    pub async fn private_get_account_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_account_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_account_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAccountBalances` implicit endpoint.
-    pub async fn private_get_account_balances(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_account_balances(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_account_balances", optional_args).await
     }
 
@@ -163,7 +164,7 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `privateGetAccountConfig` implicit endpoint.
-    pub async fn private_get_account_config(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_account_config(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_account_config", optional_args).await
     }
 
@@ -178,7 +179,7 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `tradePostTradeOrders` implicit endpoint.
-    pub async fn trade_post_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trade_post_trade_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trade_post_trade_orders", optional_args).await
     }
 
@@ -193,12 +194,12 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `tradePatchTradeOrders` implicit endpoint.
-    pub async fn trade_patch_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trade_patch_trade_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trade_patch_trade_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `tradePatchTradeOrdersCoid` implicit endpoint.
-    pub async fn trade_patch_trade_orders_coid(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trade_patch_trade_orders_coid(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trade_patch_trade_orders_coid", optional_args).await
     }
 
@@ -218,12 +219,12 @@ impl Polymarket {
     }
 
     /// Auto-generated wrapper for the `tradeDeleteTradeOrders` implicit endpoint.
-    pub async fn trade_delete_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trade_delete_trade_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trade_delete_trade_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `tradeDeleteTradeOrdersCoid` implicit endpoint.
-    pub async fn trade_delete_trade_orders_coid(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trade_delete_trade_orders_coid(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trade_delete_trade_orders_coid", optional_args).await
     }
 

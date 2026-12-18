@@ -7,26 +7,23 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchLedgerAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchLedgerBody(ch, exchange, skippedProperties, code)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchLedger"
+		outcome1 := <-exchange.FetchLedgerAsync(code)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		items := ccxt.LedgerEntriesToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
+		now := exchange.Milliseconds()
+		for i := 0; i < len(items); i++ {
+			TestLedgerEntry(exchange, skippedProperties, method, items[i], code, now)
+		}
+		AssertTimestampOrder(exchange, method, code, items, true)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchLedgerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchLedger"
-
-	r := <-exchange.FetchLedgerAsync(code)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var items []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.LedgerEntryToMap)
-	AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
-	var now int64 = exchange.Milliseconds()
-	for i := 0; i < len(items); i++ {
-		TestLedgerEntry(exchange, skippedProperties, method, items[i], code, now)
-	}
-	AssertTimestampOrder(exchange, method, code, items, true)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

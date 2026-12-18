@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::btcbox::Btcbox;
 use crate::exchange::ExchangeRuntime;
 
@@ -18,7 +19,7 @@ impl Btcbox {
     }
 
     /// Auto-generated wrapper for the `publicGetOrders` implicit endpoint.
-    pub async fn public_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_orders", optional_args).await
     }
 
@@ -38,7 +39,7 @@ impl Btcbox {
     }
 
     /// Auto-generated wrapper for the `privatePostOrderHistory` implicit endpoint.
-    pub async fn private_post_order_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_order_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_order_history", optional_args).await
     }
 
@@ -53,7 +54,7 @@ impl Btcbox {
     }
 
     /// Auto-generated wrapper for the `privatePostTradeList` implicit endpoint.
-    pub async fn private_post_trade_list(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_trade_list(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_trade_list", optional_args).await
     }
 

@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/deepcoin.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Bool, Currency, DepositAddress, Dict, NullableDict, Fee, FeeString, FundingRate, FundingRateHistory, FundingRates, int, Int, LedgerEntry, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, SubType, Ticker, Tickers, Trade, Transaction, TransferEntry, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currency, DepositAddress, Dict, Dictionary, NullableDict, Fee, FeeString, FundingRate, FundingRateHistory, FundingRates, int, Int, LedgerEntry, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, SubType, Ticker, Tickers, Trade, Transaction, TransferEntry, Endpoint } from './base/types.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, InsufficientFunds, InvalidOrder, OrderNotFound, NotSupported, NullResponse } from './base/errors.js';
 
 // ---------------------------------------------------------------------------
@@ -393,7 +393,7 @@ export default class deepcoin extends Exchange {
     }
 
     convertToInstrumentType (type: Str): Str {
-        const exchangeTypes = this.safeDict (this.options, 'exchangeType', {});
+        const exchangeTypes: Dict = this.options['exchangeType'];
         return this.safeString (exchangeTypes, (type as string), type);
     }
 
@@ -407,7 +407,7 @@ export default class deepcoin extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         let types: string[] = [ 'spot', 'swap' ];
-        const fetchMarketsOption = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOption: Dict = this.options['fetchMarkets'];
         if (fetchMarketsOption !== undefined) {
             types = this.safeList (fetchMarketsOption, 'types', types) as List;
         } else {
@@ -418,7 +418,7 @@ export default class deepcoin extends Exchange {
         for (let i = 0; i < types.length; i++) {
             promises.push (this.fetchMarketsByType (this.safeString (types, i), params));
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         for (let i = 0; i < responses.length; i++) {
             result = this.arrayConcat (result, responses[i]);
         }
@@ -546,6 +546,7 @@ export default class deepcoin extends Exchange {
         const state = this.safeString (market, 'state');
         const isMargin = spot && (Precise.stringGt (maxLeverage, '1'));
         const isInverse = swap ? (isLinear !== true) : undefined;
+        const contractSize = swap ? this.safeNumber (market, 'ctVal') : undefined;
         return this.extend (fees, {
             'id': id,
             'symbol': symbol,
@@ -565,7 +566,7 @@ export default class deepcoin extends Exchange {
             'contract': swap,
             'linear': isLinear,
             'inverse': isInverse,
-            'contractSize': swap ? this.safeNumber (market, 'ctVal') : undefined,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -597,7 +598,7 @@ export default class deepcoin extends Exchange {
         });
     }
 
-    override setMarkets (markets: any, currencies: any = undefined) {
+    override setMarkets (markets: Parameters<Exchange['setMarkets']>[0], currencies: Parameters<Exchange['setMarkets']>[1] = undefined): Dictionary<Market> {
         const result = super.setMarkets (markets, currencies);
         const resultCopy: Dict = this.extend ({}, result);
         const symbols = Object.keys (resultCopy);
@@ -681,7 +682,7 @@ export default class deepcoin extends Exchange {
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         const price = this.safeString (paramsPaginate, 'price');
         let maxLimit = 300;
-        if (this.safeBool (market, 'swap', false) && price === undefined) {
+        if (market['swap'] && price === undefined) {
             maxLimit = 1000;
         }
         if (paginate) {
@@ -723,14 +724,16 @@ export default class deepcoin extends Exchange {
                 request['after'] = endTime;
             }
         }
-        let response = undefined;
         if (price === 'mark') {
-            response = await this.publicGetDeepcoinMarketMarkPriceCandles (this.extend (request, paramsOmitted));
+            const markResponse: Dict = await this.publicGetDeepcoinMarketMarkPriceCandles (this.extend (request, paramsOmitted));
+            const markCandles: List = this.safeList (markResponse, 'data', []);
+            return this.parseOHLCVs (markCandles, market, timeframe, since, limit);
         } else if (price === 'index') {
-            response = await this.publicGetDeepcoinMarketIndexCandles (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.publicGetDeepcoinMarketCandles (this.extend (request, paramsOmitted));
+            const indexResponse: Dict = await this.publicGetDeepcoinMarketIndexCandles (this.extend (request, paramsOmitted));
+            const indexCandles: List = this.safeList (indexResponse, 'data', []);
+            return this.parseOHLCVs (indexCandles, market, timeframe, since, limit);
         }
+        const response: Dict = await this.publicGetDeepcoinMarketCandles (this.extend (request, paramsOmitted));
         //
         //     {
         //         "code": "0",
@@ -814,7 +817,7 @@ export default class deepcoin extends Exchange {
         const open = this.safeString (ticker, 'open24h');
         let quoteVolume = this.safeString (ticker, 'volCcy24h');
         let baseVolume = this.safeString (ticker, 'vol24h');
-        if ((this.safeBool (marketResolved, 'swap', false)) && (this.safeBool (marketResolved, 'inverse', false))) {
+        if ((marketResolved['swap']) && (marketResolved['inverse'])) {
             const temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
@@ -1007,7 +1010,7 @@ export default class deepcoin extends Exchange {
             const balance = this.safeDict (balances, i);
             const symbol = this.safeString (balance, 'ccy');
             const code = this.safeCurrencyCode (symbol);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'bal');
             account['used'] = this.safeString (balance, 'frozenBal');
             account['free'] = this.safeString (balance, 'availBal');
@@ -1241,8 +1244,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         let network = this.safeString (params, 'network');
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks', {});
-        const defaultNetwork = this.safeString (defaultNetworks, code);
+        const defaultNetwork = this.safeString (this.options['defaultNetworks'], code);
         if ((network === undefined) || (network === '')) {
             network = defaultNetwork;
         }
@@ -1250,7 +1252,7 @@ export default class deepcoin extends Exchange {
             network = this.safeString (this.networkAliases, network, network);
         }
         const paramsOmitted = (network !== undefined) ? this.omit (params, 'network') : params;
-        const addressess = await this.fetchDepositAddresses ([ code ], paramsOmitted);
+        const addressess: DepositAddress[] = await this.fetchDepositAddresses ([ code ], paramsOmitted);
         const length = addressess.length;
         let index = 0;
         if ((network !== undefined) && (length > 1)) {
@@ -1445,7 +1447,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {
@@ -1540,10 +1542,11 @@ export default class deepcoin extends Exchange {
         const market = this.market (symbol);
         const triggerPrice = this.safeString (params, 'triggerPrice');
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
-        let response = undefined;
         if (triggerPrice !== undefined) {
             // trigger orders
-            response = await this.privatePostDeepcoinTradeTriggerOrder (request);
+            const triggerResponse: Dict = await this.privatePostDeepcoinTradeTriggerOrder (request);
+            const triggerData = this.safeDict (triggerResponse, 'data', {});
+            return this.parseOrder (this.extend ({}, triggerData), market);
         } else {
             // regular orders
             //
@@ -1559,10 +1562,10 @@ export default class deepcoin extends Exchange {
             //         }
             //     }
             //
-            response = await this.privatePostDeepcoinTradeOrder (request);
+            const response: Dict = await this.privatePostDeepcoinTradeOrder (request);
+            const data = this.safeDict (response, 'data', {});
+            return this.parseOrder (this.extend ({}, data), market);
         }
-        const data = this.safeDict (response, 'data', {}) as Dict;
-        return this.parseOrder (this.extend ({}, data), market);
     }
 
     createOrderRequest (symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
@@ -1584,7 +1587,7 @@ export default class deepcoin extends Exchange {
         const isTriggerOrder = (triggerPrice !== undefined);
         const cost = this.safeString (params, 'cost');
         if (cost !== undefined) {
-            if ((!this.safeBool (market, 'spot', false)) || (triggerPrice !== undefined)) {
+            if ((!market['spot']) || (triggerPrice !== undefined)) {
                 throw new BadRequest (this.id + ' createOrder() accepts a cost parameter for spot non-trigger market orders only');
             }
         }
@@ -1670,7 +1673,7 @@ export default class deepcoin extends Exchange {
             throw new BadRequest (this.id + ' createOrder() requires a price argument for limit orders');
         }
         let paramsRequest: NullableDict = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const cost = this.safeString (paramsOrderType, 'cost');
             if (cost !== undefined) {
                 if (!isMarketOrder) {
@@ -1777,7 +1780,7 @@ export default class deepcoin extends Exchange {
         const paramsOmitted: Dict = this.omit (paramsMarginMode, 'reduceOnly');
         request['isCrossMargin'] = isCrossMargin;
         request['tdMode'] = marginModeOption;
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             if (reduceOnly) {
                 if (side === 'buy') {
                     request['posSide'] = 'short';
@@ -1951,7 +1954,7 @@ export default class deepcoin extends Exchange {
             'ordId': id,
         };
         const response = await this.privateGetDeepcoinTradeOrderByID (this.extend (request, params));
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const length = data.length;
         if (length === 0) {
             throw new OrderNotFound (this.id + ' fetchOpenOrder() could not find order id ' + id);
@@ -1999,7 +2002,7 @@ export default class deepcoin extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response = undefined;
+        // todo handle with since, until and pagination
         if (trigger) {
             if (methodName !== 'fetchCanceledAndClosedOrders') {
                 throw new BadRequest (this.id + ' ' + methodName + '() does not support trigger orders');
@@ -2035,7 +2038,8 @@ export default class deepcoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeTriggerOrdersHistory (this.extend (request, paramsOmitted));
+            const triggerResponse: Dict = await this.privateGetDeepcoinTradeTriggerOrdersHistory (this.extend (request, paramsOmitted));
+            return this.parseOrders (this.safeList (triggerResponse, 'data', []), market, since, limit);
         } else {
             //
             //     {
@@ -2083,11 +2087,9 @@ export default class deepcoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeOrdersHistory (this.extend (request, paramsMarketType));
+            const response: Dict = await this.privateGetDeepcoinTradeOrdersHistory (this.extend (request, paramsMarketType));
+            return this.parseOrders (this.safeList (response, 'data', []), market, since, limit);
         }
-        // todo handle with since, until and pagination
-        const data = this.safeList (response, 'data', []) as List;
-        return this.parseOrders (data, market, since, limit);
     }
 
     /**
@@ -2160,9 +2162,8 @@ export default class deepcoin extends Exchange {
         }
         const trigger = this.safeBool (params, 'trigger', false);
         const paramsOmitted = this.omit (params, 'trigger');
-        let response = undefined;
         if (trigger) {
-            request['instType'] = this.convertToInstrumentType (this.safeString (market, 'type'));
+            request['instType'] = this.convertToInstrumentType (market['type']);
             //
             //     {
             //         "code": "0",
@@ -2194,7 +2195,8 @@ export default class deepcoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeTriggerOrdersPending (this.extend (request, paramsOmitted));
+            const triggerResponse: Dict = await this.privateGetDeepcoinTradeTriggerOrdersPending (this.extend (request, paramsOmitted));
+            return this.parseOrders (this.safeList (triggerResponse, 'data', []), market, since, limit, { 'status': 'open' });
         } else {
             request['index'] = index;
             //
@@ -2243,10 +2245,9 @@ export default class deepcoin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetDeepcoinTradeV2OrdersPending (this.extend (request, params));
+            const response: Dict = await this.privateGetDeepcoinTradeV2OrdersPending (this.extend (request, params));
+            return this.parseOrders (this.safeList (response, 'data', []), market, since, limit, { 'status': 'open' });
         }
-        const data = this.safeList (response, 'data', []) as List;
-        return this.parseOrders (data, market, since, limit, { 'status': 'open' });
     }
 
     /**
@@ -2272,15 +2273,15 @@ export default class deepcoin extends Exchange {
             'instId': market['id'],
             'ordId': id,
         };
-        let response = undefined;
         const trigger = this.safeBool (params, 'trigger', false);
         if (trigger) {
             const paramsOmitted = this.omit (params, 'trigger');
-            response = await this.privatePostDeepcoinTradeCancelTriggerOrder (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostDeepcoinTradeCancelOrder (this.extend (request, params));
+            const triggerResponse: Dict = await this.privatePostDeepcoinTradeCancelTriggerOrder (this.extend (request, paramsOmitted));
+            const triggerData = this.safeDict (triggerResponse, 'data', {});
+            return this.parseOrder (this.extend ({}, triggerData), market);
         }
-        const data = this.safeDict (response, 'data', {}) as Dict;
+        const response: Dict = await this.privatePostDeepcoinTradeCancelOrder (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
         return this.parseOrder (this.extend ({}, data), market);
     }
 
@@ -2303,7 +2304,7 @@ export default class deepcoin extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument');
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new NotSupported (this.id + ' cancelAllOrders() is not supported for spot markets');
         }
         const productGroup = this.getProductGroupFromMarket (market);
@@ -2348,14 +2349,13 @@ export default class deepcoin extends Exchange {
             'OrderSysID': id,
         };
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             throw new NotSupported (this.id + ' editOrder() is not supported for spot markets');
         }
-        const symbolResolved = this.safeString (market, 'symbol');
+        const symbolResolved = market['symbol'];
         const stopLossPrice = this.safeNumber (params, 'stopLossPrice');
         const takeProfitPrice = this.safeNumber (params, 'takeProfitPrice');
         const isTPSL = (stopLossPrice !== undefined) || (takeProfitPrice !== undefined);
-        let response = undefined;
         if (isTPSL) {
             if ((price !== undefined) || (amount !== undefined)) {
                 throw new BadRequest (this.id + ' editOrder() with stopLossPrice or takeProfitPrice cannot have price or amount. Either use stopLossPrice/takeProfitPrice or price/amount to edit order.');
@@ -2367,7 +2367,9 @@ export default class deepcoin extends Exchange {
                 request['tpTriggerPx'] = (symbolResolved !== undefined) ? this.priceToPrecision (symbolResolved, takeProfitPrice) : this.numberToString (takeProfitPrice);
             }
             const paramsOmitted = this.omit (params, [ 'stopLossPrice', 'takeProfitPrice' ]);
-            response = await this.privatePostDeepcoinTradeReplaceOrderSltp (this.extend (request, paramsOmitted));
+            const tpslResponse: Dict = await this.privatePostDeepcoinTradeReplaceOrderSltp (this.extend (request, paramsOmitted));
+            const tpslData = this.safeDict (tpslResponse, 'data', {});
+            return this.parseOrder (this.extend ({}, tpslData));
         } else {
             if (price !== undefined) {
                 if (symbolResolved !== undefined) {
@@ -2383,10 +2385,10 @@ export default class deepcoin extends Exchange {
                     request['volume'] = this.numberToString (amount);
                 }
             }
-            response = await this.privatePostDeepcoinTradeReplaceOrder (this.extend (request, params));
+            const response: Dict = await this.privatePostDeepcoinTradeReplaceOrder (this.extend (request, params));
+            const data = this.safeDict (response, 'data', {});
+            return this.parseOrder (this.extend ({}, data));
         }
-        const data = this.safeDict (response, 'data', {}) as Dict;
-        return this.parseOrder (this.extend ({}, data));
     }
 
     /**
@@ -2405,7 +2407,7 @@ export default class deepcoin extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            if (this.safeBool (market, 'spot', false)) {
+            if (market['spot']) {
                 throw new NotSupported (this.id + ' cancelOrders() is not supported for spot markets');
             }
         }
@@ -2484,10 +2486,9 @@ export default class deepcoin extends Exchange {
         //         "uTime": "1761814167000"
         //     }
         //
-        const marketId = this.safeString (order, 'instId');
-        const marketResolved: Market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (this.safeString (order, 'instId'), market);
         let timestamp = this.safeInteger (order, 'cTime');
-        const timestampString = this.safeString (order, 'cTime', '') as string;
+        const timestampString = this.safeString (order, 'cTime', '');
         if (timestampString.length < 13) {
             timestamp = this.safeTimestamp (order, 'cTime');
         }
@@ -2506,6 +2507,7 @@ export default class deepcoin extends Exchange {
                 'currency': this.safeCurrencyCode (feeCurrencyId),
             };
         }
+        const postOnly = (orderType !== undefined && orderType !== '') ? (orderType === 'post_only') : undefined;
         return this.safeOrder ({
             'id': this.safeString (order, 'ordId'),
             'clientOrderId': this.safeString (order, 'clOrdId'),
@@ -2530,7 +2532,7 @@ export default class deepcoin extends Exchange {
             'trades': undefined,
             'fee': fee,
             'reduceOnly': undefined,
-            'postOnly': (orderType !== undefined && orderType !== '') ? (orderType === 'post_only') : undefined,
+            'postOnly': postOnly,
             'info': order,
         }, marketResolved);
     }
@@ -2581,8 +2583,8 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
-        const instrumentType = this.convertToInstrumentType (this.safeString (market, 'type'));
+        const marketSymbol: string = market['symbol'];
+        const instrumentType = this.convertToInstrumentType (market['type']);
         const request: Dict = {
             'instType': instrumentType,
             'instId': market['id'],
@@ -2720,7 +2722,7 @@ export default class deepcoin extends Exchange {
      * @param {string} [params.mrgPosition] 'merge' or 'split', default is merge
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -2836,7 +2838,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new ExchangeError (this.id + ' fetchFundingRate() is only valid for swap markets');
         }
         const request: Dict = {
@@ -3094,16 +3096,16 @@ export default class deepcoin extends Exchange {
             'instId': market['id'],
             'productGroup': productGroup,
         };
-        let response = undefined;
         if (positionId === undefined && positionIds === undefined) {
-            response = await this.privatePostDeepcoinTradeBatchClosePosition (this.extend (request, params));
-        } else {
-            if (positionId !== undefined) {
-                request['positionIds'] = [ positionId ];
-            }
-            const paramsOmitted = (positionId !== undefined) ? this.omit (params, 'positionId') : params;
-            response = await this.privatePostDeepcoinTradeClosePositionByIds (this.extend (request, paramsOmitted));
+            const batchResponse: Dict = await this.privatePostDeepcoinTradeBatchClosePosition (this.extend (request, params));
+            const batchData = this.safeList (batchResponse, 'data', []);
+            return this.parseOrder (this.safeDict (batchData, 0, {}), market);
         }
+        if (positionId !== undefined) {
+            request['positionIds'] = [ positionId ];
+        }
+        const paramsOmitted = (positionId !== undefined) ? this.omit (params, 'positionId') : params;
+        const response: Dict = await this.privatePostDeepcoinTradeClosePositionByIds (this.extend (request, paramsOmitted));
         const data = this.safeList (response, 'data', []);
         return this.parseOrder (this.safeDict (data, 0, {}), market);
     }
@@ -3126,6 +3128,9 @@ export default class deepcoin extends Exchange {
             this.checkRequiredCredentials ();
             const timestamp = this.milliseconds ();
             const dateTime = this.iso8601 (timestamp);
+            if (dateTime === undefined) {
+                throw new ExchangeError (this.id + ' sign() requires a valid timestamp');
+            }
             let payload: string = dateTime + method + '/' + requestPath;
             const privateHeaders: Dict = {
                 'DC-ACCESS-KEY': this.apiKey,
@@ -3147,7 +3152,7 @@ export default class deepcoin extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         const data = this.safeDict (response, 'data', {});
         let msg = this.safeString (response, 'msg');
         const messageCode = this.safeString (response, 'code');

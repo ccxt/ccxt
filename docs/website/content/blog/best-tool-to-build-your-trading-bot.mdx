@@ -1,0 +1,65 @@
+---
+title: "Best tool to build your trading bot"
+description: "Why we recommend CCXT for crypto trading bots, from the first price check to keeping a bot running across multiple exchanges."
+author: CCXT Team
+date: 2026-12-16T12:00:00Z
+tags: [engineering, tutorials]
+---
+
+Your bot watches the best bid and ask on Binance. Now you want to see whether
+you can get a better price on Kraken. How much of your code do you have to rewrite?
+
+With CCXT, the part that reads the order book can stay exactly the same.
+That’s why we think **CCXT is the best tool for building a crypto trading bot**,
+especially if you expect to trade on more than one exchange.
+
+## One API for more than 100 exchanges
+
+Here’s how to read the top of both order books in Python. You can run this
+without API keys.
+
+```python
+import ccxt
+
+for exchange in (ccxt.binance(), ccxt.kraken()):
+    book = exchange.fetch_order_book('BTC/USDT')
+    if book['bids'] and book['asks']:
+        bid = book['bids'][0][0]
+        ask = book['asks'][0][0]
+        print(exchange.id, bid, ask)
+```
+
+Binance calls this market `BTCUSDT`. Kraken uses `XBT` for Bitcoin in parts
+of its API. CCXT handles the translation, so your strategy can use
+`BTC/USDT` and read prices from the same fields on both exchanges.
+
+That common API covers more than [100 exchanges](https://github.com/ccxt/ccxt#supported-cryptocurrency-exchanges).
+You can use it in **Python, JavaScript, TypeScript, Rust, Go, Java, C#, and PHP**.
+Each exchange still sets its own minimum order sizes, precision rules, and
+supported order types. CCXT exposes those details so your bot can check them.
+
+## What gets tested?
+
+Imagine an exchange adds a new status for partially filled orders. If your
+bot treats the order as complete, it could lose track of how much it bought.
+
+CCXT is heavily tested on both sides of the API. Request tests check what
+the library sends to an exchange. Response tests feed recorded examples
+back through the parser and check the result, including fields like
+`filled`, `remaining`, and `status`. WebSocket tests replay messages to check
+how streaming updates reach your bot.
+
+You can [browse the test cases](https://github.com/ccxt/ccxt/tree/master/ts/src/test/static)
+and see exactly what’s covered for your exchange.
+
+## Who responds when something breaks?
+
+One of the best reasons to use CCXT is the active community and responsive
+maintainers. Developers share examples on [Discord](https://discord.gg/dhzSKYU),
+report bugs on GitHub, and help verify fixes in their own bots.
+
+That’s the kind of follow-through you appreciate when your bot runs around
+the clock.
+
+Ready to try it? [Build your first trading bot](/blog/build-your-first-crypto-trading-bot)
+in the language you already know.

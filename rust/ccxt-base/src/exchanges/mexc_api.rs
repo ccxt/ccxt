@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::mexc::Mexc;
 use crate::exchange::ExchangeRuntime;
 
@@ -48,22 +49,22 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPublicGetTrades` implicit endpoint.
-    pub async fn spot_public_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_public_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_public_get_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPublicGetHistoricalTrades` implicit endpoint.
-    pub async fn spot_public_get_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_public_get_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_public_get_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPublicGetAggTrades` implicit endpoint.
-    pub async fn spot_public_get_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_public_get_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_public_get_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPublicGetKlines` implicit endpoint.
-    pub async fn spot_public_get_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_public_get_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_public_get_klines", optional_args).await
     }
 
@@ -83,7 +84,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPublicGetTickerBookTicker` implicit endpoint.
-    pub async fn spot_public_get_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_public_get_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_public_get_ticker_book_ticker", optional_args).await
     }
 
@@ -113,12 +114,12 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetOpenOrders` implicit endpoint.
-    pub async fn spot_private_get_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetAllOrders` implicit endpoint.
-    pub async fn spot_private_get_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_all_orders", optional_args).await
     }
 
@@ -128,7 +129,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetMyTrades` implicit endpoint.
-    pub async fn spot_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_my_trades", optional_args).await
     }
 
@@ -163,17 +164,17 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetCapitalConfigGetall` implicit endpoint.
-    pub async fn spot_private_get_capital_config_getall(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_capital_config_getall(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_capital_config_getall", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetCapitalDepositHisrec` implicit endpoint.
-    pub async fn spot_private_get_capital_deposit_hisrec(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_capital_deposit_hisrec(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_capital_deposit_hisrec", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetCapitalWithdrawHistory` implicit endpoint.
-    pub async fn spot_private_get_capital_withdraw_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_capital_withdraw_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_capital_withdraw_history", optional_args).await
     }
 
@@ -183,7 +184,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetCapitalDepositAddress` implicit endpoint.
-    pub async fn spot_private_get_capital_deposit_address(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_capital_deposit_address(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_capital_deposit_address", optional_args).await
     }
 
@@ -213,7 +214,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetCapitalConvertList` implicit endpoint.
-    pub async fn spot_private_get_capital_convert_list(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_capital_convert_list(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_capital_convert_list", optional_args).await
     }
 
@@ -223,7 +224,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetMarginAllOrders` implicit endpoint.
-    pub async fn spot_private_get_margin_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_margin_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_margin_all_orders", optional_args).await
     }
 
@@ -233,7 +234,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateGetMarginOpenOrders` implicit endpoint.
-    pub async fn spot_private_get_margin_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_get_margin_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_get_margin_open_orders", optional_args).await
     }
 
@@ -398,7 +399,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivatePostBatchOrders` implicit endpoint.
-    pub async fn spot_private_post_batch_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_post_batch_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_post_batch_orders", optional_args).await
     }
 
@@ -463,12 +464,12 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateDeleteOrder` implicit endpoint.
-    pub async fn spot_private_delete_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_delete_order(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_delete_order", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotPrivateDeleteOpenOrders` implicit endpoint.
-    pub async fn spot_private_delete_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_delete_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_delete_open_orders", optional_args).await
     }
 
@@ -493,7 +494,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `spotPrivateDeleteMarginOrder` implicit endpoint.
-    pub async fn spot_private_delete_margin_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_private_delete_margin_order(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_private_delete_margin_order", optional_args).await
     }
 
@@ -1143,7 +1144,7 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `brokerPrivateGetSubAccountUniversalTransfer` implicit endpoint.
-    pub async fn broker_private_get_sub_account_universal_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn broker_private_get_sub_account_universal_transfer(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("broker_private_get_sub_account_universal_transfer", optional_args).await
     }
 
@@ -1163,17 +1164,17 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `brokerPrivateGetCapitalDepositSubAddress` implicit endpoint.
-    pub async fn broker_private_get_capital_deposit_sub_address(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn broker_private_get_capital_deposit_sub_address(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("broker_private_get_capital_deposit_sub_address", optional_args).await
     }
 
     /// Auto-generated wrapper for the `brokerPrivateGetCapitalDepositSubHisrec` implicit endpoint.
-    pub async fn broker_private_get_capital_deposit_sub_hisrec(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn broker_private_get_capital_deposit_sub_hisrec(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("broker_private_get_capital_deposit_sub_hisrec", optional_args).await
     }
 
     /// Auto-generated wrapper for the `brokerPrivateGetCapitalDepositSubHisrecGetall` implicit endpoint.
-    pub async fn broker_private_get_capital_deposit_sub_hisrec_getall(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn broker_private_get_capital_deposit_sub_hisrec_getall(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("broker_private_get_capital_deposit_sub_hisrec_getall", optional_args).await
     }
 

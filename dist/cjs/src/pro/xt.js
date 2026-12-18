@@ -77,9 +77,7 @@ class xt extends xt$1["default"] {
         if (isContract) {
             tradeType = 'contract';
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const apiUrls = this.safeDict(urlsApi, 'ws', {});
-        let url = this.safeString(apiUrls, tradeType);
+        let url = this.safeString(this.urls['api']['ws'], tradeType, '');
         if (!isContract) {
             url = url + '/private';
         }
@@ -94,7 +92,7 @@ class xt extends xt$1["default"] {
                 // a flight is already in progress - wake when the leader
                 // settles it: the token is then in the bucket
                 await client.future(messageHash);
-                return client.subscriptions['token'];
+                return this.safeString(client.subscriptions, 'token');
             }
             // client.futures is the same registry Exchange.watch () dedupes on, so registering
             // the flight here, before any suspension point, makes concurrent callers wait
@@ -146,7 +144,7 @@ class xt extends xt$1["default"] {
             }
             await future;
         }
-        return client.subscriptions['token'];
+        return this.safeString(client.subscriptions, 'token');
     }
     getCacheIndex(orderbook, cache) {
         // return the first index of the cache that can be applied to the orderbook or -1 if not possible
@@ -184,27 +182,14 @@ class xt extends xt$1["default"] {
         // this.handleBidAsks (storedBids, bids);
         // this.handleBidAsks (storedAsks, asks);
     }
-    /**
-     * @ignore
-     * @method
-     * @description Connects to a websocket channel
-     * @see https://doc.xt.com/docs/spot/WebSocket%20Private/RequestMessageFormat
-     * @see https://doc.xt.com/docs/futures/WebsocKetV2/General_WSS_information
-     * @param {string} name name of the channel
-     * @param {string} access public or private
-     * @param {string} methodName the name of the CCXT class method
-     * @param {object} [market] CCXT market
-     * @param {string[]} [symbols] unified market symbols
-     * @param {object} params extra parameters specific to the xt api
-     * @returns {object} data from the websocket stream
-     */
     async subscribe(name, access, methodName, market = undefined, symbols = undefined, params = {}) {
         const privateAccess = access === 'private';
         const [type, paramsMarketType] = this.handleMarketTypeAndParams(methodName, market, params);
         const isContract = (type !== 'spot');
         const id = this.milliseconds().toString() + name; // call back ID
+        const requestMethod = isContract ? 'SUBSCRIBE' : 'subscribe';
         const subscribe = {
-            'method': isContract ? 'SUBSCRIBE' : 'subscribe',
+            'method': requestMethod,
             'id': id,
         };
         if (privateAccess) {
@@ -240,9 +225,7 @@ class xt extends xt$1["default"] {
         const subscription = {
             'id': id,
         };
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const apiUrls = this.safeDict(urlsApi, 'ws', {});
-        const url = this.safeString(apiUrls, tradeType, '') + '/' + tail;
+        const url = this.safeString(this.urls['api']['ws'], tradeType, '') + '/' + tail;
         return await this.watch(url, messageHash, request, messageHash, subscription);
     }
     /**
@@ -267,8 +250,9 @@ class xt extends xt$1["default"] {
         const [type, paramsMarketType] = this.handleMarketTypeAndParams(methodName, market, params);
         const isContract = (type !== 'spot');
         const id = this.milliseconds().toString() + name; // call back ID
+        const requestMethod = isContract ? 'UNSUBSCRIBE' : 'unsubscribe';
         const unsubscribe = {
-            'method': isContract ? 'UNSUBSCRIBE' : 'unsubscribe',
+            'method': requestMethod,
             'id': id,
         };
         if (privateAccess) {
@@ -298,9 +282,7 @@ class xt extends xt$1["default"] {
         if (isContract) {
             tail = privateAccess ? 'user' : 'market';
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const apiUrls = this.safeDict(urlsApi, 'ws', {});
-        const url = this.safeString(apiUrls, tradeType, '') + '/' + tail;
+        const url = this.safeString(this.urls['api']['ws'], tradeType, '') + '/' + tail;
         const subscription = {
             'unsubscribe': true,
             'id': id,
@@ -332,7 +314,7 @@ class xt extends xt$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const options = this.safeDict(this.options, 'watchTicker');
+        const options = this.options['watchTicker'];
         const defaultMethod = this.safeString(options, 'method', 'ticker');
         const method = this.safeString(params, 'method', defaultMethod);
         return await this.subscribe(method + '@' + this.safeString(market, 'id', ''), 'public', 'watchTicker', market, undefined, params);
@@ -375,7 +357,7 @@ class xt extends xt$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const options = this.safeDict(this.options, 'watchTickers');
+        const options = this.options['watchTickers'];
         const defaultMethod = this.safeString(options, 'method', 'tickers');
         const name = this.safeString(params, 'method', defaultMethod);
         if (name === undefined) {
@@ -656,9 +638,7 @@ class xt extends xt$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const urlsApi = this.safeDict(this.urls, 'api', {});
-        const apiUrls = this.safeDict(urlsApi, 'ws', {});
-        const url = this.safeString(apiUrls, 'contract', '') + '/' + 'user';
+        const url = this.urls['api']['ws']['contract'] + '/' + 'user';
         const client = this.client(url);
         this.setPositionsCache(client);
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
@@ -689,7 +669,7 @@ class xt extends xt$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.NotSupported(this.id + ' watchFundingRate() supports swap contracts only');
         }
         return await this.subscribe('fund_rate@' + this.safeString(market, 'id', ''), 'public', 'watchFundingRate', market, undefined, params);
@@ -708,7 +688,7 @@ class xt extends xt$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new errors.NotSupported(this.id + ' unWatchFundingRate() supports swap contracts only');
         }
         const name = 'fund_rate@' + this.safeString(market, 'id', '');
@@ -897,7 +877,7 @@ class xt extends xt$1["default"] {
             const cv = this.safeString(data, 'cv');
             const isSpot = cv !== undefined;
             const ticker = this.parseTicker(data);
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -992,7 +972,7 @@ class xt extends xt$1["default"] {
         for (let i = 0; i < data.length; i++) {
             const tickerData = data[i];
             const ticker = this.parseTicker(tickerData);
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -1064,13 +1044,13 @@ class xt extends xt$1["default"] {
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
             const symbol = this.safeString(market, 'symbol', '');
             const parsed = this.parseOHLCV(data, market);
-            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-            let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-            if (stored === undefined) {
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
                 const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new Cache.ArrayCacheByTimestamp(limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
             }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append(parsed);
             const event = this.safeString(message, 'event');
             if (event !== undefined) {
@@ -1123,12 +1103,11 @@ class xt extends xt$1["default"] {
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
             const symbol = this.safeString(market, 'symbol', '');
             const event = this.safeString(message, 'event');
-            let tradesArray = this.safeValue(this.trades, symbol);
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
-                tradesArray = new Cache.ArrayCache(tradesLimit);
-                this.trades[symbol] = tradesArray;
+                this.trades[symbol] = new Cache.ArrayCache(tradesLimit);
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append(trade);
             if (event !== undefined) {
                 const messageHash = event + '::' + tradeType;
@@ -1220,7 +1199,8 @@ class xt extends xt$1["default"] {
             const orderbook = this.orderbooks[symbol];
             const nonce = this.safeInteger(orderbook, 'nonce');
             if (nonce === undefined) {
-                const cacheLength = this.parseToInt(orderbook.cache.length);
+                const cache = orderbook.cache;
+                const cacheLength = this.parseToInt(cache.length);
                 const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 25));
                 if (cacheLength === snapshotDelay) {
                     this.spawn(this.loadOrderBook, client, messageHash, symbol, undefined, {});
@@ -1547,14 +1527,14 @@ class xt extends xt$1["default"] {
         }
         const stored = this.myTrades;
         const parsedTrade = this.parseTrade(data);
-        const tradeSymbol = this.safeString(parsedTrade, 'symbol');
+        const tradeSymbol = parsedTrade['symbol'];
         if (tradeSymbol === undefined) {
             return;
         }
         const market = this.market(tradeSymbol);
         stored.append(parsedTrade);
         let tradeType = 'spot';
-        if (this.safeBool(market, 'contract', false)) {
+        if (market['contract']) {
             tradeType = 'contract';
         }
         client.resolve(stored, 'trade::' + tradeType);
@@ -1584,17 +1564,17 @@ class xt extends xt$1["default"] {
                 'position': this.handlePosition,
                 'fund_rate': this.handleFundingRate,
             };
-            let method = (topic === undefined) ? undefined : this.safeValue(methods, topic);
             if (topic === 'trade') {
                 const data = this.safeDict(message, 'data');
                 if ((data !== undefined) && (('oi' in data) || ('orderId' in data))) {
-                    method = this.handleMyTrades;
+                    this.handleMyTrades(client, message);
                 }
                 else {
-                    method = this.handleTrade;
+                    this.handleTrade(client, message);
                 }
             }
-            if (method !== undefined) {
+            else if ((topic !== undefined) && (topic in methods)) {
+                const method = methods[topic];
                 method.call(this, client, message);
             }
         }
@@ -1639,7 +1619,7 @@ class xt extends xt$1["default"] {
         if (messageHashes !== undefined) {
             for (let j = 0; j < messageHashes.length; j++) {
                 const unsubHash = messageHashes[j];
-                const subHash = subMessageHashes[j];
+                const subHash = this.safeString(subMessageHashes, j);
                 this.cleanUnsubscription(client, subHash, unsubHash);
             }
         }
