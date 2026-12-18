@@ -4,7 +4,7 @@
 import asterRest from '../aster.js';
 import { Precise } from '../base/Precise.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
-import type{ Balances, Str, Strings, Tickers, Dict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, FeeString } from '../base/types.js';
+import type{ BalanceAccount, Balances, Bool, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, FeeString, Num } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -134,7 +134,7 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchTicker';
         return await this.unWatchTickers ([ symbol ], params);
     }
@@ -157,7 +157,11 @@ export default class aster extends asterRest {
         }
         const symbolsNormalized = this.marketSymbols (symbols, undefined, true, true, true);
         const [ methodName, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', 'watchTickers');
-        if ((symbolsNormalized === undefined) || (symbolsNormalized.length === 0)) {
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        if ((symbolsNormalized === undefined) || (symbolsLength === 0)) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
@@ -168,15 +172,15 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market (this.safeString (symbolsNormalized, i, ''));
+            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@ticker');
+            messageHashes.push ('ticker:' + market['symbol']);
+        }
         const request: Dict = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
         };
-        for (let i = 0; i < symbolsNormalized.length; i++) {
-            const market = this.market (this.safeString (symbolsNormalized, i, ''));
-            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@ticker');
-            messageHashes.push ('ticker:' + this.safeString (market, 'symbol', ''));
-        }
         const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
@@ -201,13 +205,17 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const symbolsNormalized = this.marketSymbols (symbols, undefined, true, true, true);
         const [ methodName, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', 'unWatchTickers');
-        if ((symbolsNormalized === undefined) || (symbolsNormalized.length === 0)) {
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        if ((symbolsNormalized === undefined) || (symbolsLength === 0)) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
@@ -218,15 +226,15 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market (this.safeString (symbolsNormalized, i, ''));
+            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@ticker');
+            messageHashes.push ('unsubscribe:ticker:' + market['symbol']);
+        }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
         };
-        for (let i = 0; i < symbolsNormalized.length; i++) {
-            const market = this.market (this.safeString (symbolsNormalized, i, ''));
-            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@ticker');
-            messageHashes.push ('unsubscribe:ticker:' + this.safeString (market, 'symbol', ''));
-        }
         return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
     }
 
@@ -262,7 +270,7 @@ export default class aster extends asterRest {
      * @param {boolean} [params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchMarkPrice';
         return await this.unWatchMarkPrices ([ symbol ], params);
     }
@@ -284,7 +292,11 @@ export default class aster extends asterRest {
         }
         const symbolsNormalized = this.marketSymbols (symbols, undefined, true, true, true);
         const [ methodName, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', 'watchMarkPrices');
-        if ((symbolsNormalized === undefined) || (symbolsNormalized.length === 0)) {
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        if ((symbolsNormalized === undefined) || (symbolsLength === 0)) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
@@ -296,10 +308,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'SUBSCRIBE',
-            'params': subscriptionArgs,
-        };
         const use1sFreq = this.safeBool (paramsOmitted, 'use1sFreq', true);
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
@@ -308,8 +316,12 @@ export default class aster extends asterRest {
                 suffix = '@1s';
             }
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@markPrice' + suffix);
-            messageHashes.push ('ticker:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('ticker:' + market['symbol']);
         }
+        const request: Dict = {
+            'method': 'SUBSCRIBE',
+            'params': subscriptionArgs,
+        };
         const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, paramsOmitted), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
@@ -333,13 +345,17 @@ export default class aster extends asterRest {
      * @param {boolean} [params.use1sFreq] *default is true* if set to true, the mark price will be updated every second, otherwise every 3 seconds
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const symbolsNormalized = this.marketSymbols (symbols, undefined, true, true, true);
         const [ methodName, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', 'unWatchMarkPrices');
-        if ((symbolsNormalized === undefined) || (symbolsNormalized.length === 0)) {
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        if ((symbolsNormalized === undefined) || (symbolsLength === 0)) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
@@ -351,10 +367,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'UNSUBSCRIBE',
-            'params': subscriptionArgs,
-        };
         const use1sFreq = this.safeBool (paramsOmitted, 'use1sFreq', true);
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
@@ -363,12 +375,16 @@ export default class aster extends asterRest {
                 suffix = '@1s';
             }
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@markPrice' + suffix);
-            messageHashes.push ('unsubscribe:ticker:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:ticker:' + market['symbol']);
         }
+        const request: Dict = {
+            'method': 'UNSUBSCRIBE',
+            'params': subscriptionArgs,
+        };
         return await this.watchMultiple (url, messageHashes, this.extend (request, paramsOmitted), messageHashes);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //             "e": "24hrTicker",
@@ -403,7 +419,7 @@ export default class aster extends asterRest {
         //
         const marketType = this.getAccountTypeFromUrl (client.url);
         const parsed = this.parseWsTicker (message, marketType);
-        const symbol: Str = this.safeString (parsed, 'symbol');
+        const symbol: Str = parsed['symbol'];
         if (symbol !== undefined) {
             const messageHash = 'ticker:' + symbol;
             this.tickers[symbol] = parsed;
@@ -468,7 +484,11 @@ export default class aster extends asterRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized = this.marketSymbols (symbols, undefined, true, true, true);
-        if ((symbolsNormalized === undefined) || (symbolsNormalized.length === 0)) {
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        if ((symbolsNormalized === undefined) || (symbolsLength === 0)) {
             throw new ArgumentsRequired (this.id + ' watchBidsAsks() requires a non-empty array of symbols');
         }
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
@@ -479,15 +499,15 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market (this.safeString (symbolsNormalized, i, ''));
+            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@bookTicker');
+            messageHashes.push ('bidask:' + market['symbol']);
+        }
         const request: Dict = {
             'method': 'SUBSCRIBE',
             'params': subscriptionArgs,
         };
-        for (let i = 0; i < symbolsNormalized.length; i++) {
-            const market = this.market (this.safeString (symbolsNormalized, i, ''));
-            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@bookTicker');
-            messageHashes.push ('bidask:' + this.safeString (market, 'symbol', ''));
-        }
         const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
@@ -512,12 +532,16 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const symbolsNormalized = this.marketSymbols (symbols, undefined, true, true, true);
-        if ((symbolsNormalized === undefined) || (symbolsNormalized.length === 0)) {
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        if ((symbolsNormalized === undefined) || (symbolsLength === 0)) {
             throw new ArgumentsRequired (this.id + ' unWatchBidsAsks() requires a non-empty array of symbols');
         }
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
@@ -528,19 +552,19 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market (this.safeString (symbolsNormalized, i, ''));
+            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@bookTicker');
+            messageHashes.push ('unsubscribe:bidask:' + market['symbol']);
+        }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
         };
-        for (let i = 0; i < symbolsNormalized.length; i++) {
-            const market = this.market (this.safeString (symbolsNormalized, i, ''));
-            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@bookTicker');
-            messageHashes.push ('unsubscribe:bidask:' + this.safeString (market, 'symbol', ''));
-        }
         return await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //             "e": "bookTicker",
@@ -558,7 +582,7 @@ export default class aster extends asterRest {
         const marketId = this.safeString (message, 's');
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const ticker = this.parseWsBidAsk (message, market);
-        const symbol = this.safeString (ticker, 'symbol');
+        const symbol = ticker['symbol'];
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
         }
@@ -570,7 +594,7 @@ export default class aster extends asterRest {
         const timestamp = this.safeInteger (message, 'T');
         let bidAskSymbol: Str = undefined;
         if (market !== undefined) {
-            bidAskSymbol = market['symbol'];
+            bidAskSymbol = this.safeString (market, 'symbol');
         }
         return this.safeTicker ({
             'symbol': bidAskSymbol,
@@ -613,7 +637,7 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchTrades';
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
@@ -649,11 +673,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'SUBSCRIBE',
-            'params': subscriptionArgs,
-            'id': 1,
-        };
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             const marketId = this.safeStringLower (market, 'id');
@@ -661,8 +680,13 @@ export default class aster extends asterRest {
                 continue;
             }
             subscriptionArgs.push (marketId + '@aggTrade');
-            messageHashes.push ('trade::' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('trade::' + market['symbol']);
         }
+        const request: Dict = {
+            'method': 'SUBSCRIBE',
+            'params': subscriptionArgs,
+            'id': 1,
+        };
         const trades: ArrayCache = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
@@ -683,7 +707,7 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -701,19 +725,19 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market (this.safeString (symbolsNormalized, i, ''));
+            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@aggTrade');
+            messageHashes.push ('unsubscribe:trade:' + market['symbol']);
+        }
         const request: Dict = {
             'method': 'UNSUBSCRIBE',
             'params': subscriptionArgs,
         };
-        for (let i = 0; i < symbolsNormalized.length; i++) {
-            const market = this.market (this.safeString (symbolsNormalized, i, ''));
-            subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@aggTrade');
-            messageHashes.push ('unsubscribe:trade:' + this.safeString (market, 'symbol', ''));
-        }
         return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "aggTrade",
@@ -732,7 +756,7 @@ export default class aster extends asterRest {
         const marketId = this.safeString (message, 's');
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const parsed = this.parseWsTrade (message, market);
-        const symbol = this.safeString (parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -865,11 +889,12 @@ export default class aster extends asterRest {
         let side = this.safeStringLower (trade, 'S');
         let takerOrMaker: Str = undefined;
         const orderId = this.safeString (trade, 'i');
-        if ('m' in trade) {
+        const isMaker = this.safeBool (trade, 'm');
+        if (isMaker !== undefined) {
             if (side === undefined) {
-                side = (this.safeBool (trade, 'm', false)) ? 'sell' : 'buy'; // this is reversed intentionally
+                side = isMaker ? 'sell' : 'buy'; // this is reversed intentionally
             }
-            takerOrMaker = (this.safeBool (trade, 'm', false)) ? 'maker' : 'taker';
+            takerOrMaker = isMaker ? 'maker' : 'taker';
         }
         let fee: FeeString = undefined;
         const feeCost = this.safeString (trade, 'n');
@@ -930,7 +955,7 @@ export default class aster extends asterRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchOrderBook';
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
@@ -966,10 +991,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'SUBSCRIBE',
-            'params': subscriptionArgs,
-        };
         let depthSuffix = '@depth20';
         if (limit === 5) {
             depthSuffix = '@depth5';
@@ -979,8 +1000,12 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + depthSuffix);
-            messageHashes.push ('orderbook:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('orderbook:' + market['symbol']);
         }
+        const request: Dict = {
+            'method': 'SUBSCRIBE',
+            'params': subscriptionArgs,
+        };
         const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
         return orderbook.limit ();
     }
@@ -998,7 +1023,7 @@ export default class aster extends asterRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1017,10 +1042,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'UNSUBSCRIBE',
-            'params': subscriptionArgs,
-        };
         const limit = this.safeNumber (paramsOmitted, 'limit');
         let depthSuffix = '@depth20';
         if (limit === 5) {
@@ -1031,12 +1052,16 @@ export default class aster extends asterRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (this.safeString (symbolsNormalized, i, ''));
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + depthSuffix);
-            messageHashes.push ('unsubscribe:orderbook:' + this.safeString (market, 'symbol', ''));
+            messageHashes.push ('unsubscribe:orderbook:' + market['symbol']);
         }
+        const request: Dict = {
+            'method': 'UNSUBSCRIBE',
+            'params': subscriptionArgs,
+        };
         return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsOmitted, 'limit')), messageHashes);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //             "e": "depthUpdate",
@@ -1096,7 +1121,8 @@ export default class aster extends asterRest {
         }
         const symbolValue: string = this.safeSymbol (symbol);
         const result = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, params);
-        return result[symbolValue][timeframe];
+        const bySymbol: Dict = result[symbolValue];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -1110,7 +1136,7 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe = '1m', params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchOHLCV';
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
@@ -1127,7 +1153,7 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1136,7 +1162,7 @@ export default class aster extends asterRest {
         if (symbolsLength === 0) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
-        const symbols = this.getListFromObjectValues (symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex (symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols (symbols, undefined, false, true, true);
         const firstMarket = this.market (marketSymbols[0]);
         const type = this.safeString (firstMarket, 'type', 'swap');
@@ -1146,10 +1172,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'SUBSCRIBE',
-            'params': subscriptionArgs,
-        };
         for (let i = 0; i < symbolsLength; i++) {
             const data = this.safeList (symbolsAndTimeframes, i);
             let symbolString = this.safeString (data, 0);
@@ -1157,12 +1179,16 @@ export default class aster extends asterRest {
                 continue;
             }
             const market = this.market (symbolString);
-            symbolString = this.safeString (market, 'symbol');
+            symbolString = market['symbol'];
             const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@kline_' + timeframeId);
-            messageHashes.push ('ohlcv:' + this.safeString (market, 'symbol', '') + ':' + unfiedTimeframe);
+            messageHashes.push ('ohlcv:' + market['symbol'] + ':' + unfiedTimeframe);
         }
+        const request: Dict = {
+            'method': 'SUBSCRIBE',
+            'params': subscriptionArgs,
+        };
         const [ symbol, timeframe, stored ] = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -1182,7 +1208,7 @@ export default class aster extends asterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1191,7 +1217,7 @@ export default class aster extends asterRest {
         if (symbolsLength === 0) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
-        const symbols = this.getListFromObjectValues (symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex (symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols (symbols, undefined, false, true, true);
         const firstMarket = this.market (marketSymbols[0]);
         const type = this.safeString (firstMarket, 'type', 'swap');
@@ -1201,10 +1227,6 @@ export default class aster extends asterRest {
         }
         const subscriptionArgs: string[] = [];
         const messageHashes: string[] = [];
-        const request: Dict = {
-            'method': 'UNSUBSCRIBE',
-            'params': subscriptionArgs,
-        };
         for (let i = 0; i < symbolsLength; i++) {
             const data = this.safeList (symbolsAndTimeframes, i);
             let symbolString = this.safeString (data, 0);
@@ -1212,16 +1234,20 @@ export default class aster extends asterRest {
                 continue;
             }
             const market = this.market (symbolString);
-            symbolString = this.safeString (market, 'symbol');
+            symbolString = market['symbol'];
             const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.push (this.safeStringLower (market, 'id', '') + '@kline_' + timeframeId);
-            messageHashes.push ('unsubscribe:ohlcv:' + this.safeString (market, 'symbol', '') + ':' + unfiedTimeframe);
+            messageHashes.push ('unsubscribe:ohlcv:' + market['symbol'] + ':' + unfiedTimeframe);
         }
+        const request: Dict = {
+            'method': 'UNSUBSCRIBE',
+            'params': subscriptionArgs,
+        };
         return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //             "e": "kline",
@@ -1261,7 +1287,7 @@ export default class aster extends asterRest {
         if (!(symbol in this.ohlcvs)) {
             this.ohlcvs[symbol] = {};
         }
-        if (this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe) === undefined) {
+        if (!(timeframe in this.ohlcvs[symbol])) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
@@ -1273,7 +1299,7 @@ export default class aster extends asterRest {
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: NullableDict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 't'),
             this.safeNumber (ohlcv, 'o'),
@@ -1284,11 +1310,20 @@ export default class aster extends asterRest {
         ];
     }
 
-    async authenticate (type: string = 'spot', params: Dict = {}) {
+    async requestListenKey (type: string, params: Dict): Promise<Dict> {
+        if (type === 'spot') {
+            const spotResponse: Dict = await this.sapiPrivatePostV3ListenKey (params);
+            return spotResponse;
+        }
+        const futuresResponse: Dict = await this.fapiPrivatePostV3ListenKey (params);
+        return futuresResponse;
+    }
+
+    async authenticate (type: string = 'spot', params: Dict = {}): Promise<void> {
         const time = this.milliseconds ();
         const lastAuthenticatedTimeOptions = this.safeDict (this.options, 'lastAuthenticatedTime', {});
         const lastAuthenticatedTime = this.safeInteger (lastAuthenticatedTimeOptions, type, 0);
-        const listenKeyRefreshRateOptions = this.safeDict (this.options, 'listenKeyRefreshRate', {});
+        const listenKeyRefreshRateOptions: Dict = this.options['listenKeyRefreshRate'];
         const listenKeyRefreshRate = this.safeInteger (listenKeyRefreshRateOptions, type, 3600000); // 1 hour
         if (time - lastAuthenticatedTime > listenKeyRefreshRate) {
             // single-flight leader election on a never-dialed client, see
@@ -1313,20 +1348,18 @@ export default class aster extends asterRest {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture (messageHash);
             try {
-                let response: Dict = {};
-                if (type === 'spot') {
-                    response = await this.sapiPrivatePostV3ListenKey (params);
-                } else {
-                    response = await this.fapiPrivatePostV3ListenKey (params);
-                }
-                const listenKey = this.safeString (response, 'listenKey');
+                const listenKey = this.safeString (await this.requestListenKey (type, params), 'listenKey');
                 if (listenKey === undefined) {
                     // reject instead of caching an empty credential, so
                     // waiters retry rather than proceed unauthenticated
                     throw new AuthenticationError (this.id + ' authenticate() received an empty listenKey');
                 }
-                this.options['listenKey'][type] = listenKey;
-                this.options['lastAuthenticatedTime'][type] = time;
+                const listenKeys = this.safeDict (this.options, 'listenKey', {});
+                listenKeys[type] = listenKey;
+                this.options['listenKey'] = listenKeys;
+                const lastAuthenticatedTimes = this.safeDict (this.options, 'lastAuthenticatedTime', {});
+                lastAuthenticatedTimes[type] = time;
+                this.options['lastAuthenticatedTime'] = lastAuthenticatedTimes;
                 const keepAliveParams = this.extend ({ 'type': type }, params);
                 this.delay (listenKeyRefreshRate, this.keepAliveListenKey, keepAliveParams);
                 // settle the flight: client.resolve () removes the future from
@@ -1342,7 +1375,7 @@ export default class aster extends asterRest {
         }
     }
 
-    async keepAliveListenKey (params: Dict = {}) {
+    async keepAliveListenKey (params: Dict = {}): Promise<void> {
         const type = this.safeString (params, 'type', 'spot');
         const listenKeyOptions = this.safeDict (this.options, 'listenKey', {});
         const listenKey = this.safeString (listenKeyOptions, type);
@@ -1358,13 +1391,16 @@ export default class aster extends asterRest {
         } catch (error) {
             const url = this.safeString (this.urls['api']['ws']['private'], type, '') + '/' + listenKey;
             const client = this.client (url);
-            const messageHashes = Object.keys (client.futures);
+            const messageHashes: string[] = this.findMessageHashes (client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);
             }
-            this.options['listenKey'][type] = undefined;
-            this.options['lastAuthenticatedTime'][type] = 0;
+            const staleListenKeys = this.safeDict (this.options, 'listenKey', {});
+            this.options['listenKey'] = this.omit (staleListenKeys, type);
+            const lastAuthenticatedTimes = this.safeDict (this.options, 'lastAuthenticatedTime', {});
+            lastAuthenticatedTimes[type] = 0;
+            this.options['lastAuthenticatedTime'] = lastAuthenticatedTimes;
             return;
         }
         // whether or not to schedule another listenKey keepAlive request
@@ -1402,7 +1438,7 @@ export default class aster extends asterRest {
         const url = this.getPrivateUrl (typeMarketType);
         const client = this.client (url);
         this.setBalanceCache (client, typeMarketType);
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -1413,11 +1449,11 @@ export default class aster extends asterRest {
         return await this.watch (url, messageHash, message, typeMarketType);
     }
 
-    setBalanceCache (client: Client, type: string) {
+    setBalanceCache (client: Client, type: string): void {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -1430,7 +1466,7 @@ export default class aster extends asterRest {
         }
     }
 
-    async loadBalanceSnapshot (client: Client, messageHash: string, type: string) {
+    async loadBalanceSnapshot (client: Client, messageHash: string, type: string): Promise<void> {
         const params: Dict = {
             'type': type,
         };
@@ -1444,7 +1480,7 @@ export default class aster extends asterRest {
         }
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // spot balance update
         //     {
@@ -1503,7 +1539,8 @@ export default class aster extends asterRest {
         if (this.balance[accountType] === undefined) {
             this.balance[accountType] = {};
         }
-        this.balance[accountType]['info'] = message;
+        const balance = this.safeDict (this.balance, accountType, {});
+        balance['info'] = message;
         const messageValue: Dict = this.safeDict (message, 'a', message);
         const B: Dict[] = this.safeList (messageValue, 'B', []);
         const wallet = this.safeString (this.options, 'wallet', 'wb');
@@ -1511,18 +1548,18 @@ export default class aster extends asterRest {
             const entry = B[i];
             const currencyId = this.safeString (entry, 'a');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (entry, 'f');
             account['used'] = this.safeString (entry, 'l');
             account['total'] = this.safeString (entry, wallet);
             if (code !== undefined) {
-                this.balance[accountType][code] = account;
+                balance[code] = account;
             }
         }
         const timestamp = this.safeInteger (messageValue, 'E');
-        this.balance[accountType]['timestamp'] = timestamp;
-        this.balance[accountType]['datetime'] = this.iso8601 (timestamp);
-        this.balance[accountType] = this.safeBalance (this.balance[accountType]);
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601 (timestamp);
+        this.balance[accountType] = this.safeBalance (balance);
         client.resolve (this.balance[accountType], messageHash);
     }
 
@@ -1557,8 +1594,8 @@ export default class aster extends asterRest {
                 messageHashes.push (messageHash + '::' + symbol);
             }
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
-        const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         const cache = this.positions;
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future ('fetchPositionsSnapshot');
@@ -1571,11 +1608,11 @@ export default class aster extends asterRest {
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client) {
+    setPositionsCache (client: Client): void {
         if (this.positions !== undefined) {
             return;
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {
@@ -1587,8 +1624,8 @@ export default class aster extends asterRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
-        const positions = await this.fetchPositions ();
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
@@ -1606,7 +1643,7 @@ export default class aster extends asterRest {
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "ACCOUNT_UPDATE",
@@ -1742,7 +1779,7 @@ export default class aster extends asterRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'orders';
         const [ typeMarketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchOrders', market, params);
@@ -1751,7 +1788,7 @@ export default class aster extends asterRest {
         }
         await this.authenticate (typeMarketType, paramsMarketType);
         if (market !== undefined) {
-            messageHash = 'orders' + '::' + this.safeString (market, 'symbol', '');
+            messageHash = 'orders' + '::' + market['symbol'];
         }
         const url = this.getPrivateUrl (typeMarketType);
         const client = this.client (url);
@@ -1785,7 +1822,7 @@ export default class aster extends asterRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         let messageHash = 'myTrades';
         const [ typeMarketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchMyTrades', market, params);
@@ -1794,7 +1831,7 @@ export default class aster extends asterRest {
         }
         await this.authenticate (typeMarketType, paramsMarketType);
         if (market !== undefined) {
-            messageHash = 'myTrades' + '::' + this.safeString (market, 'symbol', '');
+            messageHash = 'myTrades' + '::' + market['symbol'];
         }
         const url = this.getPrivateUrl (typeMarketType);
         const client = this.client (url);
@@ -1807,19 +1844,20 @@ export default class aster extends asterRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrderUpdate (client: Client, message: Dict) {
-        const rawOrder = this.safeDict (message, 'o', message);
+    handleOrderUpdate (client: Client, message: Dict): void {
+        const rawOrder: Dict = this.safeDict (message, 'o', message);
         const e = this.safeString (message, 'e');
         const isOrderUpdate = (e === 'ORDER_TRADE_UPDATE') || (e === 'ALGO_UPDATE');
-        let tradeMessage = message;
-        if (isOrderUpdate) {
-            tradeMessage = rawOrder;
-        }
+        const tradeOrder = this.safeDict (message, 'o');
         this.handleOrder (client, rawOrder);
-        this.handleMyTrade (client, tradeMessage);
+        if (isOrderUpdate && (tradeOrder !== undefined)) {
+            this.handleMyTrade (client, tradeOrder);
+        } else {
+            this.handleMyTrade (client, message);
+        }
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         const messageHash = 'myTrades';
         const executionType = this.safeString (message, 'x');
         if (executionType === 'TRADE') {
@@ -1832,7 +1870,7 @@ export default class aster extends asterRest {
             const trade = this.parseWsTrade (message, fakeMarket);
             const orderId = this.safeString (trade, 'order');
             const tradeFee: Dict = this.extend ({}, this.safeDict (trade, 'fee', {}));
-            const symbol = this.safeString (trade, 'symbol');
+            const symbol = trade['symbol'];
             if (orderId !== undefined && tradeFee !== undefined && symbol !== undefined) {
                 const cachedOrders = this.orders;
                 if (cachedOrders !== undefined) {
@@ -1842,27 +1880,42 @@ export default class aster extends asterRest {
                         // accumulate order fees
                         const fees: Dict[] = this.safeList (order, 'fees', []);
                         const fee = this.safeDict (order, 'fee');
+                        const tradeFeeCurrency = this.safeString (tradeFee, 'currency');
+                        const tradeFeeCost = this.safeNumber (tradeFee, 'cost');
                         if (!this.isEmpty (fees)) {
                             let insertNewFeeCurrency = true;
+                            const newFees: Dict[] = [];
                             for (let i = 0; i < fees.length; i++) {
-                                const orderFee = fees[i];
-                                if (this.safeString (orderFee, 'currency') === this.safeString (tradeFee, 'currency')) {
-                                    const feeCost = this.sum (tradeFee['cost'], orderFee['cost']);
-                                    const feeCostString = this.currencyToPrecision (tradeFee['currency'], feeCost);
-                                    order['fees'][i]['cost'] = (feeCostString === undefined) ? undefined : parseFloat (feeCostString);
+                                const orderFee: Dict = this.extend ({}, fees[i]);
+                                if (insertNewFeeCurrency && this.safeString (orderFee, 'currency') === tradeFeeCurrency) {
+                                    const feeCost: Num = this.sum (tradeFeeCost, this.safeNumber (orderFee, 'cost'));
+                                    const feeCostString = this.currencyToPrecision (tradeFeeCurrency, feeCost);
+                                    if (feeCostString !== undefined) {
+                                        orderFee['cost'] = parseFloat (feeCostString);
+                                    } else {
+                                        orderFee['cost'] = undefined;
+                                    }
                                     insertNewFeeCurrency = false;
-                                    break;
                                 }
+                                newFees.push (orderFee);
                             }
                             if (insertNewFeeCurrency) {
-                                order['fees'].push (tradeFee);
+                                newFees.push (tradeFee);
                             }
+                            order['fees'] = newFees;
                         } else if (fee !== undefined) {
-                            if (this.safeString (fee, 'currency') === this.safeString (tradeFee, 'currency')) {
-                                const feeCost = this.sum (fee['cost'], tradeFee['cost']);
-                                const feeCostString = this.currencyToPrecision (tradeFee['currency'], feeCost);
-                                order['fee']['cost'] = (feeCostString === undefined) ? undefined : parseFloat (feeCostString);
-                            } else if (this.safeString (fee, 'currency') === undefined) {
+                            const feeCurrency = this.safeString (fee, 'currency');
+                            if (feeCurrency === tradeFeeCurrency) {
+                                const feeCost: Num = this.sum (this.safeNumber (fee, 'cost'), tradeFeeCost);
+                                const feeCostString = this.currencyToPrecision (tradeFeeCurrency, feeCost);
+                                const newFee: Dict = this.extend ({}, fee);
+                                if (feeCostString !== undefined) {
+                                    newFee['cost'] = parseFloat (feeCostString);
+                                } else {
+                                    newFee['cost'] = undefined;
+                                }
+                                order['fee'] = newFee;
+                            } else if (feeCurrency === undefined) {
                                 order['fee'] = tradeFee;
                             } else {
                                 order['fees'] = [ fee, tradeFee ];
@@ -1892,7 +1945,7 @@ export default class aster extends asterRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         // spot
         //     {
@@ -2012,7 +2065,7 @@ export default class aster extends asterRest {
         }
         const rawStatus = this.safeString (order, 'X');
         const status = this.parseOrderStatus (rawStatus);
-        let clientOrderId = this.safeString2 (order, 'C', 'caid');
+        let clientOrderId: Str = this.safeString2 (order, 'C', 'caid');
         if ((clientOrderId === undefined) || (clientOrderId.length === 0)) {
             clientOrderId = this.safeString (order, 'c');
         }
@@ -2056,13 +2109,13 @@ export default class aster extends asterRest {
         return this.safeMarket (marketId, undefined, undefined, marketType);
     }
 
-    handleBalanceAndPosition (client: Client, message: Dict) {
+    handleBalanceAndPosition (client: Client, message: Dict): void {
         this.handleBalance (client, message);
         this.handlePositions (client, message);
     }
 
-    override handleMessage (client: Client, message: Dict) {
-        const messageInner = this.safeDict (message, 'data', message); // can be either wrapped in 'data' or full object itself
+    override handleMessage (client: Client, message: Dict): void {
+        const messageInner: Dict = this.safeDict (message, 'data', message); // can be either wrapped in 'data' or full object itself
         const event = this.safeString (messageInner, 'e');
         const methods: Dict = {
             '24hrTicker': this.handleTicker,
@@ -2076,8 +2129,8 @@ export default class aster extends asterRest {
             'executionReport': this.handleOrderUpdate,
             'ORDER_TRADE_UPDATE': this.handleOrderUpdate,
         };
-        const method = (event === undefined) ? undefined : this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, messageInner);
         }
     }

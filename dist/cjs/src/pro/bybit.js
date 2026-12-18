@@ -12,8 +12,7 @@ var Cache = require('../base/ws/Cache.js');
 //  ---------------------------------------------------------------------------
 class bybit extends bybit$1["default"] {
     describe() {
-        const superDescribe = super.describe();
-        return this.deepExtend(superDescribe, this.describeData());
+        return this.deepExtend(super.describe(), this.describeData());
     }
     describeData() {
         return {
@@ -186,13 +185,12 @@ class bybit extends bybit$1["default"] {
         let isSpot = undefined;
         let type = undefined;
         let market = undefined;
-        const wsUrls = this.safeDict(this.urls['api'], 'ws', {});
-        const accessibilityUrls = this.safeDict(wsUrls, accessibility, {});
+        const accessibilityUrls = this.safeDict(this.urls['api']['ws'], accessibility, {});
         let url = this.urls['api']['ws'];
         if (symbol !== undefined) {
             market = this.market(symbol);
             isUsdcSettled = market['settle'] === 'USDC';
-            type = this.safeString(market, 'type');
+            type = market['type'];
         }
         else {
             const [marketType, paramsMarketType] = this.handleMarketTypeAndParams(methodValue, undefined, params);
@@ -219,15 +217,15 @@ class bybit extends bybit$1["default"] {
             }
             else if ((type === 'swap') || (type === 'future')) {
                 const subType = this.handleSubTypeAndParams(methodValue, market, params, 'linear')[0];
-                url = accessibilityUrls[subType];
+                url = this.safeString(accessibilityUrls, subType);
             }
             else {
                 // option
                 url = accessibilityUrls['option'];
             }
         }
-        url = this.implodeHostname(url);
-        return url;
+        const urlResolved = this.implodeHostname(url);
+        return urlResolved;
     }
     cleanParams(params) {
         const paramsOmitted = this.omit(params, ['type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin']);
@@ -269,7 +267,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const orderRequest = this.createOrderRequest(symbol, type, side, amount, price, params, true);
-        const url = this.implodeHostname(this.safeString(this.urls['api']['ws']['private'], 'trade', ''));
+        const url = this.implodeHostname(this.urls['api']['ws']['private']['trade']);
         await this.authenticate(url);
         const requestId = this.requestId().toString();
         const request = {
@@ -315,7 +313,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const orderRequest = this.editOrderRequest(id, symbol, type, side, amount, price, params);
-        const url = this.implodeHostname(this.safeString(this.urls['api']['ws']['private'], 'trade', ''));
+        const url = this.implodeHostname(this.urls['api']['ws']['private']['trade']);
         await this.authenticate(url);
         const requestId = this.requestId().toString();
         const request = {
@@ -352,17 +350,14 @@ class bybit extends bybit$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrderWs() requires a symbol argument');
         }
         const orderRequest = this.cancelOrderRequest(id, symbol, params);
-        const url = this.implodeHostname(this.safeString(this.urls['api']['ws']['private'], 'trade', ''));
+        const url = this.implodeHostname(this.urls['api']['ws']['private']['trade']);
         await this.authenticate(url);
         const requestId = this.requestId().toString();
-        if ('orderFilter' in orderRequest) {
-            delete orderRequest['orderFilter'];
-        }
         const request = {
             'op': 'order.cancel',
             'reqId': requestId,
             'args': [
-                orderRequest,
+                this.omit(orderRequest, 'orderFilter'),
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': this.milliseconds().toString(),
@@ -390,9 +385,9 @@ class bybit extends bybit$1["default"] {
         const messageHash = 'ticker:' + symbolValue;
         const url = await this.getUrlByMarketType(symbolValue, false, 'watchTicker', params);
         const paramsValue = this.cleanParams(params);
-        const options = this.safeDict(this.options, 'watchTicker', {});
+        const options = this.options['watchTicker'];
         const topic = this.safeString(options, 'name', 'tickers');
-        if ((!this.safeBool(market, 'spot', false)) && topic !== 'tickers') {
+        if ((!market['spot']) && topic !== 'tickers') {
             throw new errors.BadRequest(this.id + ' watchTicker() only supports name tickers for contract markets');
         }
         const topics = [topic + '.' + this.safeString(market, 'id', '')];
@@ -459,7 +454,7 @@ class bybit extends bybit$1["default"] {
         const topics = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString(marketIds, i, '');
-            const symbol = symbolsValue[i];
+            const symbol = this.safeString(symbolsValue, i, '');
             topics.push(topic + '.' + marketId);
             subMessageHashes.push('ticker:' + symbol);
             messageHashes.push('unsubscribe:ticker:' + symbol);
@@ -603,25 +598,27 @@ class bybit extends bybit$1["default"] {
         if (isSpot) {
             type = 'spot';
         }
-        let symbol = undefined;
-        let parsed = undefined;
-        if ((updateType === 'snapshot')) {
-            parsed = this.parseTicker(data);
-            symbol = this.safeString(parsed, 'symbol');
+        if ((updateType !== 'snapshot') && (updateType !== 'delta')) {
+            return;
         }
-        else if (updateType === 'delta') {
+        let symbol = '';
+        let tickerInput = data;
+        if (updateType === 'delta') {
             const topicParts = topic.split('.');
             const topicLength = topicParts.length;
             const marketId = this.safeString(topicParts, topicLength - 1);
             const market = this.safeMarket(marketId, undefined, undefined, type);
-            symbol = this.safeString(market, 'symbol');
+            symbol = this.safeString(market, 'symbol', '');
             // update the info in place
             const ticker = this.safeDict(this.tickers, symbol, {});
             const rawTicker = this.safeDict(ticker, 'info', {});
-            const merged = this.extend(rawTicker, data);
-            parsed = this.parseTicker(merged);
+            tickerInput = this.extend(rawTicker, data);
         }
-        if ((parsed === undefined) || (symbol === undefined)) {
+        const parsed = this.parseTicker(this.extend({}, tickerInput));
+        if (updateType === 'snapshot') {
+            symbol = this.safeString(parsed, 'symbol', '');
+        }
+        if (symbol === '') {
             return;
         }
         const timestamp = this.safeInteger(message, 'ts');
@@ -682,7 +679,7 @@ class bybit extends bybit$1["default"] {
         const topics = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString(marketIds, i, '');
-            const symbol = symbolsValue[i];
+            const symbol = this.safeString(symbolsValue, i, '');
             topics.push('orderbook.1.' + marketId);
             subMessageHashes.push('bidask:' + symbol);
             messageHashes.push('unsubscribe:bidask:' + symbol);
@@ -723,7 +720,8 @@ class bybit extends bybit$1["default"] {
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         params['callerMethodName'] = 'watchOHLCV';
         const result = await this.watchOHLCVForSymbols([[symbol, timeframe]], since, limit, params);
-        return result[symbol][timeframe];
+        const bySymbol = result[symbol];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -741,17 +739,17 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType(firstSymbol, false, 'watchOHLCVForSymbols', params);
         const rawHashes = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const data = symbolsAndTimeframes[i];
-            const market = this.market(data[0]);
+            const data = this.safeList(symbolsAndTimeframes, i);
+            const market = this.market(this.safeString(data, 0, ''));
             const symbolString = market['symbol'];
-            const unfiedTimeframe = data[1];
+            const unfiedTimeframe = this.safeString(data, 1, '');
             const timeframeId = this.safeString(this.timeframes, unfiedTimeframe, unfiedTimeframe);
             const marketId = this.safeString(market, 'id', '');
             rawHashes.push('kline.' + timeframeId + '.' + marketId);
@@ -779,7 +777,7 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType(firstSymbol, false, 'watchOHLCVForSymbols', params);
@@ -787,10 +785,10 @@ class bybit extends bybit$1["default"] {
         const subMessageHashes = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const data = symbolsAndTimeframes[i];
-            const market = this.market(data[0]);
+            const data = this.safeList(symbolsAndTimeframes, i);
+            const market = this.market(this.safeString(data, 0, ''));
             const symbolString = market['symbol'];
-            const unfiedTimeframe = data[1];
+            const unfiedTimeframe = this.safeString(data, 1, '');
             const timeframeId = this.safeString(this.timeframes, unfiedTimeframe, unfiedTimeframe);
             const marketId = this.safeString(market, 'id', '');
             rawHashes.push('kline.' + timeframeId + '.' + marketId);
@@ -856,12 +854,11 @@ class bybit extends bybit$1["default"] {
             marketType = 'spot';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe) === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
             this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
         }
         const stored = this.ohlcvs[symbol][timeframe];
@@ -938,8 +935,6 @@ class bybit extends bybit$1["default"] {
         const url = await this.getUrlByMarketType(symbolsNormalized[0], false, 'watchOrderBook', params);
         const paramsValue = this.cleanParams(params);
         const market = this.market(symbolsNormalized[0]);
-        const defaultLimit = (this.safeBool(market, 'option', false)) ? 100 : 50;
-        const limitResolved = (limit === undefined) ? defaultLimit : limit;
         if (limit !== undefined) {
             const limits = {
                 'spot': [1, 50, 200, 1000],
@@ -948,15 +943,19 @@ class bybit extends bybit$1["default"] {
             };
             const selectedLimits = this.safeList2(limits, market['type'], 'default', []);
             if (!this.inArray(limit, selectedLimits)) {
-                throw new errors.BadRequest(this.id + ' watchOrderBookForSymbols(): for ' + this.safeString(market, 'type', '') + ' markets limit can be one of: ' + this.json(selectedLimits));
+                throw new errors.BadRequest(this.id + ' watchOrderBookForSymbols(): for ' + market['type'] + ' markets limit can be one of: ' + this.json(selectedLimits));
             }
         }
+        const limitParam = this.safeInteger({ 'limit': limit }, 'limit');
+        const limitDefault = (market['option']) ? 100 : 50;
+        const limitValue = (limitParam === undefined) ? limitDefault : limitParam;
+        const topicPrefix = 'orderbook.' + limitValue.toString() + '.';
         const topics = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
-            const marketId = this.marketId(symbol);
-            const topic = 'orderbook.' + this.numberToString(limitResolved) + '.' + marketId;
+            const marketId = this.safeString(this.market(symbol), 'id', '');
+            const topic = topicPrefix + marketId;
             topics.push(topic);
             const messageHash = 'orderbook:' + symbol;
             messageHashes.push(messageHash);
@@ -985,7 +984,7 @@ class bybit extends bybit$1["default"] {
         let defaultLimit = 500;
         if (limitParam === undefined) {
             const firstMarket = this.market(symbolsNormalized[0]);
-            defaultLimit = (this.safeBool(firstMarket, 'spot', false)) ? 50 : 500;
+            defaultLimit = (firstMarket['spot']) ? 50 : 500;
         }
         const limit = (limitParam === undefined) ? defaultLimit : limitParam;
         channel += limit.toString();
@@ -1063,7 +1062,7 @@ class bybit extends bybit$1["default"] {
             marketType = 'spot';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const timestamp = this.safeInteger(message, 'ts');
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook();
@@ -1220,9 +1219,8 @@ class bybit extends bybit$1["default"] {
         //         ]
         //     }
         //
-        const data = this.safeList(message, 'data', []);
+        const trades = this.safeList(message, 'data', []);
         const topic = this.safeString(message, 'topic', '');
-        const trades = data;
         const parts = topic.split('.');
         const isSpot = client.url.indexOf('spot') >= 0;
         let marketType = 'contract';
@@ -1231,13 +1229,12 @@ class bybit extends bybit$1["default"] {
         }
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         for (let j = 0; j < trades.length; j++) {
             const parsed = this.parseWsTrade(trades[j], market);
             stored.append(parsed);
@@ -1278,27 +1275,32 @@ class bybit extends bybit$1["default"] {
         //     }
         //
         const id = this.safeStringN(trade, ['i', 'T', 'v']);
-        const isContract = ('BT' in trade);
+        const isContract = (this.safeBool(trade, 'BT') !== undefined);
         let marketType = 'spot';
         if (isContract) {
             marketType = 'contract';
         }
         if (market !== undefined) {
-            marketType = this.safeString(market, 'type');
+            marketType = this.safeString(market, 'type', marketType);
         }
         const marketId = this.safeString(trade, 's');
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const timestamp = this.safeInteger2(trade, 't', 'T');
         let side = this.safeStringLower(trade, 'S');
         let takerOrMaker = undefined;
-        const m = this.safeValue(trade, 'm');
         if (side === undefined) {
-            side = (m === true) ? 'buy' : 'sell';
+            side = 'sell';
+            if (this.safeBool(trade, 'm', false)) {
+                side = 'buy';
+            }
         }
         else {
             // spot private
-            takerOrMaker = m;
+            const isMaker = this.safeBool(trade, 'm');
+            if (isMaker !== undefined) {
+                takerOrMaker = isMaker ? 'maker' : 'taker';
+            }
         }
         const price = this.safeString(trade, 'p');
         const amount = this.safeString2(trade, 'q', 'v');
@@ -1350,18 +1352,21 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
+            symbolResolved = this.symbol(symbol);
             messageHash += ':' + symbolResolved;
         }
         const url = await this.getUrlByMarketType(symbolResolved, true, method, params);
         await this.authenticate(url);
-        const topicByMarket = {
-            'spot': 'ticketInfo',
-            'unified': 'execution',
-            'usdc': 'user.openapi.perp.trade',
-        };
-        let topic = this.safeString(topicByMarket, this.getPrivateType(url));
+        const privateType = this.getPrivateType(url);
+        let topic = 'execution';
+        if (privateType === 'spot') {
+            topic = 'ticketInfo';
+        }
+        else if (privateType === 'usdc') {
+            topic = 'user.openapi.perp.trade';
+        }
         const [executionFast, paramsExecutionFast] = this.handleOptionBoolAndParams(params, 'watchMyTrades', 'executionFast', false);
         if (executionFast) {
             topic = 'execution.fast';
@@ -1397,12 +1402,14 @@ class bybit extends bybit$1["default"] {
         }
         const url = await this.getUrlByMarketType(symbol, true, method, params);
         await this.authenticate(url);
-        const topicByMarket = {
-            'spot': 'ticketInfo',
-            'unified': 'execution',
-            'usdc': 'user.openapi.perp.trade',
-        };
-        let topic = this.safeString(topicByMarket, this.getPrivateType(url));
+        const privateType = this.getPrivateType(url);
+        let topic = 'execution';
+        if (privateType === 'spot') {
+            topic = 'ticketInfo';
+        }
+        else if (privateType === 'usdc') {
+            topic = 'user.openapi.perp.trade';
+        }
         const [executionFast, paramsExecutionFast] = this.handleOptionBoolAndParams(params, 'watchMyTrades', 'executionFast', false);
         if (executionFast) {
             topic = 'execution.fast';
@@ -1573,10 +1580,9 @@ class bybit extends bybit$1["default"] {
         let messageHash = '';
         let symbolsNormalized = symbols;
         if ((symbols !== undefined) && !this.isEmpty(symbols)) {
-            symbolsNormalized = this.marketSymbols(symbols);
-        }
-        if ((symbolsNormalized !== undefined) && !this.isEmpty(symbolsNormalized)) {
-            messageHash = '::' + symbolsNormalized.join(',');
+            const marketSymbols = this.marketSymbols(symbols);
+            symbolsNormalized = marketSymbols;
+            messageHash = '::' + marketSymbols.join(',');
         }
         const firstSymbol = this.safeString(symbolsNormalized, 0);
         const url = await this.getUrlByMarketType(firstSymbol, true, method, params);
@@ -1591,8 +1597,7 @@ class bybit extends bybit$1["default"] {
             const snapshot = await client.future('fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
-        const topics = ['position'];
-        const newPositions = await this.watchTopics(url, [messageHash], topics, params);
+        const newPositions = await this.watchTopics(url, [messageHash], ['position'], params);
         if (this.newUpdates) {
             return newPositions;
         }
@@ -1616,19 +1621,15 @@ class bybit extends bybit$1["default"] {
     }
     async loadPositionsSnapshot(client, messageHash) {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        const fetchFunctions = [
-            this.fetchPositions(undefined, { 'type': 'swap', 'subType': 'linear' }),
-            this.fetchPositions(undefined, { 'type': 'swap', 'subType': 'inverse' }),
-        ];
-        const promises = await Promise.all(fetchFunctions);
+        const linearPositions = await this.fetchPositions(undefined, { 'type': 'swap', 'subType': 'linear' });
+        const inversePositions = await this.fetchPositions(undefined, { 'type': 'swap', 'subType': 'inverse' });
         this.positions = new Cache.ArrayCacheBySymbolBySide();
         const cache = this.positions;
-        for (let i = 0; i < promises.length; i++) {
-            const positions = promises[i];
-            for (let ii = 0; ii < positions.length; ii++) {
-                const position = positions[ii];
-                cache.append(position);
-            }
+        for (let i = 0; i < linearPositions.length; i++) {
+            cache.append(linearPositions[i]);
+        }
+        for (let i = 0; i < inversePositions.length; i++) {
+            cache.append(inversePositions[i]);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
@@ -1806,7 +1807,7 @@ class bybit extends bybit$1["default"] {
                 const rawLiquidation = this.safeDict(rawLiquidations, i);
                 const marketId = this.safeString(rawLiquidation, 's');
                 const market = this.safeMarket(marketId, undefined, '', 'contract');
-                const symbol = market['symbol'];
+                const symbol = this.safeString(market, 'symbol', '');
                 const liquidation = this.parseWsLiquidation(rawLiquidation, market);
                 if (this.liquidations === undefined) {
                     const limit = this.safeInteger(this.options, 'liquidationsLimit', 1000);
@@ -1822,7 +1823,7 @@ class bybit extends bybit$1["default"] {
             const rawLiquidation = this.safeDict(message, 'data', {});
             const marketId = this.safeString(rawLiquidation, 'symbol');
             const market = this.safeMarket(marketId, undefined, '', 'contract');
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             const liquidation = this.parseWsLiquidation(rawLiquidation, market);
             if (this.liquidations === undefined) {
                 const limit = this.safeInteger(this.options, 'liquidationsLimit', 1000);
@@ -1895,18 +1896,24 @@ class bybit extends bybit$1["default"] {
         }
         const method = 'watchOrders';
         let messageHash = 'orders';
-        const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
+            symbolResolved = this.symbol(symbol);
             messageHash += ':' + symbolResolved;
         }
         const url = await this.getUrlByMarketType(symbolResolved, true, method, params);
         await this.authenticate(url);
-        const topicsByMarket = {
-            'spot': ['order', 'stopOrder'],
-            'unified': ['order'],
-            'usdc': ['user.openapi.perp.order'],
-        };
-        const topics = this.safeList(topicsByMarket, this.getPrivateType(url));
+        const privateType = this.getPrivateType(url);
+        const topics = [];
+        if (privateType === 'usdc') {
+            topics.push('user.openapi.perp.order');
+        }
+        else {
+            topics.push('order');
+            if (privateType === 'spot') {
+                topics.push('stopOrder');
+            }
+        }
         const orders = await this.watchTopics(url, [messageHash], topics, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -1936,12 +1943,17 @@ class bybit extends bybit$1["default"] {
         }
         const url = await this.getUrlByMarketType(symbol, true, method, params);
         await this.authenticate(url);
-        const topicsByMarket = {
-            'spot': ['order', 'stopOrder'],
-            'unified': ['order'],
-            'usdc': ['user.openapi.perp.order'],
-        };
-        const topics = this.safeList(topicsByMarket, this.getPrivateType(url));
+        const privateType = this.getPrivateType(url);
+        const topics = [];
+        if (privateType === 'usdc') {
+            topics.push('user.openapi.perp.order');
+        }
+        else {
+            topics.push('order');
+            if (privateType === 'spot') {
+                topics.push('stopOrder');
+            }
+        }
         return await this.unWatchTopics(url, 'orders', [], [messageHash], [subHash], topics, params);
     }
     handleOrderWs(client, message) {
@@ -2062,12 +2074,7 @@ class bybit extends bybit$1["default"] {
         const rawOrders = this.safeList(message, 'data', []);
         const symbols = {};
         for (let i = 0; i < rawOrders.length; i++) {
-            const parsed = this.parseOrder(rawOrders[i]);
-            // if (isSpot) {
-            //     parsed = this.parseWsSpotOrder (rawOrders[i]);
-            // } else {
-            //     parsed = this.parseOrder (rawOrders[i]);
-            // }
+            const parsed = this.parseOrder(this.safeDict(rawOrders, i, {}));
             const symbol = parsed['symbol'];
             if (symbol === undefined) {
                 continue;
@@ -2104,10 +2111,6 @@ class bybit extends bybit$1["default"] {
         const isUnifiedAccount = this.safeBool(unified, 1, false);
         const url = await this.getUrlByMarketType(undefined, true, method, paramsSubType);
         await this.authenticate(url);
-        const topicByMarket = {
-            'spot': 'outboundAccountInfo',
-            'unified': 'wallet',
-        };
         if (isUnifiedAccount) {
             // unified account
             if (subType === 'inverse') {
@@ -2140,7 +2143,15 @@ class bybit extends bybit$1["default"] {
                 }
             }
         }
-        const topics = [this.safeString(topicByMarket, this.getPrivateType(url))];
+        const privateType = this.getPrivateType(url);
+        if (privateType === 'usdc') {
+            throw new errors.NotSupported(this.id + ' watchBalance() is not supported on the usdc private stream');
+        }
+        let topic = 'wallet';
+        if (privateType === 'spot') {
+            topic = 'outboundAccountInfo';
+        }
+        const topics = [topic];
         return await this.watchTopics(url, [messageHash], topics, paramsSubType);
     }
     handleBalance(client, message) {
@@ -2313,17 +2324,18 @@ class bybit extends bybit$1["default"] {
             info = this.safeList(message, 'data', []);
         }
         for (let i = 0; i < rawBalances.length; i++) {
-            this.parseWsBalance(rawBalances[i], account);
+            this.parseWsBalance(this.safeDict(rawBalances, i, {}), account);
         }
         if (account !== undefined) {
             if (this.safeDict(this.balance, account) === undefined) {
                 this.balance[account] = {};
             }
-            this.balance[account]['info'] = info;
+            const balance = this.safeDict(this.balance, account, {});
+            balance['info'] = info;
             const timestamp = this.safeInteger(message, 'ts');
-            this.balance[account]['timestamp'] = timestamp;
-            this.balance[account]['datetime'] = this.iso8601(timestamp);
-            this.balance[account] = this.safeBalance(this.balance[account]);
+            balance['timestamp'] = timestamp;
+            balance['datetime'] = this.iso8601(timestamp);
+            this.balance[account] = this.safeBalance(balance);
             messageHash = 'balances:' + account;
             client.resolve(this.balance[account], messageHash);
         }
@@ -2384,12 +2396,11 @@ class bybit extends bybit$1["default"] {
         // is the consistent total, the spot rows fall back to the wallet balance
         account['total'] = this.safeString2(balance, 'equity', 'walletBalance');
         if (accountType !== undefined) {
-            if (this.safeDict(this.balance, accountType) === undefined) {
-                this.balance[accountType] = {};
+            const accountBalance = this.safeDict(this.balance, accountType, {});
+            if (code !== undefined) {
+                accountBalance[code] = account;
             }
-            if ((accountType !== undefined) && (code !== undefined)) {
-                this.balance[accountType][code] = account;
-            }
+            this.balance[accountType] = accountBalance;
         }
         else {
             if (code !== undefined) {
@@ -2403,10 +2414,10 @@ class bybit extends bybit$1["default"] {
         const topicsLength = topics.length;
         const messageHashesLength = messageHashes.length;
         if (topicsLength === messageHashesLength) {
-            for (let i = 0; i < topicsLength; i++) {
+            for (let i = 0; i < messageHashesLength; i++) {
                 const messageHash = messageHashes[i];
                 if (!(messageHash in client.subscriptions)) {
-                    newTopics.push(topics[i]);
+                    newTopics.push(this.safeString(topics, i, ''));
                 }
             }
         }
@@ -2415,13 +2426,15 @@ class bybit extends bybit$1["default"] {
             // recorded on any subscription so a later call with a new hash
             // does not resend already-subscribed topics.
             const subscribedTopics = {};
-            const subscriptionHashes = Object.keys(client.subscriptions);
+            const subscriptionsByHash = client.subscriptions;
+            const subscriptionHashes = Object.keys(subscriptionsByHash);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const existing = this.safeDict(client.subscriptions, subscriptionHashes[i], {});
                 const recordedTopics = this.safeList(existing, 'topics', []);
                 const recordedLength = recordedTopics.length;
                 for (let j = 0; j < recordedLength; j++) {
-                    subscribedTopics[recordedTopics[j]] = true;
+                    const recordedTopic = this.safeString(recordedTopics, j, '');
+                    subscribedTopics[recordedTopic] = true;
                 }
             }
             for (let i = 0; i < topicsLength; i++) {
@@ -2471,7 +2484,7 @@ class bybit extends bybit$1["default"] {
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeBool(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const expiresInt = this.milliseconds() + 10000;
             const expires = this.numberToString(expiresInt);
@@ -2560,7 +2573,8 @@ class bybit extends bybit$1["default"] {
             const reqId = this.safeString2(message, 'req_id', 'reqId');
             let foundSubscription = false;
             if (reqId !== undefined) {
-                const keys = Object.keys(client.subscriptions);
+                const subscriptionsByHash = client.subscriptions;
+                const keys = Object.keys(subscriptionsByHash);
                 for (let i = 0; i < keys.length; i++) {
                     const messageHash = keys[i];
                     if (!(messageHash in client.subscriptions)) {
@@ -2652,9 +2666,9 @@ class bybit extends bybit$1["default"] {
             'auth': this.handleAuthenticate,
             'unsubscribe': this.handleUnSubscribe,
         };
-        const exacMethod = this.safeValue(methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call(this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call(this, client, message);
             return;
         }
         // 'order' is a substring of 'orderbook', so an orderbook topic like
@@ -2735,8 +2749,10 @@ class bybit extends bybit$1["default"] {
         const code = this.safeInteger(message, 'retCode');
         const messageHash = 'authenticated';
         if (success || (code === 0)) {
-            const future = this.safeValue(client.futures, messageHash);
-            future.resolve(true);
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve(true);
+            }
         }
         else {
             const error = new errors.AuthenticationError(this.id + ' ' + this.json(message));
@@ -2778,7 +2794,8 @@ class bybit extends bybit$1["default"] {
         //     },
         // }
         const reqId = this.safeString(message, 'req_id');
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {
@@ -2791,13 +2808,15 @@ class bybit extends bybit$1["default"] {
                 if (reqId !== subId) {
                     continue;
                 }
-                const messageHashes = this.safeList(subscription, 'messageHashes', []);
+                const messageHashes = this.safeStringList(subscription, ['messageHashes']);
                 const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-                for (let j = 0; j < messageHashes.length; j++) {
-                    const unsubHash = messageHashes[j];
-                    const subHash = this.safeString(subMessageHashes, j);
-                    const usePrefix = (subHash === 'orders') || (subHash === 'myTrades') || (subHash === 'positions');
-                    this.cleanUnsubscription(client, subHash, unsubHash, usePrefix);
+                if (messageHashes !== undefined) {
+                    for (let j = 0; j < messageHashes.length; j++) {
+                        const unsubHash = messageHashes[j];
+                        const subHash = this.safeString(subMessageHashes, j);
+                        const usePrefix = (subHash === 'orders') || (subHash === 'myTrades') || (subHash === 'positions');
+                        this.cleanUnsubscription(client, subHash, unsubHash, usePrefix);
+                    }
                 }
                 this.cleanCache(subscription);
             }

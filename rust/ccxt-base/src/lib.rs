@@ -24,6 +24,7 @@ pub use ccxt_common::{
     prediction_exchange_generated,
     pro,
     runtime,
+    serde_json,
     types,
     value,
 };

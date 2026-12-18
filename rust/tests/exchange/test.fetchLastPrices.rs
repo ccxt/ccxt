@@ -2,43 +2,46 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLastPrices(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchLastprices".into());
-    // log ('fetching all tickers at once...')
-    let mut response: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-        m
-    });
-    let mut checkedSymbol: Value = Value::Null;
-    let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-        response = crate::live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![]).await;
-     #[allow(unreachable_code)] { Value::Null }})).await;
-if _try_result.is_err() {
-        response = crate::live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![Value::from(vec![symbol.clone()])]).await;
+pub async fn testFetchLastPrices(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchLastprices";
+    let mut response = Value::Map(IndexMap::new());
+    let mut checkedSymbol = None;
+    let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+        response = live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![]).await;
+    })).await;
+    if let Err(__panic) = __result {
+        let e = CaughtError::from_panic(__panic);
+        response = live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![Value::Array(vec![Value::from(symbol)])]).await;
         checkedSymbol = symbol;
     }
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), response.clone(), checkedSymbol.clone()]);
-    let mut values: Value = object_values(&response);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
-    let mut atLeastOnePassed: Value = Value::Bool(false);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1642: bool = true;
-        while { if !__for_first_1642 { i += 1; } __for_first_1642 = false; i < (values.len() as i64) } {
-        // todo: symbol check here
-        testLastPrice(exchange.clone(), skippedProperties.clone(), method.clone(), values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), checkedSymbol.clone());
-        atLeastOnePassed = Value::Bool(is_true(&atLeastOnePassed) || (exchange.safe_number(values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::Str("price".into()), &[]).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)));
+    shared::assert_dictionary_response(&exchange, &[Value::from(method), response.clone(), Value::from(checkedSymbol)]);
+    let values = Arc::new(if let Value::Dict(__m) = response { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&values), Value::from(checkedSymbol)]);
+    let mut atLeastOnePassed = false;
+    for i in 0i64..(values.len() as i64) {
+        testLastPrice(&exchange, skippedProperties, method, match values.get(i as usize).unwrap_or(&NULL) { Value::Dict(d) => Some(d), _ => None }, checkedSymbol);
+        atLeastOnePassed = (atLeastOnePassed || (exchange.safe_number(values.get(i as usize).unwrap_or(&NULL), Value::Str("price".into()), &[]).as_f64().unwrap_or(f64::NAN) > (0i64 as f64)));
     }
-    }
-    assert!(ccxt::runtime::is_true(&(atLeastOnePassed)));
+    assert!(atLeastOnePassed);
     return Value::Bool(true);
-
-    Value::Null
 }

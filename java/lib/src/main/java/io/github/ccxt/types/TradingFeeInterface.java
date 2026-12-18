@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class TradingFeeInterface extends TypedMap {
@@ -17,14 +18,19 @@ public final class TradingFeeInterface extends TypedMap {
     @SuppressWarnings("unchecked")
     public TradingFeeInterface(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.maker = TypeHelper.safeFloat(data, "maker");
-        this.taker = TypeHelper.safeFloat(data, "taker");
-        this.percentage = TypeHelper.safeBool(data, "percentage");
-        this.tierBased = TypeHelper.safeBool(data, "tierBased");
-        Object tiersRaw = TypeHelper.safeValue(data, "tiers");
-        this.tiers = tiersRaw instanceof Map ? (Map<String, Object>) tiersRaw : null;
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.maker = TypeHelper.safeFloat(this.raw, "maker");
+        this.taker = TypeHelper.safeFloat(this.raw, "taker");
+        this.percentage = this.raw.get("percentage") instanceof Boolean b ? b : null;
+        this.tierBased = this.raw.get("tierBased") instanceof Boolean b ? b : null;
+        if (this.raw.get("tiers") instanceof Map<?, ?> tiersMap) {
+            this.tiers = (Map<String, Object>) tiersMap;
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

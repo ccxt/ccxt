@@ -118,6 +118,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "extended":
 		extendedItf := NewExtended(exchangeArgs)
 		return extendedItf, true
+	case "foxbit":
+		foxbitItf := NewFoxbit(exchangeArgs)
+		return foxbitItf, true
 	case "gate":
 		gateItf := NewGate(exchangeArgs)
 		return gateItf, true

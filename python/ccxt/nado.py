@@ -5,29 +5,29 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.nado import ImplicitAPI
-from ccxt.base.types import Balances, Currencies, Currency, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import RestrictedLocation
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import OrderImmediatelyFillable
-from ccxt.base.errors import OrderNotFillable
-from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import OperationFailed
+from ccxt.base.types import Balances, Bool, Currencies, Currency, FundingHistory, FundingRate, FundingRates, Int, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import RestrictedLocation
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import OperationRejected
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderImmediatelyFillable
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import OrderNotFillable
+from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadResponse
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -38,7 +38,7 @@ class nado(Exchange, ImplicitAPI):
         return self.deep_extend(super(nado, self).describe(), {
             'id': 'nado',
             'name': 'Nado',
-            'countries': ['KY'],  # Cayman Islands
+            'countries': ['KY'],
             'rateLimit': 25,
             'version': 'v1',
             'precisionMode': TICK_SIZE,
@@ -107,7 +107,9 @@ class nado(Exchange, ImplicitAPI):
                 'gateway': {
                     'public': {
                         'get': {
-                            'symbols': {'cost': 2},
+                            'symbols': {
+                                'cost': 2,
+                            },
                             'query': {
                                 'cost': 2,
                                 'byType': {
@@ -118,7 +120,9 @@ class nado(Exchange, ImplicitAPI):
                                     'subaccount_info': 2,
                                 },
                             },
-                            'edge/query': {'cost': 1},
+                            'edge/query': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
                             'query': {
@@ -131,21 +135,31 @@ class nado(Exchange, ImplicitAPI):
                                     'subaccount_info': 2,
                                 },
                             },
-                            'edge/query': {'cost': 1},
+                            'edge/query': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'execute': {'cost': 1},
+                            'execute': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'gatewayV2': {
                     'public': {
                         'get': {
-                            'assets': {'cost': 2},
-                            'pairs': {'cost': 2},
-                            'orderbook': {'cost': 1},
+                            'assets': {
+                                'cost': 2,
+                            },
+                            'pairs': {
+                                'cost': 2,
+                            },
+                            'orderbook': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -167,18 +181,31 @@ class nado(Exchange, ImplicitAPI):
                 'archiveV2': {
                     'public': {
                         'get': {
-                            'tickers': {'cost': 2},
-                            'contracts': {'cost': 2},
-                            'trades': {'cost': 4, 'byRows': [2, 50]},
-                            'symbols': {'cost': 2},
+                            'tickers': {
+                                'cost': 2,
+                            },
+                            'contracts': {
+                                'cost': 2,
+                            },
+                            'trades': {
+                                'cost': 4,
+                                'byRows': [2, 50],
+                            },
+                            'symbols': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
                 'trigger': {
                     'private': {
                         'post': {
-                            'execute': {'cost': 1},
-                            'query': {'cost': 1},
+                            'execute': {
+                                'cost': 1,
+                            },
+                            'query': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -490,11 +517,7 @@ class nado(Exchange, ImplicitAPI):
         request = self.create_order_request(symbol, type, side, amount, price, params)
         placeOrder = self.safe_dict(request, 'place_order', {})
         isTriggerOrder = ('trigger' in placeOrder)
-        response = None
-        if isTriggerOrder:
-            response = self.triggerPrivatePostExecute(request)
-        else:
-            response = self.gatewayPrivatePostExecute(request)
+        response = self.execute_order_request(request, isTriggerOrder)
         #
         #     {
         #         "status": "success",
@@ -506,11 +529,18 @@ class nado(Exchange, ImplicitAPI):
         #         "id": 100
         #     }
         #
-        return self.parse_order(self.extend({'place_order': placeOrder}, response), market)
+        return self.parse_order(self.extend({
+            'place_order': placeOrder,
+        }, response), market)
+
+    def execute_order_request(self, request: dict, trigger: bool) -> dict:
+        if trigger is True:
+            return self.triggerPrivatePostExecute(request)
+        return self.gatewayPrivatePostExecute(request)
 
     def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         build and sign the place_order execute payload
         :param str symbol: unified symbol of the market to create an order in
         :param str type: must be 'limit'
@@ -563,13 +593,14 @@ class nado(Exchange, ImplicitAPI):
         isTriggerOrder = isStopOrder or isStopLossOrder or isTakeProfitOrder
         if isStopOrder:
             # the final omit drops triggerDirection from the request
-            triggerDirection = self.safe_string(self.handle_trigger_direction_and_params(paramsRecvWindow), 0)
+            triggerDirection = self.handle_trigger_direction_and_params(paramsRecvWindow)[0]
             directionSuffix = 'below'
             if triggerDirection == 'ascending':
                 directionSuffix = 'above'
             triggerPriceX18 = self.convert_to_x18(triggerPrice)
             priceRequirement = {}
-            priceRequirement['oracle_price_' + directionSuffix] = triggerPriceX18
+            oracleKey = 'oracle_price_' + directionSuffix
+            priceRequirement[oracleKey] = triggerPriceX18
             trigger = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -588,7 +619,8 @@ class nado(Exchange, ImplicitAPI):
                 triggerPrice = takeProfitTriggerPrice
             triggerPriceX18 = self.convert_to_x18(triggerPrice)
             priceRequirement = {}
-            priceRequirement['oracle_price_' + oracleSide] = triggerPriceX18
+            oracleKey = 'oracle_price_' + oracleSide
+            priceRequirement[oracleKey] = triggerPriceX18
             trigger = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -605,7 +637,22 @@ class nado(Exchange, ImplicitAPI):
         signature = self.sign_order(order, productId, chainId)
         placeOrder['order'] = order
         placeOrder['signature'] = signature
-        paramsOmitted = self.omit(paramsRecvWindow, ['expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice'])
+        paramsOmitted = self.omit(paramsRecvWindow, [
+            'expiration',
+            'nonce',
+            'appendix',
+            'reduceOnly',
+            'postOnly',
+            'timeInForce',
+            'id',
+            'spotLeverage',
+            'spot_leverage',
+            'triggerPrice',
+            'stopPrice',
+            'triggerDirection',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ])
         request = {
             'place_order': placeOrder,
         }
@@ -653,11 +700,13 @@ class nado(Exchange, ImplicitAPI):
         #
         cancelAndPlace = self.safe_dict(request, 'cancel_and_place', {})
         placeOrder = self.safe_dict(cancelAndPlace, 'place_order', {})
-        return self.parse_order(self.extend({'place_order': placeOrder}, response), market)
+        return self.parse_order(self.extend({
+            'place_order': placeOrder,
+        }, response), market)
 
     def edit_order_request(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         build and sign the cancel_and_place execute payload
         :param str id: order id
         :param str symbol: unified symbol of the market to edit an order in
@@ -685,7 +734,7 @@ class nado(Exchange, ImplicitAPI):
         amountX18 = self.convert_to_x18(amountString)
         if side == 'sell':
             amountX18 = Precise.string_mul(amountX18, '-1')
-        editOrderOptions = self.safe_dict(self.options, 'editOrder', {})
+        editOrderOptions = self.options['editOrder']
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'editOrder', 'subaccount', 'default')
         expiration, paramsExpiration = self.handle_option_string_and_params(paramsSubaccount, 'editOrder', 'expiration', '4294967295')
         recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsExpiration, 'editOrder', 'recvWindow', 5000)
@@ -698,7 +747,19 @@ class nado(Exchange, ImplicitAPI):
         requestId = self.safe_integer(paramsRecvWindow, 'id')
         spotLeverage = self.safe_bool_2(paramsRecvWindow, 'spotLeverage', 'spot_leverage')
         placeRequiresUnfilled = self.safe_bool_2(paramsRecvWindow, 'placeRequiresUnfilled', 'place_requires_unfilled', self.safe_bool(editOrderOptions, 'placeRequiresUnfilled', True))
-        paramsOmitted = self.omit(paramsRecvWindow, ['expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled'])
+        paramsOmitted = self.omit(paramsRecvWindow, [
+            'expiration',
+            'nonce',
+            'appendix',
+            'reduceOnly',
+            'postOnly',
+            'timeInForce',
+            'id',
+            'spotLeverage',
+            'spot_leverage',
+            'placeRequiresUnfilled',
+            'place_requires_unfilled',
+        ])
         sender = self.create_subaccount(self.walletAddress, subaccount)
         cancelTx = {
             'sender': sender,
@@ -751,7 +812,7 @@ class nado(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.subaccount]: the 12-byte subaccount identifier, defaults to 'default'
-        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches self amount, exchange-specific raw x18 alias params.required_unfilled_amount
+        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
         :param int [params.id]: client-provided request id, returned by the exchange in the response
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -780,53 +841,20 @@ class nado(Exchange, ImplicitAPI):
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         request = self.cancel_all_orders_request(symbol, paramsOmitted)
-        response = None
-        if trigger is True:
-            response = self.triggerPrivatePostExecute(request)
-            #
-            # {
-            #     "status": "success",
-            #     "signature": {signature},
-            #     "request_type": "execute_cancel_product_orders"
-            # }
-            #
-        else:
-            response = self.gatewayPrivatePostExecute(request)
-            #
-            #     {
-            #         "status": "success",
-            #         "signature": "0x...",
-            #         "data": {
-            #             "cancelled_orders": [
-            #                 {
-            #                     "product_id": 2,
-            #                     "sender": "0x...",
-            #                     "price_x18": "20000000000000000000000",
-            #                     "amount": "-100000000000000000",
-            #                     "expiration": "1686332748",
-            #                     "order_type": "post_only",
-            #                     "nonce": "1768248100142339392",
-            #                     "unfilled_amount": "-100000000000000000",
-            #                     "digest": "0x...",
-            #                     "appendix": "1537",
-            #                     "placed_at": 1686332708
-            #                 }
-            #             ]
-            #         },
-            #         "request_type": "execute_cancel_product_orders",
-            #         "id": 100
-            #     }
-            #
+        response = self.execute_order_request(request, trigger is True)
+        # Same response as cancelOrders, with request_type "execute_cancel_product_orders".
         data = self.safe_dict(response, 'data', {})
         cancelledOrders = self.safe_list(data, 'cancelled_orders', [])
         result = []
         for i in range(0, len(cancelledOrders)):
-            result.append(self.parse_order(self.extend({'status': 'canceled'}, cancelledOrders[i]), market))
+            result.append(self.parse_order(self.extend({
+                'status': 'canceled',
+            }, cancelledOrders[i]), market))
         return result
 
     def cancel_all_orders_request(self, symbol: Str = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         build and sign the cancel_product_orders execute payload
         :param str [symbol]: unified market symbol, when None all orders for all products are canceled
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -874,7 +902,7 @@ class nado(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.subaccount]: the 12-byte subaccount identifier, defaults to 'default'
-        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches self amount, exchange-specific raw x18 alias params.required_unfilled_amount
+        :param str [params.requiredUnfilledAmount]: cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
         :param int [params.id]: client-provided request id, returned by the exchange in the response
         :param boolean [params.trigger]: set to True if you would like to fetch portfolio margin account trigger or conditional orders
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -887,53 +915,50 @@ class nado(Exchange, ImplicitAPI):
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         request = self.cancel_orders_request(ids, symbol, paramsOmitted)
-        response = None
-        if trigger is True:
-            response = self.triggerPrivatePostExecute(request)
-            #
-            # {
-            #     "status": "success",
-            #     "signature": {signature},
-            #     "request_type": "execute_cancel_orders"
-            # }
-            #
-        else:
-            response = self.gatewayPrivatePostExecute(request)
-            #
-            #     {
-            #         "status": "success",
-            #         "signature": "0x...",
-            #         "data": {
-            #             "cancelled_orders": [
-            #                 {
-            #                     "product_id": 2,
-            #                     "sender": "0x...",
-            #                     "price_x18": "20000000000000000000000",
-            #                     "amount": "-100000000000000000",
-            #                     "expiration": "1686332748",
-            #                     "order_type": "post_only",
-            #                     "nonce": "1768248100142339392",
-            #                     "unfilled_amount": "-100000000000000000",
-            #                     "digest": "0x...",
-            #                     "appendix": "1537",
-            #                     "placed_at": 1686332708
-            #                 }
-            #             ]
-            #         },
-            #         "request_type": "execute_cancel_orders",
-            #         "id": 100
-            #     }
-            #
+        response = self.execute_order_request(request, trigger is True)
+        # trigger
+        # {
+        #     "status": "success",
+        #     "signature": {signature},
+        #     "request_type": "execute_cancel_orders"
+        # }
+        #
+        #     {
+        #         "status": "success",
+        #         "signature": "0x...",
+        #         "data": {
+        #             "cancelled_orders": [
+        #                 {
+        #                     "product_id": 2,
+        #                     "sender": "0x...",
+        #                     "price_x18": "20000000000000000000000",
+        #                     "amount": "-100000000000000000",
+        #                     "expiration": "1686332748",
+        #                     "order_type": "post_only",
+        #                     "nonce": "1768248100142339392",
+        #                     "unfilled_amount": "-100000000000000000",
+        #                     "digest": "0x...",
+        #                     "appendix": "1537",
+        #                     "placed_at": 1686332708
+        #                 }
+        #             ]
+        #         },
+        #         "request_type": "execute_cancel_orders",
+        #         "id": 100
+        #     }
+        #
         data = self.safe_dict(response, 'data', {})
         cancelledOrders = self.safe_list(data, 'cancelled_orders', [])
         result = []
         for i in range(0, len(cancelledOrders)):
-            result.append(self.parse_order(self.extend({'status': 'canceled'}, cancelledOrders[i]), market))
+            result.append(self.parse_order(self.extend({
+                'status': 'canceled',
+            }, cancelledOrders[i]), market))
         return result
 
     def cancel_orders_request(self, ids: list[str], symbol: Str = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         build and sign the cancel_orders execute payload
         :param str[] ids: order ids
         :param str symbol: unified market symbol
@@ -1042,7 +1067,7 @@ class nado(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            productIds.append(self.parse_to_int(self.safe_string(market, 'id')))
+            productIds.append(self.parse_to_int(market['id']))
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
         trigger = self.safe_bool_2(paramsSubaccount, 'stop', 'trigger')
@@ -1052,7 +1077,7 @@ class nado(Exchange, ImplicitAPI):
         recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsOmitted, 'fetchOrders', 'recvWindow', 5000)
         tx = {
             'sender': sender,
-            'recvTime': self.number_to_string(self.sum(self.milliseconds(), recvWindow)),
+            'recvTime': self.number_to_string((self.milliseconds() + recvWindow)),
         }
         request = {
             'tx': tx,
@@ -1123,9 +1148,7 @@ class nado(Exchange, ImplicitAPI):
         trigger = self.safe_bool_2(paramsSubaccount, 'stop', 'trigger')
         if trigger is True:
             return self.fetch_orders(symbol, since, limit, self.extend(paramsSubaccount, {
-                'status_types': [
-                    'waiting_price', 'waiting_dependency',
-                ],
+                'status_types': ['waiting_price', 'waiting_dependency'],
             }))
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOpenOrders() requires a symbol argument')
@@ -1165,7 +1188,9 @@ class nado(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'orders', [])
-        return self.parse_orders(orders, market, since, limit, {'status': 'open'})
+        return self.parse_orders(orders, market, since, limit, {
+            'status': 'open',
+        })
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1194,17 +1219,13 @@ class nado(Exchange, ImplicitAPI):
         trigger = self.safe_bool_2(paramsSubaccount, 'stop', 'trigger')
         if trigger is True:
             return self.fetch_orders(symbol, since, limit, self.extend(paramsSubaccount, {
-                'status_types': [
-                    'triggered', 'triggering', 'twap_executing', 'twap_completed',
-                ],
+                'status_types': ['triggered', 'triggering', 'twap_executing', 'twap_completed'],
             }))
         ordersRequest = {
-            'subaccounts': [
-                sender,
-            ],
+            'subaccounts': [sender],
         }
         if market is not None:
-            ordersRequest['product_ids'] = [self.parse_to_int(self.safe_string(market, 'id'))]
+            ordersRequest['product_ids'] = [self.parse_to_int(market['id'])]
         if limit is not None:
             ordersRequest['limit'] = min(limit, 500)
         ordersRequestUntil, paramsUntil = self.handle_until_option('max_time', ordersRequest, paramsSubaccount, 0.001)
@@ -1236,7 +1257,9 @@ class nado(Exchange, ImplicitAPI):
         for i in range(0, len(orders)):
             order = orders[i]
             if self.is_archive_order_closed(order):
-                closedOrders.append(self.extend({'status': 'closed'}, order))
+                closedOrders.append(self.extend({
+                    'status': 'closed',
+                }, order))
         return self.parse_orders(closedOrders, market, since, limit)
 
     def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1253,9 +1276,7 @@ class nado(Exchange, ImplicitAPI):
         """
         return self.fetch_orders(symbol, since, limit, self.extend(params, {
             'trigger': True,
-            'status_types': [
-                'cancelled', 'internal_error',
-            ],
+            'status_types': ['cancelled', 'internal_error'],
         }))
 
     def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1272,9 +1293,7 @@ class nado(Exchange, ImplicitAPI):
         """
         return self.fetch_orders(symbol, since, limit, self.extend(params, {
             'trigger': True,
-            'status_types': [
-                'cancelled', 'internal_error', 'triggered', 'triggering', 'twap_executing', 'twap_completed',
-            ],
+            'status_types': ['cancelled', 'internal_error', 'triggered', 'triggering', 'twap_executing', 'twap_completed'],
         }))
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1299,12 +1318,10 @@ class nado(Exchange, ImplicitAPI):
             market = self.market(symbol)
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchMyTrades', 'subaccount', 'default')
         matchesRequest = {
-            'subaccounts': [
-                self.create_subaccount(self.walletAddress, subaccount),
-            ],
+            'subaccounts': [self.create_subaccount(self.walletAddress, subaccount)],
         }
         if market is not None:
-            matchesRequest['product_ids'] = [self.parse_to_int(self.safe_string(market, 'id'))]
+            matchesRequest['product_ids'] = [self.parse_to_int(market['id'])]
         if limit is not None:
             matchesRequest['limit'] = min(limit, 500)
         matchesRequestUntil, paramsUntil = self.handle_until_option('max_time', matchesRequest, paramsSubaccount, 0.001)
@@ -1438,18 +1455,12 @@ class nado(Exchange, ImplicitAPI):
         if limit is not None:
             limitRequest['raw'] = min(limit, 500)
         eventsRequest = {
-            'subaccounts': [
-                self.create_subaccount(self.walletAddress, subaccount),
-            ],
-            'event_types': [
-                eventType,
-            ],
+            'subaccounts': [self.create_subaccount(self.walletAddress, subaccount)],
+            'event_types': [eventType],
             'limit': limitRequest,
         }
         if currency is not None:
-            eventsRequest['product_ids'] = [
-                self.parse_to_int(currency['id']),
-            ]
+            eventsRequest['product_ids'] = [self.parse_to_int(currency['id'])]
         eventsRequestUntil, paramsUntil = self.handle_until_option('max_time', eventsRequest, paramsSubaccount, 0.001)
         request = {
             'events': eventsRequestUntil,
@@ -1495,10 +1506,9 @@ class nado(Exchange, ImplicitAPI):
             submissionIdx = self.safe_string(event, 'submission_idx')
             tx = {}
             for j in range(0, len(txs)):
-                rawTx = txs[j]
-                txSubmissionIdx = self.safe_string(rawTx, 'submission_idx')
+                txSubmissionIdx = self.safe_string(txs[j], 'submission_idx')
                 if txSubmissionIdx == submissionIdx:
-                    tx = rawTx
+                    tx = txs[j]
                     break
             transaction = self.extend({}, tx)
             transaction = self.extend(transaction, event)
@@ -1567,12 +1577,13 @@ class nado(Exchange, ImplicitAPI):
             productId = self.safe_string(position, 'product_id')
             product = {}
             for j in range(0, len(products)):
-                rawProduct = products[j]
-                rawProductId = self.safe_string(rawProduct, 'product_id')
+                rawProductId = self.safe_string(products[j], 'product_id')
                 if rawProductId == productId:
-                    product = rawProduct
+                    product = products[j]
                     break
-            result.append(self.parse_position(self.extend({'product': product}, position)))
+            result.append(self.parse_position(self.extend({
+                'product': product,
+            }, position)))
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     def fetch_time(self, params: dict = {}) -> Int:
@@ -1619,8 +1630,9 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         status = self.safe_string(response, 'data')
+        statusValue = 'ok' if (status == 'active') else 'error'
         return {
-            'status': 'ok' if (status == 'active') else 'error',
+            'status': statusValue,
             'updated': None,
             'eta': None,
             'url': None,
@@ -1710,7 +1722,7 @@ class nado(Exchange, ImplicitAPI):
             priceIncrement = self.parse_x18(self.safe_string(market, 'price_increment_x18'))
             amountIncrement = self.parse_x18(self.safe_string(market, 'size_increment'))
             minCost = self.parse_x18(self.safe_string(market, 'min_size'))
-            markets.append(self.safe_market_structure({
+            marketEntry = {
                 'id': id,
                 'lowercaseId': None,
                 'symbol': symbol,
@@ -1728,11 +1740,11 @@ class nado(Exchange, ImplicitAPI):
                 'option': False,
                 'active': active,
                 'contract': contract,
-                'linear': True if contract else None,
-                'inverse': False if contract else None,
+                'linear': None,
+                'inverse': None,
                 'taker': self.parse_x18(self.safe_string(market, 'taker_fee_rate_x18')),
                 'maker': self.parse_x18(self.safe_string(market, 'maker_fee_rate_x18')),
-                'contractSize': 1 if contract else None,
+                'contractSize': None,
                 'expiry': None,
                 'expiryDatetime': None,
                 'strike': None,
@@ -1766,7 +1778,12 @@ class nado(Exchange, ImplicitAPI):
                     'v2Pair': pair,
                     'v2Asset': asset,
                 }),
-            }))
+            }
+            if contract:
+                marketEntry['linear'] = True
+                marketEntry['inverse'] = False
+                marketEntry['contractSize'] = 1
+            markets.append(self.safe_market_structure(marketEntry))
         return markets
 
     def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -1782,7 +1799,7 @@ class nado(Exchange, ImplicitAPI):
         result = {}
         assets = self.to_array(response)
         for i in range(0, len(assets)):
-            currency = self.safe_value(assets, i)
+            currency = self.safe_dict(assets, i, {})
             parsed = self.parse_currency(currency)
             code = self.safe_string(parsed, 'code')
             if code is None:
@@ -1841,7 +1858,7 @@ class nado(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         tickers = self.fetch_tickers([symbolValue], params)
         ticker = self.safe_dict(tickers, symbolValue)
         if ticker is None:
@@ -1861,7 +1878,7 @@ class nado(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         tickerId = self.safe_string(market['info'], 'ticker_id')
         response = self.archiveV2PublicGetContracts(params)
@@ -1893,7 +1910,7 @@ class nado(Exchange, ImplicitAPI):
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://docs.nado.xyz/developer-resources/api/archive-indexer/interest-and-funding-payments
 
@@ -1910,14 +1927,12 @@ class nado(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchFundingHistory() requires walletAddress')
         self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingHistory() supports swap contracts only')
         subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchFundingHistory', 'subaccount', 'default')
         fundingRequest = {
             'subaccount': self.create_subaccount(self.walletAddress, subaccount),
-            'product_ids': [
-                self.parse_to_int(market['id']),
-            ],
+            'product_ids': [self.parse_to_int(market['id'])],
             'limit': 100,
         }
         if limit is not None:
@@ -2007,7 +2022,7 @@ class nado(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchOpenInterest() supports swap contracts only')
         tickerId = self.safe_string(market['info'], 'ticker_id')
         response = self.archiveV2PublicGetContracts(params)
@@ -2083,7 +2098,7 @@ class nado(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.nado.xyz/developer-resources/api/v2/orderbook
 
@@ -2095,9 +2110,10 @@ class nado(Exchange, ImplicitAPI):
         self.load_markets()
         market = self.market(symbol)
         tickerId = self.safe_string(market['info'], 'ticker_id')
+        depth = 100 if (limit is None) else limit
         request = {
             'ticker_id': tickerId,
-            'depth': 100 if (limit is None) else limit,
+            'depth': depth,
         }
         response = self.gatewayV2PublicGetOrderbook(self.extend(request, params))
         #
@@ -2206,7 +2222,7 @@ class nado(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'candlesticks', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "product_id": 1,
@@ -2375,7 +2391,7 @@ class nado(Exchange, ImplicitAPI):
             'interval': '24h',
         }
 
-    def parse_funding_history(self, funding: dict, market: Market = None):
+    def parse_funding_history(self, funding: dict, market: Market = None) -> dict:
         #
         #     {
         #         "product_id": 2,
@@ -2519,7 +2535,7 @@ class nado(Exchange, ImplicitAPI):
                 code = 'USDT0'
             elif code == currencyId:
                 market = self.safe_market(currencyId, None, None, 'spot')
-                if self.safe_bool(market, 'spot', False):
+                if market['spot']:
                     code = self.safe_string(market, 'base', code)
             balance = self.safe_dict(rawBalance, 'balance', {})
             amount = Precise.string_div(self.safe_string(balance, 'amount'), '1000000000000000000')
@@ -2764,7 +2780,8 @@ class nado(Exchange, ImplicitAPI):
                 amount = self.parse_x18(Precise.string_abs(amountString))
             filled = self.parse_x18(Precise.string_abs(archiveFilled))
             costString = self.safe_string(order, 'quote_filled')
-            cost = None if (costString is None) else self.parse_x18(Precise.string_abs(costString))
+            if costString is not None:
+                cost = self.parse_x18(Precise.string_abs(costString))
             if (filled is not None) and (cost is not None):
                 average = Precise.string_div(self.number_to_string(cost), self.number_to_string(filled))
             if (amountString is not None) and (archiveFilled is not None):
@@ -2873,7 +2890,7 @@ class nado(Exchange, ImplicitAPI):
         return self.parse_number(Precise.string_div(value, '1000000000000000000'))
 
     def create_order_nonce(self, recvWindow: Int) -> Str:
-        expires = self.sum(self.milliseconds(), recvWindow)
+        expires = (self.milliseconds() + (recvWindow if isinstance(recvWindow, (int, float)) else 0))
         highBits = Precise.string_mul(self.number_to_string(expires), '1048576')
         # the exchange defines the nonce to be the recv time moved left by 20 bits
         # plus a random value on the low bits, otherwise two orders created
@@ -2886,7 +2903,7 @@ class nado(Exchange, ImplicitAPI):
         # | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         # | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
         reduceOnly = self.safe_bool(params, 'reduceOnly', False)
-        postOnly = self.is_post_only(False, None, params)
+        postOnly = self.is_post_only(False, False, params)
         timeInForce = self.safe_string_upper(params, 'timeInForce')
         orderType = 0
         if timeInForce == 'IOC':
@@ -2937,14 +2954,15 @@ class nado(Exchange, ImplicitAPI):
     def order_verifying_contract(self, productId: Int) -> str:
         return '0x' + self.pad_hex(self.int_to_base16(productId), 40)
 
-    def pad_hex(self, value: str, length: float, left: bool = True) -> str:
+    def pad_hex(self, value: str, length: int, left: bool = True) -> str:
         zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
         if left:
             paddedLeft = zeros + value
-            start = len(paddedLeft) - self.parse_to_int(length)
-            return paddedLeft[start:len(paddedLeft)]
+            start = len(paddedLeft) - length
+            return paddedLeft[start:]
         paddedRight = value + zeros
-        return paddedRight[0:length]
+        end = self.parse_to_int(length)
+        return paddedRight[0:end]
 
     def sign_order(self, order: dict, productId: Int, chainId: Str) -> str:
         domain = {
@@ -2955,12 +2973,30 @@ class nado(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Order': [
-                {'name': 'sender', 'type': 'bytes32'},
-                {'name': 'priceX18', 'type': 'int128'},
-                {'name': 'amount', 'type': 'int128'},
-                {'name': 'expiration', 'type': 'uint64'},
-                {'name': 'nonce', 'type': 'uint64'},
-                {'name': 'appendix', 'type': 'uint128'},
+                {
+                    'name': 'sender',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'priceX18',
+                    'type': 'int128',
+                },
+                {
+                    'name': 'amount',
+                    'type': 'int128',
+                },
+                {
+                    'name': 'expiration',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'appendix',
+                    'type': 'uint128',
+                },
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, order)
@@ -2975,10 +3011,22 @@ class nado(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Cancellation': [
-                {'name': 'sender', 'type': 'bytes32'},
-                {'name': 'productIds', 'type': 'uint32[]'},
-                {'name': 'digests', 'type': 'bytes32[]'},
-                {'name': 'nonce', 'type': 'uint64'},
+                {
+                    'name': 'sender',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'productIds',
+                    'type': 'uint32[]',
+                },
+                {
+                    'name': 'digests',
+                    'type': 'bytes32[]',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint64',
+                },
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, cancellation)
@@ -2993,9 +3041,18 @@ class nado(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'CancellationProducts': [
-                {'name': 'sender', 'type': 'bytes32'},
-                {'name': 'productIds', 'type': 'uint32[]'},
-                {'name': 'nonce', 'type': 'uint64'},
+                {
+                    'name': 'sender',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'productIds',
+                    'type': 'uint32[]',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint64',
+                },
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, cancellation)
@@ -3010,8 +3067,14 @@ class nado(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'ListTriggerOrders': [
-                {'name': 'sender', 'type': 'bytes32'},
-                {'name': 'recvTime', 'type': 'uint64'},
+                {
+                    'name': 'sender',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'recvTime',
+                    'type': 'uint64',
+                },
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, tx)
@@ -3023,7 +3086,7 @@ class nado(Exchange, ImplicitAPI):
         signature = self.ecdsa(hash, privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(self.sum(27, signature['v'])).lower()
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0))).lower()
         return '0x' + self.pad_hex(r, 64) + self.pad_hex(s, 64) + v
 
     def remove_market_suffix(self, marketId: Str) -> Str:
@@ -3033,14 +3096,16 @@ class nado(Exchange, ImplicitAPI):
             return marketId[0:-5]
         return marketId
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> float:
         # the gateway weighs a query by its 'type' param, the archive by the query key of the
         # body, and every archive weight grows with the number of rows requested
-        if ('byType' in config) and ('type' in params):
-            queryType = params['type']
+        if 'byType' in config:
             byType = config['byType']
-            if queryType in byType:
-                return byType[queryType]
+            queryType = self.safe_string(params, 'type')
+            if queryType is not None:
+                typeCost = self.safe_integer(byType, queryType)
+                if typeCost is not None:
+                    return typeCost
         byQuery = self.safe_dict(config, 'byQuery')
         if byQuery is not None:
             queryNames = list(byQuery.keys())
@@ -3050,29 +3115,32 @@ class nado(Exchange, ImplicitAPI):
                     weights = self.safe_list(byQuery, queryName, [])
                     baseWeight = self.safe_integer(weights, 0, 2)
                     rowsPerWeight = self.safe_integer(weights, 1)
-                    if rowsPerWeight is None:
+                    if (rowsPerWeight is None) or (rowsPerWeight <= 0):
                         return baseWeight
                     query = self.safe_dict(params, queryName, {})
                     rows = self.safe_integer(query, 'limit', 100)  # the archive default page
                     nestedLimit = self.safe_dict(query, 'limit')  # the events query sends { 'raw': 100 }
                     if nestedLimit is not None:
                         rows = self.safe_integer(nestedLimit, 'raw', 100)
-                    return self.sum(baseWeight, self.parse_to_int(rows / rowsPerWeight))
+                    return (baseWeight + self.parse_to_int(rows / rowsPerWeight))
         byRows = self.safe_list(config, 'byRows')
         if byRows is not None:
             # distinct local names: the C# emitter rejects a name already used in a sibling block
             rowsBaseWeight = self.safe_integer(byRows, 0, 2)
             rowsDivisor = self.safe_integer(byRows, 1, 50)
+            if rowsDivisor <= 0:
+                return rowsBaseWeight
             rowCount = self.safe_integer(params, 'limit', 100)  # the v2 default page
-            return self.sum(rowsBaseWeight, self.parse_to_int(rowCount / rowsDivisor))
-        return self.safe_value(config, 'cost', 1)
+            return (rowsBaseWeight + self.parse_to_int(rowCount / rowsDivisor))
+        cost = self.safe_float(config, 'cost')
+        return 1 if (cost is None) else cost
 
     def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
         requestBody = None
         endpoint = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], endpoint)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         pathSuffix = ''
         if path != '':
             pathSuffix = '/' + self.implode_params(path, params)
@@ -3088,9 +3156,14 @@ class nado(Exchange, ImplicitAPI):
             headersValue['Content-Type'] = 'application/json'
             requestBody = self.json(query)
         bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #

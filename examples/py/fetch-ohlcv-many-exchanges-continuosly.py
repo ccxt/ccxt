@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # fetch and handle constinuosly
@@ -23,7 +25,6 @@ async def fetch_ohlcv_continuously(exchange, symbol):
             print(e)
             break
 
-
 # start exchanges and fetch OHLCV loop
 async def start_exchange(exchange_name, symbols):
     ex = getattr(ccxt, exchange_name)({})
@@ -34,9 +35,7 @@ async def start_exchange(exchange_name, symbols):
     await asyncio.gather(*promises)
     await ex.close()
 
-
-# main function    await ex.close()
-
+# main function
 async def example():
     exchanges = ['binance', 'okx', 'kraken']
     symbols = ['BTC/USDT', 'ETH/USDT']
@@ -45,7 +44,5 @@ async def example():
         exchange_name = exchanges[i]
         promises.append(start_exchange(exchange_name, symbols))
     await asyncio.gather(*promises)
-
-
 
 asyncio.run(example())

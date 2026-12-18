@@ -15,18 +15,23 @@ public final class DepositWithdrawFee extends TypedMap {
     @SuppressWarnings("unchecked")
     public DepositWithdrawFee(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        Object withdrawRaw = TypeHelper.safeValue(data, "withdraw");
-        this.withdraw = withdrawRaw != null ? new DepositWithdrawFeeNetwork(withdrawRaw) : null;
-        Object depositRaw = TypeHelper.safeValue(data, "deposit");
-        this.deposit = depositRaw != null ? new DepositWithdrawFeeNetwork(depositRaw) : null;
-        Object networksRaw = TypeHelper.safeValue(data, "networks");
-        if (networksRaw instanceof Map<?, ?> networksMap) {
+        if (this.raw.get("withdraw") instanceof Map<?, ?> withdrawMap) {
+            this.withdraw = new DepositWithdrawFeeNetwork(withdrawMap);
+        }
+        if (this.raw.get("deposit") instanceof Map<?, ?> depositMap) {
+            this.deposit = new DepositWithdrawFeeNetwork(depositMap);
+        }
+        if (this.raw.get("networks") instanceof Map<?, ?> networksMap) {
             this.networks = new LinkedHashMap<>();
-            for (Map.Entry<String, Object> entry : ((Map<String, Object>) networksMap).entrySet()) {
-                this.networks.put(entry.getKey(), new DepositWithdrawFeeNetworkEntry(entry.getValue()));
+            for (Map.Entry<?, ?> entry : networksMap.entrySet()) {
+                this.networks.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), new DepositWithdrawFeeNetworkEntry(entry.getValue()));
             }
         }
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

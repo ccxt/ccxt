@@ -8,23 +8,9 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestOmit() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
 	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{}, "foo"), map[string]any{})
-	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{
-		"foo": 2,
-	}, "foo"), map[string]any{})
-	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{
-		"foo": 2,
-		"bar": 3,
-	}, "foo"), map[string]any{
-		"bar": 3,
-	})
-	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{
-		"foo": 2,
-		"bar": 3,
-	}, []any{"foo"}), map[string]any{
-		"bar": 3,
-	})
+	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{"foo": 2}, "foo"), map[string]any{})
+	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{"foo": 2, "bar": 3}, "foo"), map[string]any{"bar": 3})
+	AssertDeepEqual(exchange, nil, "testOmit", exchange.Omit(map[string]any{"foo": 2, "bar": 3}, []any{"foo"}), map[string]any{"bar": 3})
 }

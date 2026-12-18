@@ -51,12 +51,13 @@ class bitopro extends \ccxt\async\bitopro {
         ));
     }
 
-    public function watch_public(string $path, string $messageHash, ?string $marketId) {
+    public function watch_public(string $path, string $messageHash, string $marketId): PromiseInterface {
         return Async\async(self::do_watch_public(...))($path, $messageHash, $marketId);
     }
 
-    private function do_watch_public(string $path, string $messageHash, ?string $marketId) {
-        $wsUrl = $this->safe_string($this->urls['ws'], 'public');
+    private function do_watch_public(string $path, string $messageHash, string $marketId) {
+        $wsUrls = $this->urls['ws'];
+        $wsUrl = $wsUrls['public'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchPublic() has no public websocket url');
         }
@@ -74,14 +75,14 @@ class bitopro extends \ccxt\async\bitopro {
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/public/order_book_stream.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($limit !== null) {
             if (($limit !== 5) && ($limit !== 10) && ($limit !== 20) && ($limit !== 50) && ($limit !== 100) && ($limit !== 500) && ($limit !== 1000)) {
-                throw new ExchangeError($this->id . ' watchOrderBook limit argument must be null, 5, 10, 20, 50, 100, 500 or 1000');
+                throw new ExchangeError($this->id . ' watchOrderBook limit argument must be undefined, 5, 10, 20, 50, 100, 500 or 1000');
             }
         }
         if ($this->markets === null) {
@@ -91,17 +92,19 @@ class bitopro extends \ccxt\async\bitopro {
         $symbolValue = $market['symbol'];
         $messageHash = 'ORDER_BOOK' . ':' . $symbolValue;
         $marketIdValue = $this->safe_string($market, 'id', '');
-        $endPart = null;
-        if ($limit === null) {
-            $endPart = $marketIdValue;
-        } else {
-            $endPart = $marketIdValue . ':' . $this->number_to_string($limit);
+        $limitSuffix = '';
+        if ($limit !== null) {
+            $limitString = $this->number_to_string($limit);
+            if ($limitString !== null) {
+                $limitSuffix = ':' . $limitString;
+            }
         }
+        $endPart = $marketIdValue . $limitSuffix;
         $orderbook = Async\await($this->watch_public('order-books', $messageHash, $endPart));
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "event": "ORDER_BOOK",
@@ -125,12 +128,9 @@ class bitopro extends \ccxt\async\bitopro {
         //
         $marketId = $this->safe_string($message, 'pair');
         $market = $this->safe_market($marketId, null, '_');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $event = $this->safe_string($message, 'event');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
-            $orderbook = $this->order_book(array());
-        }
+        $orderbook = $this->order_book(array());
         $timestamp = $this->safe_integer($message, 'timestamp');
         $snapshot = $this->parse_order_book($message, $symbol, $timestamp, 'bids', 'asks', 'price', 'amount');
         $orderbook->reset($snapshot);
@@ -146,15 +146,15 @@ class bitopro extends \ccxt\async\bitopro {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/public/trade_stream.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -162,7 +162,8 @@ class bitopro extends \ccxt\async\bitopro {
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
         $messageHash = 'TRADE' . ':' . $symbolValue;
-        $trades = Async\await($this->watch_public('trades', $messageHash, $market['id']));
+        $marketIdValue = $this->safe_string($market, 'id', '');
+        $trades = Async\await($this->watch_public('trades', $messageHash, $marketIdValue));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolValue, $limit);
@@ -170,7 +171,7 @@ class bitopro extends \ccxt\async\bitopro {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "event": "TRADE",
@@ -192,20 +193,18 @@ class bitopro extends \ccxt\async\bitopro {
         //
         $marketId = $this->safe_string($message, 'pair');
         $market = $this->safe_market($marketId, null, '_');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $event = $this->safe_string($message, 'event');
         $rawData = $this->safe_list($message, 'data', array());
         $trades = $this->parse_trades($rawData, $market);
-        $tradesCache = $this->safe_value($this->trades, $symbol);
-        if ($tradesCache === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $tradesCache = new ArrayCache($limit);
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $tradesCache = $this->trades[$symbol];
         for ($i = 0; $i < count($trades); $i++) {
-            $trade = $trades[$i];
-            $tradesCache->append($trade);
+            $tradesCache->append($trades[$i]);
         }
-        $this->trades[$symbol] = $tradesCache;
         if ($event !== null) {
             $messageHash = $event . ':' . $symbol;
             $client->resolve($tradesCache, $messageHash);
@@ -218,15 +217,15 @@ class bitopro extends \ccxt\async\bitopro {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/private/matches_stream.md
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -238,7 +237,8 @@ class bitopro extends \ccxt\async\bitopro {
             $symbolValue = $market['symbol'];
             $messageHash = $messageHash . ':' . $symbolValue;
         }
-        $wsUrl = $this->safe_string($this->urls['ws'], 'private');
+        $wsUrls = $this->urls['ws'];
+        $wsUrl = $wsUrls['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchMyTrades() has no private websocket url');
         }
@@ -252,7 +252,7 @@ class bitopro extends \ccxt\async\bitopro {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "event": "USER_TRADE",
@@ -284,7 +284,8 @@ class bitopro extends \ccxt\async\bitopro {
         if (($base === null) || ($quote === null)) {
             return;
         }
-        $symbol = $this->symbol($base . '/' . $quote);
+        $marketSymbol = $base . '/' . $quote;
+        $symbol = $this->symbol($marketSymbol);
         $messageHash = $this->safe_string($message, 'event');
         if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -327,7 +328,8 @@ class bitopro extends \ccxt\async\bitopro {
         $quote = $this->safe_currency_code($quoteId);
         $symbol = null;
         if (($base !== null) && ($quote !== null)) {
-            $symbol = $this->symbol($base . '/' . $quote);
+            $marketSymbol = $base . '/' . $quote;
+            $symbol = $this->symbol($marketSymbol);
         }
         $marketResolved = $this->safe_market($symbol, $market);
         $price = $this->safe_string($trade, 'price');
@@ -383,13 +385,13 @@ class bitopro extends \ccxt\async\bitopro {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/public/ticker_stream.md
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -397,10 +399,11 @@ class bitopro extends \ccxt\async\bitopro {
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
         $messageHash = 'TICKER' . ':' . $symbolValue;
-        return Async\await($this->watch_public('tickers', $messageHash, $market['id']));
+        $marketIdValue = $this->safe_string($market, 'id', '');
+        return Async\await($this->watch_public('tickers', $messageHash, $marketIdValue));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "event": "TICKER",
@@ -425,7 +428,7 @@ class bitopro extends \ccxt\async\bitopro {
         }
         // market-ids are lowercase in REST API and uppercase in WS API
         $market = $this->safe_market($marketId, null, '_');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $event = $this->safe_string($message, 'event');
         $result = $this->parse_ticker($message, $market);
         $result['symbol'] = $this->safe_string($market, 'symbol'); // symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
@@ -439,7 +442,7 @@ class bitopro extends \ccxt\async\bitopro {
         }
     }
 
-    public function authenticate(string $url) {
+    public function authenticate(string $url): void {
         if (($this->clients !== null) && (is_array($this->clients) && array_key_exists($url ?? '', $this->clients))) {
             return;
         }
@@ -460,9 +463,9 @@ class bitopro extends \ccxt\async\bitopro {
         );
         // this.options = this.extend (defaultOptions, this.options);
         $this->extend_exchange_options($defaultOptions);
-        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsOptions = $this->options['ws'];
         $wsInnerOptions = $this->safe_dict($wsOptions, 'options', array());
-        $originalHeaders = $wsInnerOptions['headers'];
+        $originalHeaders = $this->safe_dict($wsInnerOptions, 'headers');
         $headers = array(
             'X-BITOPRO-API' => 'ccxt',
             'X-BITOPRO-APIKEY' => $this->apiKey,
@@ -486,14 +489,15 @@ class bitopro extends \ccxt\async\bitopro {
          * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/private/user_balance_stream.md
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $messageHash = 'ACCOUNT_BALANCE';
-        $wsUrl = $this->safe_string($this->urls['ws'], 'private');
+        $wsUrls = $this->urls['ws'];
+        $wsUrl = $wsUrls['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchBalance() has no private websocket url');
         }
@@ -502,7 +506,7 @@ class bitopro extends \ccxt\async\bitopro {
         return Async\await($this->watch($url, $messageHash, null, $messageHash));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "event": "ACCOUNT_BALANCE",
@@ -523,7 +527,7 @@ class bitopro extends \ccxt\async\bitopro {
         $data = $this->safe_dict($message, 'data', array());
         $timestamp = $this->safe_integer($message, 'timestamp');
         $datetime = $this->safe_string($message, 'datetime');
-        $currencies = is_array($data) ? array_keys($data) : array();
+        $currencies = (is_array($data) ? array_keys($data) : array());
         // merge updates into the existing balance object instead of building a
         // fresh one: a consumer awakened by an earlier message holds a
         // reference to this.balance, and Client.resolve is a no-op while
@@ -552,18 +556,18 @@ class bitopro extends \ccxt\async\bitopro {
         $client->resolve($this->balance, $event);
     }
 
-    public function handle_message(Client $client, array $message) {
-        $methods = array(
-            'TRADE' => array($this, 'handle_trade'),
-            'TICKER' => array($this, 'handle_ticker'),
-            'ORDER_BOOK' => array($this, 'handle_order_book'),
-            'ACCOUNT_BALANCE' => array($this, 'handle_balance'),
-            'USER_TRADE' => array($this, 'handle_my_trade'),
-        );
+    public function handle_message(Client $client, array $message): void {
         $event = $this->safe_string($message, 'event');
-        $method = $this->safe_value($methods, $event);
-        if ($method !== null) {
-            $method($client, $message);
+        if ($event === 'TRADE') {
+            $this->handle_trade($client, $message);
+        } elseif ($event === 'TICKER') {
+            $this->handle_ticker($client, $message);
+        } elseif ($event === 'ORDER_BOOK') {
+            $this->handle_order_book($client, $message);
+        } elseif ($event === 'ACCOUNT_BALANCE') {
+            $this->handle_balance($client, $message);
+        } elseif ($event === 'USER_TRADE') {
+            $this->handle_my_trade($client, $message);
         }
     }
 }

@@ -7,17 +7,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 
 public class Generic {
 
     // ---------- helpers ----------
-    public static boolean isWhole(double d) {
-        return !Double.isNaN(d) && !Double.isInfinite(d) && Math.floor(d) == d;
-    }
 
-    public static double toDouble(Object o) {
+    private static double toDouble(Object o) {
         if (o == null) return 0.0;
         if (o instanceof Number n) return n.doubleValue();
         // JS coerces booleans to 0/1 in arithmetic (e.g. `true + 1 == 2`).
@@ -58,11 +54,7 @@ public class Generic {
         } else {
             int index = ((Number) value1).intValue();
             sorted = new ArrayList<>(lst);
-            sorted.sort((a, b1) -> {
-                Object va = (a instanceof List<?> la && index >= 0 && index < la.size()) ? la.get(index) : null;
-                Object vb = (b1 instanceof List<?> lb && index >= 0 && index < lb.size()) ? lb.get(index) : null;
-                return compareJsLike(va, vb, defaultValue);
-            });
+            sorted.sort((a, b1) -> compareListElement(a, b1, index, defaultValue));
         }
         if (desc) Collections.reverse(sorted);
         return (List<T>) (List<?>) sorted;
@@ -113,19 +105,25 @@ public class Generic {
         if (key1 instanceof String k1 && key2 instanceof String k2) {
             List<Object> sorted = new ArrayList<>(lst);
             sorted.sort(Comparator
-                .comparing((Object s) -> {
-                    Object v = ((Map<String, Object>) s).get(k1);
-                    return v == null ? null : v.toString();
-                }, Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing((Object s) -> {
-                    Object v = ((Map<String, Object>) s).get(k2);
-                    return v == null ? null : v.toString();
-                }, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .comparing((Object s) -> mapKeyToString(s, k1), Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing((Object s) -> mapKeyToString(s, k2), Comparator.nullsFirst(Comparator.naturalOrder()))
             );
             if (desc) Collections.reverse(sorted);
             return (List<T>) (List<?>) sorted;
         }
         return null;
+    }
+
+    private static int compareListElement(Object a, Object b, int index, Object defaultValue) {
+        Object va = (a instanceof List<?> la && index >= 0 && index < la.size()) ? la.get(index) : null;
+        Object vb = (b instanceof List<?> lb && index >= 0 && index < lb.size()) ? lb.get(index) : null;
+        return compareJsLike(va, vb, defaultValue);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String mapKeyToString(Object s, String key) {
+        Object v = ((Map<String, Object>) s).get(key);
+        return v == null ? null : v.toString();
     }
 
     // ---------- filterBy ----------
@@ -149,13 +147,9 @@ public class Generic {
         return (List<T>) (List<?>) out;
     }
 
-    // ---------- extend / Extend (shallow merge) ----------
+    // ---------- extend (shallow merge) ----------
 
     public static Map<String, Object> extend(Object aa, Object bb) {
-        return Extend(aa, bb);
-    }
-
-    public static Map<String, Object> Extend(Object aa, Object bb) {
         Map<String, Object> a = (Map<String, Object>) aa;
         Map<String, Object> out = new LinkedHashMap<>();
         // Sources are either caller-owned or copy-on-write stores that publish an immutable
@@ -182,34 +176,7 @@ public class Generic {
         return new ArrayList<>(map.entrySet());
     }
 
-    // ---------- deepExtend2 (older impl kept as-is) ----------
-
-    public static Object deepExtend2(Object... objs) {
-        Object out = new LinkedHashMap<String, Object>();
-        for (Object obj : objs) {
-            Object obj2 = (obj == null) ? new LinkedHashMap<String, Object>() : obj;
-            if (obj2 instanceof Map<?, ?> map) {
-                Map<String, Object> outMap = (Map<String, Object>) out;
-                for (String key : ((Set<String>) map.keySet())) {
-                    Object value = ((Map<String, Object>) map).get(key);
-                    if (value instanceof Map<?, ?>) {
-                        if (outMap.containsKey(key)) {
-                            outMap.put(key, deepExtend2(outMap.get(key), value));
-                        } else {
-                            outMap.put(key, deepExtend2(value));
-                        }
-                    } else {
-                        outMap.put(key, value);
-                    }
-                }
-            } else {
-                out = obj;
-            }
-        }
-        return out;
-    }
-
-    // ---------- deepExtend (newer impl) ----------
+    // ---------- deepExtend ----------
 
     public static Map<String, Object> deepExtend(Object... objs) {
         Object outObj = null;
@@ -293,17 +260,7 @@ public class Generic {
         return false;
     }
 
-    // ---------- isArray ----------
-
-    public static boolean isArray(Object a) {
-        return (a instanceof List<?>);
-    }
-
-    // ---------- indexBy / indexBySafe ----------
-
-    public static Map<String, Object> indexBySafe(Object a, Object key2) {
-        return indexBy(a, key2);
-    }
+    // ---------- indexBy ----------
 
     public static Map<String, Object> indexBy(Object a, Object key2) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -382,17 +339,17 @@ public class Generic {
 
     // ---------- sum ----------
 
-    public static Object sum(Object... args) {
-        Object res = 0;
+    public static Number sum(Object... args) {
+        Number res = 0;
         for (Object arg : args) res = sum(res, arg);
         return res;
     }
 
-    public static Object sum(Object a, Object b) {
+    public static Number sum(Object a, Object b) {
         if (a == null) a = 0;
         if (b == null) b = 0;
         double s = toDouble(a) + toDouble(b);
-        if (isWhole(s)) return (long) s;
+        if (Double.isFinite(s) && Math.floor(s) == s) return (long) s;
         return s;
     }
 

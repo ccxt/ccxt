@@ -2,28 +2,39 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLedgerEntry(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method: Value = Value::Str("fetchLedgerEntry".into());
-    let mut items: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ledger", vec![code.clone()]).await;
-    let mut length: i64 = items.len() as i64;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), items.clone(), code.clone()]);
-    if length > 0 {
-        let mut firstItem: Value = items.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
-        let mut id: Option<String> = ccxt::value::KeyRead::key_read(&&firstItem, "id").as_str().map(str::to_owned);
-        if (id.is_some()) {
-            let mut item: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ledger_entry", vec![id.map(Value::from).unwrap_or(Value::Null)]).await;
-            let mut now: Value = Value::Int(exchange.milliseconds());
-            testLedgerEntry(exchange.clone(), skippedProperties, method, item, code, now);
+pub async fn testFetchLedgerEntry(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchLedgerEntry";
+    let items = live_dispatch::dispatch(&mut exchange, "fetch_ledger", vec![Value::from(code)]).await;
+    let length = (items.len() as i64);
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), items.clone(), Value::from(code)]);
+    if (length > 0i64) {
+        let firstItem = items.read(&Value::Int(0i64));
+        let id = firstItem.key_read("id");
+        if !matches!(&id, Value::Null) {
+            let item = live_dispatch::dispatch(&mut exchange, "fetch_ledger_entry", vec![id]).await;
+            let now = exchange.milliseconds();
+            testLedgerEntry(&exchange, skippedProperties, method, match &item { Value::Dict(d) => Some(d), _ => None }, code, now);
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

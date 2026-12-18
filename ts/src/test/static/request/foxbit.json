@@ -446,6 +446,31 @@
                 ]
             }
         ],
+        "fetchCanceledOrders": [
+            {
+                "description": "Fetch the canceled orders of a market asks for the CANCELED state first, with the page size",
+                "method": "fetchCanceledOrders",
+                "url": "https://api.foxbit.com.br/rest/v3/orders?state=CANCELED&market_symbol=btcbrl&page_size=5",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    5
+                ]
+            },
+            {
+                "description": "Fetch the canceled orders with params.state sends a single request for that state",
+                "method": "fetchCanceledOrders",
+                "url": "https://api.foxbit.com.br/rest/v3/orders?state=PARTIALLY_CANCELED&market_symbol=btcbrl",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    null,
+                    {
+                        "state": "PARTIALLY_CANCELED"
+                    }
+                ]
+            }
+        ],
         "fetchMyTrades": [
             {
                 "description": "Fetch the user's trades by market symbol",

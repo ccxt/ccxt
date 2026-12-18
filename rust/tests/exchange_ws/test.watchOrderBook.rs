@@ -2,51 +2,54 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchOrderBook(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("watchOrderBook".into());
-    // `watchOrderBook` only resolves when the exchange pushes an update, and a
-    // pending subscription can not be cancelled from here, so every extra
-    // iteration risks blocking until the test-runner kills the whole exchange.
-    // a validated book is already a pass, so keep sampling only while updates
-    // keep arriving quickly and stop once the book goes quiet.
-    let mut maxIdleTime: i64 = 5000;
-    let mut now: i64 = exchange.milliseconds();
-    let mut ends: i64 = (now + 15000);
-    let mut idle: bool = false;
-    while (now < ends) && !idle {
-        let mut response: Value = Value::Null;
-        let mut success: bool = true;
-        let mut startTime: i64 = exchange.milliseconds();
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book", vec![symbol.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) && !(is_instance(&e, &Value::Str("InvalidNonce".into()))) {
+pub async fn testWatchOrderBook(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchOrderBook";
+    let maxIdleTime = 5000i64;
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    let mut idle = false;
+    while ((now < ends) && !(idle)) {
+        let mut response = Value::Null;
+        let mut success = true;
+        let startTime = exchange.milliseconds();
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_order_book", vec![Value::from(symbol)]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = CaughtError::from_panic(__panic);
+            if (!((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) && !(e.is_instance_of("InvalidNonce"))) {
                 panic!("{}", e);
             }
             success = false;
         }
-        // refresh the deadline on every path, otherwise a stream of temporary
-        // failures would loop forever
         now = exchange.milliseconds();
-        if success && (response != Value::Null) {
-            testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), response, symbol.clone());
-            let mut elapsed: i64 = (now - startTime);
-            if elapsed > maxIdleTime {
-                // this market updates slower than the remaining test window, so
-                // awaiting another delta would only end in a harness timeout
+        if (success && !matches!(&response, Value::Null)) {
+            testOrderBook(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None }, symbol);
+            let elapsed = (now - startTime);
+            if (elapsed > maxIdleTime) {
                 idle = true;
             }
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

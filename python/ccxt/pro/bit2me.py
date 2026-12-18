@@ -7,10 +7,10 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
 from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.precise import Precise
 
 
@@ -45,9 +45,9 @@ class bit2me(ccxt.async_support.bit2me):
             'streaming': {},
         })
 
-    async def subscribe_public(self, name: str, symbol: str, messageHash: str, params={}):
+    async def subscribe_public(self, name: str, symbol: str, messageHash: str, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         subscribes to a public channel of one market
         :param str name: the channel name
         :param str symbol: unified market symbol
@@ -67,9 +67,9 @@ class bit2me(ccxt.async_support.bit2me):
         }
         return await self.watch(url, messageHash, self.extend(request, params), messageHash)
 
-    async def subscribe_private(self, name: str, messageHash: str, params={}):
+    async def subscribe_private(self, name: str, messageHash: str, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         subscribes to a private channel of the account
         :param str name: the channel name
         :param str messageHash: the message hash the subscription resolves
@@ -87,9 +87,9 @@ class bit2me(ccxt.async_support.bit2me):
         }
         return await self.watch(url, messageHash, self.extend(request, params), name)
 
-    async def watch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.bit2me.com/docs/pro/websocket-public
 
@@ -132,7 +132,7 @@ class bit2me(ccxt.async_support.bit2me):
         orderbook.reset(snapshot)
         client.resolve(orderbook, 'orderbook:' + symbol)
 
-    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -168,7 +168,7 @@ class bit2me(ccxt.async_support.bit2me):
         #
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         data = self.safe_dict(message, 'data', {})
         trade = self.parse_ws_trade(data, market)
         if not (symbol in self.trades):
@@ -242,7 +242,7 @@ class bit2me(ccxt.async_support.bit2me):
             'fee': fee,
         }, resolvedMarket)
 
-    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> list[Order]:
+    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         watches information on multiple orders made by the user
 
@@ -259,8 +259,9 @@ class bit2me(ccxt.async_support.bit2me):
         unifiedSymbol = None
         if symbol is not None:
             market = self.market(symbol)
-            unifiedSymbol = market['symbol']
-            messageHash = messageHash + ':' + unifiedSymbol
+            marketSymbol = market['symbol']
+            messageHash = 'orders:' + marketSymbol
+            unifiedSymbol = marketSymbol
         orders = await self.subscribe_private('my-orders', messageHash, params)
         finalLimit = limit
         if self.newUpdates:
@@ -301,7 +302,7 @@ class bit2me(ccxt.async_support.bit2me):
         orders = self.orders
         orders.append(order)
         client.resolve(orders, 'orders')
-        client.resolve(orders, 'orders:' + order['symbol'])
+        client.resolve(orders, 'orders:' + self.safe_string(order, 'symbol', ''))
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -347,7 +348,7 @@ class bit2me(ccxt.async_support.bit2me):
             'lastTradeTimestamp': None,
             'lastUpdateTimestamp': None,
             'symbol': resolvedMarket['symbol'],
-            'type': self.parseOrderType(self.safe_string(order, 'type')),
+            'type': self.parse_order_type(self.safe_string(order, 'type')),
             'timeInForce': self.safe_string(order, 'timeInForce'),
             'postOnly': None,
             'reduceOnly': None,
@@ -364,7 +365,7 @@ class bit2me(ccxt.async_support.bit2me):
             'trades': None,
         }, resolvedMarket)
 
-    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> list[Trade]:
+    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on multiple trades made by the user
 
@@ -381,8 +382,9 @@ class bit2me(ccxt.async_support.bit2me):
         unifiedSymbol = None
         if symbol is not None:
             market = self.market(symbol)
-            unifiedSymbol = market['symbol']
-            messageHash = messageHash + ':' + unifiedSymbol
+            marketSymbol = market['symbol']
+            messageHash = 'myTrades:' + marketSymbol
+            unifiedSymbol = marketSymbol
         trades = await self.subscribe_private('my-trades', messageHash, params)
         finalLimit = limit
         if self.newUpdates:
@@ -418,9 +420,9 @@ class bit2me(ccxt.async_support.bit2me):
         myTrades = self.myTrades
         myTrades.append(trade)
         client.resolve(myTrades, 'myTrades')
-        client.resolve(myTrades, 'myTrades:' + trade['symbol'])
+        client.resolve(myTrades, 'myTrades:' + self.safe_string(trade, 'symbol', ''))
 
-    async def watch_balance(self, params={}) -> Balances:
+    async def watch_balance(self, params: dict = {}) -> Balances:
         """
         watch balance and get the amount of funds available for trading or funds locked in orders
 
@@ -446,10 +448,10 @@ class bit2me(ccxt.async_support.bit2me):
         #
         data = self.safe_dict(message, 'data', {})
         balances = self.safe_list(data, 'balance', [])
-        self.balance = self.parseBalanceList(balances)
+        self.balance = self.parse_balance_list(balances)
         client.resolve(self.balance, 'balance')
 
-    async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params={}) -> Order:
+    async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order over the websocket
 
@@ -487,9 +489,9 @@ class bit2me(ccxt.async_support.bit2me):
         messageHash = 'added-order:' + clientOrderId
         return await self.watch(url, messageHash, request, messageHash)
 
-    def settle_request(self, client: Client, messageHash: str, result: object, error: object = None):
+    def settle_request(self, client: Client, messageHash: str, result: Order | list[Order] | None, error: object = None):
         """
- @ignore
+        @ignore
         resolves or rejects a one-shot command and forgets its subscription so the same command can be sent again
         :param dict client: the websocket client
         :param str messageHash: the message hash of the command
@@ -539,7 +541,7 @@ class bit2me(ccxt.async_support.bit2me):
             self.options['pendingWsOrders'] = self.omit(pending, clientOrderId)
             self.settle_request(client, 'added-order:' + clientOrderId, order)
 
-    async def cancel_order_ws(self, id: str, symbol: Str = None, params={}) -> Order:
+    async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         cancels an open order over the websocket
 
@@ -581,9 +583,9 @@ class bit2me(ccxt.async_support.bit2me):
             'symbol': market['symbol'],
             'status': self.parse_order_status(self.safe_string(data, 'status')),
         }, market)
-        self.settle_request(client, 'canceled-order:' + orderId, order)
+        self.settle_request(client, 'canceled-order:' + self.safe_string(data, 'orderId', ''), order)
 
-    async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params={}) -> list[Order]:
+    async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancels multiple orders over the websocket, up to 20 at a time
 
@@ -643,7 +645,7 @@ class bit2me(ccxt.async_support.bit2me):
             }))
         self.settle_request(client, 'canceled-orders', orders)
 
-    async def cancel_all_orders_ws(self, symbol: Str = None, params={}) -> list[Order]:
+    async def cancel_all_orders_ws(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancels all open orders of a market over the websocket
 
@@ -664,7 +666,7 @@ class bit2me(ccxt.async_support.bit2me):
             'symbol': market['id'],
         }
         url = self.urls['api']['ws']
-        messageHash = 'canceled-all-orders:' + market['id']
+        messageHash = 'canceled-all-orders:' + self.safe_string(market, 'id', '')
         return await self.watch(url, messageHash, self.extend(request, params), messageHash)
 
     def handle_cancel_all_orders(self, client: Client, message: dict):
@@ -686,15 +688,15 @@ class bit2me(ccxt.async_support.bit2me):
         for i in range(0, len(ids)):
             orders.append(self.safe_order({
                 'info': message,
-                'id': ids[i],
-                'symbol': market['symbol'],
+                'id': self.safe_string(ids, i),
+                'symbol': self.safe_string(market, 'symbol'),
                 'status': 'canceled',
             }, market))
-        self.settle_request(client, 'canceled-all-orders:' + marketId, orders)
+        self.settle_request(client, 'canceled-all-orders:' + self.safe_string(message, 'symbol', ''), orders)
 
-    async def authenticate(self, params={}):
+    async def authenticate(self, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         authenticates the websocket connection with a short-lived token obtained over REST
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the authentication message
@@ -703,8 +705,7 @@ class bit2me(ccxt.async_support.bit2me):
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is None:
+        if self.safe_bool(client.subscriptions, messageHash) is None:
             # the token is valid for one minute, it is only used to open the session
             response = await self.privatePostV1SigninApikey(params)
             #
@@ -727,7 +728,7 @@ class bit2me(ccxt.async_support.bit2me):
         error = self.safe_string(message, 'error')
         if error is None:
             # the future is reusable, every later authenticate() call awaits the same resolved value
-            future = self.safe_value(client.futures, messageHash)
+            future = client.futures[messageHash]
             future.resolve(message)
         else:
             exception = AuthenticationError(self.id + ' ' + self.json(message))
@@ -735,14 +736,14 @@ class bit2me(ccxt.async_support.bit2me):
             if messageHash in client.subscriptions:
                 del client.subscriptions[messageHash]
 
-    def handle_subscription_status(self, client: Client, message: dict):
+    def handle_subscription_status(self, client: Client, message: dict) -> dict:
         #
         #     { "event": "subscribe", "symbol": "BTC/USDC", "subscription": { "name": "order-book" }, "result": "subscribed" }
         #     { "event": "unsubscribe" }
         #
         return message
 
-    def handle_error_message(self, client: Client, message: dict):
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     { "event": "added-order", "symbol": "BTC/USDC", "error": { "code": "PRICE_LOWER_MARKET_MIN", "minPrice": 0.001, "message": "The price can not be lower than 0.001" } }
         #     { "event": "canceled-order", "orderId": "73352609-a885-4dc6-99c4-8a03e5df6bda", "error": { "code": "ORDER_NOT_FOUND", "message": "The order with ID 73352609-a885-4dc6-99c4-8a03e5df6bda was not found" } }
@@ -766,15 +767,16 @@ class bit2me(ccxt.async_support.bit2me):
             clientOrderIds = list(pending.keys())
             for i in range(0, len(clientOrderIds)):
                 clientOrderId = clientOrderIds[i]
-                if pending[clientOrderId] == marketId:
+                pendingMarketId = self.safe_string(pending, clientOrderId)
+                if pendingMarketId == marketId:
                     self.settle_request(client, 'added-order:' + clientOrderId, None, exception)
                     self.options['pendingWsOrders'] = self.omit(self.options['pendingWsOrders'], clientOrderId)
         elif event == 'canceled-order':
-            self.settle_request(client, 'canceled-order:' + self.safe_string(message, 'orderId'), None, exception)
+            self.settle_request(client, 'canceled-order:' + self.safe_string(message, 'orderId', ''), None, exception)
         elif event == 'canceled-orders':
             self.settle_request(client, 'canceled-orders', None, exception)
         elif event == 'canceled-all-orders':
-            self.settle_request(client, 'canceled-all-orders:' + self.safe_string(message, 'symbol'), None, exception)
+            self.settle_request(client, 'canceled-all-orders:' + self.safe_string(message, 'symbol', ''), None, exception)
         elif event == 'subscribe':
             # a refused subscription names the channel and the symbol it was asked for
             subscription = self.safe_dict(message, 'subscription', {})
@@ -794,7 +796,7 @@ class bit2me(ccxt.async_support.bit2me):
                 if (name == 'my-orders') or (name == 'my-trades'):
                     # the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     scopedPrefix = messageHash + ':'
-                    pendingHashes = list(client.futures.keys())
+                    pendingHashes = self.find_message_hashes(client, '')
                     for i in range(0, len(pendingHashes)):
                         pendingHash = pendingHashes[i]
                         if pendingHash.startswith(scopedPrefix):
@@ -803,14 +805,14 @@ class bit2me(ccxt.async_support.bit2me):
                     del client.subscriptions[name]
                 if messageHash in client.subscriptions:
                     del client.subscriptions[messageHash]
+        return False
 
     def handle_message(self, client: Client, message: dict):
         event = self.safe_string(message, 'event')
         if event == 'authenticate':
             self.handle_authenticate(client, message)
             return
-        error = self.safe_value(message, 'error')
-        if error is not None:
+        if (self.safe_dict(message, 'error') is not None) or (self.safe_string(message, 'error') is not None):
             self.handle_error_message(client, message)
             return
         methods = {
@@ -826,6 +828,6 @@ class bit2me(ccxt.async_support.bit2me):
             'subscribe': self.handle_subscription_status,
             'unsubscribe': self.handle_subscription_status,
         }
-        method = self.safe_value(methods, event)
-        if method is not None:
+        if (event is not None) and (event in methods):
+            method = methods[event]
             method(client, message)

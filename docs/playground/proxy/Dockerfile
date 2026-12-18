@@ -8,7 +8,10 @@ WORKDIR /gen
 ARG CCXT_VERSION=4.5.66
 RUN npm init -y >/dev/null 2>&1 && npm i --no-audit --no-fund "ccxt@${CCXT_VERSION}" >/dev/null 2>&1
 COPY generate-allowlist.mjs .
-RUN node generate-allowlist.mjs > allowlist.txt && echo "allowlist rules: $(wc -l < allowlist.txt)"
+# PostHog ingestion host (e.g. https://eu.i.posthog.com): set only when the app is built
+# with analytics on; empty keeps PostHog off the allowlist.
+ARG POSTHOG_HOST=""
+RUN POSTHOG_HOST="$POSTHOG_HOST" node generate-allowlist.mjs > allowlist.txt && echo "allowlist rules: $(wc -l < allowlist.txt)"
 
 # Stage 2 — squid with the baked allowlist.
 FROM ubuntu/squid:latest

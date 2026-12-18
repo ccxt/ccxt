@@ -1,5 +1,5 @@
 import Exchange from './abstract/coinbase.js';
-import type { Int, OrderSide, OrderType, Order, Trade, OHLCV, Ticker, OrderBook, Str, Transaction, Balances, Tickers, Strings, Market, Currency, Num, Account, Currencies, Conversion, Dict, NullableDict, int, TradingFees, LedgerEntry, DepositAddress, Position, TransferEntry, DepositAddresses } from './base/types.js';
+import type { Int, OrderSide, OrderType, Order, Trade, OHLCV, Ticker, OrderBook, Str, Transaction, Balances, Tickers, Strings, Market, Currency, Num, Account, Currencies, Conversion, Dict, NullableDict, List, int, TradingFees, LedgerEntry, DepositAddress, Position, Bool, TransferEntry, DepositAddresses } from './base/types.js';
 /**
  * @class coinbase
  * @augments Exchange
@@ -94,6 +94,7 @@ export default class coinbase extends Exchange {
      */
     fetchMyBuys(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     fetchTransactionsWithMethod(method: string, code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
+    requestAccountTransactions(method: string, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name coinbase#fetchWithdrawals
@@ -151,6 +152,7 @@ export default class coinbase extends Exchange {
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
     fetchMarketsV2(params?: Dict): Promise<Market[]>;
+    requestContractProducts(params?: Dict): Promise<Dict>;
     fetchMarketsV3(params?: Dict): Promise<Market[]>;
     parseSpotMarket(market: Dict, feeTier: Dict): Market;
     parseContractMarket(market: Dict, feeTier?: NullableDict): Market;
@@ -179,6 +181,7 @@ export default class coinbase extends Exchange {
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     fetchTickersV2(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    requestTickerProducts(request: Dict, params?: Dict): Promise<Dict>;
     fetchTickersV3(symbols?: Strings, params?: Dict): Promise<Tickers>;
     /**
      * @method
@@ -194,6 +197,7 @@ export default class coinbase extends Exchange {
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
     fetchTickerV2(symbol: string, params?: Dict): Promise<Ticker>;
+    requestProductTrades(method: string, request: Dict, params?: Dict): Promise<Dict>;
     fetchTickerV3(symbol: string, params?: Dict): Promise<Ticker>;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     parseCustomBalance(response: Dict, params?: Dict): Balances;
@@ -271,6 +275,7 @@ export default class coinbase extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitBrokerageOrder(request: Dict, params?: Dict): Promise<Dict>;
     parseOrder(order: Dict, market?: Market): Order;
     parseOrderStatus(status: Str): Str;
     parseOrderType(type: Str): Str;
@@ -396,7 +401,7 @@ export default class coinbase extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name coinbase#fetchTrades
@@ -438,6 +443,7 @@ export default class coinbase extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    requestProductBook(request: Dict, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name coinbase#fetchBidsAsks
@@ -636,7 +642,7 @@ export default class coinbase extends Exchange {
      * @param {Dict} [params] Extra parameters specific to the exchange API endpoint
      * @returns {any[]} An account structure <https://docs.ccxt.com/?id=account-structure>
      */
-    fetchPortfolioDetails(portfolioUuid: string, params?: Dict): Promise<any[]>;
+    fetchPortfolioDetails(portfolioUuid: string, params?: Dict): Promise<Dict[]>;
     parsePortfolioDetails(portfolioData: Dict): Dict[];
     /**
      * @method
@@ -649,7 +655,7 @@ export default class coinbase extends Exchange {
     createAuthToken(seconds: int, url: string, method?: Str, useEddsa?: boolean): string;
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @method
      * @name coinbase#fetchDepositAddresses

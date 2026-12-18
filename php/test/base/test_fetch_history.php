@@ -19,28 +19,28 @@ function test_fetch_history_base() {
         ));
         assert(exchange_prop($exchange, 'fetchHistoryCacheSize') === 2, 'fetchHistoryCacheSize should be 2');
         $true_assertion = $exchange->parse_number(null) === null;
+        // try 3 times
         try {
-            \React\Async\await($exchange->fetch2('sample1'));
-        } catch(\Throwable $error) {
+            Async\await($exchange->fetch2('sample1'));
+        } catch (\Throwable $error) {
             assert($true_assertion); // just skip
         }
         assert(count(($exchange->get_fetch_cache())) === 1, 'fetchHistoryCache should be an array with 1 element');
         try {
-            \React\Async\await($exchange->fetch2('sample2'));
-        } catch(\Throwable $error) {
+            Async\await($exchange->fetch2('sample2'));
+        } catch (\Throwable $error) {
             assert($true_assertion); // just skip
         }
         assert(count(($exchange->get_fetch_cache())) === 2, 'fetchHistoryCache should be an array with 2 elements');
         try {
-            \React\Async\await($exchange->fetch2('sample3'));
-        } catch(\Throwable $error) {
+            Async\await($exchange->fetch2('sample3'));
+        } catch (\Throwable $error) {
             assert($true_assertion); // just skip
         }
         assert(count(($exchange->get_fetch_cache())) === 2, 'fetchHistoryCache should be an array with 2 elements');
         assert(1 + 1 < 3, 'sample assertion');
     }) ();
 }
-
 
 // async function testFetchHistoryDerived () {
 //     const exchange = new ccxt.coinbase ({
@@ -64,7 +64,6 @@ function test_fetch_history_base() {
 // }
 function test_fetch_history() {
     return Async\async(function () {
-        \React\Async\await(test_fetch_history_base());
-
+        Async\await(test_fetch_history_base());
     }) ();
 }

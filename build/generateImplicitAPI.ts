@@ -883,30 +883,17 @@ function createImplicitMethodsJava(){
         const exchange = exchanges[index];
         const methodNames = storedCamelCaseMethods[exchange];
 
-        const methods =  methodNames.map(method=> {
-            // callAsync is generic, so the declared shape lands on the
-            // signature itself. The types are fully qualified because the
-            // generated api classes import nothing but io.github.ccxt.Exchange.
+        const methods: string[] = [];
+        for (const method of methodNames) {
             const returns = javaReturnType (exchange, method);
-            const shape = isUnionShape (exchange, method)
-                ? `${proseReturnShape (exchange, method)}, so this endpoint keeps Object`
-                : proseReturnShape (exchange, method);
-            return [
-                `${IDEN}/**`,
-                `${IDEN} * Calls the ${method} endpoint.`,
-                `${IDEN} *`,
-                `${IDEN} * @param optionalArgs the request parameters`,
-                `${IDEN} * @return ${shape}`,
-                `${IDEN} */`,
-                `${IDEN}public java.util.concurrent.CompletableFuture<${returns}>  ${method} (Object... optionalArgs)`,
-                `${IDEN}{`,
-                `${IDEN}${IDEN}return this.callAsync ("${method}", optionalArgs);`,
-                `${IDEN}}`,
-                ``,
-            ].join('\n')
-        });
-        methods.push ('}')
-       storedJavaMethods[exchange] = storedJavaMethods[exchange].concat (methods)
+            if (isUnionShape (exchange, method)) {
+                const shape = `${proseReturnShape (exchange, method)}, so this endpoint keeps Object`;
+                methods.push (`${IDEN}/** ${shape} */`);
+            }
+            methods.push (`${IDEN}public java.util.concurrent.CompletableFuture<${returns}> ${method} (Object... optionalArgs) { return this.callAsync ("${method}", optionalArgs); }`);
+        }
+        methods.push ('}');
+        storedJavaMethods[exchange] = storedJavaMethods[exchange].concat (methods);
     }
 }
 
@@ -939,10 +926,13 @@ function createImplicitMethodsRust(){
             // either way via the dispatch table.
             if (seen.has(snake)) return [];
             seen.add(snake);
+            // a leaf declared List answers Some(list), any other body None (C# narrows the same leaf)
+            const list = typescriptReturnType (exchange, camel) === 'List';
+            const call = `self.call_method(Value::Str("${snake}".into()), optional_args).await`;
             return [[
                 `${IDEN}/// Auto-generated wrapper for the \`${camel}\` implicit endpoint.`,
-                `${IDEN}pub async fn ${snake}(&mut self, optional_args: &[Value]) -> Value {`,
-                `${IDEN}${IDEN}self.call_method(Value::Str("${snake}".into()), optional_args).await`,
+                `${IDEN}pub async fn ${snake}(&mut self, optional_args: &[&Value]) -> ${list ? 'Option<List>' : 'Value'} {`,
+                `${IDEN}${IDEN}${list ? `self.call_method_as("${snake}", optional_args).await` : call}`,
                 `${IDEN}}`,
                 ``,
             ].join('\n')];
@@ -1255,6 +1245,7 @@ function createRustHeader(exchange: Exchange, parent: string){
         '#![allow(non_snake_case, unused, dead_code, clippy::all)]',
         '',
         'use crate::Value;',
+        'use crate::value::List;',
         `use super::${id}::${coreName};`,
         // call_method (the implicit-API dispatcher) is an ExchangeRuntime trait
         // method now (review #1: static dispatch); bring the trait into scope.
@@ -1401,7 +1392,7 @@ async function generateImplicitAPIs (exchanges: string[], shouldGenerateAll: boo
                 for (let i = 3; i < x.length; i++) {
                     x[i] = x[i].replace (/^(\s*) \* @return (.+)$/m, '$1 * @return \\React\\Promise\\PromiseInterface<$2>')
                     // methods with no prior native type still get the Promise return
-                    x[i] = x[i].replace (/(public function \w+\(\$params = array\(\)) \{/g, '$1: \\React\\Promise\\PromiseInterface {')
+                    x[i] = x[i].replace (/(public function \w+\(\$params = array\(\)\)) \{/g, '$1: \\React\\Promise\\PromiseInterface {')
                 }
             })
             await editFiles (ASYNC_PHP_PATH + subdir, storedPhpMethods, '.php');

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class CrossBorrowRate extends TypedMap {
@@ -16,12 +17,16 @@ public final class CrossBorrowRate extends TypedMap {
     @SuppressWarnings("unchecked")
     public CrossBorrowRate(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.currency = TypeHelper.safeString(data, "currency");
-        this.rate = TypeHelper.safeFloat(data, "rate");
-        this.period = TypeHelper.safeFloat(data, "period");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.info = TypeHelper.getInfo(data);
+        this.currency = this.raw.get("currency") instanceof String s && !s.isEmpty() ? s : null;
+        this.rate = TypeHelper.safeFloat(this.raw, "rate");
+        this.period = TypeHelper.safeFloat(this.raw, "period");
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

@@ -14,23 +14,28 @@ function test_remove_repeated_elements_from_array() {
         'id' => 'sampleexchange',
     ));
     // CASE 1: by id
-    $array1 = [array(
-    'id' => 'a',
-    'timestamp' => 1,
-    'uniq' => 'x1',
-), array(
-    'id' => 'b',
-    'timestamp' => 2,
-    'uniq' => 'x2',
-), array(
-    'id' => 'a',
-    'timestamp' => 3,
-    'uniq' => 'x3',
-), array(
-    'id' => 'c',
-    'timestamp' => 1,
-    'uniq' => 'x4',
-)];
+    $array1 = array(
+        array(
+            'id' => 'a',
+            'timestamp' => 1,
+            'uniq' => 'x1',
+        ),
+        array(
+            'id' => 'b',
+            'timestamp' => 2,
+            'uniq' => 'x2',
+        ),
+        array(
+            'id' => 'a',
+            'timestamp' => 3,
+            'uniq' => 'x3',
+        ),
+        array(
+            'id' => 'c',
+            'timestamp' => 1,
+            'uniq' => 'x4',
+        ),
+    );
     $res1 = $exchange->remove_repeated_elements_from_array($array1, false);
     $res1_length = count($res1);
     assert($res1_length === 3);
@@ -38,23 +43,28 @@ function test_remove_repeated_elements_from_array() {
     assert($res1[1]['uniq'] === 'x2');
     assert($res1[2]['uniq'] === 'x4');
     // CASE 2: by timestamp
-    $array2 = [array(
-    'id' => null,
-    'timestamp' => 1,
-    'uniq' => 'x1',
-), array(
-    'id' => null,
-    'timestamp' => 2,
-    'uniq' => 'x2',
-), array(
-    'id' => null,
-    'timestamp' => 1,
-    'uniq' => 'x3',
-), array(
-    'id' => null,
-    'timestamp' => 3,
-    'uniq' => 'x4',
-)];
+    $array2 = array(
+        array(
+            'id' => null,
+            'timestamp' => 1,
+            'uniq' => 'x1',
+        ),
+        array(
+            'id' => null,
+            'timestamp' => 2,
+            'uniq' => 'x2',
+        ),
+        array(
+            'id' => null,
+            'timestamp' => 1,
+            'uniq' => 'x3',
+        ),
+        array(
+            'id' => null,
+            'timestamp' => 3,
+            'uniq' => 'x4',
+        ),
+    );
     $res2 = $exchange->remove_repeated_elements_from_array($array2, true);
     $res2_length = count($res2);
     assert($res2_length === 3);
@@ -62,7 +72,11 @@ function test_remove_repeated_elements_from_array() {
     assert($res2[1]['uniq'] === 'x2');
     assert($res2[2]['uniq'] === 'x4');
     // CASE 3: by timestamp index (used in ohlcv)
-    $array3 = [[555, 1, 1, 'x1'], [666, 1, 1, 'x2'], [555, 1, 1, 'x3']];
+    $array3 = array(
+        array(555, 1, 1, 'x1'),
+        array(666, 1, 1, 'x2'),
+        array(555, 1, 1, 'x3'),
+    );
     $res3 = $exchange->remove_repeated_elements_from_array($array3, true);
     assert(count($res3) === 2);
     assert($res3[0][3] === 'x1');

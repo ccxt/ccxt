@@ -7,12 +7,12 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testStringToBase64()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // todo: add single & double quotes in transpilable manner
-            Assert(isEqual(exchange.stringToBase64("hello world 123!@#$%^&*()\"-+)S"), "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"));
-        }
+    public void testStringToBase64()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // todo: add single & double quotes in transpilable manner
+        Assert((exchange.stringToBase64("hello world 123!@#$%^&*()\"-+)S") == "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"));
+    }
 }

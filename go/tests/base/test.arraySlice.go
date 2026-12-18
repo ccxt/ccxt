@@ -8,17 +8,13 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestArraySlice() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var arr []any = []any{"a", "b", "c", "d", "e", "f"}
-	// the second argument is the end index (exclusive), not a length
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	arr := []string{"a", "b", "c", "d", "e", "f"}
 	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, 0, 2), []any{"a", "b"})
 	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, 2, 4), []any{"c", "d"})
 	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, 3, 6), []any{"d", "e", "f"})
 	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, 2), []any{"c", "d", "e", "f"})
-	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, int64(-2)), []any{"e", "f"})
-	// an end index of 0 is a valid (empty) range, not "no end index"
+	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, -2), []any{"e", "f"})
 	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, 0, 0), []any{})
 	AssertDeepEqual(exchange, nil, "testArraySlice", exchange.ArraySlice(arr, 3, 3), []any{})
 }

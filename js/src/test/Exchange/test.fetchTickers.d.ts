@@ -1,3 +1,4 @@
 import { Exchange } from "../../../ccxt.js";
-declare function testFetchTickers(exchange: Exchange, skippedProperties: object, symbol: string): Promise<import("../../base/types.js").Tickers[]>;
+import type { Tickers } from '../../base/types.js';
+declare function testFetchTickers(exchange: Exchange, skippedProperties: object, symbol: string): Promise<Tickers[]>;
 export default testFetchTickers;

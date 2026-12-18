@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -43,22 +43,22 @@ class grvt extends \ccxt\async\grvt {
             ),
             'options' => array(
                 'watchOrderBookForSymbols' => array(
-                    'depth' => 100, // 5, 10, 20, 50, 100
-                    'interval' => 500, // 100, 200, 500, 1000
-                    'channel' => 'v1.book.s', // v1.book.s | v1.book.d
+                    'depth' => 100,
+                    'interval' => 500,
+                    'channel' => 'v1.book.s',
                 ),
                 'watchTickers' => array(
-                    'channel' => 'v1.ticker.s', // v1.ticker.s | v1.ticker.d | v1.mini.s | v1.mini.d
-                    'interval' => 500, // raw, 50, 100, 200, 500, 1000, 5000
+                    'channel' => 'v1.ticker.s',
+                    'interval' => 500,
                 ),
             ),
             'streaming' => array(
-                'keepAlive' => 300000, // 5 minutes
+                'keepAlive' => 300000,
             ),
         ));
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // confirmation
         //
@@ -93,36 +93,34 @@ class grvt extends \ccxt\async\grvt {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
-        $methods = array(
-            'v1.ticker.s' => array($this, 'handle_ticker'),
-            'v1.ticker.d' => array($this, 'handle_ticker'),
-            'v1.mini.d' => array($this, 'handle_ticker'),
-            'v1.mini.s' => array($this, 'handle_ticker'),
-            'v1.trade' => array($this, 'handle_trades'),
-            'v1.candle' => array($this, 'handle_ohlcv'),
-            'v1.book.s' => array($this, 'handle_order_book'),
-            'v1.book.d' => array($this, 'handle_order_book'),
-            'v1.fill' => array($this, 'handle_my_trade'),
-            'v1.position' => array($this, 'handle_position'),
-            'v1.order' => array($this, 'handle_order'),
-        );
         $methodName = $this->safe_string($message, 'method');
         if ($methodName === 'subscribe') {
             // return from confirmation
             return;
         }
         $channel = $this->safe_string($message, 'stream');
-        $method = $this->safe_value($methods, $channel);
-        if ($method !== null) {
-            $method($client, $message);
+        if (($channel === 'v1.ticker.s') || ($channel === 'v1.ticker.d') || ($channel === 'v1.mini.d') || ($channel === 'v1.mini.s')) {
+            $this->handle_ticker($client, $message);
+        } elseif ($channel === 'v1.trade') {
+            $this->handle_trades($client, $message);
+        } elseif ($channel === 'v1.candle') {
+            $this->handle_ohlcv($client, $message);
+        } elseif (($channel === 'v1.book.s') || ($channel === 'v1.book.d')) {
+            $this->handle_order_book($client, $message);
+        } elseif ($channel === 'v1.fill') {
+            $this->handle_my_trade($client, $message);
+        } elseif ($channel === 'v1.position') {
+            $this->handle_position($client, $message);
+        } elseif ($channel === 'v1.order') {
+            $this->handle_order($client, $message);
         }
     }
 
-    public function subscribe_multiple(array $messageHashes, array $request, array $rawHashes, $publicOrPrivate = true): PromiseInterface {
+    public function subscribe_multiple(array $messageHashes, array $request, array $rawHashes, bool $publicOrPrivate = true): PromiseInterface {
         return Async\async(self::do_subscribe_multiple(...))($messageHashes, $request, $rawHashes, $publicOrPrivate);
     }
 
-    private function do_subscribe_multiple(array $messageHashes, array $request, array $rawHashes, $publicOrPrivate = true) {
+    private function do_subscribe_multiple(array $messageHashes, array $request, array $rawHashes, bool $publicOrPrivate = true) {
         $payload = array(
             'jsonrpc' => '2.0',
             'method' => 'subscribe',
@@ -133,12 +131,12 @@ class grvt extends \ccxt\async\grvt {
         if ($publicOrPrivate) {
             $apiPart = 'publicMarket';
         }
-        return Async\await($this->watch_multiple($this->urls['api']['ws'][$apiPart], $messageHashes, $payload, $rawHashes));
+        return Async\await($this->watch_multiple($this->safe_string($this->urls['api']['ws'], $apiPart), $messageHashes, $payload, $rawHashes));
     }
 
     public function request_id(): int {
         $this->lock_id();
-        $newValue = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $newValue = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $newValue;
         $this->unlock_id();
         return $newValue;
@@ -154,15 +152,17 @@ class grvt extends \ccxt\async\grvt {
          *
          * @see https://api-docs.grvt.io/market_data_streams/#mini-ticker-snap-feed-selector
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $this->extend($params, array( 'callerMethodName' => 'watchTicker' ))));
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $this->extend($params, array(
+            'callerMethodName' => 'watchTicker',
+        ))));
         return $tickers[$symbolValue];
     }
 
@@ -172,13 +172,13 @@ class grvt extends \ccxt\async\grvt {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
-         * @see https://api-docs.grvt.io/market_data_streams/#mini-$ticker-snap-feed-selector
+         * @see https://api-docs.grvt.io/market_data_streams/#mini-ticker-snap-feed-selector
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' watchTickers requires a symbols argument');
@@ -194,7 +194,7 @@ class grvt extends \ccxt\async\grvt {
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $rawHashes[] = $this->safe_string($market, 'id', '') . '@' . (string) $intervalOption;
+            $rawHashes[] = $this->safe_string($market, 'id', '') . '@' . ((string) $intervalOption);
             $messageHashes[] = 'ticker::' . $market['symbol'];
         }
         $request = array(
@@ -213,7 +213,7 @@ class grvt extends \ccxt\async\grvt {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // v1.ticker.s
         //
@@ -316,13 +316,13 @@ class grvt extends \ccxt\async\grvt {
          *
          * @see https://api-docs.grvt.io/market_data_streams/#trade_1
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -331,16 +331,16 @@ class grvt extends \ccxt\async\grvt {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://api-docs.grvt.io/market_data_streams/#trade_1
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->limit] 50, 200, 500, 1000 (default 50)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {string} [$params.limit] 50, 200, 500, 1000 (default 50)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -352,7 +352,7 @@ class grvt extends \ccxt\async\grvt {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
             $limitRaw = $this->safe_integer($params, 'limit', 50); // 50, 200, 500, 1000
-            $rawHashes[] = $this->safe_string($market, 'id', '') . '@' . (string) $limitRaw;
+            $rawHashes[] = $this->safe_string($market, 'id', '') . '@' . ((string) $limitRaw);
             $messageHashes[] = 'trade::' . $market['symbol'];
         }
         $request = array(
@@ -369,7 +369,7 @@ class grvt extends \ccxt\async\grvt {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //    {
         //        "stream": "v1.trade",
@@ -410,7 +410,7 @@ class grvt extends \ccxt\async\grvt {
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
         // same as REST api
-        return $this->parse_trade($trade, $market);
+        return $this->parse_trade($this->extend(array(), $trade), $market);
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -423,7 +423,7 @@ class grvt extends \ccxt\async\grvt {
          *
          * @see https://api-docs.grvt.io/market_data_streams/#candlestick_1
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -435,21 +435,24 @@ class grvt extends \ccxt\async\grvt {
         }
         $symbolValue = $this->symbol($symbol);
         $params['callerMethodName'] = 'watchOHLCV';
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbolValue, $timeframe ) ), $since, $limit, $params));
-        return $result[$symbolValue][$timeframe];
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbolValue, $timeframe),
+        ), $since, $limit, $params));
+        $bySymbol = $result[$symbolValue];
+        return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://api-docs.grvt.io/market_data_streams/#candlestick_1
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -482,7 +485,7 @@ class grvt extends \ccxt\async\grvt {
         return $this->create_ohlcv_object($symbol, $timeframe, $filtered);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //    {
         //        "stream": "v1.candle",
@@ -524,7 +527,7 @@ class grvt extends \ccxt\async\grvt {
         $stored = $this->ohlcvs[$symbol][$timeframe];
         $parsed = $this->parse_ws_ohlcv($data, $market);
         $stored->append($parsed);
-        $resolveData = array( $symbol, $timeframe, $stored );
+        $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -544,16 +547,16 @@ class grvt extends \ccxt\async\grvt {
          * @see https://api-docs.grvt.io/market_data_streams/#orderbook-snap
          * @see https://api-docs.grvt.io/market_data_streams/#orderbook-delta
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        return Async\await($this->watch_order_book_for_symbols(array( $symbolValue ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbolValue), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -564,13 +567,13 @@ class grvt extends \ccxt\async\grvt {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://api-docs.grvt.io/market_data_streams/#$orderbook-snap
-         * @see https://api-docs.grvt.io/market_data_streams/#$orderbook-delta
+         * @see https://api-docs.grvt.io/market_data_streams/#orderbook-snap
+         * @see https://api-docs.grvt.io/market_data_streams/#orderbook-delta
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -582,19 +585,19 @@ class grvt extends \ccxt\async\grvt {
             throw new ArgumentsRequired($this->id . ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
         list($limitOption, $paramsLimitOption) = $this->handle_option_integer_and_params($paramsChannel, 'watchOrderBook', 'limit', 100);
-        $limitResolved = $limitOption;
+        $limitString = ((string) $limitOption);
         $paramsLimit = $paramsLimitOption;
         if ($limit !== null) {
-            $limitResolved = $limit;
+            $limitString = ((string) $limit);
             $paramsLimit = $paramsChannel;
         }
         list($interval, $paramsInterval) = $this->handle_option_integer_and_params($paramsLimit, 'watchOrderBook', 'interval', 500);
         $symbolsNormalized = $this->market_symbols($symbols);
         $extraPart = null;
         if ($isSnapshot) {
-            $extraPart = (string) $interval . '-' . (string) $limitResolved;
+            $extraPart = ((string) $interval) . '-' . $limitString;
         } else {
-            $extraPart = (string) $interval;
+            $extraPart = ((string) $interval);
         }
         $rawHashes = array();
         $messageHashes = array();
@@ -612,7 +615,7 @@ class grvt extends \ccxt\async\grvt {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //    {
         //        "stream": "v1.book.s",
@@ -679,7 +682,7 @@ class grvt extends \ccxt\async\grvt {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -715,27 +718,27 @@ class grvt extends \ccxt\async\grvt {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://api-docs.grvt.io/trading_streams/#fill
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $subAccountId = $this->getSubAccountId($params);
+        $subAccountId = $this->get_sub_account_id($params);
         $messageHashes = array();
         $rawHashes = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $rawHashes[] = $subAccountId . '-' . $market['id'];
+            $rawHashes[] = $subAccountId . '-' . $this->safe_string($market, 'id', '');
             $messageHashes[] = 'myTrades::' . $market['symbol'];
         } else {
             $messageHashes[] = 'myTrades';
@@ -753,7 +756,7 @@ class grvt extends \ccxt\async\grvt {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //    {
         //        "stream": "v1.fill",
@@ -810,11 +813,10 @@ class grvt extends \ccxt\async\grvt {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://api-docs.grvt.io/trading_streams/#positions
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified $market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
@@ -824,7 +826,7 @@ class grvt extends \ccxt\async\grvt {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $subAccountId = $this->getSubAccountId($params);
+        $subAccountId = $this->get_sub_account_id($params);
         $symbolsNormalized = $this->market_symbols($symbols);
         $rawHashes = array();
         $messageHashes = array();
@@ -832,7 +834,7 @@ class grvt extends \ccxt\async\grvt {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $symbol = $symbolsNormalized[$i];
                 $market = $this->market($symbol);
-                $rawHashes[] = $subAccountId . '-' . $market['id'];
+                $rawHashes[] = $subAccountId . '-' . $this->safe_string($market, 'id', '');
                 $messageHashes[] = 'positions::' . $market['symbol'];
             }
         } else {
@@ -850,7 +852,7 @@ class grvt extends \ccxt\async\grvt {
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_position(Client $client, array $message) {
+    public function handle_position(Client $client, array $message): void {
         //
         //    {
         //        "stream": "v1.position",
@@ -882,18 +884,13 @@ class grvt extends \ccxt\async\grvt {
         if ($this->positions === null) {
             $this->positions = new ArrayCacheBySymbolBySide();
         }
-        $data = $this->safe_dict($message, 'feed');
-        $position = $this->parse_ws_position($data);
+        $data = $this->safe_dict($message, 'feed', array());
+        $position = $this->parse_position($data);
         $this->positions->append($position);
         $newPositions = array();
         $newPositions[] = $position;
         $client->resolve($newPositions, 'positions::' . $this->safe_string($position, 'symbol', ''));
         $client->resolve($newPositions, 'positions');
-    }
-
-    public function parse_ws_position(mixed $position, ?array $market = null): array {
-        // same as REST api
-        return $this->parse_position($position, $market);
     }
 
     public function watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -902,21 +899,21 @@ class grvt extends \ccxt\async\grvt {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://api-docs.grvt.io/trading_streams/#order_1-feed-selector
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $subAccountId = $this->getSubAccountId($params);
+        $subAccountId = $this->get_sub_account_id($params);
         $messageHashes = array();
         $rawHashes = array();
         if ($symbol === null) {
@@ -925,7 +922,7 @@ class grvt extends \ccxt\async\grvt {
         } else {
             $market = $this->market($symbol);
             $messageHashes[] = 'order::' . $market['symbol'];
-            $rawHashes[] = $subAccountId . '-' . $market['id'];
+            $rawHashes[] = $subAccountId . '-' . $this->safe_string($market, 'id', '');
         }
         $request = array(
             'stream' => 'v1.order',
@@ -939,7 +936,7 @@ class grvt extends \ccxt\async\grvt {
         return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //    {
         //        "stream": "v1.order",
@@ -1004,7 +1001,7 @@ class grvt extends \ccxt\async\grvt {
         //        "prev_sequence_number": "16"
         //    }
         //
-        $data = $this->safe_dict($message, 'feed');
+        $data = $this->safe_dict($message, 'feed', array());
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
@@ -1015,12 +1012,12 @@ class grvt extends \ccxt\async\grvt {
         $client->resolve($this->orders, 'order::' . $this->safe_string($order, 'symbol', ''));
     }
 
-    public function parse_ws_order(mixed $order, ?array $market = null): array {
+    public function parse_ws_order(array $order, ?array $market = null): array {
         // same as REST api
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
-    public function handle_error_message(Client $client, array $response): ?bool {
+    public function handle_error_message(Client $client, array $response): bool {
         //
         //    {
         //        "jsonrpc": "2.0",

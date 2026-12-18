@@ -847,7 +847,7 @@ class derive extends derive$1["default"] {
             expiry = this.safeTimestamp(optionDetails, 'expiry');
             strike = this.safeNumber(optionDetails, 'strike'); // strikes can be fractional, e.g. XRP-20261225-0_5-P is a 0.5 strike
             optionLetter = this.safeString(optionDetails, 'option_type');
-            if (settle !== undefined) {
+            if ((settle !== undefined) && (expiry !== undefined) && (strike !== undefined) && (optionLetter !== undefined)) {
                 symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry) + '-' + this.numberToString(strike) + '-' + optionLetter;
             }
             if (optionLetter === 'P') {
@@ -975,7 +975,7 @@ class derive extends derive$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'contract', false)) {
+        if (!market['contract']) {
             throw new errors.BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request = {
@@ -1046,7 +1046,7 @@ class derive extends derive$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'option', false)) {
+        if (!market['option']) {
             throw new errors.BadRequest(this.id + ' fetchGreeks() supports option markets only');
         }
         const request = {
@@ -1135,7 +1135,7 @@ class derive extends derive$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'option', false)) {
+        if (!market['option']) {
             throw new errors.BadRequest(this.id + ' fetchOption() supports option markets only');
         }
         const request = {
@@ -1266,7 +1266,7 @@ class derive extends derive$1["default"] {
         const settlements = this.safeList(result, 'settlements', []);
         const parsed = this.parseSettlements(settlements, market);
         const sorted = this.sortBy(parsed, 'timestamp');
-        const symbolResolved = (market !== undefined) ? market['symbol'] : undefined;
+        const symbolResolved = this.safeString(market, 'symbol');
         return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit);
     }
     parseSettlement(settlement, market = undefined) {
@@ -1309,7 +1309,8 @@ class derive extends derive$1["default"] {
     parseSettlements(settlements, market = undefined) {
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }
@@ -1529,13 +1530,13 @@ class derive extends derive$1["default"] {
         let result = [];
         for (let i = 0; i < tradesArray.length; i++) {
             const rawTrade = tradesArray[i];
-            const isFetchTrades = !('order_id' in rawTrade);
+            const isFetchTrades = (this.safeString(rawTrade, 'order_id') === undefined);
             const liquidityRole = this.safeString(rawTrade, 'liquidity_role');
             if (isFetchTrades && (liquidityRole === 'maker')) {
                 // skip maker trades
                 continue;
             }
-            const parsed = this.parseTrade(rawTrade, market);
+            const parsed = this.parseTrade(this.safeDict(tradesArray, i, {}), market);
             const trade = this.extend(parsed, params);
             result.push(trade);
         }
@@ -1604,10 +1605,9 @@ class derive extends derive$1["default"] {
             'start_timestamp': start,
             'end_timestamp': end,
         };
-        let response = undefined;
         if (priceType === 'index') {
             request['currency'] = market['baseId'];
-            response = await this.publicPostGetIndexChartData(this.extend(request, paramsOmitted));
+            const indexResponse = await this.publicPostGetIndexChartData(this.extend(request, paramsOmitted));
             //
             //     {
             //         "id": "310e67cd-b53c-4bb7-9ec5-886515e8fa4f",
@@ -1624,10 +1624,12 @@ class derive extends derive$1["default"] {
             //         ]
             //     }
             //
+            const indexCandles = this.safeList(indexResponse, 'result', []);
+            return this.parseOHLCVs(indexCandles, market, timeframe, since, limit);
         }
         else {
             request['instrument_name'] = market['id'];
-            response = await this.publicPostGetTradingviewChartData(this.extend(request, paramsOmitted));
+            const response = await this.publicPostGetTradingviewChartData(this.extend(request, paramsOmitted));
             //
             //     {
             //         "id": "da5c0d45-4ab1-4c78-9def-20d40deae699",
@@ -1645,9 +1647,9 @@ class derive extends derive$1["default"] {
             //         ]
             //     }
             //
+            const result = this.safeList(response, 'result', []);
+            return this.parseOHLCVs(result, market, timeframe, since, limit);
         }
-        const result = this.safeList(response, 'result', []);
-        return this.parseOHLCVs(result, market, timeframe, since, limit);
     }
     parseOHLCV(ohlcv, market = undefined) {
         return [
@@ -1807,7 +1809,7 @@ class derive extends derive$1["default"] {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
     }
     /**
      * @method
@@ -2063,13 +2065,7 @@ class derive extends derive$1["default"] {
         }
         request['signature'] = signature;
         const paramsOmitted = this.omit(paramsDeriveWalletAddress, ['reduceOnly', 'reduce_only', 'timeInForce', 'time_in_force', 'postOnly', 'test', 'clientOrderId', 'stopPrice', 'triggerPrice', 'trigger_price', 'stopLossPrice', 'takeProfitPrice', 'trigger_price_type']);
-        let response;
-        if (test) {
-            response = await this.privatePostOrderDebug(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.privatePostOrder(this.extend(request, paramsOmitted));
-        }
+        const response = await this.submitOrder(test === true, this.extend(request, paramsOmitted));
         //
         //     {
         //         "id": "dd0fe5ec-043c-41ab-95e1-fc2421c6fc10",
@@ -2123,6 +2119,12 @@ class derive extends derive$1["default"] {
         const order = this.parseOrder(rawOrder, market);
         order['type'] = type;
         return order;
+    }
+    async submitOrder(test, request) {
+        if (test === true) {
+            return await this.privatePostOrderDebug(request);
+        }
+        return await this.privatePostOrder(request);
     }
     /**
      * @method
@@ -2331,21 +2333,7 @@ class derive extends derive$1["default"] {
         const clientOrderIdUnified = this.safeString(paramsOmitted, 'clientOrderId');
         const clientOrderIdExchangeSpecific = this.safeString(paramsOmitted, 'label', clientOrderIdUnified);
         const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
-        let response;
-        if (isByClientOrder) {
-            request['label'] = clientOrderIdExchangeSpecific;
-            const paramsLabel = this.omit(paramsOmitted, ['clientOrderId', 'label']);
-            response = await this.privatePostCancelByLabel(this.extend(request, paramsLabel));
-        }
-        else {
-            request['order_id'] = id;
-            if (isTrigger) {
-                response = await this.privatePostCancelTriggerOrder(this.extend(request, paramsOmitted));
-            }
-            else {
-                response = await this.privatePostCancel(this.extend(request, paramsOmitted));
-            }
-        }
+        const response = await this.requestOrderCancellation(id, clientOrderIdExchangeSpecific, isTrigger === true, request, paramsOmitted);
         //
         //     {
         //         "id": "1765272a-2d4d-4761-8e05-64061d64dc9c",
@@ -2395,6 +2383,18 @@ class derive extends derive$1["default"] {
         }
         return this.extend(this.parseOrder(order, market), extendParams);
     }
+    async requestOrderCancellation(id, label, trigger, request, params = {}) {
+        if (label !== undefined) {
+            request['label'] = label;
+            const paramsLabel = this.omit(params, ['clientOrderId', 'label']);
+            return await this.privatePostCancelByLabel(this.extend(request, paramsLabel));
+        }
+        request['order_id'] = id;
+        if (trigger === true) {
+            return await this.privatePostCancelTriggerOrder(this.extend(request, params));
+        }
+        return await this.privatePostCancel(this.extend(request, params));
+    }
     /**
      * @method
      * @name derive#cancelAllOrders
@@ -2418,14 +2418,12 @@ class derive extends derive$1["default"] {
         const request = {
             'subaccount_id': subaccountId,
         };
-        let response;
         if (market !== undefined) {
             request['instrument_name'] = market['id'];
-            response = await this.privatePostCancelByInstrument(this.extend(request, paramsDeriveSubaccountId));
+            const canceled = await this.privatePostCancelByInstrument(this.extend(request, paramsDeriveSubaccountId));
+            return [this.safeOrder({ 'info': canceled })];
         }
-        else {
-            response = await this.privatePostCancelAll(this.extend(request, paramsDeriveSubaccountId));
-        }
+        const response = await this.privatePostCancelAll(this.extend(request, paramsDeriveSubaccountId));
         //
         //     {
         //         "id": "dda90de6-30d5-4bb1-8c3b-cdaa23e9e718",
@@ -2601,13 +2599,17 @@ class derive extends derive$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let response;
-        if (isTrigger) {
-            response = await this.privatePostGetTriggerOrders(this.extend(request, paramsDeriveSubaccountId));
+        const orders = await this.requestOpenOrders(isTrigger === true, this.extend(request, paramsDeriveSubaccountId));
+        const parsedOrders = this.parseOrders(orders, market);
+        return this.filterBySymbolSinceLimit(parsedOrders, symbol, since, limit);
+    }
+    async requestOpenOrders(trigger, request) {
+        if (trigger === true) {
+            const triggerResponse = await this.privatePostGetTriggerOrders(request);
+            const triggerResult = this.safeDict(triggerResponse, 'result');
+            return this.safeList(triggerResult, 'orders', []);
         }
-        else {
-            response = await this.privatePostGetOpenOrders(this.extend(request, paramsDeriveSubaccountId));
-        }
+        const response = await this.privatePostGetOpenOrders(request);
         //
         //     {
         //         "id": "aca80354-f6fe-4862-bbbd-7982f774914e",
@@ -2656,9 +2658,7 @@ class derive extends derive$1["default"] {
         //     }
         //
         const data = this.safeDict(response, 'result');
-        const orders = this.safeList(data, 'orders', []);
-        const parsedOrders = this.parseOrders(orders, market);
-        return this.filterBySymbolSinceLimit(parsedOrders, symbol, since, limit);
+        return this.safeList(data, 'orders', []);
     }
     /**
      * @method
@@ -3589,9 +3589,10 @@ class derive extends derive$1["default"] {
             if (Precise["default"].stringGt(used, totalUsdc)) {
                 used = totalUsdc;
             }
-            usdcAccount['used'] = used;
-            usdcAccount['free'] = Precise["default"].stringSub(totalUsdc, used);
-            result['USDC'] = usdcAccount;
+            result['USDC'] = this.extend(usdcAccount, {
+                'used': used,
+                'free': Precise["default"].stringSub(totalUsdc, used),
+            });
         }
         return this.safeBalance(result);
     }
@@ -3623,7 +3624,8 @@ class derive extends derive$1["default"] {
         }
         const fromId = this.parseToInt(fromAccount);
         // the destination is optional on the subaccount-creation path, an undefined must not reach the int conversion
-        const toId = this.parseToInt((toAccount === undefined) ? 0 : toAccount);
+        const toAccountValue = (toAccount === undefined) ? 0 : toAccount;
+        const toId = this.parseToInt(toAccountValue);
         const amountString = this.numberToString(amount);
         const maxFeeUsd = this.safeString(params, 'max_fee_usd', '0');
         const newSubaccountManager = this.safeInteger(params, 'new_subaccount_manager', 0);
@@ -3767,7 +3769,8 @@ class derive extends derive$1["default"] {
         const transfers = this.safeList(result, 'transfers', []);
         const parsed = [];
         for (let i = 0; i < transfers.length; i++) {
-            parsed.push(this.parseTransfer(this.safeDict(transfers, i, {})));
+            const transfer = this.extend(this.parseTransfer(this.safeDict(transfers, i, {})), {});
+            parsed.push(transfer);
         }
         const sorted = this.sortBy(parsed, 'timestamp');
         return this.filterByCurrencySinceLimit(sorted, code, since, limit);
@@ -4163,6 +4166,7 @@ class derive extends derive$1["default"] {
         }
         // withdrawal rows carry the recipient address, deposit rows carry l1_sender/wallet instead
         const addressTo = this.safeString(transaction, 'recipient');
+        const transactionType = (addressTo !== undefined) ? 'withdrawal' : 'deposit';
         return {
             'info': transaction,
             'id': this.safeString2(transaction, 'operation_id', 'transaction_id'),
@@ -4175,7 +4179,7 @@ class derive extends derive$1["default"] {
             'tag': undefined,
             'tagFrom': undefined,
             'tagTo': undefined,
-            'type': (addressTo !== undefined) ? 'withdrawal' : 'deposit',
+            'type': transactionType,
             'amount': this.safeNumber(transaction, 'amount'),
             'currency': code,
             'status': this.parseTransactionStatus(this.safeString2(transaction, 'batch_status', 'tx_status')),

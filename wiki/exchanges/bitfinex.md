@@ -10,6 +10,7 @@
 * [fetchCurrencies](#fetchcurrencies)
 * [fetchBalance](#fetchbalance)
 * [transfer](#transfer)
+* [fetchL3OrderBook](#fetchl3orderbook)
 * [fetchOrderBook](#fetchorderbook)
 * [fetchTickers](#fetchtickers)
 * [fetchTicker](#fetchticker)
@@ -154,6 +155,28 @@ transfer currency internally between wallets on the same account
 
 ```javascript
 bitfinex.transfer (code, amount, fromAccount, toAccount, params?)
+```
+
+
+<a name="fetchL3OrderBook" id="fetchl3orderbook"></a>
+
+### fetchL3OrderBook{docsify-ignore}
+fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+
+**Kind**: instance method of [<code>bitfinex</code>](#bitfinex)  
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
+
+**See**: https://docs.bitfinex.com/reference/rest-public-book  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| limit | <code>int</code> | No | max number of orders to return, default is undefined |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+bitfinex.fetchL3OrderBook (symbol, limit?, params?)
 ```
 
 

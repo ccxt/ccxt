@@ -14,9 +14,7 @@ async def example():
     while True:
         orderbook = await binance.watch_order_book_for_symbols(symbols)
         print(orderbook['symbol'], orderbook['asks'][0], orderbook['bids'][0])
-
     await binance.close()
-
 
 asyncio.run(example())
 

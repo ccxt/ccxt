@@ -11,7 +11,6 @@ type Bithumb struct {
 
 func newBithumb() *Bithumb {
 	p := &Bithumb{}
-	setDefaults(p)
 	return p
 }
 
@@ -140,6 +139,7 @@ func (this *Bithumb) Describe() map[string]any {
 		"api": map[string]any{
 			"public": map[string]any{
 				"get": map[string]any{
+					// API 1.0
 					"public/ticker/ALL_{quoteId}": map[string]any{
 						"cost": 1,
 					},
@@ -179,6 +179,7 @@ func (this *Bithumb) Describe() map[string]any {
 					"public/candlestick/{baseId}_{quoteId}/{interval}": map[string]any{
 						"cost": 1,
 					},
+					// API 2.0
 					"v1/market/all": map[string]any{
 						"cost": 1,
 					},
@@ -216,6 +217,7 @@ func (this *Bithumb) Describe() map[string]any {
 			},
 			"private": map[string]any{
 				"get": map[string]any{
+					// API 2.0
 					"v1/accounts": map[string]any{
 						"cost": 1,
 					},
@@ -275,6 +277,7 @@ func (this *Bithumb) Describe() map[string]any {
 					},
 				},
 				"post": map[string]any{
+					// API 1.0
 					"info/account": map[string]any{
 						"cost": 1,
 					},
@@ -320,6 +323,7 @@ func (this *Bithumb) Describe() map[string]any {
 					"trade/stop_limit": map[string]any{
 						"cost": 1,
 					},
+					// API 2.0
 					"v2/orders": map[string]any{
 						"cost": 1,
 					},
@@ -349,6 +353,7 @@ func (this *Bithumb) Describe() map[string]any {
 					},
 				},
 				"delete": map[string]any{
+					// API 2.0
 					"v2/order": map[string]any{
 						"cost": 1,
 					},
@@ -503,6 +508,7 @@ func (this *Bithumb) Describe() map[string]any {
 		},
 		"options": map[string]any{
 			"generation": 2,
+			// Bithumb v2 ticker endpoint rejects more than 200 ids in `markets`
 			"fetchTickersGeneration2MaxMarketIdsPerRequest": 200,
 			"createMarketBuyOrderRequiresPrice":             true,
 			"quoteCurrencies": map[string]any{
@@ -530,29 +536,28 @@ func (this *Bithumb) Describe() map[string]any {
 		},
 	})
 }
+
 func (this *Bithumb) SafeMarket(optionalArgs ...any) map[string]any {
+	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var market map[string]any = GetArgMap(optionalArgs, 1, nil)
+	var delimiter *string = GetArgStringPtr(optionalArgs, 2, nil)
 	// bithumb has a different type of conflict in markets, because
 	// their ids are the base currency (BTC for instance), so we can have
 	// multiple "BTC" ids representing the different markets (BTC/ETH, "BTC/DOGE", etc)
 	// since they're the same we just need to return one
-	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = marketId
-	var market map[string]any = GetArgMap(optionalArgs, 1, nil)
-	_ = market
-	var delimiter *string = GetArgStringPtr(optionalArgs, 2, nil)
-	_ = delimiter
-	var marketType *string = GetArgStringPtr(optionalArgs, 3, nil)
-	_ = marketType
 	return this.Exchange.SafeMarket(marketId, market, delimiter, "spot")
 }
-func (this *Bithumb) AmountToPrecision(symbol any, amount any) *string {
+
+func (this *Bithumb) AmountToPrecision(symbol *string, amount any) *string {
 	var market map[string]any = this.Market(symbol)
-	return SafeStringPtr(this.DecimalToPrecision(amount, TRUNCATE, this.SafeValue(market["precision"], "amount"), DECIMAL_PLACES))
+	var ptr1 string = this.DecimalToPrecision(amount, int64(TRUNCATE), this.SafeInteger(market["precision"], "amount"), DECIMAL_PLACES)
+	return &ptr1
 }
-func (this *Bithumb) GetGen2MarketId(market any) any {
+
+func (this *Bithumb) GetGen2MarketId(market map[string]any) string {
 	var marketId *string = this.SafeString(market, "id")
-	if (marketId != nil) && (strings.Index(*marketId, "-") >= 0) {
-		return marketId
+	if (marketId != nil) && (int64(strings.Index(*marketId, "-")) >= 0) {
+		return *marketId
 	}
 	var quoteId *string = this.SafeString(market, "quoteId")
 	if quoteId == nil {
@@ -580,22 +585,20 @@ func (this *Bithumb) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	var result []any = []any{}
 	var request map[string]any = map[string]any{}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchMarkets", "generation", 2)
 	if generation == 2 {
 		request["isDetails"] = true
-
 		r := <-this.PublicGetV1MarketAll(this.Extend(request, paramsGeneration))
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		response := r.Raw
+		var response []any = r.Value
 		//
 		//     [
 		//         {
@@ -606,23 +609,19 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 		//         },
 		//     ]
 		//
-		for i := 0; i < GetArrayLength(response); i++ {
-			var entry any = GetValue(response, i)
+		for i := int64(0); i < int64(len(response)); i++ {
+			var entry map[string]any
+			entry, _ = response[i].(map[string]any)
 			var marketId *string = this.SafeString(entry, "market")
-			var baseId any = nil
-			var quoteId any = nil
+			var baseId *string = nil
+			var quoteId *string = nil
 			var base *string = nil
 			var quote *string = nil
 			if marketId != nil {
 				var parts []string = strings.Split(*marketId, "-")
 				// to match gen 1, the quoteId is the first currency derived from the market id
-				baseId = func() any {
-					if 1 >= 0 && 1 < len(parts) {
-						return parts[1]
-					}
-					return nil
-				}()
-				quoteId = parts[0]
+				baseId = this.SafeString(parts, 1)
+				quoteId = this.SafeString(parts, 0)
 				base = this.SafeCurrencyCode(baseId)
 				quote = this.SafeCurrencyCode(quoteId)
 			}
@@ -631,7 +630,7 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			}
 			result = append(result, map[string]any{
 				"id":             marketId,
-				"symbol":         Add(Add(base, "/"), quote),
+				"symbol":         *base + "/" + *quote,
 				"base":           base,
 				"quote":          quote,
 				"settle":         nil,
@@ -680,53 +679,56 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			})
 		}
 	} else {
-		var quoteCurrencies map[string]any = SafeMapTyped(this.Options, "quoteCurrencies")
-		var quotes []string = nil
-		if quoteCurrencies != nil {
-			quotes = make([]string, 0, len(quoteCurrencies))
-			for objectKey := range quoteCurrencies {
-				quotes = append(quotes, objectKey)
-			}
+		v1, _ := SafeMapGet(this.Options, "quoteCurrencies").(map[string]any)
+		var quoteCurrencies map[string]any = v1
+		keys2 := make([]string, 0, len(quoteCurrencies))
+		for k := range quoteCurrencies {
+			keys2 = append(keys2, k)
 		}
-		var promises []any = []any{}
-		for i := 0; i < len(quotes); i++ {
+		var quotes []string = keys2
+		var promises []<-chan EndpointResult[map[string]any] = []<-chan EndpointResult[map[string]any]{}
+		for i := int64(0); i < int64(len(quotes)); i++ {
 			request["quoteId"] = quotes[i]
 			promises = append(promises, this.PublicGetPublicTickerALLQuoteId(this.Extend(request, paramsGeneration)))
 		}
-
-		r1 := <-promiseAll(promises)
+		r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var results []any = ListTyped(r1.Value)
-		for i := 0; i < len(quotes); i++ {
+		var results []map[string]any = r1.Value
+		for i := int64(0); i < int64(len(quotes)); i++ {
 			var quote string = quotes[i]
-			var response map[string]any = SafeMapTyped(results, i)
-			var data map[string]any = SafeMapTyped(response, "data")
-			var extension map[string]any = this.SafeDictMap(quoteCurrencies, quote, map[string]any{})
-			var currencyIds []string = nil
-			if data != nil {
-				currencyIds = make([]string, 0, len(data))
-				for objectKey := range data {
-					currencyIds = append(currencyIds, objectKey)
-				}
+			var response map[string]any
+			if i >= 0 && i < int64(len(results)) {
+				response = results[i]
 			}
-			for j := 0; j < len(currencyIds); j++ {
+			data, _ := response["data"].(map[string]any)
+			if data == nil {
+				data = map[string]any{}
+			}
+			extension, _ := quoteCurrencies[quote].(map[string]any)
+			if extension == nil {
+				extension = map[string]any{}
+			}
+			keys3 := make([]string, 0, len(data))
+			for k := range data {
+				keys3 = append(keys3, k)
+			}
+			var currencyIds []string = keys3
+			for j := int64(0); j < int64(len(currencyIds)); j++ {
 				var currencyId string = currencyIds[j]
 				if currencyId == "date" {
 					continue
 				}
 				var market any = data[currencyId]
-				var base *string = this.SafeCurrencyCode(currencyId)
+				var base *string = this.SafeCurrencyCode(&currencyId)
 				if base == nil {
 					continue
 				}
 				var active bool = true
-				if IsArray(market) {
-					var numElements int = GetArrayLength(market)
-					if numElements == 0 {
-						active = false
-					}
+				rows4, _ := (market).([]any)
+				if rows4 != nil {
+					active = !(this.IsEmpty(market))
 				}
 				var entry map[string]any = this.DeepExtend(map[string]any{
 					"id":             currencyId,
@@ -778,11 +780,10 @@ func (this *Bithumb) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			}
 		}
 	}
-
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
-func (this *Bithumb) ParseBalanceList(response any) map[string]any {
+
+func (this *Bithumb) ParseBalanceList(response map[string]any) map[string]any {
 	//
 	// generation 1
 	//
@@ -811,40 +812,27 @@ func (this *Bithumb) ParseBalanceList(response any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var balances map[string]any = SafeMapTyped(response, "data")
+	balances, _ := response["data"].(map[string]any)
 	if balances != nil {
-		var codes []string = nil
-		if this.Currencies != nil {
-			codes = make([]string, 0, len(this.Currencies))
-			for objectKey := range this.Currencies {
-				codes = append(codes, objectKey)
-			}
+		entries1 := SafeMapView(this.Currencies)
+		keys2 := make([]string, 0, len(entries1))
+		for k := range entries1 {
+			keys2 = append(keys2, k)
 		}
-		for i := 0; i < len(codes); i++ {
+		var codes []string = keys2
+		for i := int64(0); i < int64(len(codes)); i++ {
 			var code string = codes[i]
 			var account map[string]any = this.Account()
-			var currency map[string]any = this.Currency(code)
-			var lowerCurrencyId string = *this.SafeStringLower(currency, "id", "")
-			account["total"] = this.SafeString(balances, "total_"+lowerCurrencyId)
-			account["used"] = this.SafeString(balances, "in_use_"+lowerCurrencyId)
-			account["free"] = this.SafeString(balances, "available_"+lowerCurrencyId)
+			var currency map[string]any = this.Currency(&code)
+			var lowerCurrencyId *string = this.SafeStringLower(currency, "id", "")
+			account["total"] = this.SafeString(balances, "total_"+*lowerCurrencyId)
+			account["used"] = this.SafeString(balances, "in_use_"+*lowerCurrencyId)
+			account["free"] = this.SafeString(balances, "available_"+*lowerCurrencyId)
 			result[code] = account
 		}
-	} else {
-		for i := 0; i < GetArrayLength(response); i++ {
-			var entry map[string]any = SafeMapTyped(response, i)
-			var account map[string]any = this.Account()
-			var currencyId *string = this.SafeString(entry, "currency")
-			var code *string = this.SafeCurrencyCode(currencyId)
-			if code == nil {
-				continue
-			}
-			account["free"] = this.SafeString(entry, "balance")
-			account["used"] = this.SafeString(entry, "locked")
-			result[*code] = account
-		}
 	}
-	return this.SafeBalance(result).(map[string]any)
+	v3, _ := this.SafeBalance(result).(map[string]any)
+	return v3
 }
 
 /**
@@ -862,41 +850,71 @@ func (this *Bithumb) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[B
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Bithumb) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchBalance", "generation", 2)
-	var response any = nil
 	if generation == 2 {
-
 		r1 := <-this.PrivateGetV1Accounts(paramsGeneration)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
-	} else {
-		var request map[string]any = map[string]any{
-			"currency": "ALL",
+		var accounts []any = r1.Value
+		//
+		//     [
+		//         {
+		//             "currency": "KRW",
+		//             "balance": "51026",
+		//             "locked": "0",
+		//             "avg_buy_price": "0",
+		//             "avg_buy_price_modified": false,
+		//             "unit_currency": "KRW"
+		//         },
+		//     ]
+		//
+		var result map[string]any = map[string]any{
+			"info": accounts,
 		}
-
-		r2 := <-this.PrivatePostInfoBalance(this.Extend(request, paramsGeneration))
-		if r2.Err != nil {
-			panic(r2.Err)
+		for i := int64(0); i < int64(len(accounts)); i++ {
+			entry, _ := accounts[i].(map[string]any)
+			var account map[string]any = this.Account()
+			var code *string = this.SafeCurrencyCode(this.SafeString(entry, "currency"))
+			if code == nil {
+				continue
+			}
+			account["free"] = this.SafeString(entry, "balance")
+			account["used"] = this.SafeString(entry, "locked")
+			result[*code] = account
 		}
-		response = r2.Raw
+		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(result))}
+		return
 	}
-
+	var request map[string]any = map[string]any{
+		"currency": "ALL",
+	}
+	r2 := <-this.PrivatePostInfoBalance(this.Extend(request, paramsGeneration))
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	var response map[string]any = r2.Value
+	//
+	//     {
+	//         "status": "0000",
+	//         "data": {
+	//             "total_krw": "51026.000000",
+	//             "in_use_krw": "0.00000000",
+	//             "available_krw": "51026.00000000",
+	//         }
+	//     }
+	//
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(response))}
-	return nil
 }
 
 /**
@@ -916,34 +934,29 @@ func (this *Bithumb) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Bithumb) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchOrderBook", "generation", 2)
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
-	var response any = nil
-	var data any = nil
+	var data map[string]any = nil
 	var timestamp *int64 = nil
 	if generation == 2 {
 		request["markets"] = this.GetGen2MarketId(market)
-
 		r1 := <-this.PublicGetV1Orderbook(this.Extend(request, paramsGeneration))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		var response []any = r1.Value
 		//
 		//     [
 		//         {
@@ -962,13 +975,16 @@ func (this *Bithumb) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 		//         }
 		//     ]
 		//
-		var result map[string]any = SafeMapTyped(response, 0)
+		var result map[string]any
+		if 0 < len(response) {
+			result, _ = response[0].(map[string]any)
+		}
 		timestamp = this.SafeInteger(result, "timestamp")
-		var orderBookUnits []any = SafeListTyped(result, "orderbook_units")
+		orderBookUnits, _ := result["orderbook_units"].([]any)
 		var bids []any = []any{}
 		var asks []any = []any{}
-		for i := 0; i < len(orderBookUnits); i++ {
-			var entry map[string]any = SafeMapTyped(orderBookUnits, i)
+		for i := int64(0); i < int64(len(orderBookUnits)); i++ {
+			entry, _ := orderBookUnits[i].(map[string]any)
 			bids = append(bids, map[string]any{
 				"price":    this.SafeString(entry, "bid_price"),
 				"quantity": this.SafeString(entry, "bid_size"),
@@ -986,14 +1002,13 @@ func (this *Bithumb) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 		request["baseId"] = market["baseId"]
 		request["quoteId"] = market["quoteId"]
 		if limit != nil {
-			request["count"] = limit // default 30, max 30
+			request["count"] = *limit // default 30, max 30
 		}
-
 		r2 := <-this.PublicGetPublicOrderbookBaseIdQuoteId(this.Extend(request, paramsGeneration))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Raw
+		var response map[string]any = r2.Value
 		//
 		//     {
 		//         "status":"0000",
@@ -1014,14 +1029,18 @@ func (this *Bithumb) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 		//         }
 		//     }
 		//
-		data = this.SafeDict(response, "data", map[string]any{})
+		dict1, _ := response["data"].(map[string]any)
+		if dict1 == nil {
+			dict1 = map[string]any{}
+		}
+		data = dict1
 		timestamp = this.SafeInteger(data, "timestamp")
 	}
-
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity"))}
-	return nil
 }
-func (this *Bithumb) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+
+func (this *Bithumb) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// generation 1: fetchTicker, fetchTickers
 	//
@@ -1109,8 +1128,6 @@ func (this *Bithumb) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	//         "stream_type": "REALTIME"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var timestamp *int64 = this.SafeInteger2(ticker, "date", "trade_timestamp")
 	var marketId *string = this.SafeString(ticker, "market")
 	var symbol *string = this.SafeSymbol(marketId, market)
@@ -1119,10 +1136,10 @@ func (this *Bithumb) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	var high *string = this.SafeString2(ticker, "max_price", "high_price")
 	var low *string = this.SafeString2(ticker, "min_price", "low_price")
 	// Some generation 2 ticker payloads can contain inconsistent high/low versus last.
-	if (close != nil) && (high != nil) && Precise.StringGt(close, high) {
+	if ((close != nil) && (high != nil)) && (Precise.StringGt(close, high)) {
 		high = close
 	}
-	if (close != nil) && (low != nil) && Precise.StringLt(close, low) {
+	if ((close != nil) && (low != nil)) && (Precise.StringLt(close, low)) {
 		low = close
 	}
 	return this.SafeTicker(map[string]any{
@@ -1140,12 +1157,13 @@ func (this *Bithumb) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 		"close":         close,
 		"last":          close,
 		"previousClose": this.SafeString(ticker, "prev_closing_price"),
-		"change":        nil,
-		"percentage":    nil,
-		"average":       nil,
-		"baseVolume":    this.SafeString2(ticker, "units_traded_24H", "acc_trade_volume_24h"),
-		"quoteVolume":   this.SafeString2(ticker, "acc_trade_value_24H", "acc_trade_price_24h"),
-		"info":          ticker,
+		// Exchange changes use previousClose; safeTicker derives unified changes from open.
+		"change":      nil,
+		"percentage":  nil,
+		"average":     nil,
+		"baseVolume":  this.SafeString2(ticker, "units_traded_24H", "acc_trade_volume_24h"),
+		"quoteVolume": this.SafeString2(ticker, "acc_trade_value_24H", "acc_trade_price_24h"),
+		"info":        ticker,
 	}, market)
 }
 
@@ -1165,16 +1183,13 @@ func (this *Bithumb) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	symbols := GetArg(optionalArgs, 0, nil)
-	_ = symbols
+	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1185,42 +1200,43 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	if generation == 2 {
 		// Bithumb v2 ticker payloads are inconsistent for all-market calls,
 		// so we aggregate 300 markets per request only when symbols are not provided.
-		var marketIds []any = []any{}
-		var symbolsForMarketIds any = this.Symbols
+		var marketIds []string = []string{}
+		var symbolsForMarketIds []string = this.Symbols.Get()
 		if symbols != nil {
 			symbolsForMarketIds = symbols
 		}
-		var symbolsForMarketIdsLength int = GetArrayLength(symbolsForMarketIds)
-		for i := 0; i < symbolsForMarketIdsLength; i++ {
-			var market map[string]any = this.Market(GetValue(symbolsForMarketIds, i))
+		var symbolsForMarketIdsLength int64 = int64(len(symbolsForMarketIds))
+		for i := int64(0); i < symbolsForMarketIdsLength; i++ {
+			var market map[string]any = this.Market(this.SafeString(symbolsForMarketIds, i))
 			marketIds = append(marketIds, this.GetGen2MarketId(market))
 		}
-		var marketIdsLength int = len(marketIds)
+		var marketIdsLength int64 = int64(len(marketIds))
 		if marketIdsLength == 0 {
-
 			ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(result)}
-			return nil
+			return
 		}
-		var marketIdsChunks []any = []any{}
-		var promises []any = []any{}
+		var singleMarketIds []string = []string{}
+		var promises []<-chan EndpointResult[[]any] = []<-chan EndpointResult[[]any]{}
 		// the exchange rejects more than 200 market ids per request
 		var maxMarketIdsOption *int64 = this.SafeInteger(this.Options, "fetchTickersGeneration2MaxMarketIdsPerRequest", 200)
-		var maxMarketIdsPerRequest int64 = this.ParseToInt(func() any {
-			if (maxMarketIdsOption == nil) || (*maxMarketIdsOption < 1) {
-				return 200
-			}
-			return maxMarketIdsOption
-		}())
-		var marketIdsChunk []any = []any{}
-		for i := 0; i < marketIdsLength; i++ {
-			marketIdsChunk = append(marketIdsChunk, DerefScalar(marketIds[i]))
-			var marketIdsChunkLength int = len(marketIdsChunk)
+		var maxMarketIdsPerRequest int64 = 200
+		if (maxMarketIdsOption != nil) && (*maxMarketIdsOption >= 1) {
+			maxMarketIdsPerRequest = this.ParseToInt(maxMarketIdsOption)
+		}
+		var marketIdsChunk []string = []string{}
+		for i := int64(0); i < marketIdsLength; i++ {
+			marketIdsChunk = append(marketIdsChunk, marketIds[i])
+			var marketIdsChunkLength int64 = int64(len(marketIdsChunk))
 			var isLastMarketId bool = (i == (marketIdsLength - 1))
-			if (int64(marketIdsChunkLength) >= maxMarketIdsPerRequest) || isLastMarketId {
-				marketIdsChunks = append(marketIdsChunks, marketIdsChunk)
-				request["markets"] = Join(marketIdsChunk, ",")
+			if (marketIdsChunkLength >= maxMarketIdsPerRequest) || (isLastMarketId) {
+				if marketIdsChunkLength == 1 {
+					singleMarketIds = append(singleMarketIds, marketIds[i])
+				} else {
+					singleMarketIds = append(singleMarketIds, "")
+				}
+				request["markets"] = strings.Join(marketIdsChunk, ",")
 				promises = append(promises, this.PublicGetV1Ticker(this.Extend(request, paramsGeneration)))
-				marketIdsChunk = []any{}
+				marketIdsChunk = []string{}
 			}
 		}
 		//
@@ -1255,44 +1271,65 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 		//         },
 		//     ]
 		//
-
-		r1 := <-promiseAll(promises)
+		r1 := <-PromiseAllTyped[[]any, EndpointResult[[]any]](promises...)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		responses := r1.Value
-		var responsesLength int = GetArrayLength(responses)
-		for i := 0; i < responsesLength; i++ {
-			var response any = this.SafeValue(responses, i)
-			if this.IsDictionary(response) && (!IsEqual(this.SafeValue(response, "data"), nil)) {
-				response = this.SafeValue(response, "data")
+		var batches [][]any = r1.Value
+		var responses []any = this.ToArray(batches)
+		var responsesLength int64 = int64(len(responses))
+		for i := int64(0); i < responsesLength; i++ {
+			var envelope map[string]any
+			if i >= 0 && i < int64(len(responses)) {
+				envelope, _ = responses[i].(map[string]any)
 			}
-			var expectedMarketId *string = nil
-			var requestedMarketIds []any = SafeListTyped(marketIdsChunks, i)
-			var firstMarketId *string = this.SafeString(requestedMarketIds, 0)
-			if (firstMarketId != nil) && (this.SafeString(requestedMarketIds, 1) == nil) {
-				expectedMarketId = firstMarketId
-			}
+			var expectedMarketId *string = this.SafeString(singleMarketIds, i)
 			var tickers []any = []any{}
-			if IsArray(response) {
-				tickers = ArrayTyped(response)
-			} else if this.IsDictionary(response) {
-				if (InOp(response, "market")) || (InOp(response, "trade_date")) || (InOp(response, "trade_timestamp")) {
-					tickers = []any{response}
+			if envelope != nil {
+				var responseDict map[string]any = this.Extend(map[string]any{}, envelope)
+				_, ok1 := responseDict["data"]
+				if (ok1) && (!(this.IsEmptyString(responseDict["data"]))) {
+					rows2, _ := responseDict["data"].([]any)
+					if rows2 == nil {
+						rows2 = []any{}
+					}
+					tickers = rows2
+					dict3, _ := responseDict["data"].(map[string]any)
+					if dict3 == nil {
+						dict3 = map[string]any{}
+					}
+					responseDict = this.Extend(map[string]any{}, dict3)
+				}
+				if ((this.SafeString(responseDict, "market") != nil) || (this.SafeString(responseDict, "trade_date") != nil)) || (this.SafeString(responseDict, "trade_timestamp") != nil) {
+					tickers = append(tickers, responseDict)
 				} else {
-					var ids []string = ObjectKeys(response)
-					for j := 0; j < len(ids); j++ {
+					keys4 := make([]string, 0, len(responseDict))
+					for k := range responseDict {
+						keys4 = append(keys4, k)
+					}
+					var ids []string = keys4
+					for j := int64(0); j < int64(len(ids)); j++ {
 						var id string = ids[j]
-						var ticker any = this.SafeDict(response, id)
-						if !IsEqual(ticker, nil) {
-							AddElementToObject(ticker, "market", this.SafeString(ticker, "market", id))
+						dict5, _ := responseDict[id].(map[string]any)
+						var ticker map[string]any = dict5
+						if ticker != nil {
+							ticker["market"] = this.SafeString(ticker, "market", id)
 							tickers = append(tickers, ticker)
 						}
 					}
 				}
+			} else {
+				var rows6 []any
+				if i >= 0 && i < int64(len(responses)) {
+					rows6, _ = responses[i].([]any)
+				}
+				if rows6 == nil {
+					rows6 = []any{}
+				}
+				tickers = rows6
 			}
-			for j := 0; j < len(tickers); j++ {
-				var entry any = tickers[j]
+			for j := int64(0); j < int64(len(tickers)); j++ {
+				entry, _ := tickers[j].(map[string]any)
 				var marketId *string = this.SafeString(entry, "market", expectedMarketId)
 				if marketId == nil {
 					continue
@@ -1302,77 +1339,89 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 				if symbol == nil {
 					continue
 				}
-				result[*symbol] = TickerToMap(this.ParseTicker(entry, market))
+				dict7, _ := tickers[j].(map[string]any)
+				if dict7 == nil {
+					dict7 = map[string]any{}
+				}
+				result[*symbol] = TickerToMap(this.ParseTicker(dict7, market))
 			}
 		}
 	} else {
-		var quoteCurrencies map[string]any = SafeMapTyped(this.Options, "quoteCurrencies")
-		var quotes []string = nil
-		if quoteCurrencies != nil {
-			quotes = make([]string, 0, len(quoteCurrencies))
-			for objectKey := range quoteCurrencies {
-				quotes = append(quotes, objectKey)
-			}
+		v8, _ := SafeMapGet(this.Options, "quoteCurrencies").(map[string]any)
+		var quoteCurrencies map[string]any = v8
+		keys9 := make([]string, 0, len(quoteCurrencies))
+		for k := range quoteCurrencies {
+			keys9 = append(keys9, k)
 		}
+		var quotes []string = keys9
 		if symbols != nil {
 			var requiredQuotes map[string]any = map[string]any{}
-			for i := 0; i < GetArrayLength(symbols); i++ {
-				var symbol *string = SafeStringPtr(GetValue(symbols, i))
-				var market map[string]any = this.Market(symbol)
+			for i := int64(0); i < int64(len(symbols)); i++ {
+				var symbol string = symbols[i]
+				var market map[string]any = this.Market(&symbol)
 				var quoteId *string = this.SafeString(market, "quoteId")
+				cond11 := false
 				if quoteId != nil {
-					if _, ok := quoteCurrencies[*quoteId]; ok {
-						requiredQuotes[*quoteId] = true
-					}
+					_, ok10 := quoteCurrencies[*quoteId]
+					cond11 = ok10
+				}
+				if cond11 {
+					requiredQuotes[*quoteId] = true
 				}
 			}
-			var requiredQuoteIds []string = nil
-			if requiredQuotes != nil {
-				requiredQuoteIds = make([]string, 0, len(requiredQuotes))
-				for objectKey := range requiredQuotes {
-					requiredQuoteIds = append(requiredQuoteIds, objectKey)
-				}
+			keys12 := make([]string, 0, len(requiredQuotes))
+			for k := range requiredQuotes {
+				keys12 = append(keys12, k)
 			}
+			var requiredQuoteIds []string = keys12
 			var populatedQuotes *string = this.SafeString(requiredQuoteIds, 0)
 			if populatedQuotes != nil {
 				quotes = requiredQuoteIds
 			}
 		}
-		var promises []any = []any{}
-		for i := 0; i < len(quotes); i++ {
+		var promises []<-chan EndpointResult[map[string]any] = []<-chan EndpointResult[map[string]any]{}
+		for i := int64(0); i < int64(len(quotes)); i++ {
 			request["quoteId"] = quotes[i]
 			promises = append(promises, this.PublicGetPublicTickerALLQuoteId(this.Extend(request, paramsGeneration)))
 		}
-
-		r2 := <-promiseAll(promises)
+		r2 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		responses := r2.Value
-		for i := 0; i < len(quotes); i++ {
+		var responses []map[string]any = r2.Value
+		for i := int64(0); i < int64(len(quotes)); i++ {
 			var quote string = quotes[i]
-			var response map[string]any = SafeMapTyped(responses, i)
-			var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+			var response map[string]any
+			if i >= 0 && i < int64(len(responses)) {
+				response = responses[i]
+			}
+			data, _ := response["data"].(map[string]any)
+			if data == nil {
+				data = map[string]any{}
+			}
 			var timestamp *int64 = this.SafeInteger(data, "date")
-			var tickers any = this.Omit(data, "date")
-			var currencyIds []string = ObjectKeys(tickers)
-			for j := 0; j < len(currencyIds); j++ {
+			var tickers map[string]any = this.OmitDict(data, "date")
+			keys13 := make([]string, 0, len(tickers))
+			for k := range tickers {
+				keys13 = append(keys13, k)
+			}
+			var currencyIds []string = keys13
+			for j := int64(0); j < int64(len(currencyIds)); j++ {
 				var currencyId string = currencyIds[j]
-				var ticker any = data[currencyId]
-				var base *string = this.SafeCurrencyCode(currencyId)
+				var ticker map[string]any = this.Extend(map[string]any{}, data[currencyId])
+				var base *string = this.SafeCurrencyCode(&currencyId)
 				if base == nil {
 					continue
 				}
 				var symbol string = *base + "/" + quote
 				var market map[string]any = this.SafeMarket(symbol)
-				AddElementToObject(ticker, "date", timestamp)
-				result[symbol] = TickerToMap(this.ParseTicker(ticker, market))
+				result[symbol] = TickerToMap(this.ParseTicker(this.Extend(ticker, map[string]any{
+					"date": timestamp,
+				}), market))
 			}
 		}
 	}
-
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbols))}
-	return nil
 }
 
 /**
@@ -1391,31 +1440,27 @@ func (this *Bithumb) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Bithumb) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchTicker", "generation", 2)
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
-	var response any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	if generation == 2 {
 		request["markets"] = this.GetGen2MarketId(market)
-
 		r1 := <-this.PublicGetV1Ticker(this.Extend(request, paramsGeneration))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		var response []any = r1.Value
 		//
 		//     [
 		//         {
@@ -1448,16 +1493,22 @@ func (this *Bithumb) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 		//         },
 		//     ]
 		//
-		data = this.SafeDict(response, 0, map[string]any{})
+		var dict1 map[string]any
+		if 0 < len(response) {
+			dict1, _ = response[0].(map[string]any)
+		}
+		if dict1 == nil {
+			dict1 = map[string]any{}
+		}
+		data = dict1
 	} else {
 		request["baseId"] = market["baseId"]
 		request["quoteId"] = market["quoteId"]
-
 		r2 := <-this.PublicGetPublicTickerBaseIdQuoteId(this.Extend(request, paramsGeneration))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Raw
+		var response map[string]any = r2.Value
 		//
 		//     {
 		//         "status":"0000",
@@ -1477,12 +1528,15 @@ func (this *Bithumb) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 		//         }
 		//     }
 		//
-		data = this.SafeDict(response, "data", map[string]any{})
+		dict2, _ := response["data"].(map[string]any)
+		if dict2 == nil {
+			dict2 = map[string]any{}
+		}
+		data = dict2
 	}
-
-	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(data, market)}
-	return nil
+	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(this.Extend(map[string]any{}, data), market)}
 }
+
 func (this *Bithumb) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//
 	// generation 1
@@ -1512,10 +1566,9 @@ func (this *Bithumb) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//         "unit": 1
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var timestamp *int64 = nil
-	if IsArray(ohlcv) {
+	rows1, _ := (ohlcv).([]any)
+	if rows1 != nil {
 		timestamp = this.SafeInteger2(ohlcv, 0, "timestamp")
 	} else {
 		timestamp = this.Parse8601(this.SafeString2(ohlcv, "candle_date_time_utc", "candle_date_time_kst"))
@@ -1542,112 +1595,69 @@ func (this *Bithumb) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @param {boolean} [params.paginate] generation 2 only, default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Bithumb) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *Bithumb) FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
-	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if timeframe == nil {
+		def1 := "1m"
+		timeframe = &def1
+	}
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchOHLCV", "generation", 2)
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
-	var response any = nil
-	var data any = []any{}
 	if generation == 2 {
-		var paginateparamsPaginateVariable []any = this.HandleOptionAndParams(params, "fetchOHLCV", "paginate", false)
-		paginate := paginateparamsPaginateVariable[0]
-		var paramsPaginate map[string]any = MapTyped(paginateparamsPaginateVariable[1])
-		if EvalTruthy(paginate) {
-
+		paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
+		if paginate {
 			r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, paramsPaginate, 200)
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var retRes133323 []any = r1.Value
-			if retRes133323 == nil {
-				ch <- AsyncResult[[]OHLCV]{Value: nil}
-			} else {
-				ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes133323)}
-			}
-			return nil
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(r1.Value)}
+			return
 		}
 		var until *int64 = this.SafeInteger(paramsGeneration, "until")
-		var requestParams any = this.Omit(paramsGeneration, []any{"until", "paginate"})
+		var requestParams map[string]any = this.OmitDict(paramsGeneration, []string{"until", "paginate"})
 		request["market"] = this.GetGen2MarketId(market)
 		// the v1 candles endpoints return at most 200 candles, and a single candle when count is omitted
-		var count any = 200
+		var count int64 = 200
 		if limit != nil {
 			count = min(*limit, 200)
 		}
-		if (limit != nil) || (since != nil) || (until != nil) {
+		if ((limit != nil) || (since != nil)) || (until != nil) {
 			request["count"] = count
 		}
 		// the v1 candles endpoints only page backwards: `to` is the exclusive end of the range,
 		// and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
-		var to any = nil
+		var to *int64 = nil
 		if until != nil {
-			to = this.Sum(until, 1000) // `to` is exclusive with second precision, keep the candle that opens at `until`
+			var ptr2 int64 = (*until + 1000)
+			to = &ptr2 // `to` is exclusive with second precision, keep the candle that opens at `until`
 		}
 		if since != nil {
 			var duration int64 = this.ParseTimeframe(timeframe) * 1000
-			var sinceEnd any = this.Sum(since, Multiply(duration, count))
-			if (to == nil) || (IsLessThan(sinceEnd, to)) {
-				to = sinceEnd
+			var sinceEnd int64 = *since + (duration * count)
+			if (to == nil) || (sinceEnd < *to) {
+				var ptr3 int64 = sinceEnd
+				to = &ptr3
 			}
 		}
 		if to != nil {
-			request["to"] = this.Ymdhms(this.Sum(to, 32400000), " ")
-		}
-		if timeframe == "1d" {
-
-			r2 := <-this.PublicGetV1CandlesDays(this.Extend(request, requestParams))
-			if r2.Err != nil {
-				panic(r2.Err)
-			}
-			response = r2.Raw
-		} else if timeframe == "1w" {
-
-			r3 := <-this.PublicGetV1CandlesWeeks(this.Extend(request, requestParams))
-			if r3.Err != nil {
-				panic(r3.Err)
-			}
-			response = r3.Raw
-		} else if timeframe == "1M" {
-
-			r4 := <-this.PublicGetV1CandlesMonths(this.Extend(request, requestParams))
-			if r4.Err != nil {
-				panic(r4.Err)
-			}
-			response = r4.Raw
-		} else {
-			var timeframeInteger *int64 = this.SafeInteger(this.Timeframes, timeframe)
-			if timeframeInteger == nil {
-				panic(BadRequest(this.Id + " fetchOHLCV() unsupported timeframe " + timeframe))
-			}
-			request["unit"] = timeframeInteger
-
-			r5 := <-this.PublicGetV1CandlesMinutesUnit(this.Extend(request, requestParams))
-			if r5.Err != nil {
-				panic(r5.Err)
-			}
-			response = r5.Raw
+			var toKst int64 = *to + 32400000
+			request["to"] = this.Ymdhms(&toKst, " ")
 		}
 		//
 		//     [
@@ -1666,7 +1676,43 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		//         },
 		//     ]
 		//
-		data = response
+		if timeframe != nil && *timeframe == "1d" {
+			r2 := <-this.PublicGetV1CandlesDays(this.Extend(request, requestParams))
+			if r2.Err != nil {
+				panic(r2.Err)
+			}
+			var days []any = r2.Value
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(days, market, *timeframe, since, limit, false))}
+			return
+		} else if timeframe != nil && *timeframe == "1w" {
+			r3 := <-this.PublicGetV1CandlesWeeks(this.Extend(request, requestParams))
+			if r3.Err != nil {
+				panic(r3.Err)
+			}
+			var weeks []any = r3.Value
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(weeks, market, *timeframe, since, limit, false))}
+			return
+		} else if timeframe != nil && *timeframe == "1M" {
+			r4 := <-this.PublicGetV1CandlesMonths(this.Extend(request, requestParams))
+			if r4.Err != nil {
+				panic(r4.Err)
+			}
+			var months []any = r4.Value
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(months, market, *timeframe, since, limit, false))}
+			return
+		}
+		var timeframeInteger *int64 = this.SafeInteger(this.Timeframes, timeframe)
+		if timeframeInteger == nil {
+			panic(BadRequest(this.Id + " fetchOHLCV() unsupported timeframe " + *timeframe))
+		}
+		request["unit"] = *timeframeInteger
+		r5 := <-this.PublicGetV1CandlesMinutesUnit(this.Extend(request, requestParams))
+		if r5.Err != nil {
+			panic(r5.Err)
+		}
+		var minutes []any = r5.Value
+		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(minutes, market, *timeframe, since, limit, false))}
+		return
 	} else {
 		var legacyTimeframes map[string]any = map[string]any{
 			"1m":  "1m",
@@ -1684,12 +1730,11 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		request["interval"] = this.SafeString(legacyTimeframes, timeframe, timeframe)
 		request["baseId"] = market["baseId"]
 		request["quoteId"] = market["quoteId"]
-
 		r6 := <-this.PublicGetPublicCandlestickBaseIdQuoteIdInterval(this.Extend(request, paramsGeneration))
 		if r6.Err != nil {
 			panic(r6.Err)
 		}
-		response = r6.Raw
+		var response map[string]any = r6.Value
 		//
 		//     {
 		//         "status": "0000",
@@ -1713,13 +1758,17 @@ func (this *Bithumb) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		//         }
 		//     }
 		//
-		data = this.SafeList(response, "data", []any{})
+		data, _ := response["data"].([]any)
+		if data == nil {
+			data = []any{}
+		}
+		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limit, false))}
+		return
 	}
-
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
-	return nil
 }
+
 func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// generation 1: fetchTrades (public)
 	//
@@ -1777,41 +1826,42 @@ func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//     }
 	//
 	// a workaround for their bug in date format, hours are not 0-padded
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var generationTwoTimestamp *int64 = this.SafeInteger(trade, "timestamp")
-	var timestamp any = generationTwoTimestamp
+	var timestamp *int64 = generationTwoTimestamp
 	var isGenerationTwo bool = (generationTwoTimestamp != nil)
 	var transactionDatetime *string = this.SafeString(trade, "transaction_date")
 	if transactionDatetime != nil {
 		var parts []string = strings.Split(*transactionDatetime, " ")
-		var numParts int = len(parts)
+		var numParts int64 = int64(len(parts))
 		if numParts > 1 {
-			var transactionDate *string = SafeStringPtr(parts[0])
+			var transactionDate string = parts[0]
 			var rawTransactionTime *string = this.SafeString(parts, 1, "")
-			var transactionTime *string = rawTransactionTime
-			if len(*rawTransactionTime) < 8 {
-				transactionTime = SafeStringPtr("0" + *rawTransactionTime)
+			var transactionTime string = *rawTransactionTime
+			if int64(len(*rawTransactionTime)) < 8 {
+				transactionTime = "0" + *rawTransactionTime
 			}
-			var kstTimestamp *int64 = this.Parse8601(*transactionDate + " " + *transactionTime)
+			var kstTimestamp *int64 = this.Parse8601(transactionDate + " " + transactionTime)
 			timestamp = kstTimestamp
-			if (kstTimestamp != nil) && (!isGenerationTwo) {
-				timestamp = (*kstTimestamp - (9 * 3600000)) // they report UTC + 9 hours, server in Korean timezone
+			if (kstTimestamp != nil) && (!(isGenerationTwo)) {
+				var ptr1 int64 = *kstTimestamp - 9*3600000
+				timestamp = &ptr1 // they report UTC + 9 hours, server in Korean timezone
 			}
 		} else {
 			var productTimestamp *int64 = this.SafeIntegerProduct(trade, "transaction_date", 0.001)
 			timestamp = productTimestamp
-			if (productTimestamp != nil) && (!isGenerationTwo) {
-				timestamp = (*productTimestamp - (9 * 3600000)) // they report UTC + 9 hours, server in Korean timezone
+			if (productTimestamp != nil) && (!(isGenerationTwo)) {
+				var ptr2 int64 = *productTimestamp - 9*3600000
+				timestamp = &ptr2 // they report UTC + 9 hours, server in Korean timezone
 			}
 		}
 	}
-	var typeVar any = nil
 	var side *string = this.SafeStringLower2(trade, "ask_bid", "type")
 	if side != nil && *side == "bid" {
-		side = SafeStringPtr("buy")
+		var ptr3 string = "buy"
+		side = &ptr3
 	} else if side != nil && *side == "ask" {
-		side = SafeStringPtr("sell")
+		var ptr4 string = "sell"
+		side = &ptr4
 	} else {
 		side = nil
 	}
@@ -1820,18 +1870,19 @@ func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var priceString *string = this.SafeString2(trade, "price", "trade_price")
 	var tradeVolume *string = this.SafeString(trade, "trade_volume")
-	var amountString any = func() any {
-		if tradeVolume == nil {
-			return this.FixCommaNumber(this.SafeString2(trade, "units_traded", "units"))
-		}
-		return tradeVolume
-	}()
+	var tern5 *string
+	if tradeVolume == nil {
+		tern5 = this.FixCommaNumber(this.SafeString2(trade, "units_traded", "units"))
+	} else {
+		tern5 = tradeVolume
+	}
+	var amountString *string = tern5
 	var costString *string = this.SafeString(trade, "total")
 	var fee map[string]any = nil
 	var feeCostString *string = this.SafeString(trade, "fee")
 	if feeCostString != nil {
 		var feeCurrencyId *string = this.SafeString(trade, "fee_currency")
-		var feeCurrencyCode any = this.CommonCurrencyCode(feeCurrencyId)
+		var feeCurrencyCode *string = this.CommonCurrencyCode((feeCurrencyId))
 		fee = map[string]any{
 			"cost":     feeCostString,
 			"currency": feeCurrencyCode,
@@ -1844,7 +1895,7 @@ func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"datetime":     this.Iso8601(timestamp),
 		"symbol":       marketResolved["symbol"],
 		"order":        nil,
-		"type":         typeVar,
+		"type":         nil,
 		"side":         side,
 		"takerOrMaker": nil,
 		"price":        priceString,
@@ -1867,43 +1918,37 @@ func (this *Bithumb) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Bithumb) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Bithumb) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bithumb) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, optionalArgs ...any) any {
+func (this *Bithumb) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchTrades", "generation", 2)
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["count"] = limit
+		request["count"] = *limit
 	}
-	var response any = nil
-	var data any = []any{}
+	var data []any = []any{}
 	if generation == 2 {
 		request["market"] = this.GetGen2MarketId(market)
-
 		r1 := <-this.PublicGetV1TradesTicks(this.Extend(request, paramsGeneration))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		var response []any = r1.Value
 		//
 		//     [
 		//         {
@@ -1924,12 +1969,11 @@ func (this *Bithumb) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, o
 	} else {
 		request["baseId"] = market["baseId"]
 		request["quoteId"] = market["quoteId"]
-
 		r2 := <-this.PublicGetPublicTransactionHistoryBaseIdQuoteId(this.Extend(request, paramsGeneration))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Raw
+		var response map[string]any = r2.Value
 		//
 		//     {
 		//         "status":"0000",
@@ -1944,11 +1988,13 @@ func (this *Bithumb) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, o
 		//         ]
 		//     }
 		//
-		data = this.SafeList(response, "data", []any{})
+		rows1, _ := response["data"].([]any)
+		if rows1 == nil {
+			rows1 = []any{}
+		}
+		data = rows1
 	}
-
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1964,19 +2010,17 @@ func (this *Bithumb) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, o
  * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) CreateOrdersAsync(orders []any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bithumb) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) createOrdersBody(ch chan AsyncResult[[]Order], orders []any, optionalArgs ...any) any {
+func (this *Bithumb) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1985,19 +2029,19 @@ func (this *Bithumb) createOrdersBody(ch chan AsyncResult[[]Order], orders []any
 	if generation != 2 {
 		panic(BadRequest(this.Id + " createOrders is only supported for the generation 2 API"))
 	}
-	var ordersCount int = len(orders)
+	var ordersCount int64 = int64(len(orders))
 	if ordersCount == 0 {
 		panic(ArgumentsRequired(this.Id + " createOrders() requires a non-empty orders array"))
 	}
 	var ordersRequests []any = []any{}
-	var orderSymbols []any = []any{}
-	for i := 0; i < len(orders); i++ {
-		var rawOrder map[string]any = SafeMapTyped(orders, i)
+	var orderSymbols []string = []string{}
+	for i := int64(0); i < int64(len(orders)); i++ {
+		rawOrder := orders[i]
 		var symbol *string = this.SafeString(rawOrder, "symbol")
 		if symbol == nil {
 			panic(ArgumentsRequired(this.Id + " createOrders() requires each order to have a symbol"))
 		}
-		orderSymbols = append(orderSymbols, symbol)
+		orderSymbols = append(orderSymbols, *symbol)
 		var typeVar *string = this.SafeString(rawOrder, "type")
 		if typeVar == nil {
 			panic(ArgumentsRequired(this.Id + " createOrders() requires each order to have a type"))
@@ -2006,18 +2050,21 @@ func (this *Bithumb) createOrdersBody(ch chan AsyncResult[[]Order], orders []any
 		if side == nil {
 			panic(ArgumentsRequired(this.Id + " createOrders() requires each order to have a side"))
 		}
-		var amount any = this.SafeValue(rawOrder, "amount")
-		var price any = this.SafeValue(rawOrder, "price")
-		var orderParams map[string]any = this.SafeDictMap(rawOrder, "params", map[string]any{})
+		var amount *float64 = this.SafeNumber(rawOrder, "amount")
+		var price *float64 = this.SafeNumber(rawOrder, "price")
+		orderParams, _ := rawOrder["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
+		}
 		var orderRequest map[string]any = this.CreateOrderRequest(*symbol, *typeVar, *side, amount, price, orderParams)
 		ordersRequests = append(ordersRequests, orderRequest)
 	}
 	var symbols []string = this.MarketSymbols(orderSymbols, nil, false, true, true)
-	var market map[string]any = this.Market(symbols[0])
+	var ptr1 string = symbols[0]
+	var market map[string]any = this.Market(&ptr1)
 	var request map[string]any = map[string]any{
 		"batch_orders": ordersRequests,
 	}
-
 	r1 := <-this.PrivatePostV2OrdersBatch(this.Extend(request, paramsGeneration))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -2037,12 +2084,13 @@ func (this *Bithumb) createOrdersBody(ch chan AsyncResult[[]Order], orders []any
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "batch_orders_response", []any{})
-
+	data, _ := response["batch_orders_response"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market))}
-	return nil
 }
-func (this *Bithumb) CreateOrderRequest(symbol string, typeVar string, side string, amount any, optionalArgs ...any) map[string]any {
+
+func (this *Bithumb) CreateOrderRequest(symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) map[string]any {
+	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	/**
 	 * @method
 	 * @ignore
@@ -2056,40 +2104,42 @@ func (this *Bithumb) CreateOrderRequest(symbol string, typeVar string, side stri
 	 * @param {object} [params] extra parameters specific to the exchange API endpoint
 	 * @returns {object} request to be sent to the exchange
 	 */
-	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
-	_ = price
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"market": this.GetGen2MarketId(market),
 	}
-	var sideRequest string
+	var sideRequest *string = nil
 	if side == "buy" {
-		sideRequest = "bid"
+		var ptr1 string = "bid"
+		sideRequest = &ptr1
 	} else if side == "sell" {
-		sideRequest = "ask"
+		var ptr2 string = "ask"
+		sideRequest = &ptr2
 	} else {
 		panic(InvalidOrder(this.Id + " createOrder() invalid side " + side))
 	}
-	request["side"] = sideRequest
-	var timeInForceRaw *string = this.SafeString2(params, "timeInForce", "time_in_force")
-	var timeInForce string
-	if timeInForceRaw == nil {
-		timeInForce = "GTC"
+	if sideRequest != nil {
+		request["side"] = *sideRequest
 	} else {
-		timeInForce = *timeInForceRaw
+		request["side"] = nil
 	}
-	var paramsTimeInForce map[string]any = func() map[string]any {
-		if timeInForceRaw == nil {
-			return params
-		}
-		return this.OmitDict(params, "timeInForce")
-	}()
-	var postOnlyparamsPostOnlyVariable []any = this.HandlePostOnly((typeVar == "market"), false, paramsTimeInForce)
-	var postOnly bool = postOnlyparamsPostOnlyVariable[0].(bool)
-	var paramsPostOnly map[string]any = postOnlyparamsPostOnlyVariable[1].(map[string]any)
-	var isPostOnly bool = postOnly || (timeInForce == "PO")
+	var timeInForceRaw *string = this.SafeString2(params, "timeInForce", "time_in_force")
+	var tern3 string
+	if timeInForceRaw == nil {
+		tern3 = "GTC"
+	} else {
+		tern3 = *timeInForceRaw
+	}
+	var timeInForce string = tern3
+	var tern4 map[string]any
+	if timeInForceRaw == nil {
+		tern4 = params
+	} else {
+		tern4 = this.OmitDict(params, "timeInForce")
+	}
+	var paramsTimeInForce map[string]any = tern4
+	postOnly, paramsPostOnly := this.HandlePostOnly(typeVar == "market", false, paramsTimeInForce)
+	var isPostOnly bool = (postOnly) || (timeInForce == "PO")
 	var paramsOrder map[string]any = paramsPostOnly
 	if isPostOnly {
 		paramsOrder = this.OmitDict(paramsPostOnly, "postOnly")
@@ -2102,47 +2152,55 @@ func (this *Bithumb) CreateOrderRequest(symbol string, typeVar string, side stri
 		request["time_in_force"] = "ioc"
 	}
 	if typeVar == "limit" {
-		request["price"] = this.PriceToPrecision(symbol, price)
-		request["volume"] = this.AmountToPrecision(symbol, amount)
+		request["price"] = this.PriceToPrecision(&symbol, price)
+		request["volume"] = this.AmountToPrecision(&symbol, amount)
 		request["order_type"] = "limit"
 	} else {
-		var typeRequest string
+		var typeRequest *string = nil
 		if side == "buy" {
-			typeRequest = "price"
+			var ptr5 string = "price"
+			typeRequest = &ptr5
 			// for market buy it requires the amount of quote currency to spend
 			var costParam *string = this.SafeString(paramsOrder, "cost")
-			createMarketBuyOrderRequiresPrice, paramsRequiresPrice := this.HandleOptionBoolAndParams(this.Omit(paramsOrder, "cost"), "createOrder", "createMarketBuyOrderRequiresPrice", true)
+			createMarketBuyOrderRequiresPrice, paramsRequiresPrice := this.HandleOptionBoolAndParams(this.OmitDict(paramsOrder, "cost"), "createOrder", "createMarketBuyOrderRequiresPrice", true)
 			paramsOrder = paramsRequiresPrice
 			var amountString *string = this.NumberToString(amount)
-			var cost *string
+			var tern6 *string
 			if costParam == nil {
-				cost = amountString
+				tern6 = amountString
 			} else {
-				cost = costParam
+				tern6 = costParam
 			}
+			var cost *string = tern6
 			if createMarketBuyOrderRequiresPrice {
 				if (price == nil) && (costParam == nil) {
 					panic(InvalidOrder(this.Id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument"))
 				}
 				cost = Precise.StringMul(amountString, this.NumberToString(price))
 			}
-			request["price"] = this.PriceToPrecision(symbol, cost)
+			request["price"] = this.PriceToPrecision(&symbol, cost)
 		} else {
-			request["volume"] = this.AmountToPrecision(symbol, amount)
-			typeRequest = "market"
+			request["volume"] = this.AmountToPrecision(&symbol, amount)
+			var ptr7 string = "market"
+			typeRequest = &ptr7
 		}
-		request["order_type"] = typeRequest
+		if typeRequest != nil {
+			request["order_type"] = *typeRequest
+		} else {
+			request["order_type"] = nil
+		}
 	}
 	var clientOrderId *string = this.SafeString2(paramsOrder, "clientOrderId", "client_order_id")
 	if clientOrderId != nil {
-		request["client_order_id"] = clientOrderId
+		request["client_order_id"] = *clientOrderId
 	}
-	var paramsRequest map[string]any = func() map[string]any {
-		if clientOrderId != nil {
-			return this.OmitDict(paramsOrder, "clientOrderId")
-		}
-		return paramsOrder
-	}()
+	var tern8 map[string]any
+	if clientOrderId != nil {
+		tern8 = this.OmitDict(paramsOrder, "clientOrderId")
+	} else {
+		tern8 = paramsOrder
+	}
+	var paramsRequest map[string]any = tern8
 	return this.Extend(request, paramsRequest)
 }
 
@@ -2168,77 +2226,32 @@ func (this *Bithumb) CreateOrderRequest(symbol string, typeVar string, side stri
  * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bithumb) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Bithumb) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
-	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "createOrder", "generation", 2)
-	var request map[string]any = map[string]any{}
-	var market map[string]any = this.Market(symbol)
-	var response map[string]any = nil
-	if generation == 2 {
-		request = this.CreateOrderRequest(symbol, typeVar, side, amount, price, paramsGeneration)
-
-		r1 := <-this.PrivatePostV2Orders(request)
-		if r1.Err != nil {
-			panic(r1.Err)
-		}
-		response = r1.Value
-	} else {
-		request["order_currency"] = market["base"]
-		request["payment_currency"] = market["quote"]
-		request["units"] = this.AmountToPrecision(symbol, amount)
-		if typeVar == "limit" {
-			request["price"] = this.PriceToPrecision(symbol, price)
-			var typeRequest string
-			if side == "buy" {
-				typeRequest = "bid"
-			} else {
-				typeRequest = "ask"
-			}
-			request["type"] = typeRequest
-
-			r2 := <-this.PrivatePostTradePlace(this.Extend(request, paramsGeneration))
-			if r2.Err != nil {
-				panic(r2.Err)
-			}
-			response = r2.Value
-		} else if side == "buy" {
-
-			r3 := <-this.PrivatePostTradeMarketBuy(this.Extend(request, paramsGeneration))
-			if r3.Err != nil {
-				panic(r3.Err)
-			}
-			response = r3.Value
-		} else {
-
-			r4 := <-this.PrivatePostTradeMarketSell(this.Extend(request, paramsGeneration))
-			if r4.Err != nil {
-				panic(r4.Err)
-			}
-			response = r4.Value
-		}
+	var market map[string]any = this.Market(&symbol)
+	r1 := <-this.SubmitOrderAsync(market, symbol, typeVar, side, amount, price, params)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
+	var response map[string]any = r1.Value
 	var id *string = this.SafeString(response, "order_id")
 	if id == nil {
 		panic(InvalidOrder(this.Id + " createOrder() did not return an order id"))
 	}
-
 	ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(response, market)), map[string]any{
 		"info":   response,
 		"symbol": symbol,
@@ -2246,7 +2259,82 @@ func (this *Bithumb) createOrderBody(ch chan AsyncResult[Order], symbol string, 
 		"side":   side,
 		"id":     id,
 	}))}
-	return nil
+}
+
+func (this *Bithumb) SubmitOrderAsync(market map[string]any, symbol string, typeVar string, side string, amount float64, price *float64, params map[string]any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
+	go this.submitOrderBody(ch, market, symbol, typeVar, side, amount, price, params)
+	return ch
+}
+func (this *Bithumb) submitOrderBody(ch chan AsyncResult[map[string]any], market map[string]any, symbol string, typeVar string, side string, amount float64, price *float64, params map[string]any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "createOrder", "generation", 2)
+	if generation == 2 {
+		var request map[string]any = this.CreateOrderRequest(symbol, typeVar, side, &amount, price, paramsGeneration)
+		//
+		//     {
+		//         "order_id": "C0101000003152350309",
+		//         "market": "KRW-BTC",
+		//         "side": "bid",
+		//         "order_type": "limit",
+		//         "created_at": "2026-07-04T14:39:04+09:00",
+		//         "stp_type": "cancel_taker"
+		//     }
+		//
+		r := <-this.PrivatePostV2Orders(request)
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		ch <- AsyncResult[map[string]any]{Value: r.Value}
+		return
+	} else {
+		var request map[string]any = map[string]any{}
+		request["order_currency"] = market["base"]
+		request["payment_currency"] = market["quote"]
+		request["units"] = this.AmountToPrecision(&symbol, amount)
+		if typeVar == "limit" {
+			request["price"] = this.PriceToPrecision(&symbol, price)
+			var typeRequest *string = nil
+			if side == "buy" {
+				var ptr1 string = "bid"
+				typeRequest = &ptr1
+			} else {
+				var ptr2 string = "ask"
+				typeRequest = &ptr2
+			}
+			if typeRequest != nil {
+				request["type"] = *typeRequest
+			} else {
+				request["type"] = nil
+			}
+			r1 := <-this.PrivatePostTradePlace(this.Extend(request, paramsGeneration))
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+			ch <- AsyncResult[map[string]any]{Value: r1.Value}
+			return
+		} else if side == "buy" {
+			r2 := <-this.PrivatePostTradeMarketBuy(this.Extend(request, paramsGeneration))
+			if r2.Err != nil {
+				panic(r2.Err)
+			}
+			ch <- AsyncResult[map[string]any]{Value: r2.Value}
+			return
+		}
+		//
+		//     {
+		//         "status": "0000",
+		//         "order_id": "C0101000003152294086"
+		//     }
+		//
+		r3 := <-this.PrivatePostTradeMarketSell(this.Extend(request, paramsGeneration))
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		ch <- AsyncResult[map[string]any]{Value: r3.Value}
+		return
+	}
 }
 
 /**
@@ -2260,19 +2348,17 @@ func (this *Bithumb) createOrderBody(ch chan AsyncResult[Order], symbol string, 
  * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) CreateMarketBuyOrderWithCostAsync(symbol string, cost any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bithumb) CreateMarketBuyOrderWithCostAsync(symbol string, cost float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createMarketBuyOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost any, optionalArgs ...any) any {
+func (this *Bithumb) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2281,7 +2367,6 @@ func (this *Bithumb) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order]
 	if generation != 2 {
 		panic(BadRequest(this.Id + " createMarketBuyOrderWithCost() is only supported for the generation 2 API"))
 	}
-
 	r1 := <-this.CreateOrderAsync(symbol, "market", "buy", cost, nil, this.Extend(paramsGeneration, map[string]any{
 		"createMarketBuyOrderRequiresPrice": false,
 	}))
@@ -2289,7 +2374,6 @@ func (this *Bithumb) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order]
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -2307,19 +2391,18 @@ func (this *Bithumb) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order]
  * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) CreateTwapOrderAsync(symbol string, side string, amount any, duration any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bithumb) CreateTwapOrderAsync(symbol string, side string, amount float64, duration float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createTwapOrderBody(ch, symbol, side, amount, duration, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) createTwapOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount any, duration any, optionalArgs ...any) any {
+func (this *Bithumb) createTwapOrderBody(ch chan AsyncResult[Order], symbol string, side string, input1 float64, duration float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	amount := &input1
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2328,37 +2411,40 @@ func (this *Bithumb) createTwapOrderBody(ch chan AsyncResult[Order], symbol stri
 	if generation != 2 {
 		panic(BadRequest(this.Id + " createTwapOrder() is only supported for the generation 2 API"))
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var durationString *string = this.NumberToString(duration)
 	var durationSeconds *string = Precise.StringDiv(durationString, "1000")
 	var request map[string]any = map[string]any{
 		"market":   this.GetGen2MarketId(market),
 		"duration": durationSeconds,
 	}
-	if !IsEqual(amount, nil) {
-		request["volume"] = this.AmountToPrecision(symbol, amount) // required for sale
+	if amount != nil {
+		request["volume"] = this.AmountToPrecision(&symbol, amount) // required for sale
 	}
-	var sideRequest string
+	var sideRequest *string = nil
 	if side == "buy" {
-		sideRequest = "bid"
+		var ptr2 string = "bid"
+		sideRequest = &ptr2
 	} else {
-		sideRequest = "ask"
+		var ptr3 string = "ask"
+		sideRequest = &ptr3
 	}
-	request["side"] = sideRequest
-
+	if sideRequest != nil {
+		request["side"] = *sideRequest
+	} else {
+		request["side"] = nil
+	}
 	r1 := <-this.PrivatePostV1Twap(this.Extend(request, paramsGeneration))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "algo_order_id": "019f3ed7-4f92-7179-beee-84b4c71e53fa"
 	//     }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -2382,42 +2468,40 @@ func (this *Bithumb) FetchOrderAsync(id string, optionalArgs ...any) <-chan Asyn
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchOrder", "generation", 2)
-	var market any = nil
+	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
 	var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
 	var paramsOmitted map[string]any = this.OmitDict(paramsGeneration, "twap")
 	var request map[string]any = map[string]any{}
-	var response map[string]any = nil
-	var data any = nil
+	var orderData map[string]any = map[string]any{
+		"order_id": id,
+	}
 	if generation == 2 {
 		if twap != nil && *twap {
-			if !IsEqual(market, nil) {
+			if market != nil {
 				request["market"] = this.GetGen2MarketId(market)
 			}
 			request["uuids"] = []any{id}
-
 			r1 := <-this.PrivateGetV1Twap(this.Extend(request, paramsOmitted))
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			response = r1.Value
+			var twapResponse map[string]any = r1.Value
+			orders, _ := twapResponse["orders"].([]any)
 			//
 			//     {
 			//         "has_next": false,
@@ -2442,27 +2526,35 @@ func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 			//         ]
 			//     }
 			//
-			var orders []any = SafeListTyped(response, "orders")
-			data = this.SafeDict(orders, 0, map[string]any{})
+			var data map[string]any
+			if 0 < len(orders) {
+				data, _ = orders[0].(map[string]any)
+			}
+			if data == nil {
+				data = map[string]any{}
+			}
+			var twapOrder map[string]any = this.Extend(data, orderData)
+			ch <- AsyncResult[Order]{Value: this.ParseOrder(twapOrder, market)}
+			return
 		} else {
 			var clientOrderId *string = this.SafeString2(paramsOmitted, "clientOrderId", "client_order_id")
-			var paramsClientOrderId map[string]any = func() map[string]any {
-				if clientOrderId != nil {
-					return this.OmitDict(paramsOmitted, []any{"clientOrderId"})
-				}
-				return paramsOmitted
-			}()
+			var tern1 map[string]any
 			if clientOrderId != nil {
-				request["client_order_id"] = clientOrderId
+				tern1 = this.OmitDict(paramsOmitted, []string{"clientOrderId"})
+			} else {
+				tern1 = paramsOmitted
+			}
+			var paramsClientOrderId map[string]any = tern1
+			if clientOrderId != nil {
+				request["client_order_id"] = *clientOrderId
 			} else {
 				request["uuid"] = id
 			}
-
 			r2 := <-this.PrivateGetV1Order(this.Extend(request, paramsClientOrderId))
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			response = r2.Value
+			var order map[string]any = r2.Value
 			//
 			//     {
 			//         "uuid": "C0101000003152406454",
@@ -2485,7 +2577,9 @@ func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 			//         "trades": []
 			//     }
 			//
-			data = response
+			var regularOrder map[string]any = this.Extend(order, orderData)
+			ch <- AsyncResult[Order]{Value: this.ParseOrder(regularOrder, market)}
+			return
 		}
 	} else {
 		if symbol == nil {
@@ -2497,14 +2591,14 @@ func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 			panic(ArgumentsRequired(this.Id + " fetchOrder() requires a market with defined base and quote"))
 		}
 		request["order_id"] = id
-		request["order_currency"] = base
-		request["payment_currency"] = quote
-
+		request["order_currency"] = *base
+		request["payment_currency"] = *quote
 		r3 := <-this.PrivatePostInfoOrderDetail(this.Extend(request, paramsOmitted))
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		response = r3.Value
+		var legacyResponse map[string]any = r3.Value
+		data, _ := legacyResponse["data"].(map[string]any)
 		//
 		//     {
 		//         "status": "0000",
@@ -2532,16 +2626,12 @@ func (this *Bithumb) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 		//         }
 		//     }
 		//
-		data = this.SafeDict(response, "data")
+		var legacyOrder map[string]any = this.Extend(data, orderData)
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(legacyOrder, market)}
+		return
 	}
-	var orderData map[string]any = map[string]any{
-		"order_id": id,
-	}
-	var parsedOrder map[string]any = this.Extend(data, orderData)
-
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(parsedOrder, market)}
-	return nil
 }
+
 func (this *Bithumb) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
 		"Pending":   "open",
@@ -2553,9 +2643,11 @@ func (this *Bithumb) ParseOrderStatus(status *string) *string {
 		"cancel":    "canceled",
 		"progress":  "open",
 	}
-	return this.SafeString(statuses, status, status)
+	return this.SafeString(statuses, (status), status)
 }
-func (this *Bithumb) ParseOrder(order any, optionalArgs ...any) Order {
+
+func (this *Bithumb) ParseOrder(order map[string]any, optionalArgs ...any) Order {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	//
 	// generation 1: fetchOrder
@@ -2672,29 +2764,20 @@ func (this *Bithumb) ParseOrder(order any, optionalArgs ...any) Order {
 	//         "cancel_type": "user"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var datetime *string = this.SafeString(order, "created_at")
-	var timestamp any = nil
+	var timestamp *int64 = nil
 	if datetime != nil {
-		if strings.Index(*datetime, "+09:00") > -1 {
+		if int64(strings.Index(*datetime, "+09:00")) > -(1) {
 			var normalized string = strings.Replace(*datetime, "+09:00", "Z", 1)
 			var normalizedTimestamp *int64 = this.Parse8601(normalized)
 			if normalizedTimestamp != nil {
-				timestamp = (*normalizedTimestamp - (9 * 3600000))
+				var ptr1 int64 = *normalizedTimestamp - 9*3600000
+				timestamp = &ptr1
 			} else {
-				if derefPtr := this.Parse8601(datetime); derefPtr != nil {
-					timestamp = *derefPtr
-				} else {
-					timestamp = nil
-				}
+				timestamp = this.Parse8601(datetime)
 			}
 		} else {
-			if derefPtr := this.Parse8601(datetime); derefPtr != nil {
-				timestamp = *derefPtr
-			} else {
-				timestamp = nil
-			}
+			timestamp = this.Parse8601(datetime)
 		}
 	} else {
 		timestamp = this.SafeIntegerProduct(order, "order_date", 0.001)
@@ -2703,26 +2786,31 @@ func (this *Bithumb) ParseOrder(order any, optionalArgs ...any) Order {
 	var sideProperty *string = this.SafeString2(order, "type", "side")
 	var side *string = nil
 	if sideProperty != nil && *sideProperty == "bid" {
-		side = SafeStringPtr("buy")
+		var ptr2 string = "buy"
+		side = &ptr2
 	} else if sideProperty != nil && *sideProperty == "ask" {
-		side = SafeStringPtr("sell")
+		var ptr3 string = "sell"
+		side = &ptr3
 	}
 	var status *string = this.ParseOrderStatus(this.SafeString2(order, "order_status", "state"))
 	var price *string = this.SafeString2(order, "order_price", "price")
 	var typeVar *string = this.SafeString2(order, "order_type", "ord_type")
 	var progressCount *string = this.SafeString(order, "progress_count")
-	if (typeVar == nil) && (price != nil) && (progressCount == nil) {
+	if ((typeVar == nil) && (price != nil)) && (progressCount == nil) {
 		if Precise.StringEquals(price, "0") {
-			typeVar = SafeStringPtr("market")
+			var ptr4 string = "market"
+			typeVar = &ptr4
 		} else {
-			typeVar = SafeStringPtr("limit")
+			var ptr5 string = "limit"
+			typeVar = &ptr5
 		}
 	}
-	var amount any = this.FixCommaNumber(this.SafeStringN(order, []any{"order_qty", "units", "volume"}))
-	var remaining any = this.FixCommaNumber(this.SafeString2(order, "units_remaining", "remaining_volume"))
+	var amount *string = this.FixCommaNumber(this.SafeStringN(order, []any{"order_qty", "units", "volume"}))
+	var remaining *string = this.FixCommaNumber(this.SafeString2(order, "units_remaining", "remaining_volume"))
 	if remaining == nil {
 		if status != nil && *status == "closed" {
-			remaining = "0"
+			var ptr6 string = "0"
+			remaining = &ptr6
 		} else if status == nil || *status != "canceled" {
 			remaining = amount
 		}
@@ -2733,15 +2821,17 @@ func (this *Bithumb) ParseOrder(order any, optionalArgs ...any) Order {
 	var base *string = this.SafeCurrencyCode(baseId)
 	var quote *string = this.SafeCurrencyCode(quoteId)
 	if (base != nil) && (quote != nil) {
-		symbol = SafeStringPtr(*base + "/" + *quote)
+		var ptr7 string = *base + "/" + *quote
+		symbol = &ptr7
 	}
 	var marketId *string = this.SafeString(order, "market")
-	var marketResolved map[string]any
+	var tern8 map[string]any
 	if symbol == nil {
-		marketResolved = this.SafeMarket(marketId, market)
+		tern8 = this.SafeMarket(marketId, market)
 	} else {
-		marketResolved = market
+		tern8 = market
 	}
+	var marketResolved map[string]any = tern8
 	if symbol == nil {
 		symbol = this.SafeString(marketResolved, "symbol")
 	}
@@ -2760,11 +2850,13 @@ func (this *Bithumb) ParseOrder(order any, optionalArgs ...any) Order {
 			"rate":     nil,
 		}
 	}
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var timeInForce *string = this.SafeStringUpper(order, "time_in_force")
 	if timeInForce != nil && *timeInForce == "POST_ONLY" {
-		timeInForce = SafeStringPtr("PO")
-		postOnly = true
+		var ptr9 string = "PO"
+		timeInForce = &ptr9
+		var ptr10 bool = true
+		postOnly = &ptr10
 	}
 	return this.SafeOrder(map[string]any{
 		"info":               order,
@@ -2807,79 +2899,89 @@ func (this *Bithumb) ParseOrder(order any, optionalArgs ...any) Order {
  * @param {string} [params.state] *generation 2 only* the order state, either wait, watch, done, or cancel. For twap either progress (default), done, or cancel
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bithumb) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bithumb) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bithumb) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	generation, paramsGeneration := this.HandleOptionIntegerAndParams(params, "fetchOpenOrders", "generation", 2)
-	var limitResolved int64
-	if limit == nil {
-		limitResolved = 100
-	} else {
-		limitResolved = *limit
-	}
-	var request map[string]any = map[string]any{}
-	var market map[string]any = nil
-	var response map[string]any = nil
 	if generation == 2 {
 		var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
-
+		var tern1 string
+		if twap != nil && *twap {
+			tern1 = "progress"
+		} else {
+			tern1 = "wait"
+		}
+		var state string = tern1
 		r1 := <-this.FetchOrdersAsync(symbol, since, limit, this.Extend(paramsGeneration, map[string]any{
-			"state": func() string {
-				if twap != nil && *twap {
-					return "progress"
-				}
-				return "wait"
-			}(),
+			"state": state,
 		}))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var orders []any = OrdersToList(r1.Value)
-
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(orders, since, limit))}
-		return nil
+		var orders []Order = r1.Value
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(OrdersToList(orders), since, limit, "timestamp", false))}
+		return
 	} else {
 		if symbol == nil {
 			panic(ArgumentsRequired(this.Id + " fetchOpenOrders() requires a symbol argument"))
 		}
-		market = this.Market(symbol)
+		var market map[string]any = this.Market(symbol)
+		var request map[string]any = map[string]any{}
+		var tern2 int64
+		if limit == nil {
+			tern2 = 100
+		} else {
+			tern2 = *limit
+		}
+		var limitResolved int64 = tern2
 		if since != nil {
-			request["after"] = since
+			request["after"] = *since
 		}
 		request["count"] = limitResolved
 		request["order_currency"] = market["base"]
 		request["payment_currency"] = market["quote"]
-
 		r2 := <-this.PrivatePostInfoOrders(this.Extend(request, paramsGeneration))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Value
+		var response map[string]any = r2.Value
+		//
+		//     {
+		//         "status": "0000",
+		//         "data": [
+		//             {
+		//                 "order_currency": "BTC",
+		//                 "payment_currency": "KRW",
+		//                 "order_id": "C0101000003152294086",
+		//                 "order_date": "1783141846061516",
+		//                 "type": "bid",
+		//                 "watch_price": "0",
+		//                 "units": "0.001",
+		//                 "units_remaining": "0.001",
+		//                 "price": "9500000",
+		//                 "stp_type": "cancel_taker"
+		//             }
+		//         ]
+		//     }
+		//
+		data, _ := response["data"].([]any)
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limitResolved))}
+		return
 	}
-	var data []any = SafeListTypedDefault(response, "data", []any{})
-
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limitResolved))}
-	return nil
 }
 
 /**
@@ -2898,25 +3000,19 @@ func (this *Bithumb) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
  * @param {string} [params.state] *generation 2 only* the order state, either wait, watch, done, or cancel. For twap either progress (default), done, or cancel
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bithumb) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2928,20 +3024,19 @@ func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 	var request map[string]any = map[string]any{}
 	var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
 	var paramsOmitted map[string]any = this.OmitDict(paramsGeneration, "twap")
-	var clientOrderIds any = nil
-	if twap != nil && *twap {
-		clientOrderIds = nil
-	} else {
-		clientOrderIds = this.SafeList2(paramsOmitted, "client_order_ids", "clientOrderIds")
+	var clientOrderIds []string = nil
+	if !(twap != nil && *twap) {
+		clientOrderIds = StringSliceFromList(this.SafeList2(paramsOmitted, "client_order_ids", "clientOrderIds"))
 	}
-	var paramsRequest map[string]any = func() map[string]any {
-		if clientOrderIds != nil {
-			return this.OmitDict(paramsOmitted, []any{"clientOrderIds"})
-		}
-		return paramsOmitted
-	}()
+	var tern1 map[string]any
 	if clientOrderIds != nil {
-		request["client_order_ids"] = clientOrderIds
+		tern1 = this.OmitDict(paramsOmitted, []string{"clientOrderIds"})
+	} else {
+		tern1 = paramsOmitted
+	}
+	var paramsRequest map[string]any = tern1
+	if clientOrderIds != nil {
+		request["client_order_ids"] = StringSliceToList(clientOrderIds)
 	}
 	var market map[string]any = nil
 	if symbol != nil {
@@ -2949,17 +3044,15 @@ func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		request["market"] = this.GetGen2MarketId(market)
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
-	var response any = nil
-	var data any = nil
+	var data []any
 	if twap != nil && *twap {
-
 		r1 := <-this.PrivateGetV1Twap(this.Extend(request, paramsRequest))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		var response map[string]any = r1.Value
 		//
 		//     {
 		//         "has_next": false,
@@ -2984,14 +3077,17 @@ func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		//         ]
 		//     }
 		//
-		data = this.SafeList(response, "orders", []any{})
+		rows2, _ := response["orders"].([]any)
+		if rows2 == nil {
+			rows2 = []any{}
+		}
+		data = rows2
 	} else {
-
 		r2 := <-this.PrivateGetV1Orders(this.Extend(request, paramsRequest))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Raw
+		var response []any = r2.Value
 		//
 		//     [
 		//         {
@@ -3017,9 +3113,7 @@ func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		//
 		data = response
 	}
-
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3037,32 +3131,24 @@ func (this *Bithumb) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
  * @param {bool} [params.twap] if you want to fetch generation 2 twap orders
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bithumb) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bithumb) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bithumb) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bithumb) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	params["state"] = "done"
-
 	r := <-this.FetchOrdersAsync(symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []any = OrdersToList(r.Value)
-
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(orders, since, limit))}
-	return nil
+	var orders []Order = r.Value
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(OrdersToList(orders), since, limit, "timestamp", false))}
 }
 
 /**
@@ -3085,27 +3171,20 @@ func (this *Bithumb) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bithumb) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	params["state"] = "cancel"
-
 	r := <-this.FetchOrdersAsync(symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []any = OrdersToList(r.Value)
-
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(orders, since, limit))}
-	return nil
+	var orders []Order = r.Value
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(OrdersToList(orders), since, limit, "timestamp", false))}
 }
 
 /**
@@ -3128,16 +3207,13 @@ func (this *Bithumb) CancelOrderAsync(id string, optionalArgs ...any) <-chan Asy
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Bithumb) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3148,41 +3224,32 @@ func (this *Bithumb) cancelOrderBody(ch chan AsyncResult[Order], id string, opti
 		market = this.Market(symbol)
 	}
 	var request map[string]any = map[string]any{}
-	var response map[string]any = nil
-	var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
-	var paramsOmitted any = this.Omit(paramsGeneration, "twap")
-	var clientOrderId *string = this.SafeString2(paramsOmitted, "clientOrderId", "client_order_id")
-	var useClientOrderId bool = !(twap != nil && *twap) && (generation == 2) && (clientOrderId != nil)
-	var paramsRequest any = paramsOmitted
-	if useClientOrderId {
-		paramsRequest = this.Omit(paramsOmitted, []any{"clientOrderId"})
+	var orderData map[string]any = map[string]any{
+		"id": id,
 	}
+	var twap *bool = this.SafeBool(paramsGeneration, "twap", false)
+	var paramsOmitted map[string]any = this.OmitDict(paramsGeneration, "twap")
+	var clientOrderId *string = this.SafeString2(paramsOmitted, "clientOrderId", "client_order_id")
+	var useClientOrderId bool = ((!(twap != nil && *twap)) && (generation == 2)) && (clientOrderId != nil)
+	var tern1 map[string]any
+	if useClientOrderId {
+		tern1 = this.OmitDict(paramsOmitted, []string{"clientOrderId"})
+	} else {
+		tern1 = paramsOmitted
+	}
+	var paramsRequest map[string]any = tern1
 	if twap != nil && *twap {
 		request["algo_order_id"] = id
-	} else {
-		if useClientOrderId {
-			request["client_order_id"] = clientOrderId
+	} else if useClientOrderId {
+		if clientOrderId != nil {
+			request["client_order_id"] = *clientOrderId
 		} else {
-			request["order_id"] = id
+			request["client_order_id"] = nil
 		}
+	} else {
+		request["order_id"] = id
 	}
-	if generation == 2 {
-		if twap != nil && *twap {
-
-			r1 := <-this.PrivateDeleteV1Twap(this.Extend(request, paramsRequest))
-			if r1.Err != nil {
-				panic(r1.Err)
-			}
-			response = r1.Value
-		} else {
-
-			r2 := <-this.PrivateDeleteV2Order(this.Extend(request, paramsRequest))
-			if r2.Err != nil {
-				panic(r2.Err)
-			}
-			response = r2.Value
-		}
-	} else {
+	if generation != 2 {
 		if symbol == nil {
 			panic(ArgumentsRequired(this.Id + " cancelOrder() requires a symbol argument"))
 		}
@@ -3191,33 +3258,68 @@ func (this *Bithumb) cancelOrderBody(ch chan AsyncResult[Order], id string, opti
 		if (base == nil) || (quote == nil) {
 			panic(ArgumentsRequired(this.Id + " cancelOrder() requires a market with defined base and quote"))
 		}
-		var side_in_params bool = (InOp(paramsRequest, "side"))
-		if !side_in_params {
+		_, ok2 := paramsRequest["side"]
+		var side_in_params bool = (ok2)
+		if !(side_in_params) {
 			panic(ArgumentsRequired(this.Id + " cancelOrder() requires a `side` parameter (sell or buy)"))
 		}
-		var side string
-		if this.SafeString(paramsRequest, "side") != nil && *this.SafeString(paramsRequest, "side") == "buy" {
-			side = "bid"
+		var side *string = nil
+		cmp3 := this.SafeString(paramsRequest, "side")
+		if cmp3 != nil && *cmp3 == "buy" {
+			var ptr4 string = "bid"
+			side = &ptr4
 		} else {
-			side = "ask"
+			var ptr5 string = "ask"
+			side = &ptr5
 		}
-		var paramsSide any = this.Omit(paramsRequest, "side")
 		// https://github.com/ccxt/ccxt/issues/6771
-		request["type"] = side
-		request["order_currency"] = base
-		request["payment_currency"] = quote
-
-		r3 := <-this.PrivatePostTradeCancel(this.Extend(request, paramsSide))
-		if r3.Err != nil {
-			panic(r3.Err)
+		if side != nil {
+			request["type"] = *side
+		} else {
+			request["type"] = nil
 		}
-		response = r3.Value
+		request["order_currency"] = *base
+		request["payment_currency"] = *quote
+		//
+		//     {
+		//         "status": "0000"
+		//     }
+		//
+		var paramsSide map[string]any = this.OmitDict(paramsRequest, "side")
+		r1 := <-this.PrivatePostTradeCancel(this.Extend(request, paramsSide))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var legacyResponse map[string]any = r1.Value
+		ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(legacyResponse, market)), orderData))}
+		return
 	}
-
-	ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(response, market)), map[string]any{
-		"id": id,
-	}))}
-	return nil
+	if twap != nil && *twap {
+		//
+		//     {
+		//         "algo_order_id": "TWAP-A01B02C03D04E05F06"
+		//     }
+		//
+		r2 := <-this.PrivateDeleteV1Twap(this.Extend(request, paramsRequest))
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var twapResponse map[string]any = r2.Value
+		ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(twapResponse, market)), orderData))}
+		return
+	}
+	//
+	//     {
+	//         "order_id": "C0101000003152350309",
+	//         "created_at": "2026-07-04T14:39:04+09:00"
+	//     }
+	//
+	r3 := <-this.PrivateDeleteV2Order(this.Extend(request, paramsRequest))
+	if r3.Err != nil {
+		panic(r3.Err)
+	}
+	var response map[string]any = r3.Value
+	ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(response, market)), orderData))}
 }
 
 /**
@@ -3237,16 +3339,13 @@ func (this *Bithumb) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Bithumb) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3260,19 +3359,19 @@ func (this *Bithumb) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string
 		market = this.Market(symbol)
 	}
 	var request map[string]any = map[string]any{}
-	var clientOrderIds any = this.SafeList2(paramsGeneration, "client_order_ids", "clientOrderIds")
-	var paramsRequest any = func() any {
-		if clientOrderIds != nil {
-			return this.Omit(paramsGeneration, []any{"clientOrderIds"})
-		}
-		return paramsGeneration
-	}()
+	var clientOrderIds []any = SafeList2Typed(paramsGeneration, "client_order_ids", "clientOrderIds")
+	var tern1 map[string]any
+	if clientOrderIds != nil {
+		tern1 = this.OmitDict(paramsGeneration, []string{"clientOrderIds"})
+	} else {
+		tern1 = paramsGeneration
+	}
+	var paramsRequest map[string]any = tern1
 	if clientOrderIds != nil {
 		request["client_order_ids"] = clientOrderIds
 	} else {
-		request["order_ids"] = ids
+		request["order_ids"] = StringSliceToList(ids)
 	}
-
 	r1 := <-this.PrivatePostV2OrdersCancel(this.Extend(request, paramsRequest))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -3289,31 +3388,27 @@ func (this *Bithumb) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string
 	//         "fail": []
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "success", []any{})
-
+	data, _ := response["success"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market))}
-	return nil
 }
-func (this *Bithumb) CancelUnifiedOrderAsync(order any, optionalArgs ...any) <-chan AsyncResult[Order] {
+
+func (this *Bithumb) CancelUnifiedOrderAsync(order map[string]any, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelUnifiedOrderBody(ch, order, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) cancelUnifiedOrderBody(ch chan AsyncResult[Order], order any, optionalArgs ...any) any {
+func (this *Bithumb) cancelUnifiedOrderBody(ch chan AsyncResult[Order], order map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	var request map[string]any = map[string]any{
 		"side": this.SafeString(order, "side"),
 	}
-
 	r := <-this.CancelOrderAsync(*this.SafeString(order, "id", ""), this.SafeString(order, "symbol"), this.Extend(request, params))
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -3342,19 +3437,17 @@ func (this *Bithumb) cancelUnifiedOrderBody(ch chan AsyncResult[Order], order an
  * @param {string} [params.two_factor_type] *generation 2 KRW withdraw only* the two factor type, for example kakao
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Bithumb) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Bithumb) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3365,14 +3458,13 @@ func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string,
 	this.CheckAddress(address, code, tagWithdrawTag)
 	var network *string = this.SafeString2(paramsWithdrawTag, "network", "net_type")
 	var paramsNetwork map[string]any = this.OmitDict(paramsWithdrawTag, "network")
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{}
-	var response map[string]any = nil
 	var destinationRequest *string = nil
-	var requiresDestination bool = ((code == "XRP") || (code == "XMR") || (code == "EOS") || (code == "STEEM") || (code == "TON"))
+	var requiresDestination bool = (((((code == "XRP") || (code == "XMR")) || (code == "EOS")) || (code == "STEEM")) || (code == "TON"))
 	var paramsDestination map[string]any = paramsNetwork
 	if requiresDestination {
-		paramsDestination = this.OmitDict(paramsNetwork, []any{"destination", "secondary_address"})
+		paramsDestination = this.OmitDict(paramsNetwork, []string{"destination", "secondary_address"})
 	}
 	if requiresDestination {
 		var destination *string = this.SafeString2(paramsNetwork, "destination", "secondary_address")
@@ -3385,7 +3477,7 @@ func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string,
 		}
 	}
 	var receiverType *string = this.SafeString2(paramsDestination, "receiver_type", "cust_type_cd")
-	var paramsReceiverType map[string]any = this.OmitDict(paramsDestination, []any{"receiver_type", "cust_type_cd"})
+	var paramsReceiverType map[string]any = this.OmitDict(paramsDestination, []string{"receiver_type", "cust_type_cd"})
 	if generation == 2 {
 		if code == "KRW" {
 			var twoFactorType *string = this.SafeString(paramsReceiverType, "two_factor_type")
@@ -3395,12 +3487,13 @@ func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			var krwRequest map[string]any = map[string]any{
 				"amount": this.NumberToString(amount),
 			} // KRW withdraw only accepts amount and two_factor_type parameters
-
 			r1 := <-this.PrivatePostV1WithdrawsKrw(this.Extend(krwRequest, paramsReceiverType))
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			response = r1.Value
+			var krwWithdrawal map[string]any = r1.Value
+			ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(krwWithdrawal, currency)}
+			return
 		} else {
 			if network == nil {
 				panic(ArgumentsRequired(this.Id + " " + code + " withdraw() requires a network parameter"))
@@ -3410,17 +3503,22 @@ func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			request["net_type"] = this.NetworkCodeToId(network, code)
 			request["amount"] = this.NumberToString(amount)
 			if destinationRequest != nil {
-				request["secondary_address"] = destinationRequest
+				if destinationRequest != nil {
+					request["secondary_address"] = *destinationRequest
+				} else {
+					request["secondary_address"] = nil
+				}
 			}
 			if receiverType != nil {
-				request["receiver_type"] = receiverType
+				request["receiver_type"] = *receiverType
 			}
-
 			r2 := <-this.PrivatePostV1WithdrawsCoin(this.Extend(request, paramsReceiverType))
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			response = r2.Value
+			var coinWithdrawal map[string]any = r2.Value
+			ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(coinWithdrawal, currency)}
+			return
 		}
 	} else {
 		request["address"] = address
@@ -3430,7 +3528,11 @@ func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			request["net_type"] = this.NetworkCodeToId(network, code)
 		}
 		if destinationRequest != nil {
-			request["destination"] = destinationRequest
+			if destinationRequest != nil {
+				request["destination"] = *destinationRequest
+			} else {
+				request["destination"] = nil
+			}
 		}
 		if receiverType != nil {
 			if receiverType != nil && *receiverType == "corporation" {
@@ -3438,21 +3540,26 @@ func (this *Bithumb) withdrawBody(ch chan AsyncResult[Transaction], code string,
 			} else if receiverType != nil && *receiverType == "personal" {
 				request["cust_type_cd"] = "Individual 01"
 			} else {
-				request["cust_type_cd"] = receiverType
+				request["cust_type_cd"] = *receiverType
 			}
 		}
-
+		//
+		//     {
+		//         "status": "0000"
+		//     }
+		//
 		r3 := <-this.PrivatePostTradeBtcWithdrawal(this.Extend(request, paramsReceiverType))
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		response = r3.Value
+		var legacyWithdrawal map[string]any = r3.Value
+		ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(legacyWithdrawal, currency)}
+		return
 	}
-
-	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
-func (this *Bithumb) ParseTransaction(transaction any, optionalArgs ...any) Transaction {
+
+func (this *Bithumb) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
+	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// generation 1: withdraw
 	//
@@ -3475,21 +3582,17 @@ func (this *Bithumb) ParseTransaction(transaction any, optionalArgs ...any) Tran
 	//         "txid": null
 	//     }
 	//
-	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = currency
 	var typeVar *string = this.SafeString(transaction, "type")
 	var currencyId *string = this.SafeString(transaction, "currency")
 	var currencyResolved map[string]any = this.SafeCurrency(currencyId, currency)
 	var datetime *string = this.SafeString(transaction, "created_at")
-	var timestamp any
-	if derefPtr := this.Parse8601(datetime); derefPtr != nil {
-		timestamp = *derefPtr
-	}
-	if (datetime != nil) && (strings.Index(*datetime, "+09:00") > -1) {
+	var timestamp *int64 = this.Parse8601(datetime)
+	if (datetime != nil) && (int64(strings.Index(*datetime, "+09:00")) > -(1)) {
 		var normalized string = strings.Replace(*datetime, "+09:00", "Z", 1)
 		var normalizedTimestamp *int64 = this.Parse8601(normalized)
 		if normalizedTimestamp != nil {
-			timestamp = (*normalizedTimestamp - (9 * 3600000))
+			var ptr1 int64 = *normalizedTimestamp - 9*3600000
+			timestamp = &ptr1
 		}
 	}
 	return TransactionFromMap(map[string]any{
@@ -3519,9 +3622,9 @@ func (this *Bithumb) ParseTransaction(transaction any, optionalArgs ...any) Tran
 		"info": transaction,
 	})
 }
+
 func (this *Bithumb) ParseTransactionStatusByType(status *string, optionalArgs ...any) *string {
-	typeVar := GetArg(optionalArgs, 0, nil)
-	_ = typeVar
+	var typeVar *string = GetArgStringPtr(optionalArgs, 0, nil)
 	if typeVar == nil {
 		return status
 	}
@@ -3543,7 +3646,8 @@ func (this *Bithumb) ParseTransactionStatusByType(status *string, optionalArgs .
 			"CANCELLED":  "canceled",
 		},
 	}
-	var statuses map[string]any = SafeMapTyped(statusesByType, typeVar)
+	v1, _ := this.SafeDict(statusesByType, typeVar, map[string]any{}).(map[string]any)
+	var statuses map[string]any = v1
 	return this.SafeString(statuses, status, status)
 }
 
@@ -3561,14 +3665,12 @@ func (this *Bithumb) FetchWithdrawalWhitelistAsync(optionalArgs ...any) <-chan A
 	go this.fetchWithdrawalWhitelistBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchWithdrawalWhitelistBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Bithumb) fetchWithdrawalWhitelistBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3577,13 +3679,11 @@ func (this *Bithumb) fetchWithdrawalWhitelistBody(ch chan AsyncResult[[]map[stri
 	if generation != 2 {
 		panic(BadRequest(this.Id + " fetchWithdrawalWhitelist() is only supported for the generation 2 API"))
 	}
-
 	r1 := <-this.PrivateGetV1WithdrawsCoinAddresses(paramsGeneration)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
-
+	var response []any = r1.Value
 	//
 	//     [
 	//         {
@@ -3599,7 +3699,6 @@ func (this *Bithumb) fetchWithdrawalWhitelistBody(ch chan AsyncResult[[]map[stri
 	//     ]
 	//
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(response)}
-	return nil
 }
 
 /**
@@ -3614,21 +3713,18 @@ func (this *Bithumb) fetchWithdrawalWhitelistBody(ch chan AsyncResult[[]map[stri
  * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Bithumb) FetchWithdrawalAsync(id any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Bithumb) FetchWithdrawalAsync(id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.fetchWithdrawalBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id any, optionalArgs ...any) any {
+func (this *Bithumb) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3644,16 +3740,14 @@ func (this *Bithumb) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id an
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
-	if !IsEqual(id, nil) {
+	if id != "" {
 		request["uuid"] = id
 	}
-
 	r1 := <-this.PrivateGetV1Withdraw(this.Extend(request, paramsGeneration))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "type": "withdraw",
@@ -3670,7 +3764,6 @@ func (this *Bithumb) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id an
 	//     }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 /**
@@ -3696,20 +3789,15 @@ func (this *Bithumb) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Bithumb) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3720,31 +3808,22 @@ func (this *Bithumb) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
-	var response []any = nil
 	var currency map[string]any = nil
 	if code != nil && *code == "KRW" {
 		currency = this.Currency(code)
-
-		responseRecv := <-this.PrivateGetV1WithdrawsKrw(this.Extend(request, paramsGeneration))
-		if responseRecv.Err != nil {
-			panic(responseRecv.Err)
+		r1 := <-this.PrivateGetV1WithdrawsKrw(this.Extend(request, paramsGeneration))
+		if r1.Err != nil {
+			panic(r1.Err)
 		}
-		response = responseRecv.Value
-	} else {
-		if code != nil {
-			currency = this.Currency(code)
-			request["currency"] = currency["id"]
-		}
-
-		responseRecv := <-this.PrivateGetV1Withdraws(this.Extend(request, paramsGeneration))
-		if responseRecv.Err != nil {
-			panic(responseRecv.Err)
-		}
-		response = responseRecv.Value
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(r1.Value, currency, since, limit))}
+		return
 	}
-
+	if code != nil {
+		currency = this.Currency(code)
+		request["currency"] = currency["id"]
+	}
 	//
 	//     [
 	//         {
@@ -3762,8 +3841,11 @@ func (this *Bithumb) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	//         }
 	//     ]
 	//
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(response, currency, since, limit))}
-	return nil
+	r2 := <-this.PrivateGetV1Withdraws(this.Extend(request, paramsGeneration))
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(r2.Value, currency, since, limit))}
 }
 
 /**
@@ -3778,21 +3860,18 @@ func (this *Bithumb) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
  * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Bithumb) FetchDepositAsync(id any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Bithumb) FetchDepositAsync(id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.fetchDepositBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchDepositBody(ch chan AsyncResult[Transaction], id any, optionalArgs ...any) any {
+func (this *Bithumb) fetchDepositBody(ch chan AsyncResult[Transaction], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3808,16 +3887,14 @@ func (this *Bithumb) fetchDepositBody(ch chan AsyncResult[Transaction], id any, 
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
-	if !IsEqual(id, nil) {
+	if id != "" {
 		request["uuid"] = id
 	}
-
 	r1 := <-this.PrivateGetV1Deposit(this.Extend(request, paramsGeneration))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "type": "deposit",
@@ -3834,7 +3911,6 @@ func (this *Bithumb) fetchDepositBody(ch chan AsyncResult[Transaction], id any, 
 	//     }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 /**
@@ -3860,20 +3936,15 @@ func (this *Bithumb) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Bithumb) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3884,31 +3955,22 @@ func (this *Bithumb) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
-	var response []any = nil
 	var currency map[string]any = nil
 	if code != nil && *code == "KRW" {
 		currency = this.Currency(code)
-
-		responseRecv := <-this.PrivateGetV1DepositsKrw(this.Extend(request, paramsGeneration))
-		if responseRecv.Err != nil {
-			panic(responseRecv.Err)
+		r1 := <-this.PrivateGetV1DepositsKrw(this.Extend(request, paramsGeneration))
+		if r1.Err != nil {
+			panic(r1.Err)
 		}
-		response = responseRecv.Value
-	} else {
-		if code != nil {
-			currency = this.Currency(code)
-			request["currency"] = currency["id"]
-		}
-
-		responseRecv := <-this.PrivateGetV1Deposits(this.Extend(request, paramsGeneration))
-		if responseRecv.Err != nil {
-			panic(responseRecv.Err)
-		}
-		response = responseRecv.Value
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(r1.Value, currency, since, limit))}
+		return
 	}
-
+	if code != nil {
+		currency = this.Currency(code)
+		request["currency"] = currency["id"]
+	}
 	//
 	//     [
 	//         {
@@ -3926,8 +3988,11 @@ func (this *Bithumb) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	//         }
 	//     ]
 	//
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(response, currency, since, limit))}
-	return nil
+	r2 := <-this.PrivateGetV1Deposits(this.Extend(request, paramsGeneration))
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(r2.Value, currency, since, limit))}
 }
 
 /**
@@ -3946,14 +4011,12 @@ func (this *Bithumb) CreateDepositAddressAsync(code string, optionalArgs ...any)
 	go this.createDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) createDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Bithumb) createDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3962,23 +4025,21 @@ func (this *Bithumb) createDepositAddressBody(ch chan AsyncResult[DepositAddress
 	if generation != 2 {
 		panic(BadRequest(this.Id + " createDepositAddress() is only supported for the generation 2 API"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
 	var network *string = this.SafeString2(paramsGeneration, "network", "net_type")
-	var paramsOmitted any = this.Omit(paramsGeneration, "network")
+	var paramsOmitted map[string]any = this.OmitDict(paramsGeneration, "network")
 	if network == nil {
 		panic(ArgumentsRequired(this.Id + " " + code + " createDepositAddress() requires a network parameter"))
 	}
 	request["net_type"] = this.NetworkCodeToId(network, code)
-
 	r1 := <-this.PrivatePostV1DepositsGenerateCoinAddress(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "currency": "BTC",
@@ -3988,7 +4049,6 @@ func (this *Bithumb) createDepositAddressBody(ch chan AsyncResult[DepositAddress
 	//     }
 	//
 	ch <- AsyncResult[DepositAddress]{Value: this.ParseDepositAddress(response, currency)}
-	return nil
 }
 
 /**
@@ -4007,14 +4067,12 @@ func (this *Bithumb) FetchDepositAddressAsync(code string, optionalArgs ...any) 
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Bithumb) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4023,23 +4081,21 @@ func (this *Bithumb) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress]
 	if generation != 2 {
 		panic(BadRequest(this.Id + " fetchDepositAddress() is only supported for the generation 2 API"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency": currency["id"],
 	}
 	var network *string = this.SafeString2(paramsGeneration, "network", "net_type")
-	var paramsOmitted any = this.Omit(paramsGeneration, "network")
+	var paramsOmitted map[string]any = this.OmitDict(paramsGeneration, "network")
 	if network == nil {
 		panic(ArgumentsRequired(this.Id + " " + code + " fetchDepositAddress() requires a network parameter"))
 	}
 	request["net_type"] = this.NetworkCodeToId(network, code)
-
 	r1 := <-this.PrivateGetV1DepositsCoinAddress(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "currency": "BTC",
@@ -4049,7 +4105,6 @@ func (this *Bithumb) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress]
 	//     }
 	//
 	ch <- AsyncResult[DepositAddress]{Value: this.ParseDepositAddress(response, currency)}
-	return nil
 }
 
 /**
@@ -4067,16 +4122,13 @@ func (this *Bithumb) FetchDepositAddressesAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchDepositAddressesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bithumb) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddress], optionalArgs ...any) any {
+func (this *Bithumb) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddress], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var codes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = codes
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
+	if SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4085,13 +4137,11 @@ func (this *Bithumb) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddr
 	if generation != 2 {
 		panic(BadRequest(this.Id + " fetchDepositAddresses() is only supported for the generation 2 API"))
 	}
-
-	responseRecv := <-this.PrivateGetV1DepositsCoinAddresses(paramsGeneration)
-	if responseRecv.Err != nil {
-		panic(responseRecv.Err)
+	r1 := <-this.PrivateGetV1DepositsCoinAddresses(paramsGeneration)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var response []any = responseRecv.Value
-
+	var response []any = r1.Value
 	//
 	//     [
 	//         {
@@ -4103,9 +4153,10 @@ func (this *Bithumb) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddr
 	//     ]
 	//
 	ch <- AsyncResult[[]DepositAddress]{Value: DepositAddressesFromList(this.ParseDepositAddresses(response, codes, false, map[string]any{}))}
-	return nil
 }
-func (this *Bithumb) ParseDepositAddress(response any, optionalArgs ...any) DepositAddress {
+
+func (this *Bithumb) ParseDepositAddress(response map[string]any, optionalArgs ...any) DepositAddress {
+	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// generation 2: createDepositAddress, fetchDepositAddress, fetchDepositAddresses
 	//
@@ -4116,8 +4167,6 @@ func (this *Bithumb) ParseDepositAddress(response any, optionalArgs ...any) Depo
 	//         "secondary_address": null
 	//     }
 	//
-	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = currency
 	var currencyId *string = this.SafeString(response, "currency")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var address *string = this.SafeString(response, "deposit_address")
@@ -4133,42 +4182,50 @@ func (this *Bithumb) ParseDepositAddress(response any, optionalArgs ...any) Depo
 		"tag":      this.SafeString(response, "secondary_address"),
 	})
 }
-func (this *Bithumb) FixCommaNumber(numberStr *string) any {
+
+func (this *Bithumb) FixCommaNumber(numberStr *string) *string {
 	// some endpoints need this https://github.com/ccxt/ccxt/issues/11031
 	if numberStr == nil {
 		return nil
 	}
-	var finalNumberStr *string = numberStr
-	for strings.Index(*finalNumberStr, ",") > -1 {
-		finalNumberStr = SafeStringPtr(strings.Replace(*finalNumberStr, ",", "", 1))
+	var finalNumberStr string = *numberStr
+	for int64(strings.Index(finalNumberStr, ",")) > -(1) {
+		finalNumberStr = strings.Replace(finalNumberStr, ",", "", 1)
 	}
-	return finalNumberStr
+	return &finalNumberStr
 }
+
 func (this *Bithumb) Nonce() int64 {
 	return this.Milliseconds()
 }
-func (this *Bithumb) UrlencodeWithArrayBrackets(query any) string {
-	var keys []string = ObjectKeys(query)
+
+func (this *Bithumb) UrlencodeWithArrayBrackets(query map[string]any) string {
+	var queryCopy map[string]any = this.Extend(map[string]any{}, query)
+	keys1 := make([]string, 0, len(queryCopy))
+	for k := range queryCopy {
+		keys1 = append(keys1, k)
+	}
+	var keys []string = keys1
 	var result string = ""
-	for i := 0; i < len(keys); i++ {
+	for i := int64(0); i < int64(len(keys)); i++ {
 		var key string = keys[i]
-		var value any = this.SafeValue(query, key)
-		if IsArray(value) {
+		value, _ := query[key].([]any)
+		if value != nil {
 			var encodedKey string = this.EncodeURIComponent(key) + "[]"
-			for j := 0; j < GetArrayLength(value); j++ {
-				var item any = GetValue(value, j)
+			for j := int64(0); j < int64(len(value)); j++ {
+				var item any = value[j]
 				var valueString *string = this.SafeString(value, j)
 				if valueString == nil {
-					jsonText := this.Json(item)
-					valueString = &jsonText
+					var ptr2 string = this.Json(item)
+					valueString = &ptr2
 				}
-				if len(result) > 0 {
+				if int64(len(result)) > 0 {
 					result += "&"
 				}
 				result += encodedKey + "=" + this.EncodeURIComponent(valueString)
 			}
 		} else {
-			if len(result) > 0 {
+			if int64(len(result)) > 0 {
 				result += "&"
 			}
 			var encodedKey string = this.EncodeURIComponent(key)
@@ -4179,13 +4236,11 @@ func (this *Bithumb) UrlencodeWithArrayBrackets(query any) string {
 	}
 	return result
 }
+
 func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
-	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
-	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
-	_ = params
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	var apiName string = api[0]
 	var requestHeaders map[string]any = map[string]any{}
 	var requestBody *string = nil
@@ -4195,9 +4250,13 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = this.ImplodeHostname(apiUrl) + endpoint
-	var query any = this.Omit(params, this.ExtractParams(path))
-	var queryKeys []string = ObjectKeys(query)
-	var queryKeysLength int = len(queryKeys)
+	var query map[string]any = this.Extend(map[string]any{}, this.OmitDict(params, this.ExtractParams(path)))
+	keys1 := make([]string, 0, len(query))
+	for k := range query {
+		keys1 = append(keys1, k)
+	}
+	var queryKeys []string = keys1
+	var queryKeysLength int64 = int64(len(queryKeys))
 	var hasQuery bool = (queryKeysLength > 0)
 	if apiName == "public" {
 		requestHeaders = map[string]any{
@@ -4207,8 +4266,8 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 			url = this.ImplodeHostname(apiUrl) + endpoint + "?" + this.Urlencode(query)
 		}
 	} else {
-		this.CheckRequiredCredentials()
-		var isVersionedApi bool = (strings.HasPrefix(endpoint, "/v1/") || strings.HasPrefix(endpoint, "/v2/"))
+		this.CheckRequiredCredentials(true)
+		var isVersionedApi bool = ((strings.HasPrefix(endpoint, "/v1/")) || (strings.HasPrefix(endpoint, "/v2/")))
 		if isVersionedApi {
 			requestHeaders = map[string]any{
 				"Accept":           "application/json",
@@ -4223,8 +4282,8 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 			if (method != "GET") && (method != "DELETE") {
 				requestHeaders["Content-Type"] = "application/json"
 				if hasQuery {
-					jsonText := this.Json(query)
-					requestBody = &jsonText
+					var ptr2 string = this.Json(query)
+					requestBody = &ptr2
 					auth = this.UrlencodeWithArrayBrackets(query)
 				}
 			} else if hasQuery {
@@ -4232,10 +4291,10 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 				url = this.ImplodeHostname(apiUrl) + endpoint + "?" + auth
 			}
 			if hasQuery {
-				request["query_hash"] = this.Hash(this.Encode(auth), sha512)
+				request["query_hash"] = this.HashString(this.Encode(auth), Sha512, "hex")
 				request["query_hash_alg"] = "SHA512"
 			}
-			var token string = Jwt(request, this.Encode(this.Secret), sha256)
+			var token string = Jwt(request, this.Encode(this.Secret), Sha256)
 			requestHeaders["Authorization"] = "Bearer " + token
 		} else {
 			var encodedBody string = this.Urlencode(this.Extend(map[string]any{
@@ -4243,10 +4302,11 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 			}, query))
 			// bithumb verifies signatures with PHP http_build_query conventions, spaces must be '+'
 			var bodyParts []string = strings.Split(encodedBody, "%20")
-			requestBody = SafeStringPtr(strings.Join(bodyParts, "+"))
+			var ptr3 string = strings.Join(bodyParts, "+")
+			requestBody = &ptr3
 			var nonce *string = this.NumberToString(this.Nonce())
-			var authPayload string = endpoint + "//" + "0" + *requestBody + "//" + "0" + *nonce // eslint-disable-line quotes
-			var signature string = this.Hmac(this.Encode(authPayload), this.Encode(this.Secret), sha512)
+			var authPayload string = endpoint + "\x00" + *requestBody + "\x00" + *nonce // eslint-disable-line quotes
+			var signature string = this.Hmac(this.Encode(authPayload), this.Encode(this.Secret), Sha512)
 			var signature64 string = this.StringToBase64(signature)
 			requestHeaders = map[string]any{
 				"Accept":           "application/json",
@@ -4265,7 +4325,8 @@ func (this *Bithumb) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": requestHeaders,
 	}
 }
-func (this *Bithumb) HandleErrors(code int64, reason string, url string, method string, headers any, body string, response any, requestHeaders any, requestBody any) any {
+
+func (this *Bithumb) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil // fallback to default error handler
 	}
@@ -4273,16 +4334,17 @@ func (this *Bithumb) HandleErrors(code int64, reason string, url string, method 
 	//
 	//     {"error":{"name":400,"message":"Missing request parameter error. Check the required parameters!"}}
 	//
-	var error map[string]any = SafeMapTyped(response, "error")
-	if error != nil {
-		var errorName *string = this.SafeString(error, "name")
-		var message *string = this.SafeString(error, "message")
-		var feedback *string = SafeStringPtr(Add(this.Id+" ", message))
+	object1, _ := response.(map[string]any)
+	errorVar, _ := object1["error"].(map[string]any)
+	if errorVar != nil {
+		var errorName *string = this.SafeString(errorVar, "name")
+		var message *string = this.SafeString(errorVar, "message", "")
+		var feedback string = this.Id + " " + *message
 		if errorName != nil {
-			this.ThrowExactlyMatchedException(this.Exceptions, errorName, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsFlat, errorName, feedback)
 		}
-		if message != nil {
-			this.ThrowExactlyMatchedException(this.Exceptions, message, feedback)
+		if message == nil || *message != "" {
+			this.ThrowExactlyMatchedException(this.ExceptionsFlat, message, feedback)
 		}
 		panic(ExchangeError(feedback))
 	}
@@ -4292,16 +4354,16 @@ func (this *Bithumb) HandleErrors(code int64, reason string, url string, method 
 	//
 	var status *string = this.SafeString(response, "status")
 	if status != nil {
-		var message *string = this.SafeString(response, "message")
+		var message *string = this.SafeString(response, "message", "")
 		if status != nil && *status == "0000" {
 			return nil // no error
 		} else if message != nil && *message == "거래 진행중인 내역이 존재하지 않습니다." {
 			// https://github.com/ccxt/ccxt/issues/9017
 			return nil // no error
 		}
-		var feedback *string = SafeStringPtr(Add(this.Id+" ", message))
-		this.ThrowExactlyMatchedException(this.Exceptions, status, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions, message, feedback)
+		var feedback string = this.Id + " " + *message
+		this.ThrowExactlyMatchedException(this.ExceptionsFlat, status, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsFlat, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil
@@ -4464,7 +4526,11 @@ func (this *Bithumb) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4492,7 +4558,11 @@ func (this *Bithumb) FetchTrades(symbol string, options ...FetchTradesOptions) (
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4520,7 +4590,7 @@ func (this *Bithumb) CreateOrders(orders []OrderRequest, options ...CreateOrders
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToArray(orders), opts.Params)
+	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4675,7 +4745,11 @@ func (this *Bithumb) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4706,7 +4780,11 @@ func (this *Bithumb) FetchOrders(options ...FetchOrdersOptions) ([]Order, error)
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4736,7 +4814,11 @@ func (this *Bithumb) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]O
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -4837,7 +4919,7 @@ func (this *Bithumb) CancelUnifiedOrder(order Order, options ...CancelUnifiedOrd
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CancelUnifiedOrderAsync(order, opts.Params)
+	r := <-this.CancelUnifiedOrderAsync(OrderToMap(order), opts.Params)
 	if r.Err != nil {
 		return Order{}, r.Err
 	}

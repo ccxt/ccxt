@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class BorrowInterest extends TypedMap {
@@ -19,15 +20,19 @@ public final class BorrowInterest extends TypedMap {
     @SuppressWarnings("unchecked")
     public BorrowInterest(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.currency = TypeHelper.safeString(data, "currency");
-        this.interest = TypeHelper.safeFloat(data, "interest");
-        this.interestRate = TypeHelper.safeFloat(data, "interestRate");
-        this.amountBorrowed = TypeHelper.safeFloat(data, "amountBorrowed");
-        this.marginMode = TypeHelper.safeString(data, "marginMode");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.currency = this.raw.get("currency") instanceof String s && !s.isEmpty() ? s : null;
+        this.interest = TypeHelper.safeFloat(this.raw, "interest");
+        this.interestRate = TypeHelper.safeFloat(this.raw, "interestRate");
+        this.amountBorrowed = TypeHelper.safeFloat(this.raw, "amountBorrowed");
+        this.marginMode = this.raw.get("marginMode") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

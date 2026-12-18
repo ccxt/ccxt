@@ -12,9 +12,6 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import decimal_to_precision  # noqa E402
-from ccxt.base.decimal_to_precision import number_to_string  # noqa E402
-from ccxt.base.precise import Precise  # noqa E402
 from ccxt.test.base.test_aggregate import test_aggregate  # noqa E402
 from ccxt.test.base.test_decimal_to_precision import test_decimal_to_precision  # noqa E402
 from ccxt.test.base.test_binary_to_base16 import test_binary_to_base16  # noqa E402
@@ -77,6 +74,7 @@ from ccxt.test.base.test_capitalize import test_capitalize  # noqa E402
 from ccxt.test.base.test_array_slice import test_array_slice  # noqa E402
 from ccxt.test.base.test_incrementing_nonce import test_incrementing_nonce  # noqa E402
 from ccxt.test.base.test_binary_concat import test_binary_concat  # noqa E402
+from ccxt.test.base.test_constants import test_constants  # noqa E402
 from ccxt.test.base.test_base58_to_binary import test_base58_to_binary  # noqa E402
 from ccxt.test.base.test_is_json_encoded_object import test_is_json_encoded_object  # noqa E402
 from ccxt.test.base.test_is_dictionary import test_is_dictionary  # noqa E402
@@ -85,6 +83,7 @@ from ccxt.test.base.test_mod_pow import test_mod_pow  # noqa E402
 
 async def base_tests_init():
     await test_language_specific()
+    test_constants()
     test_after_constructor()
     test_aggregate()
     test_extend()

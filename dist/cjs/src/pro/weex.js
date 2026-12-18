@@ -136,7 +136,9 @@ class weex extends weex$1["default"] {
         const timestamp = this.nonce().toString();
         const payload = timestamp + '/v3/ws/private';
         const signature = this.hmac(this.encode(payload), this.encode(this.secret), sha2_js.sha256, 'base64');
-        const originalHeaders = this.safeDict(this.options['ws']['options'], 'headers');
+        const wsOptions = this.options['ws'];
+        const wsInnerOptions = this.safeDict(wsOptions, 'options', {});
+        const originalHeaders = this.safeDict(wsInnerOptions, 'headers', {});
         const userAgent = this.safeString(originalHeaders, 'User-Agent', 'ccxt');
         const extendedOptions = {
             'ws': {
@@ -339,11 +341,8 @@ class weex extends weex$1["default"] {
         const timestamp = this.safeInteger(ticker, 'C');
         const close = this.safeString(ticker, 'c');
         let symbol = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        }
-        else {
-            symbol = market['symbol'];
+        if (market !== undefined) {
+            symbol = this.safeString(market, 'symbol');
         }
         return this.safeTicker({
             'symbol': symbol,
@@ -537,11 +536,8 @@ class weex extends weex$1["default"] {
         //
         const timestamp = this.safeInteger(trade, 'T');
         let symbol = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        }
-        else {
-            symbol = market['symbol'];
+        if (market !== undefined) {
+            symbol = this.safeString(market, 'symbol');
         }
         const isBuyerMaker = this.safeBool(trade, 'm'); // m is the isBuyerMaker flag of the REST trades, true means the taker sold
         let side = undefined;
@@ -584,7 +580,8 @@ class weex extends weex$1["default"] {
             'callerMethodName': 'watchOHLCV',
         });
         const result = await this.watchOHLCVForSymbols([[symbol, timeframe]], since, limit, extendedParams);
-        return result[symbol][timeframe];
+        const bySymbol = result[symbol];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -622,7 +619,7 @@ class weex extends weex$1["default"] {
             if (market['type'] !== firstMarket['type']) {
                 throw new errors.BadRequest(this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString(market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString(data, 1, '1');
             const interval = this.safeString(this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString(market, 'id', '');
@@ -689,7 +686,7 @@ class weex extends weex$1["default"] {
             if (market['type'] !== firstMarket['type']) {
                 throw new errors.BadRequest(this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString(market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString(data, 1, '1');
             const interval = this.safeString(this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString(market, 'id', '');
@@ -740,21 +737,20 @@ class weex extends weex$1["default"] {
             return;
         }
         const symbol = this.safeString(market, 'symbol', '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
         const data = this.safeList(message, 'd', []);
         const firstEntry = this.safeDict(data, 0, {});
         const interval = this.safeString(firstEntry, 'i');
         const timeframe = this.findTimeframe(interval);
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if (timeframe === undefined) {
+            return;
         }
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict(data, i, {});
             const parsed = this.parseWsOHLCV(entry);
@@ -1060,21 +1056,18 @@ class weex extends weex$1["default"] {
             return;
         }
         const ticker = this.parseWsBidAsk(message, market);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
+            const messageHash = 'bidask::' + symbol;
+            client.resolve(ticker, messageHash);
         }
-        const messageHash = 'bidask::' + symbol;
-        client.resolve(ticker, messageHash);
     }
     parseWsBidAsk(message, market = undefined) {
         const timestamp = this.safeInteger(message, 'E');
         let symbol = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        }
-        else {
-            symbol = market['symbol'];
+        if (market !== undefined) {
+            symbol = this.safeString(market, 'symbol');
         }
         return this.safeTicker({
             'symbol': symbol,
@@ -1216,7 +1209,7 @@ class weex extends weex$1["default"] {
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict(data, i, {});
             const parsed = this.parseWsMyTrade(trade);
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1426,7 +1419,7 @@ class weex extends weex$1["default"] {
             const rawOrder = this.safeDict(data, i, {});
             const parsed = this.parseWsOrder(rawOrder);
             orders.append(parsed);
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1624,7 +1617,7 @@ class weex extends weex$1["default"] {
         this.authenticate(url);
         const client = this.client(url);
         this.setBalanceCache(client, type);
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool(options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -1636,7 +1629,7 @@ class weex extends weex$1["default"] {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -1726,10 +1719,8 @@ class weex extends weex$1["default"] {
             accountType = 'swap';
         }
         const messageHash = accountType + ':balance';
-        if (!(accountType in this.balance)) {
-            this.balance[accountType] = {};
-        }
-        this.balance[accountType]['info'] = message;
+        const balance = this.safeDict(this.balance, accountType, {});
+        balance['info'] = message;
         const balanceUpdates = this.safeList(message, 'd', []);
         for (let i = 0; i < balanceUpdates.length; i++) {
             const entry = this.safeDict(balanceUpdates, i);
@@ -1740,13 +1731,13 @@ class weex extends weex$1["default"] {
             account['used'] = this.safeString(entry, 'frozen');
             account['total'] = this.safeString2(entry, 'equity', 'legacyAmount');
             if (code !== undefined) {
-                this.balance[accountType][code] = account;
+                balance[code] = account;
             }
         }
         const timestamp = this.safeInteger(message, 'E');
-        this.balance[accountType]['timestamp'] = timestamp;
-        this.balance[accountType]['datetime'] = this.iso8601(timestamp);
-        this.balance[accountType] = this.safeBalance(this.balance[accountType]);
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601(timestamp);
+        this.balance[accountType] = this.safeBalance(balance);
         client.resolve(this.balance[accountType], messageHash);
     }
     /**
@@ -1765,7 +1756,7 @@ class weex extends weex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api']['ws'], 'contract', '') + '/private';
+        const url = this.urls['api']['ws']['contract'] + '/private';
         this.authenticate(url);
         const client = this.client(url);
         const symbolsNormalized = this.marketSymbols(symbols, 'swap', true);
@@ -1942,12 +1933,14 @@ class weex extends weex$1["default"] {
         const unsubscribe = this.safeBool(subscription, 'unsubscribe', false);
         if (unsubscribe) {
             const subHashIsPrefix = this.safeBool(subscription, 'subHashIsPrefix', false);
-            const messageHashes = this.safeList(subscription, 'messageHashes', []);
+            const messageHashes = this.safeStringList(subscription, ['messageHashes']);
             const subHashes = this.safeList(subscription, 'subMessageHashes', []);
-            for (let i = 0; i < messageHashes.length; i++) {
-                const unSubHash = this.safeString(messageHashes, i);
-                const subHash = this.safeString(subHashes, i);
-                this.cleanUnsubscription(client, subHash, unSubHash, subHashIsPrefix);
+            if (messageHashes !== undefined) {
+                for (let i = 0; i < messageHashes.length; i++) {
+                    const unSubHash = this.safeString(messageHashes, i);
+                    const subHash = this.safeString(subHashes, i);
+                    this.cleanUnsubscription(client, subHash, unSubHash, subHashIsPrefix);
+                }
             }
             this.cleanCache(subscription);
         }

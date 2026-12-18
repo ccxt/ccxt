@@ -260,7 +260,8 @@ class sxbet extends sxbet$1["default"] {
             }
             paginationKey = this.safeString(result, 'nextKey');
             page = page + 1;
-            const collectedLength = this.parseToInt(rawMarkets.length);
+            const rawMarketsCount = rawMarkets.length;
+            const collectedLength = this.parseToInt(rawMarketsCount);
             if ((pageMarketsLength < pageSize) || (page >= maxPages) || (paginationKey === undefined) || ((collectCap !== undefined) && (collectedLength >= collectCap))) {
                 break;
             }
@@ -319,11 +320,12 @@ class sxbet extends sxbet$1["default"] {
         //     }
         //
         const marketHash = this.safeString(raw, 'marketHash', '');
-        const teamOneName = this.safeString(raw, 'teamOneName');
-        const teamTwoName = this.safeString(raw, 'teamTwoName');
+        const teamOneName = this.safeString(raw, 'teamOneName', '');
+        const teamTwoName = this.safeString(raw, 'teamTwoName', '');
         const outcomeOneName = this.safeString(raw, 'outcomeOneName');
         const outcomeTwoName = this.safeString(raw, 'outcomeTwoName');
-        const eventSlug = this.shortenSlug(teamOneName + ' ' + teamTwoName);
+        const matchTitle = teamOneName + ' ' + teamTwoName;
+        const eventSlug = this.shortenSlug(matchTitle);
         // one fixture carries many markets (moneyline, several spread/total lines, quarter/half
         // variants) whose outcomeOneName text can coincide or nearly coincide, so a text-only
         // slug isn't guaranteed unique. suffix with the market hash instead (always unique,
@@ -340,14 +342,17 @@ class sxbet extends sxbet$1["default"] {
             gameTime = this.safeTimestamp(raw, 'gameTime');
         }
         const outcomeLabels = [outcomeOneName, outcomeTwoName];
-        const outcomeIds = [marketHash, marketHash + '-2'];
         const outcomes = [];
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
-            const label = outcomeLabels[oi];
+            const label = this.safeString(outcomeLabels, oi);
             const outcomeHandle = this.slugToOutcomeSymbol(eventSlug, marketSlug, label);
+            let outcomeSuffix = '';
+            if (oi > 0) {
+                outcomeSuffix = '-2';
+            }
             outcomes.push({
-                'id': outcomeIds[oi],
-                'outcomeId': outcomeIds[oi],
+                'id': marketHash + outcomeSuffix,
+                'outcomeId': marketHash + outcomeSuffix,
                 'outcome': outcomeHandle,
                 'market': marketSymbol,
                 'label': label,
@@ -437,26 +442,29 @@ class sxbet extends sxbet$1["default"] {
         const tags = this.safeList(params, 'tags', []);
         const tagsLength = tags.length;
         for (let i = 0; i < tagsLength; i++) {
-            queries.push(tags[i]);
+            queries.push(this.safeString(tags, i, ''));
         }
         const rest = this.omit(params, ['eventId', 'slug', 'leagueId', 'sportId', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit']);
-        let rawMarkets;
+        // With only query/tags we scan up to the fetchMarkets bound and filter client-side.
+        let request = rest;
         if (eventId !== undefined) {
-            rawMarkets = await this.fetchRawMarketsPaged(this.extend({ 'sportXeventId': eventId }, rest), undefined);
+            request = this.extend({ 'sportXeventId': eventId }, rest);
+        }
+        else if (leagueId !== undefined) {
+            request = this.extend({ 'leagueId': leagueId }, rest);
+        }
+        else if (sportId !== undefined) {
+            request = this.extend({ 'sportId': sportId }, rest);
+        }
+        const page = await this.fetchRawMarketsPaged(request, undefined);
+        let rawMarkets = [];
+        for (let i = 0; i < page.length; i++) {
+            rawMarkets.push(page[i]);
+        }
+        if (eventId !== undefined) {
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
             rawMarkets = this.filterRawMarketsByFixture(rawMarkets, eventId);
-        }
-        else if (leagueId !== undefined) {
-            rawMarkets = await this.fetchRawMarketsPaged(this.extend({ 'leagueId': leagueId }, rest), undefined);
-        }
-        else if (sportId !== undefined) {
-            rawMarkets = await this.fetchRawMarketsPaged(this.extend({ 'sportId': sportId }, rest), undefined);
-        }
-        else {
-            // no server-side scope left, only query/tags — full scan honoring the fetchMarkets
-            // bound, then filter client-side (the venue's /search covers team names only)
-            rawMarkets = await this.fetchRawMarketsPaged(rest, undefined);
         }
         const queriesLength = queries.length;
         if (queriesLength > 0) {
@@ -496,7 +504,8 @@ class sxbet extends sxbet$1["default"] {
             const evMarketsLength = evMarkets.length;
             for (let j = 0; j < evMarketsLength; j++) {
                 const m = evMarkets[j];
-                this.markets[m['market']] = m;
+                const marketKey = this.safeString(m, 'market', '');
+                this.markets[marketKey] = m;
             }
             result.push(event);
         }
@@ -515,9 +524,15 @@ class sxbet extends sxbet$1["default"] {
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     async fetchEvent(id, params = {}) {
-        let rawMarkets = await this.fetchRawMarketsPaged(this.extend({ 'sportXeventId': id }, params), undefined);
+        const page = await this.fetchRawMarketsPaged(this.extend({ 'sportXeventId': id }, params), undefined);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        rawMarkets = this.filterRawMarketsByFixture(rawMarkets, id);
+        const rawMarkets = [];
+        for (let i = 0; i < page.length; i++) {
+            const raw = this.safeDict(page, i, {});
+            if (this.safeString(raw, 'sportXeventId') === id) {
+                rawMarkets.push(raw);
+            }
+        }
         const rawMarketsLength = rawMarkets.length;
         if (rawMarketsLength === 0) {
             throw new errors.BadSymbol(this.id + ' fetchEvent() could not find an active fixture ' + id);
@@ -552,8 +567,8 @@ class sxbet extends sxbet$1["default"] {
                 continue;
             }
             for (let fi = 0; fi < fields.length; fi++) {
-                const field = fields[fi];
-                if (field === undefined) {
+                const field = this.safeString(fields, fi, '');
+                if (field === '') {
                     continue;
                 }
                 const fieldLower = field.toLowerCase();
@@ -609,7 +624,8 @@ class sxbet extends sxbet$1["default"] {
         let eventSlug = undefined;
         if ((teamOneName !== undefined) && (teamTwoName !== undefined)) {
             title = teamOneName + ' vs ' + teamTwoName;
-            eventSlug = this.shortenSlug(teamOneName + ' ' + teamTwoName);
+            const matchTitle = teamOneName + ' ' + teamTwoName;
+            eventSlug = this.shortenSlug(matchTitle);
         }
         else {
             eventSlug = this.shortenSlug(fixtureId);
@@ -692,8 +708,8 @@ class sxbet extends sxbet$1["default"] {
         const signature = crypto.ecdsa(digest.slice(-64), privateKey.slice(-64), secp256k1_js.secp256k1, undefined);
         // assign to bare locals before padStart — the php transpiler's str_pad regex only
         // matches a simple identifier, an expression form leaks a raw padStart() call
-        const rRaw = signature['r'];
-        const sRaw = signature['s'];
+        const rRaw = this.safeString(signature, 'r', '');
+        const sRaw = this.safeString(signature, 's', '');
         const r = rRaw.padStart(64, '0');
         const s = sRaw.padStart(64, '0');
         const v = this.intToBase16(this.sum(27, signature['v']));
@@ -733,7 +749,7 @@ class sxbet extends sxbet$1["default"] {
         const hexLength = lowerHex.length;
         let result = 0;
         for (let i = 0; i < hexLength; i++) {
-            const ch = lowerHex[i];
+            const ch = lowerHex.slice(i, i + 1);
             const digitValue = this.parseToInt(digits.indexOf(ch));
             const shifted = result * 16;
             result = this.parseToInt(this.sum(shifted, digitValue));
@@ -750,7 +766,8 @@ class sxbet extends sxbet$1["default"] {
      */
     async fetchSxbetProxy() {
         const response = await this.sxbetPrivateGetUserProxy();
-        return this.safeDict(response, 'data', {});
+        const data = this.safeDict(response, 'data', {});
+        return data;
     }
     /**
      * @method
@@ -799,16 +816,19 @@ class sxbet extends sxbet$1["default"] {
         if (spender === undefined) {
             throw new errors.BadRequest(this.id + ' approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender');
         }
-        const chains = this.safeDict(this.options, 'chains', {});
-        const chainConfig = this.safeDict(chains, this.numberToString(chainId), {});
+        const chains = this.options['chains'];
+        const chainIdString = this.numberToString(chainId);
+        const chainConfig = this.safeDict(chains, chainIdString, {});
         const rpcUrl = this.safeString(paramsSpender, 'rpcUrl', this.safeString(chainConfig, 'rpcUrl'));
         if (rpcUrl === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' approve() has no RPC endpoint configured for chainId ' + this.numberToString(chainId) + ' - pass params.rpcUrl');
+            const chainIdDisplay = (chainIdString !== undefined) ? chainIdString : '';
+            throw new errors.ArgumentsRequired(this.id + ' approve() has no RPC endpoint configured for chainId ' + chainIdDisplay + ' - pass params.rpcUrl');
         }
         const owner = this.walletAddress;
         const nonceCallData = '0x7ecebe00' + this.padHexAddress(owner); // nonces(address)
         const nonceResult = await this.ethRpc(rpcUrl, 'eth_call', [{ 'to': tokenAddress, 'data': nonceCallData }, 'latest']);
-        const nonceHex = this.hexToRlpBytes(nonceResult);
+        const nonceResultHex = this.safeString([nonceResult], 0);
+        const nonceHex = this.hexToRlpBytes(nonceResultHex);
         const nonce = (nonceHex === '') ? '0' : this.numberToString(this.hexToInt(nonceHex));
         const tokenName = await this.fetchErc20Name(rpcUrl, tokenAddress);
         const defaultDeadlineSeconds = this.safeInteger(this.options, 'approveDeadlineSeconds', 7200);
@@ -1128,7 +1148,8 @@ class sxbet extends sxbet$1["default"] {
         // the venue caps one cancel request at maxCancelOrders ids (100, see /metadata/obv3) -
         // chunk larger batches instead of letting the whole request 400
         const chunkSize = this.safeInteger(this.options, 'cancelOrdersBatchSize', 100);
-        const chunkCount = this.parseToInt(this.sum(idsLength, chunkSize - 1) / chunkSize);
+        const paddedLength = this.parseToInt(this.sum(idsLength, chunkSize - 1));
+        const chunkCount = this.parseToInt(paddedLength / chunkSize);
         let result = [];
         for (let c = 0; c < chunkCount; c++) {
             const chunkIndex = this.parseToInt(c);
@@ -1167,37 +1188,28 @@ class sxbet extends sxbet$1["default"] {
         this.checkRequiredCredentials();
         const eventId = this.safeString2(params, 'eventId', 'sportXeventId');
         const rest = this.omit(params, ['eventId', 'sportXeventId']);
-        const isEventScoped = (eventId !== undefined);
-        let response = undefined;
-        if (isEventScoped) {
-            // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
-            // body-less DELETE params
-            const request = { 'eventId': eventId };
-            response = await this.sxbetPrivateDeleteOrdersV3Event(this.extend(request, rest));
-        }
-        else {
-            response = await this.sxbetPrivateDeleteOrdersV3All(rest);
-        }
         let result = [];
-        result = this.arrayConcat(result, this.parseSxbetCancelResponse(response));
-        // both paths paginate their async submission - keep going on the SAME route while more remain
-        let hasMore = this.safeBool(this.safeDict(response, 'data', {}), 'hasMore', false);
-        for (let guard = 0; guard < 50; guard++) {
+        // Both routes paginate their async submissions. Allow the initial request plus 50 more.
+        for (let guard = 0; guard < 51; guard++) {
+            const response = await this.cancelSxbetOrdersPage(eventId, rest);
+            result = this.arrayConcat(result, this.parseSxbetCancelResponse(response));
+            const hasMore = this.safeBool(this.safeDict(response, 'data', {}), 'hasMore', false);
             if (!hasMore) {
                 break;
             }
-            let nextResponse = undefined;
-            if (isEventScoped) {
-                const nextRequest = { 'eventId': eventId };
-                nextResponse = await this.sxbetPrivateDeleteOrdersV3Event(this.extend(nextRequest, rest));
-            }
-            else {
-                nextResponse = await this.sxbetPrivateDeleteOrdersV3All(rest);
-            }
-            result = this.arrayConcat(result, this.parseSxbetCancelResponse(nextResponse));
-            hasMore = this.safeBool(this.safeDict(nextResponse, 'data', {}), 'hasMore', false);
         }
         return result;
+    }
+    async cancelSxbetOrdersPage(eventId, rest) {
+        if (eventId !== undefined) {
+            // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
+            // body-less DELETE params
+            const request = { 'eventId': eventId };
+            const scoped = await this.sxbetPrivateDeleteOrdersV3Event(this.extend(request, rest));
+            return scoped;
+        }
+        const all = await this.sxbetPrivateDeleteOrdersV3All(rest);
+        return all;
     }
     /**
      * @ignore
@@ -1230,13 +1242,11 @@ class sxbet extends sxbet$1["default"] {
         const orderId = this.safeString2(order, 'id', 'orderId');
         const marketHash = this.safeString(order, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(order, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId, market);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -1476,13 +1486,11 @@ class sxbet extends sxbet$1["default"] {
         //
         const marketHash = this.safeString(fill, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(fill, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId, market);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -1625,13 +1633,11 @@ class sxbet extends sxbet$1["default"] {
         //
         const marketHash = this.safeString(raw, 'marketHash', '');
         const isOutcomeOneMaxWin = this.safeBool(raw, 'isOutcomeOneMaxWin', true);
-        let outcomeId = undefined;
-        if (isOutcomeOneMaxWin) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isOutcomeOneMaxWin) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -1647,19 +1653,27 @@ class sxbet extends sxbet$1["default"] {
         const totalStake = this.safeString(raw, 'totalStake', '0');
         const pnl = this.safeString(raw, 'pnl');
         const timestamp = this.parse8601(this.safeString(raw, 'betTime'));
+        const outcome = this.safeString(outcomeObj, 'outcome');
+        const resolvedOutcomeId = this.safeString(outcomeObj, 'outcomeId', outcomeId);
+        const label = this.safeString(outcomeObj, 'label');
+        const market = this.safeString(outcomeObj, 'market');
+        const datetime = this.iso8601(timestamp);
+        const lastUpdateTimestamp = this.parse8601(this.safeString(raw, 'updatedAt'));
+        const contracts = this.parseNumber(Precise["default"].stringDiv(totalStake, usdcDecimals, 6));
+        const realizedPnl = (pnl !== undefined) ? this.parseNumber(Precise["default"].stringDiv(pnl, usdcDecimals, 6)) : undefined;
         return this.safePredictionPosition({
-            'outcome': this.safeString(outcomeObj, 'outcome'),
-            'outcomeId': this.safeString(outcomeObj, 'outcomeId', outcomeId),
-            'label': this.safeString(outcomeObj, 'label'),
-            'market': this.safeString(outcomeObj, 'market'),
+            'outcome': outcome,
+            'outcomeId': resolvedOutcomeId,
+            'label': label,
+            'market': market,
             'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
-            'lastUpdateTimestamp': this.parse8601(this.safeString(raw, 'updatedAt')),
-            'contracts': this.parseNumber(Precise["default"].stringDiv(totalStake, usdcDecimals, 6)),
+            'datetime': datetime,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
+            'contracts': contracts,
             'entryPrice': entryPrice,
             'markPrice': undefined,
             'unrealizedPnl': undefined,
-            'realizedPnl': (pnl !== undefined) ? this.parseNumber(Precise["default"].stringDiv(pnl, usdcDecimals, 6)) : undefined,
+            'realizedPnl': realizedPnl,
             'side': 'long',
             'info': raw,
         });
@@ -1699,7 +1713,7 @@ class sxbet extends sxbet$1["default"] {
         const result = [];
         const rawTradesLength = rawTrades.length;
         for (let i = 0; i < rawTradesLength; i++) {
-            const settlement = this.parseSettlement(rawTrades[i]);
+            const settlement = this.parseSettlement(this.safeDict(rawTrades, i, {}));
             if ((wantedOutcomeId === undefined) || (this.safeString(settlement, 'outcomeId') === wantedOutcomeId)) {
                 result.push(settlement);
             }
@@ -1730,13 +1744,11 @@ class sxbet extends sxbet$1["default"] {
         //
         const marketHash = this.safeString(trade, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(trade, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId, market);
         const settlement = this.safeDict(trade, 'settlement', {});
         const winner = this.safeInteger(settlement, 'outcome');
@@ -1795,7 +1807,8 @@ class sxbet extends sxbet$1["default"] {
     async fetchSxbetBookSnapshot(marketHash) {
         const request = { 'marketHash': marketHash };
         const response = await this.sxbetPublicGetOrderbookV3Snapshot(request);
-        return this.safeDict(response, 'data', {});
+        const data = this.safeDict(response, 'data', {});
+        return data;
     }
     /**
      * @method
@@ -1865,18 +1878,20 @@ class sxbet extends sxbet$1["default"] {
         if (outcomes === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list');
         }
-        const outcomesList = outcomes;
-        const outcomesLength = outcomesList.length;
+        const outcomesList = [];
+        const outcomesLength = outcomes.length;
         const hashesOrder = [];
         const seenHashes = {};
         for (let i = 0; i < outcomesLength; i++) {
-            await this.loadOutcome(outcomesList[i]);
-            const outcomeObj = this.outcome(outcomesList[i]);
+            const outcomeItem = this.safeString(outcomes, i, '');
+            await this.loadOutcome(outcomeItem);
+            const outcomeObj = this.outcome(outcomeItem);
             const marketHash = this.safeString(outcomeObj['info'], 'marketHash', '');
             if (this.safeBool(seenHashes, marketHash) === undefined) {
                 seenHashes[marketHash] = true;
                 hashesOrder.push(marketHash);
             }
+            outcomesList.push(outcomeItem);
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market
@@ -1886,14 +1901,15 @@ class sxbet extends sxbet$1["default"] {
         const hasApiKey = !this.isEmptyString(this.apiKey);
         if (!hasApiKey) {
             for (let i = 0; i < hashesLength; i++) {
-                const marketHash = hashesOrder[i];
+                const marketHash = this.safeString(hashesOrder, i, '');
                 const snapshot = await this.fetchSxbetBookSnapshot(marketHash);
                 rowsByHash[marketHash] = this.parseSxbetSnapshotBestOdds(snapshot);
             }
             return this.parseSxbetTickersByHash(outcomesList, rowsByHash);
         }
         const chunkSize = this.safeInteger(this.options, 'bestOddsBatchSize', 100);
-        const chunkCount = this.parseToInt(this.sum(hashesLength, chunkSize - 1) / chunkSize);
+        const paddedLength = this.parseToInt(this.sum(hashesLength, chunkSize - 1));
+        const chunkCount = this.parseToInt(paddedLength / chunkSize);
         for (let c = 0; c < chunkCount; c++) {
             const chunkIndex = this.parseToInt(c);
             const chunkWidth = this.parseToInt(chunkSize);
@@ -2027,7 +2043,7 @@ class sxbet extends sxbet$1["default"] {
     async fetchOrderBook(outcome, limit = undefined, params = {}) {
         await this.loadOutcome(outcome);
         const outcomeObj = this.outcome(outcome);
-        const marketHash = this.safeString(outcomeObj['info'], 'marketHash');
+        const marketHash = this.safeString(this.safeDict(outcomeObj, 'info'), 'marketHash');
         const outcomeId = this.safeString(outcomeObj, 'outcomeId');
         const isOutcomeOne = (outcomeId === marketHash);
         const request = { 'marketHash': marketHash };
@@ -2105,16 +2121,13 @@ class sxbet extends sxbet$1["default"] {
         this.options[group] = this.extend(this.safeDict(this.options, group, {}), entry);
     }
     requestId(url) {
-        const existing = this.safeValue(this.options, 'requestId');
-        if (existing === undefined) {
-            this.options['requestId'] = this.createSafeDictionary();
-        }
-        const options = this.options['requestId'];
+        const options = this.safeDict(this.options, 'requestId', {});
         const previousValue = this.safeInteger(options, url, 0);
         const newValue = this.sum(previousValue, 1);
         if (url !== undefined) {
-            this.options['requestId'][url] = newValue;
+            options[url] = newValue;
         }
+        this.options['requestId'] = options;
         return newValue;
     }
     /**
@@ -2151,8 +2164,7 @@ class sxbet extends sxbet$1["default"] {
         // per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
         const client = this.client(url);
-        const connectSent = this.safeValue(client.subscriptions, 'connect');
-        if (connectSent === undefined) {
+        if (this.safeBool(client.subscriptions, 'connect') === undefined) {
             this.options['wsConnected'] = false;
             const token = await this.fetchSxbetRealtimeToken();
             const requestId = this.requestId(url);
@@ -2167,7 +2179,7 @@ class sxbet extends sxbet$1["default"] {
         // connect is in flight, sent by a concurrent subscribe - wait on the shared reply future
         return await client.future('centrifugoConnected');
     }
-    async pong(client, message = undefined) {
+    async pong(client) {
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         await client.send('{}');
     }
@@ -2186,8 +2198,7 @@ class sxbet extends sxbet$1["default"] {
         for (let i = 0; i < linesLength; i++) {
             const line = lines[i];
             if (line.length > 0) {
-                const parsed = JSON.parse(line);
-                this.handleCentrifugoFrame(client, parsed);
+                this.handleCentrifugoFrame(client, this.extend({}, JSON.parse(line)));
             }
         }
     }
@@ -2200,12 +2211,16 @@ class sxbet extends sxbet$1["default"] {
         const keys = Object.keys(msg);
         const keysLength = keys.length;
         if (keysLength === 0) {
-            this.spawn(this.pong, client, msg);
+            this.spawn(this.pong, client);
             return;
         }
         const requestIdString = this.safeString(msg, 'id');
         const pendingRequests = this.safeDict(this.options, 'wsPendingRequests', {});
         const pendingEntry = this.safeDict(pendingRequests, requestIdString);
+        if (pendingEntry !== undefined) {
+            // Both a success and an error reply complete this pending request.
+            this.options['wsPendingRequests'] = this.omit(pendingRequests, requestIdString);
+        }
         const errorReply = this.safeDict(msg, 'error');
         if (errorReply !== undefined) {
             // a rejected connect (bad or expired realtime token) or subscribe (unauthorized or
@@ -2219,10 +2234,9 @@ class sxbet extends sxbet$1["default"] {
                 if (subscription === 'connect') {
                     this.options['wsConnected'] = false;
                 }
-                if ((subscription !== undefined) && (subscription in client.subscriptions)) {
+                if ((subscription !== undefined) && (this.safeBool(client.subscriptions, subscription) !== undefined)) {
                     delete client.subscriptions[subscription];
                 }
-                this.options['wsPendingRequests'] = this.omit(pendingRequests, requestIdString);
                 client.reject(error, failedHash);
             }
             else {
@@ -2230,10 +2244,6 @@ class sxbet extends sxbet$1["default"] {
                 client.reject(error);
             }
             return;
-        }
-        if (pendingEntry !== undefined) {
-            // a successful command ack - the tracked request has served its purpose
-            this.options['wsPendingRequests'] = this.omit(pendingRequests, requestIdString);
         }
         const connectReply = this.safeDict(msg, 'connect');
         if (connectReply !== undefined) {
@@ -2251,17 +2261,18 @@ class sxbet extends sxbet$1["default"] {
             return;
         }
         const pub = this.safeDict(push, 'pub', {});
-        const data = this.safeValue(pub, 'data');
-        if (data === undefined) {
-            return;
-        }
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
+        const batch = this.safeList(pub, 'data');
         let rows = [];
-        if (Array.isArray(data)) {
-            rows = data;
+        if (batch !== undefined) {
+            rows = batch;
         }
         else {
-            rows = [data];
+            const data = this.safeDict(pub, 'data');
+            if (data === undefined) {
+                return;
+            }
+            rows.push(data);
         }
         const parts = channel.split(':');
         const channelType = this.safeString(parts, 0);
@@ -2298,19 +2309,19 @@ class sxbet extends sxbet$1["default"] {
         await this.loadOutcome(outcome);
         const outcomeObj = this.outcome(outcome);
         const sym = this.safeString(outcomeObj, 'outcome', '');
-        const marketHash = this.safeString(outcomeObj['info'], 'marketHash', '');
+        const marketHash = this.safeString(this.safeDict(outcomeObj, 'info'), 'marketHash', '');
         const channel = 'orderbook_v3:' + marketHash;
         const messageHash = 'orderbook::' + sym;
         const url = this.safeString(this.urls['api'], 'ws');
         await this.connectSxbetCentrifugo(url);
         const client = this.client(url);
-        const isNewSubscription = this.safeValue(client.subscriptions, channel) === undefined;
-        if (this.safeValue(this.orderbooks, sym) === undefined) {
+        const isNewSubscription = this.safeBool(client.subscriptions, channel) === undefined;
+        if (!(sym in this.orderbooks)) {
             // seed from the REST snapshot so the book is served before the first publication
             this.setWsOption('wsWatchedBooks', sym, marketHash);
             const snapshot = await this.fetchSxbetBookSnapshot(marketHash);
             this.applySxbetWsSnapshot(snapshot);
-            if (this.safeValue(this.orderbooks, sym) === undefined) {
+            if (!(sym in this.orderbooks)) {
                 const emptyBook = this.orderBook({});
                 this.orderbooks[sym] = emptyBook;
             }
@@ -2321,7 +2332,7 @@ class sxbet extends sxbet$1["default"] {
         const future = this.watch(url, messageHash, subscribeMsg, channel);
         if (isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next publication
-            client.resolve(this.safeValue(this.orderbooks, sym), messageHash);
+            client.resolve(this.orderbooks[sym], messageHash);
         }
         const orderbook = await future;
         return orderbook.limit();
@@ -2343,7 +2354,7 @@ class sxbet extends sxbet$1["default"] {
         }
         const held = this.safeString(this.safeDict(this.options, 'wsBookVersions', {}), marketHash, '');
         // versions are fixed-width numeric strings - replace only on a strictly newer publication
-        if ((held !== '') && (version <= held)) {
+        if ((held !== '') && ((version === '') || Precise["default"].stringLe(version, held))) {
             return refreshed;
         }
         this.setWsOption('wsBookVersions', marketHash, version);
@@ -2360,11 +2371,10 @@ class sxbet extends sxbet$1["default"] {
             const outcomeId = this.safeString(outcomeObj, 'outcomeId');
             const isOutcomeOne = (outcomeId === marketHash);
             const sides = this.parseSxbetV3BookSides(snapshot, isOutcomeOne);
-            let orderbook = this.safeValue(this.orderbooks, sym);
-            if (orderbook === undefined) {
-                orderbook = this.orderBook({});
-                this.orderbooks[sym] = orderbook;
+            if (!(sym in this.orderbooks)) {
+                this.orderbooks[sym] = this.orderBook({});
             }
+            const orderbook = this.orderbooks[sym];
             const bookSnapshot = {
                 'bids': this.safeList(sides, 'bids', []),
                 'asks': this.safeList(sides, 'asks', []),
@@ -2391,8 +2401,8 @@ class sxbet extends sxbet$1["default"] {
             const refreshed = this.applySxbetWsSnapshot(rows[i]);
             const refreshedLength = refreshed.length;
             for (let j = 0; j < refreshedLength; j++) {
-                const sym = refreshed[j];
-                client.resolve(this.safeValue(this.orderbooks, sym), 'orderbook::' + sym);
+                const sym = this.safeString(refreshed, j, '');
+                client.resolve(this.orderbooks[sym], 'orderbook::' + sym);
             }
         }
     }
@@ -2409,7 +2419,7 @@ class sxbet extends sxbet$1["default"] {
         await this.loadOutcome(outcome);
         const outcomeObj = this.outcome(outcome);
         const sym = this.safeString(outcomeObj, 'outcome', '');
-        const marketHash = this.safeString(outcomeObj['info'], 'marketHash');
+        const marketHash = this.safeString(this.safeDict(outcomeObj, 'info'), 'marketHash');
         const messageHash = 'ticker::' + sym;
         this.setWsOption('wsWatchedTickers', sym, marketHash);
         const url = this.safeString(this.urls['api'], 'ws');
@@ -2417,7 +2427,9 @@ class sxbet extends sxbet$1["default"] {
         const client = this.client(url);
         const channel = 'best_odds_v3:global';
         let hydrated = false;
-        if (this.safeDict(this.safeDict(this.options, 'wsTickers', {}), sym) === undefined) {
+        const cachedTickers = this.safeDict(this.options, 'wsTickers', {});
+        const cachedTicker = this.safeDict(cachedTickers, sym);
+        if (cachedTicker === undefined) {
             // hydrate from the REST snapshot so the first call does not hang until the
             // market's next top-of-book change - the channel is global, so the seed must fire
             // for every newly watched market, not only on a fresh subscription
@@ -2506,13 +2518,11 @@ class sxbet extends sxbet$1["default"] {
     parseSxbetV3PublicTrade(trade) {
         const marketHash = this.safeString(trade, 'marketHash', '');
         const isBettingOutcomeOne = this.safeBool(trade, 'isBettingOutcomeOne', true);
-        let outcomeId = undefined;
-        if (isBettingOutcomeOne) {
-            outcomeId = marketHash;
+        let outcomeSuffix = '';
+        if (!isBettingOutcomeOne) {
+            outcomeSuffix = '-2';
         }
-        else {
-            outcomeId = (marketHash + '-2');
-        }
+        const outcomeId = marketHash + outcomeSuffix;
         const outcomeObj = this.safeOutcome(outcomeId);
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
@@ -2559,7 +2569,7 @@ class sxbet extends sxbet$1["default"] {
             if (this.trades === undefined) {
                 this.trades = this.createSafeDictionary();
             }
-            if (this.safeValue(this.trades, sym) === undefined) {
+            if (!(sym in this.trades)) {
                 const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
                 this.trades[sym] = new Cache.ArrayCache(tradesLimit);
             }
@@ -2651,7 +2661,7 @@ class sxbet extends sxbet$1["default"] {
         for (let i = 0; i < rowsLength; i++) {
             const rawRow = rows[i];
             const row = this.safeDict(rawRow, 'order', rawRow);
-            const order = this.parsePredictionOrder(row);
+            const order = this.parsePredictionOrder(this.extend({}, row));
             if (this.orders === undefined) {
                 const cacheLimit = this.safeInteger(this.options, 'ordersLimit', 1000);
                 this.orders = new Cache.ArrayCacheByOutcomeById(cacheLimit);
@@ -2673,17 +2683,17 @@ class sxbet extends sxbet$1["default"] {
         if (response === undefined) {
             return undefined;
         }
-        const message = this.safeValue(response, 'message');
-        if (message === undefined) {
-            return undefined;
-        }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        let messageString = undefined;
-        if (Array.isArray(message)) {
-            messageString = message.join(', ');
+        const messageList = this.safeStringList(response, ['message']);
+        let messageString = this.safeString(response, 'message');
+        if (messageList !== undefined) {
+            const messageJoined = messageList.join(', ');
+            if (messageJoined !== '') {
+                messageString = messageJoined;
+            }
         }
-        else {
-            messageString = message;
+        if (messageString === undefined) {
+            return undefined;
         }
         const feedback = this.id + ' ' + body;
         this.throwExactlyMatchedException(this.exceptions['exact'], messageString, feedback);
@@ -2712,10 +2722,13 @@ class sxbet extends sxbet$1["default"] {
         if ((accessLevel === 'private') && (this.apiKey === undefined)) {
             throw new errors.AuthenticationError(this.id + ' ' + path + ' is a private endpoint and requires the apiKey credential (the x-sx-api-key header)');
         }
-        const baseUrls = this.urls['api'];
-        const baseUrl = this.safeString(baseUrls, apiGroup, baseUrls['sxbet']);
+        let baseUrl = this.urls['api']['sxbet'];
+        const groupUrl = this.safeString(this.urls['api'], apiGroup);
+        if (groupUrl !== undefined) {
+            baseUrl = groupUrl;
+        }
         let url = baseUrl + '/' + this.implodeParams(path, params);
-        const query = this.omit(params, this.extractParams(path));
+        const query = this.extend({}, this.omit(params, this.extractParams(path)));
         const existingHeaders = {};
         const headersExtended = this.extend({
             'Accept': 'application/json',
@@ -2728,7 +2741,12 @@ class sxbet extends sxbet$1["default"] {
         // /orders-v3/all and /orders-v3/event - take query parameters, like every GET
         let sendAsQuery = (method === 'GET');
         if (method === 'DELETE') {
-            sendAsQuery = !('orders' in query);
+            if ('orders' in query) {
+                sendAsQuery = false;
+            }
+            else {
+                sendAsQuery = true;
+            }
         }
         let bodyValue = undefined;
         if (sendAsQuery) {

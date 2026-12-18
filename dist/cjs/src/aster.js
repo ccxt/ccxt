@@ -987,7 +987,7 @@ class aster extends aster$1["default"] {
             return undefined;
         }
         const active = this.safeString(market, 'status') === 'TRADING';
-        const tradingFees = this.safeDict(this.fees, 'trading', {});
+        const tradingFees = this.fees['trading'];
         let spot = undefined;
         let symbol = undefined;
         let settle = undefined;
@@ -1004,6 +1004,9 @@ class aster extends aster$1["default"] {
             swap = true;
             settleId = this.safeString(market, 'marginAsset');
             const settleCode = this.safeCurrencyCode(settleId);
+            if (settleCode === undefined) {
+                return undefined;
+            }
             settle = settleCode;
             symbol = base + '/' + quote + ':' + settleCode;
             linear = settleCode === quote;
@@ -1027,6 +1030,7 @@ class aster extends aster$1["default"] {
             pricePrecision = this.parseNumber(this.parsePrecision(this.safeString(market, 'pricePrecision')));
         }
         const amountPrecision = (filterLotSize !== undefined) ? this.safeNumber(filterLotSize, 'stepSize') : this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityPrecision')));
+        const marketType = isContract ? 'swap' : 'spot';
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
@@ -1036,7 +1040,7 @@ class aster extends aster$1["default"] {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': isContract ? 'swap' : 'spot',
+            'type': marketType,
             'spot': spot,
             'margin': false,
             'swap': swap,
@@ -1096,13 +1100,7 @@ class aster extends aster$1["default"] {
      */
     async fetchTime(params = {}) {
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchTime', undefined, params);
-        let response;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3Time(paramsMarketType);
-        }
-        else {
-            response = await this.sapiPublicGetV3Time(paramsMarketType);
-        }
+        const response = (marketType === 'swap') ? await this.fapiPublicGetV3Time(paramsMarketType) : await this.sapiPublicGetV3Time(paramsMarketType);
         //
         // both SPOT & PERP has same format
         //
@@ -1172,26 +1170,20 @@ class aster extends aster$1["default"] {
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
         requestUntil['interval'] = this.safeString(this.timeframes, timeframe, timeframe);
         const price = this.safeString(paramsUntil, 'price');
-        const isMark = (price === 'mark');
-        const isIndex = (price === 'index');
+        const symbolKey = (price === 'index') ? 'pair' : 'symbol';
+        requestUntil[symbolKey] = market['id'];
         const paramsOmitted = this.omit(paramsUntil, 'price');
-        let response;
-        if (isMark) {
-            requestUntil['symbol'] = this.safeString(market, 'id', '');
-            response = await this.fapiPublicGetV3MarkPriceKlines(this.extend(requestUntil, paramsOmitted));
+        const response = await this.fetchKlinesByPrice(market, price, this.extend(requestUntil, paramsOmitted));
+        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit);
+    }
+    async fetchKlinesByPrice(market, price, request) {
+        if (price === 'mark') {
+            return await this.fapiPublicGetV3MarkPriceKlines(request);
         }
-        else if (isIndex) {
-            requestUntil['pair'] = this.safeString(market, 'id', '');
-            response = await this.fapiPublicGetV3IndexPriceKlines(this.extend(requestUntil, paramsOmitted));
+        else if (price === 'index') {
+            return await this.fapiPublicGetV3IndexPriceKlines(request);
         }
         else {
-            requestUntil['symbol'] = this.safeString(market, 'id', '');
-            if (this.safeBool(market, 'linear', false)) {
-                response = await this.fapiPublicGetV3Klines(this.extend(requestUntil, paramsOmitted));
-            }
-            else {
-                response = await this.sapiPublicGetV3Klines(this.extend(requestUntil, paramsOmitted));
-            }
             //
             // both SPOT & PERP has same format
             //
@@ -1212,8 +1204,11 @@ class aster extends aster$1["default"] {
             //     ]
             //  ]
             //
+            if (this.safeBool(market, 'linear', false)) {
+                return await this.fapiPublicGetV3Klines(request);
+            }
+            return await this.sapiPublicGetV3Klines(request);
         }
-        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -1268,7 +1263,7 @@ class aster extends aster$1["default"] {
         const id = this.safeString2(trade, 'id', 'a');
         const marketId = this.safeString(trade, 'symbol');
         let marketType = 'spot';
-        if ('positionSide' in trade) {
+        if (this.safeString(trade, 'positionSide') !== undefined) {
             marketType = 'swap';
         }
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
@@ -1338,23 +1333,20 @@ class aster extends aster$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        let response;
         const sinceDefined = since !== undefined;
         const untilDefined = ('until' in params);
         if (sinceDefined) {
             request['startTime'] = since;
         }
+        let paramsUntil = params;
         if (untilDefined) {
-            request = this.handleUntilOption('endTime', request, params);
+            [request, paramsUntil] = this.handleUntilOption('endTime', request, params);
         }
+        const query = this.extend(request, paramsUntil);
+        const swap = market['swap'];
         // use historical endpoint for targeted requests
         if (sinceDefined) {
-            if (this.safeBool(market, 'swap', false)) {
-                response = await this.fapiPublicGetV3AggTrades(this.extend(request, params));
-            }
-            else {
-                response = await this.sapiPublicGetV3AggTrades(this.extend(request, params));
-            }
+            const trades = (swap) ? await this.fapiPublicGetV3AggTrades(query) : await this.sapiPublicGetV3AggTrades(query);
             //
             // both FAPI and SAPI have same response format
             //
@@ -1370,14 +1362,10 @@ class aster extends aster$1["default"] {
             //     }
             // ]
             //
+            return this.parseTrades(trades, market, since, limit);
         }
         else {
-            if (this.safeBool(market, 'swap', false)) {
-                response = await this.fapiPublicGetV3Trades(this.extend(request, params));
-            }
-            else {
-                response = await this.sapiPublicGetV3Trades(this.extend(request, params));
-            }
+            const trades = (swap) ? await this.fapiPublicGetV3Trades(query) : await this.sapiPublicGetV3Trades(query);
             //
             // SAPI & FAPI have only one field difference
             //
@@ -1392,8 +1380,8 @@ class aster extends aster$1["default"] {
             //            "isBuyerMaker": false
             //        }, ...
             //
+            return this.parseTrades(trades, market, since, limit);
         }
-        return this.parseTrades(response, market, since, limit);
     }
     /**
      * @method
@@ -1424,13 +1412,8 @@ class aster extends aster$1["default"] {
             request['limit'] = Math.min(limit, 1000);
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, paramsMarketType);
-        let response;
-        if (marketType === 'swap') {
-            response = await this.fapiPrivateGetV3UserTrades(this.extend(requestUntil, paramsUntil));
-        }
-        else {
-            response = await this.sapiPrivateGetV3UserTrades(this.extend(requestUntil, paramsUntil));
-        }
+        const query = this.extend(requestUntil, paramsUntil);
+        const response = (marketType === 'swap') ? await this.fapiPrivateGetV3UserTrades(query) : await this.sapiPrivateGetV3UserTrades(query);
         //
         // SPOT & PERP have similar format
         //
@@ -1475,16 +1458,11 @@ class aster extends aster$1["default"] {
         const request = {
             'symbol': market['id'],
         };
-        let response;
         if (limit !== undefined) {
             request['limit'] = this.findNearestCeiling([5, 10, 20, 50, 100, 500, 1000], limit);
         }
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPublicGetV3Depth(this.extend(request, params));
-        }
-        else {
-            response = await this.sapiPublicGetV3Depth(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (market['swap']) ? await this.fapiPublicGetV3Depth(query) : await this.sapiPublicGetV3Depth(query);
         //
         // both SPOT & PERP has same format
         //
@@ -1560,13 +1538,13 @@ class aster extends aster$1["default"] {
         const baseVolume = this.safeString(ticker, 'volume');
         const high = this.safeString(ticker, 'highPrice');
         const low = this.safeString(ticker, 'lowPrice');
-        const isTickerResponse = ('priceChange' in ticker);
+        const isTickerResponse = (this.safeString(ticker, 'priceChange') !== undefined);
         let marketType = undefined;
         if (isTickerResponse) {
-            marketType = ('baseAsset' in ticker) ? 'spot' : 'swap';
+            marketType = (this.safeString(ticker, 'baseAsset') !== undefined) ? 'spot' : 'swap';
         }
         else {
-            marketType = ('lastUpdateId' in ticker) ? 'swap' : 'spot';
+            marketType = (this.safeInteger(ticker, 'lastUpdateId') !== undefined) ? 'swap' : 'spot';
         }
         const marketId = this.safeString(ticker, 'symbol');
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
@@ -1613,13 +1591,8 @@ class aster extends aster$1["default"] {
         const request = {
             'symbol': market['id'],
         };
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPublicGetV3Ticker24hr(this.extend(request, params));
-        }
-        else {
-            response = await this.sapiPublicGetV3Ticker24hr(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (market['swap']) ? await this.fapiPublicGetV3Ticker24hr(query) : await this.sapiPublicGetV3Ticker24hr(query);
         //
         // both SPOT & PERP has same format
         //
@@ -1648,7 +1621,7 @@ class aster extends aster$1["default"] {
         //        "askQty": "0.32399"            // only in SPOT
         //    }
         //
-        return this.parseTicker(response, market);
+        return this.parseTicker(this.extend({}, response), market);
     }
     /**
      * @method
@@ -1669,13 +1642,6 @@ class aster extends aster$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
         const market = this.getMarketFromSymbols(symbolsNormalized);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchTickers', market, params);
-        let response = undefined;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3Ticker24hr(paramsMarketType);
-        }
-        else if (marketType === 'spot') {
-            response = await this.sapiPublicGetV3Ticker24hr(paramsMarketType);
-        }
         //
         //     [
         //         {
@@ -1704,7 +1670,13 @@ class aster extends aster$1["default"] {
         //         }
         //     ]
         //
-        return this.parseTickers(response, symbolsNormalized);
+        if (marketType === 'swap') {
+            return this.parseTickers(await this.fapiPublicGetV3Ticker24hr(paramsMarketType), symbolsNormalized);
+        }
+        else if (marketType === 'spot') {
+            return this.parseTickers(await this.sapiPublicGetV3Ticker24hr(paramsMarketType), symbolsNormalized);
+        }
+        return this.parseTickers(undefined, symbolsNormalized);
     }
     /**
      * @method
@@ -1724,13 +1696,10 @@ class aster extends aster$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
         const market = this.getMarketFromSymbols(symbolsNormalized);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchLastPrices', market, params);
-        let response = undefined;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3TickerPrice(paramsMarketType);
+        if ((marketType !== 'swap') && (marketType !== 'spot')) {
+            throw new errors.NullResponse(this.id + ' fetchLastPrices() returned empty response');
         }
-        else if (marketType === 'spot') {
-            response = await this.sapiPublicGetV3TickerPrice(paramsMarketType);
-        }
+        const response = (marketType === 'swap') ? await this.fapiPublicGetV3TickerPrice(paramsMarketType) : await this.sapiPublicGetV3TickerPrice(paramsMarketType);
         //
         // both SPOT & SWAP has same format
         //
@@ -1751,7 +1720,7 @@ class aster extends aster$1["default"] {
         for (let i = 0; i < rows.length; i++) {
             const marketId = this.safeString(rows[i], 'symbol');
             const safeMarket = this.safeMarket(marketId, undefined, undefined, marketType);
-            const priceData = this.extend(this.parseLastPrice(rows[i], safeMarket), paramsMarketType);
+            const priceData = this.extend(this.parseLastPrice(this.extend({}, rows[i]), safeMarket), paramsMarketType);
             results.push(priceData);
         }
         const symbolsNormalized2 = this.marketSymbols(symbolsNormalized);
@@ -1795,13 +1764,10 @@ class aster extends aster$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
         const market = this.getMarketFromSymbols(symbolsNormalized);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBidsAsks', market, params);
-        let response = undefined;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3TickerBookTicker(paramsMarketType);
+        if ((marketType !== 'swap') && (marketType !== 'spot')) {
+            return this.parseTickers(undefined, symbolsNormalized);
         }
-        else if (marketType === 'spot') {
-            response = await this.sapiPublicGetV3TickerBookTicker(paramsMarketType);
-        }
+        const response = (marketType === 'swap') ? await this.fapiPublicGetV3TickerBookTicker(paramsMarketType) : await this.sapiPublicGetV3TickerBookTicker(paramsMarketType);
         //
         // SPOT & PERP have only one field difference
         //
@@ -1906,7 +1872,7 @@ class aster extends aster$1["default"] {
         //         "time": 1750146970000
         //     }
         //
-        return this.parseFundingRate(response, market);
+        return this.parseFundingRate(this.extend({}, response), market);
     }
     /**
      * @method
@@ -2040,10 +2006,8 @@ class aster extends aster$1["default"] {
     async fetchBalance(params = {}) {
         await this.loadMarketsAndSignIn();
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
-        let response = undefined;
-        let data = [];
         if (marketType === 'swap') {
-            data = await this.fapiPrivateGetV3Balance(paramsMarketType);
+            const balances = await this.fapiPrivateGetV3Balance(paramsMarketType);
             //
             //    [
             //        {
@@ -2058,10 +2022,11 @@ class aster extends aster$1["default"] {
             //            "updateTime": "0"
             //        }, ...
             //
+            return this.parseBalanceList(balances);
         }
         else if (marketType === 'spot') {
-            response = await this.sapiPrivateGetV3Account(paramsMarketType);
-            data = this.safeList(response, 'balances', []);
+            const account = await this.sapiPrivateGetV3Account(paramsMarketType);
+            const balances = this.safeList(account, 'balances', []);
             //
             //     [
             //         {
@@ -2071,8 +2036,9 @@ class aster extends aster$1["default"] {
             //         }
             //     ]
             //
+            return this.parseBalanceList(balances);
         }
-        return this.parseBalanceList(data);
+        return this.parseBalanceList([]);
     }
     parseBalanceList(response) {
         const result = { 'info': response };
@@ -2198,13 +2164,8 @@ class aster extends aster$1["default"] {
         const request = {
             'symbol': market['id'],
         };
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivateGetV3CommissionRate(this.extend(request, params));
-        }
-        else {
-            response = await this.sapiPrivateGetV3CommissionRate(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (market['swap']) ? await this.fapiPrivateGetV3CommissionRate(query) : await this.sapiPrivateGetV3CommissionRate(query);
         //
         // both SPOT & SWAP has same format
         //
@@ -2360,13 +2321,8 @@ class aster extends aster$1["default"] {
         else {
             request['orderId'] = id;
         }
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivateGetV3Order(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.sapiPrivateGetV3Order(this.extend(request, paramsOmitted));
-        }
+        const query = this.extend(request, paramsOmitted);
+        const response = (market['swap']) ? await this.fapiPrivateGetV3Order(query) : await this.sapiPrivateGetV3Order(query);
         //
         // SPOT & SWAP has similar formats
         //
@@ -2426,13 +2382,8 @@ class aster extends aster$1["default"] {
         else {
             request['orderId'] = id;
         }
-        let response;
-        if (this.safeBool(market, 'spot', false)) {
-            response = await this.sapiPrivateGetV3OpenOrder(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.fapiPrivateGetV3OpenOrder(this.extend(request, paramsOmitted));
-        }
+        const query = this.extend(request, paramsOmitted);
+        const response = (market['spot']) ? await this.sapiPrivateGetV3OpenOrder(query) : await this.fapiPrivateGetV3OpenOrder(query);
         //
         // SPOT & SWAP has similar formats
         //
@@ -2493,13 +2444,8 @@ class aster extends aster$1["default"] {
             request['startTime'] = since;
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivateGetV3AllOrders(this.extend(requestUntil, paramsUntil));
-        }
-        else {
-            response = await this.sapiPrivateGetV3AllOrders(this.extend(requestUntil, paramsUntil));
-        }
+        const query = this.extend(requestUntil, paramsUntil);
+        const response = (market['swap']) ? await this.fapiPrivateGetV3AllOrders(query) : await this.sapiPrivateGetV3AllOrders(query);
         //
         // SPOT & SWAP has similar responses
         //
@@ -2565,13 +2511,11 @@ class aster extends aster$1["default"] {
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOpenOrders', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOpenOrders', market, paramsMarketType);
-        let response = undefined;
         if (this.isLinear(marketType, subType)) {
-            response = await this.fapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType));
+            const orders = await this.fapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType));
+            return this.parseOrders(orders, market, since, limit);
         }
-        else if (marketType === 'spot') {
-            response = await this.sapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType));
-        }
+        const response = (marketType === 'spot') ? await this.sapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType)) : undefined;
         //
         // SPOT & SWAP has similar responses
         //
@@ -2631,13 +2575,7 @@ class aster extends aster$1["default"] {
         await this.loadMarketsAndSignIn();
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivatePostV3Order(request);
-        }
-        else {
-            response = await this.sapiPrivatePostV3Order(request);
-        }
+        const response = (market['swap']) ? await this.fapiPrivatePostV3Order(request) : await this.sapiPrivatePostV3Order(request);
         //
         // SPOT & SWAP has similar responses
         //
@@ -2702,8 +2640,8 @@ class aster extends aster$1["default"] {
         }
         const orderSymbolsResolved = this.marketSymbols(orderSymbols, undefined, false, true, true);
         const market = this.market(orderSymbolsResolved[0]);
-        if (this.safeBool(market, 'spot', false)) {
-            throw new errors.NotSupported(this.id + ' createOrders() does not support ' + this.safeString(market, 'type', '') + ' orders');
+        if (market['spot']) {
+            throw new errors.NotSupported(this.id + ' createOrders() does not support ' + market['type'] + ' orders');
         }
         const request = {
             'batchOrders': ordersRequests,
@@ -2785,7 +2723,7 @@ class aster extends aster$1["default"] {
         let uppercaseType = initialUppercaseType;
         let stopPrice = undefined;
         if (isTrailingPercentOrder) {
-            if (this.safeBool(market, 'swap', false)) {
+            if (market['swap']) {
                 uppercaseType = 'TRAILING_STOP_MARKET';
                 request['callbackRate'] = trailingPercent;
                 if (trailingTriggerPrice !== undefined) {
@@ -2811,7 +2749,7 @@ class aster extends aster$1["default"] {
                 uppercaseType = 'TAKE_PROFIT';
             }
         }
-        const postOnly = this.isPostOnly(isMarketOrder, undefined, params);
+        const postOnly = this.isPostOnly(isMarketOrder, false, params);
         if (postOnly) {
             request['timeInForce'] = 'GTX';
         }
@@ -2827,7 +2765,7 @@ class aster extends aster$1["default"] {
         let quantityIsRequired = false;
         request['type'] = uppercaseType;
         if (uppercaseType === 'MARKET') {
-            if (this.safeBool(market, 'spot', false)) {
+            if (market['spot']) {
                 const quoteOrderQty = this.handleOption('createOrder', 'quoteOrderQty', true);
                 if (quoteOrderQty === true) {
                     const quoteOrderQtyNew = this.safeString2(params, 'quoteOrderQty', 'cost');
@@ -2916,7 +2854,7 @@ class aster extends aster$1["default"] {
         else {
             requestParams = this.omit(params, omitKeys);
         }
-        if ((this.safeBool(this.options, 'builderFee', false)) && (this.safeBool(market, 'swap', false))) {
+        if ((this.safeBool(this.options, 'builderFee', false)) && (market['swap'])) {
             request['builder'] = this.safeString(this.options, 'builder');
             request['feeRate'] = this.safeString(this.options, 'builderRate');
         }
@@ -2941,13 +2879,11 @@ class aster extends aster$1["default"] {
         const request = {
             'symbol': market['id'],
         };
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivateDeleteV3AllOpenOrders(this.extend(request, params));
+        if (market['swap']) {
+            const result = await this.fapiPrivateDeleteV3AllOpenOrders(this.extend(request, params));
+            return [this.safeOrder({ 'info': result })];
         }
-        else {
-            response = await this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, params));
-        }
+        const response = await this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, params));
         //
         // SPOT & SWAP has same response
         //
@@ -2956,11 +2892,7 @@ class aster extends aster$1["default"] {
         //         "msg": "The operation of cancel all open order is done."
         //     }
         //
-        return [
-            this.safeOrder({
-                'info': response,
-            }),
-        ];
+        return [this.safeOrder({ 'info': response })];
     }
     /**
      * @method
@@ -2990,13 +2922,8 @@ class aster extends aster$1["default"] {
             request['orderId'] = id;
         }
         const paramsOmitted = this.omit(params, ['origClientOrderId', 'clientOrderId']);
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivateDeleteV3Order(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.sapiPrivateDeleteV3Order(this.extend(request, paramsOmitted));
-        }
+        const query = this.extend(request, paramsOmitted);
+        const response = (market['swap']) ? await this.fapiPrivateDeleteV3Order(query) : await this.sapiPrivateDeleteV3Order(query);
         return this.parseOrder(response, market);
     }
     /**
@@ -3035,9 +2962,8 @@ class aster extends aster$1["default"] {
             }
             request['orderIdList'] = orderIdList;
         }
-        let response;
-        if (this.safeBool(market, 'swap', false)) {
-            response = await this.fapiPrivateDeleteV3BatchOrders(this.extend(request, params));
+        if (market['swap']) {
+            const orders = await this.fapiPrivateDeleteV3BatchOrders(this.extend(request, params));
             //
             //    [
             //        {
@@ -3070,14 +2996,15 @@ class aster extends aster$1["default"] {
             //        }
             //    ]
             //
+            return this.parseOrders(orders, market);
         }
         else {
-            response = await this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, params));
+            const orders = await this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, params));
             //
             //  {"code": 200,"msg": "The operation of cancel all open order is done."}
             //
+            return this.parseOrders(orders, market);
         }
-        return this.parseOrders(response, market);
     }
     /**
      * @method
@@ -3333,15 +3260,17 @@ class aster extends aster$1["default"] {
         const marketResolved = this.safeMarket(marketId, market, undefined, 'swap');
         const noErrorCode = errorCode === undefined;
         const success = errorCode === '200';
+        const changeType = (rawType === 1) ? 'add' : 'reduce';
+        const status = (success || noErrorCode) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
-            'type': (rawType === 1) ? 'add' : 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': this.safeNumber(data, 'amount'),
             'code': this.safeString(data, 'asset'),
             'total': undefined,
-            'status': (success || noErrorCode) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
         };
@@ -3585,11 +3514,10 @@ class aster extends aster$1["default"] {
         const notionalStringAbs = Precise["default"].stringAbs(notionalString);
         let maintenanceMarginPercentageString = undefined;
         for (let i = 0; i < leverageBracket.length; i++) {
-            const bracket = leverageBracket[i];
-            if (Precise["default"].stringLt(notionalStringAbs, this.safeString(bracket, 0))) {
+            if (Precise["default"].stringLt(notionalStringAbs, this.safeString(leverageBracket[i], 0))) {
                 break;
             }
-            maintenanceMarginPercentageString = this.safeString(bracket, 1);
+            maintenanceMarginPercentageString = this.safeString(leverageBracket[i], 1);
         }
         const notional = this.parseNumber(notionalStringAbs);
         const contractsAbs = Precise["default"].stringAbs(this.safeString(position, 'positionAmt'));
@@ -3615,7 +3543,7 @@ class aster extends aster$1["default"] {
         const contractSize = this.safeNumber(marketResolved, 'contractSize');
         const contractSizeString = this.numberToString(contractSize);
         // as oppose to notionalValue
-        const linear = ('notional' in position);
+        const linear = (this.safeString(position, 'notional') !== undefined);
         if (marginMode === 'cross') {
             // calculate collateral
             const precision = this.safeDict(marketResolved, 'precision', {});
@@ -3839,7 +3767,13 @@ class aster extends aster$1["default"] {
             const position = positions[i];
             const marketId = this.safeString(position, 'symbol');
             const market = this.safeMarket(marketId, undefined, undefined, 'contract');
-            const code = (this.safeBool(market, 'linear', false)) ? market['quote'] : market['base'];
+            let code = undefined;
+            if (market['linear']) {
+                code = this.safeString(market, 'quote');
+            }
+            else {
+                code = this.safeString(market, 'base');
+            }
             const maintenanceMargin = this.safeString(position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             const isPositionOpen = (maintenanceMargin !== '0') && (maintenanceMargin !== '0.00000000');
@@ -3895,11 +3829,10 @@ class aster extends aster$1["default"] {
         const leverageBracket = this.safeList(leverageBrackets, symbol, []);
         let maintenanceMarginPercentageString = undefined;
         for (let i = 0; i < leverageBracket.length; i++) {
-            const bracket = leverageBracket[i];
-            if (Precise["default"].stringLt(notionalStringAbs, this.safeString(bracket, 0))) {
+            if (Precise["default"].stringLt(notionalStringAbs, this.safeString(leverageBracket[i], 0))) {
                 break;
             }
-            maintenanceMarginPercentageString = this.safeString(bracket, 1);
+            maintenanceMarginPercentageString = this.safeString(leverageBracket[i], 1);
         }
         const maintenanceMarginPercentage = this.parseNumber(maintenanceMarginPercentageString);
         const unrealizedPnlString = this.safeString(position, 'unrealizedProfit');
@@ -4103,7 +4036,9 @@ class aster extends aster$1["default"] {
                     const maintenanceMarginPercentage = this.safeString(bracket, 'maintMarginRatio');
                     result.push([floorValue, maintenanceMarginPercentage]);
                 }
-                this.options['leverageBrackets'][symbol] = result;
+                const leverageBracketsDict = this.safeDict(this.options, 'leverageBrackets', {});
+                leverageBracketsDict[symbol] = result;
+                this.options['leverageBrackets'] = leverageBracketsDict;
             }
         }
         return this.options['leverageBrackets'];
@@ -4175,14 +4110,14 @@ class aster extends aster$1["default"] {
         };
         let chainId = this.safeInteger(paramsWithdrawTag, 'chainId');
         // TODO: check how ARBI signature would work
-        const networks = this.safeDict(this.options, 'networks', {});
+        const networks = this.options['networks'];
         let network = this.safeStringUpper(paramsWithdrawTag, 'network');
         if (network !== undefined) {
             network = this.safeString(this.networkAliases, network, network); // accepts aliases like ETH for ERC20
         }
         network = this.safeString(networks, network, network);
         if ((chainId === undefined) && (network !== undefined)) {
-            const chainIds = this.safeDict(this.options, 'networksToChainId', {});
+            const chainIds = this.options['networksToChainId'];
             chainId = this.safeInteger(chainIds, network);
         }
         if (chainId === undefined) {
@@ -4300,8 +4235,8 @@ class aster extends aster$1["default"] {
     signHash(hash, privateKey) {
         this.checkRequiredCredentials();
         const signature = crypto.ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1_js.secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const r = this.safeString(signature, 'r', '');
+        const s = this.safeString(signature, 's', '');
         const v = this.intToBase16(this.sum(27, signature['v']));
         return '0x' + r.padStart(64, '0') + s.padStart(64, '0') + v;
     }
@@ -4368,9 +4303,9 @@ class aster extends aster$1["default"] {
                         { 'name': 'Nonce', 'type': 'uint256' },
                     ],
                 };
-                delete finalParams['signer']; // signer is not needed for approveBuilder endpoint
-                paramString = this.encodeValuesWithJson(finalParams);
-                paramsToEncode = this.capitalizeKeys(finalParams);
+                const builderParams = this.omit(finalParams, 'signer'); // signer is not needed for approveBuilder endpoint
+                paramString = this.encodeValuesWithJson(builderParams);
+                paramsToEncode = this.capitalizeKeys(builderParams);
             }
             else {
                 paramString = this.encodeValuesWithJson(finalParams);
@@ -4398,7 +4333,14 @@ class aster extends aster$1["default"] {
             const key = keys[i];
             const value = values[key];
             const isObj = Array.isArray(value) || this.isDictionary(value);
-            const valueJsonified = isObj ? this.json(value) : value.toString();
+            const isBool = this.safeBool(values, key) !== undefined;
+            let valueJsonified = '';
+            if (isObj || isBool) {
+                valueJsonified = this.json(value);
+            }
+            else {
+                valueJsonified = this.safeString(values, key, '');
+            }
             const encoded = this.encodeURIComponent(valueJsonified);
             encodedString += key + '=' + encoded + '&';
         }

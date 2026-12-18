@@ -6,23 +6,24 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.mexc import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, IndexType, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
+from typing import Optional
+from ccxt.base.types import Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, IndexType, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, MarketInterface, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
-from ccxt.base.errors import InvalidNonce
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import InvalidAddress
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -33,8 +34,8 @@ class mexc(Exchange, ImplicitAPI):
         return self.deep_extend(super(mexc, self).describe(), {
             'id': 'mexc',
             'name': 'MEXC Global',
-            'countries': ['SC'],  # Seychelles
-            'rateLimit': 50,  # default rate limit is 20 times per second
+            'countries': ['SC'],
+            'rateLimit': 50,
             'version': 'v3',
             'certified': False,
             'pro': True,
@@ -95,7 +96,7 @@ class mexc(Exchange, ImplicitAPI):
                 'fetchFundingIntervals': False,
                 'fetchFundingRate': True,
                 'fetchFundingRateHistory': True,
-                'fetchFundingRates': False,
+                'fetchFundingRates': True,
                 'fetchIndexOHLCV': True,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
@@ -178,317 +179,798 @@ class mexc(Exchange, ImplicitAPI):
                     'https://www.mexc.com/api-docs/spot-v3/introduction',
                     'https://www.mexc.com/api-docs/futures/integration-guide',
                 ],
-                'fees': [
-                    'https://www.mexc.com/fee',
-                ],
+                'fees': ['https://www.mexc.com/fee'],
                 'referral': 'https://www.mexc.com/register?inviteCode=mexc-1FQ1GNu1',
             },
             'api': {
                 'spot': {
                     'public': {
                         'get': {
-                            'announcements': {'cost': 8},
-                            'ping': {'cost': 1},
-                            'time': {'cost': 1},
-                            'defaultSymbols': {'cost': 1},
-                            'symbol/offline': {'cost': 10},
-                            'exchangeInfo': {'cost': 25},
-                            'depth': {'cost': 3},
-                            'trades': {'cost': 5},
-                            'historicalTrades': {'cost': 1},
-                            'aggTrades': {'cost': 1},
-                            'klines': {'cost': 1},
-                            'avgPrice': {'cost': 1},
-                            'ticker/24hr': {'cost': 25},
-                            'ticker/price': {'cost': 10},
-                            'ticker/bookTicker': {'cost': 10},
-                            'etf/info': {'cost': 1},
+                            'announcements': {
+                                'cost': 8,
+                            },
+                            'ping': {
+                                'cost': 1,
+                            },
+                            'time': {
+                                'cost': 1,
+                            },
+                            'defaultSymbols': {
+                                'cost': 1,
+                            },
+                            'symbol/offline': {
+                                'cost': 10,
+                            },
+                            'exchangeInfo': {
+                                'cost': 25,
+                            },
+                            'depth': {
+                                'cost': 3,
+                            },
+                            'trades': {
+                                'cost': 5,
+                            },
+                            'historicalTrades': {
+                                'cost': 1,
+                            },
+                            'aggTrades': {
+                                'cost': 1,
+                            },
+                            'klines': {
+                                'cost': 1,
+                            },
+                            'avgPrice': {
+                                'cost': 1,
+                            },
+                            'ticker/24hr': {
+                                'cost': 25,
+                            },
+                            'ticker/price': {
+                                'cost': 10,
+                            },
+                            'ticker/bookTicker': {
+                                'cost': 10,
+                            },
+                            'etf/info': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'kyc/status': {'cost': 1},
-                            'uid': {'cost': 1},
-                            'apiKeyInfo': {'cost': 1},
-                            'order': {'cost': 2},
-                            'openOrders': {'cost': 3},
-                            'allOrders': {'cost': 10},
-                            'account': {'cost': 10},
-                            'myTrades': {'cost': 10},
-                            'strategy/group': {'cost': 20},
-                            'strategy/group/uid': {'cost': 20},
-                            'tradeFee': {'cost': 20},
-                            'sub-account/list': {'cost': 1},
-                            'sub-account/apiKey': {'cost': 1},
-                            'sub-account/asset': {'cost': 1},
-                            'capital/config/getall': {'cost': 10},
-                            'capital/deposit/hisrec': {'cost': 10},
-                            'capital/withdraw/history': {'cost': 1},
-                            'capital/withdraw/address': {'cost': 10},
-                            'capital/deposit/address': {'cost': 10},
-                            'capital/transfer': {'cost': 1},
-                            'capital/transfer/tranId': {'cost': 1},
-                            'capital/transfer/internal': {'cost': 1},
-                            'capital/sub-account/universalTransfer': {'cost': 1},
-                            'capital/convert': {'cost': 1},
-                            'capital/convert/list': {'cost': 1},
-                            'margin/loan': {'cost': 1},
-                            'margin/allOrders': {'cost': 1},
-                            'margin/myTrades': {'cost': 1},
-                            'margin/openOrders': {'cost': 1},
-                            'margin/maxTransferable': {'cost': 1},
-                            'margin/priceIndex': {'cost': 1},
-                            'margin/order': {'cost': 1},
-                            'margin/isolated/account': {'cost': 1},
-                            'margin/maxBorrowable': {'cost': 1},
-                            'margin/repay': {'cost': 1},
-                            'margin/isolated/pair': {'cost': 1},
-                            'margin/forceLiquidationRec': {'cost': 1},
-                            'margin/isolatedMarginData': {'cost': 1},
-                            'margin/isolatedMarginTier': {'cost': 1},
-                            'rebate/taxQuery': {'cost': 1},
-                            'rebate/detail': {'cost': 1},
-                            'rebate/detail/kickback': {'cost': 1},
-                            'rebate/referCode': {'cost': 1},
-                            'rebate/affiliate/commission': {'cost': 1},
-                            'rebate/affiliate/withdraw': {'cost': 1},
-                            'rebate/affiliate/commission/detail': {'cost': 1},
-                            'rebate/affiliate/campaign': {'cost': 1},
-                            'rebate/affiliate/referral': {'cost': 1},
-                            'rebate/affiliate/subaffiliates': {'cost': 1},
-                            'rebate/affiliate/list': {'cost': 1},
-                            'mxDeduct/enable': {'cost': 1},
-                            'userDataStream': {'cost': 1},
-                            'selfSymbols': {'cost': 1},
-                            'asset/internal/transfer/record': {'cost': 10},
+                            'kyc/status': {
+                                'cost': 1,
+                            },
+                            'uid': {
+                                'cost': 1,
+                            },
+                            'apiKeyInfo': {
+                                'cost': 1,
+                            },
+                            'order': {
+                                'cost': 2,
+                            },
+                            'openOrders': {
+                                'cost': 3,
+                            },
+                            'allOrders': {
+                                'cost': 10,
+                            },
+                            'account': {
+                                'cost': 10,
+                            },
+                            'myTrades': {
+                                'cost': 10,
+                            },
+                            'strategy/group': {
+                                'cost': 20,
+                            },
+                            'strategy/group/uid': {
+                                'cost': 20,
+                            },
+                            'tradeFee': {
+                                'cost': 20,
+                            },
+                            'sub-account/list': {
+                                'cost': 1,
+                            },
+                            'sub-account/apiKey': {
+                                'cost': 1,
+                            },
+                            'sub-account/asset': {
+                                'cost': 1,
+                            },
+                            'capital/config/getall': {
+                                'cost': 10,
+                            },
+                            'capital/deposit/hisrec': {
+                                'cost': 10,
+                            },
+                            'capital/withdraw/history': {
+                                'cost': 1,
+                            },
+                            'capital/withdraw/address': {
+                                'cost': 10,
+                            },
+                            'capital/deposit/address': {
+                                'cost': 10,
+                            },
+                            'capital/transfer': {
+                                'cost': 1,
+                            },
+                            'capital/transfer/tranId': {
+                                'cost': 1,
+                            },
+                            'capital/transfer/internal': {
+                                'cost': 1,
+                            },
+                            'capital/sub-account/universalTransfer': {
+                                'cost': 1,
+                            },
+                            'capital/convert': {
+                                'cost': 1,
+                            },
+                            'capital/convert/list': {
+                                'cost': 1,
+                            },
+                            'margin/loan': {
+                                'cost': 1,
+                            },
+                            'margin/allOrders': {
+                                'cost': 1,
+                            },
+                            'margin/myTrades': {
+                                'cost': 1,
+                            },
+                            'margin/openOrders': {
+                                'cost': 1,
+                            },
+                            'margin/maxTransferable': {
+                                'cost': 1,
+                            },
+                            'margin/priceIndex': {
+                                'cost': 1,
+                            },
+                            'margin/order': {
+                                'cost': 1,
+                            },
+                            'margin/isolated/account': {
+                                'cost': 1,
+                            },
+                            'margin/maxBorrowable': {
+                                'cost': 1,
+                            },
+                            'margin/repay': {
+                                'cost': 1,
+                            },
+                            'margin/isolated/pair': {
+                                'cost': 1,
+                            },
+                            'margin/forceLiquidationRec': {
+                                'cost': 1,
+                            },
+                            'margin/isolatedMarginData': {
+                                'cost': 1,
+                            },
+                            'margin/isolatedMarginTier': {
+                                'cost': 1,
+                            },
+                            'rebate/taxQuery': {
+                                'cost': 1,
+                            },
+                            'rebate/detail': {
+                                'cost': 1,
+                            },
+                            'rebate/detail/kickback': {
+                                'cost': 1,
+                            },
+                            'rebate/referCode': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/commission': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/withdraw': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/commission/detail': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/campaign': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/referral': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/subaffiliates': {
+                                'cost': 1,
+                            },
+                            'rebate/affiliate/list': {
+                                'cost': 1,
+                            },
+                            'mxDeduct/enable': {
+                                'cost': 1,
+                            },
+                            'userDataStream': {
+                                'cost': 1,
+                            },
+                            'selfSymbols': {
+                                'cost': 1,
+                            },
+                            'asset/internal/transfer/record': {
+                                'cost': 10,
+                            },
                         },
                         'post': {
-                            'order': {'cost': 1},
-                            'order/test': {'cost': 1},
-                            'apiKeyInfo': {'cost': 1},
-                            'sub-account/virtualSubAccount': {'cost': 1},
-                            'sub-account/apiKey': {'cost': 1},
-                            'sub-account/futures': {'cost': 1},
-                            'sub-account/margin': {'cost': 1},
-                            'batchOrders': {'cost': 10},
-                            'strategy/group': {'cost': 20},
-                            'strategy/group/uid': {'cost': 20},
-                            'capital/withdraw/apply': {'cost': 1},
-                            'capital/withdraw': {'cost': 1},
-                            'capital/transfer': {'cost': 50},
-                            'capital/transfer/internal': {'cost': 1},
-                            'capital/deposit/address': {'cost': 1},
-                            'capital/sub-account/universalTransfer': {'cost': 1},
-                            'capital/convert': {'cost': 10},
-                            'mxDeduct/enable': {'cost': 1},
-                            'userDataStream': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'order/test': {
+                                'cost': 1,
+                            },
+                            'apiKeyInfo': {
+                                'cost': 1,
+                            },
+                            'sub-account/virtualSubAccount': {
+                                'cost': 1,
+                            },
+                            'sub-account/apiKey': {
+                                'cost': 1,
+                            },
+                            'sub-account/futures': {
+                                'cost': 1,
+                            },
+                            'sub-account/margin': {
+                                'cost': 1,
+                            },
+                            'batchOrders': {
+                                'cost': 10,
+                            },
+                            'strategy/group': {
+                                'cost': 20,
+                            },
+                            'strategy/group/uid': {
+                                'cost': 20,
+                            },
+                            'capital/withdraw/apply': {
+                                'cost': 1,
+                            },
+                            'capital/withdraw': {
+                                'cost': 1,
+                            },
+                            'capital/transfer': {
+                                'cost': 50,
+                            },
+                            'capital/transfer/internal': {
+                                'cost': 1,
+                            },
+                            'capital/deposit/address': {
+                                'cost': 1,
+                            },
+                            'capital/sub-account/universalTransfer': {
+                                'cost': 1,
+                            },
+                            'capital/convert': {
+                                'cost': 10,
+                            },
+                            'mxDeduct/enable': {
+                                'cost': 1,
+                            },
+                            'userDataStream': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'userDataStream': {'cost': 1},
+                            'userDataStream': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'order': {'cost': 1},
-                            'openOrders': {'cost': 1},
-                            'order/all': {'cost': 1},
-                            'sub-account/apiKey': {'cost': 1},
-                            'strategy/group': {'cost': 1},
-                            'strategy/group/uid': {'cost': 1},
-                            'margin/order': {'cost': 1},
-                            'margin/openOrders': {'cost': 1},  # deprecated
-                            'userDataStream': {'cost': 1},
-                            'capital/withdraw': {'cost': 1},
+                            'order': {
+                                'cost': 1,
+                            },
+                            'openOrders': {
+                                'cost': 1,
+                            },
+                            'order/all': {
+                                'cost': 1,
+                            },
+                            'sub-account/apiKey': {
+                                'cost': 1,
+                            },
+                            'strategy/group': {
+                                'cost': 1,
+                            },
+                            'strategy/group/uid': {
+                                'cost': 1,
+                            },
+                            'margin/order': {
+                                'cost': 1,
+                            },
+                            'margin/openOrders': {
+                                'cost': 1,
+                            },
+                            'userDataStream': {
+                                'cost': 1,
+                            },
+                            'capital/withdraw': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'contract': {
                     'public': {
                         'get': {
-                            'ping': {'cost': 2},
-                            'detail': {'cost': 100},
-                            'support_currencies': {'cost': 2},
-                            'depth/{symbol}': {'cost': 2},
-                            'depth_commits/{symbol}/{limit}': {'cost': 2},
-                            'index_price/{symbol}': {'cost': 2},
-                            'fair_price/{symbol}': {'cost': 2},
-                            'funding_rate/{symbol}': {'cost': 2},
-                            'kline/{symbol}': {'cost': 2},
-                            'kline/index_price/{symbol}': {'cost': 2},
-                            'kline/fair_price/{symbol}': {'cost': 2},
-                            'deals/{symbol}': {'cost': 2},
-                            'ticker': {'cost': 2},
-                            'risk_reverse': {'cost': 2},
-                            'risk_reverse/history': {'cost': 2},
-                            'funding_rate/history': {'cost': 2},
+                            'ping': {
+                                'cost': 2,
+                            },
+                            'detail': {
+                                'cost': 100,
+                            },
+                            'support_currencies': {
+                                'cost': 2,
+                            },
+                            'depth/{symbol}': {
+                                'cost': 2,
+                            },
+                            'depth_commits/{symbol}/{limit}': {
+                                'cost': 2,
+                            },
+                            'index_price/{symbol}': {
+                                'cost': 2,
+                            },
+                            'fair_price/{symbol}': {
+                                'cost': 2,
+                            },
+                            'funding_rate': {
+                                'cost': 2,
+                            },
+                            'funding_rate/{symbol}': {
+                                'cost': 2,
+                            },
+                            'kline/{symbol}': {
+                                'cost': 2,
+                            },
+                            'kline/index_price/{symbol}': {
+                                'cost': 2,
+                            },
+                            'kline/fair_price/{symbol}': {
+                                'cost': 2,
+                            },
+                            'deals/{symbol}': {
+                                'cost': 2,
+                            },
+                            'ticker': {
+                                'cost': 2,
+                            },
+                            'risk_reverse': {
+                                'cost': 2,
+                            },
+                            'risk_reverse/history': {
+                                'cost': 2,
+                            },
+                            'funding_rate/history': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'account/assets': {'cost': 2},
-                            'account/asset/{currency}': {'cost': 2},
-                            'account/transfer_record': {'cost': 2},
-                            'account/profit_rate/{type}': {'cost': 2},
-                            'account/asset/analysis/{type}': {'cost': 2},
-                            'account/feeDeductConfigs': {'cost': 2},
-                            'account/asset/analysis/yesterday_pnl': {'cost': 2},
-                            'account/asset/analysis/today_pnl': {'cost': 2},
-                            'account/config/contractFeeDiscountConfig': {'cost': 2},
-                            'order/fee_details': {'cost': 2},
-                            'account/discountType': {'cost': 2},
-                            'account/asset/analysis/export': {'cost': 2},
-                            'account/asset_book/order_deal_fee/total': {'cost': 2},
-                            'account/contract/fee_rate': {'cost': 2},
-                            'account/contract/zero_fee_rate': {'cost': 2},  # documentation removed 2026-05-22
-                            'position/list/history_positions': {'cost': 2},
-                            'position/open_positions': {'cost': 2},
-                            'position/funding_records': {'cost': 2},
-                            'position/position_mode': {'cost': 2},
-                            'order/list/open_orders/{symbol}': {'cost': 2},
-                            'order/list/open_orders': {'cost': 2},
-                            'order/list/history_orders': {'cost': 2},
-                            'order/list/order_deals/v3': {'cost': 2},
-                            'order/external/{symbol}/{external_oid}': {'cost': 2},
-                            'order/get/{order_id}': {'cost': 2},
-                            'order/batch_query': {'cost': 8},
-                            'order/deal_details/{order_id}': {'cost': 2},
-                            'order/list/order_deals': {'cost': 2},
-                            'order/list/close_orders': {'cost': 2},
-                            'planorder/list/orders': {'cost': 2},
-                            'stoporder/list/orders': {'cost': 2},
-                            'stoporder/open_orders': {'cost': 2},
-                            'stoporder/order_details/{stop_order_id}': {'cost': 2},
-                            'account/risk_limit': {'cost': 2},  # TO_DO: gets max/min position size, allowed sides, leverage, maintenance margin, initial margin, etc...
-                            'account/tiered_fee_rate': {'cost': 2},  # TO_DO: taker/maker fees for account
-                            'position/leverage': {'cost': 2},
-                            'account/tiered_fee_rate/v2': {'cost': 2},
-                            'trackorder/list/orders': {'cost': 2},
-                            'market_maker/self_trade/blacklist': {'cost': 2},
-                            'market_maker/self_trade/blacklist/search': {'cost': 2},
+                            'account/assets': {
+                                'cost': 2,
+                            },
+                            'account/asset/{currency}': {
+                                'cost': 2,
+                            },
+                            'account/transfer_record': {
+                                'cost': 2,
+                            },
+                            'account/profit_rate/{type}': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/{type}': {
+                                'cost': 2,
+                            },
+                            'account/feeDeductConfigs': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/yesterday_pnl': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/today_pnl': {
+                                'cost': 2,
+                            },
+                            'account/config/contractFeeDiscountConfig': {
+                                'cost': 2,
+                            },
+                            'order/fee_details': {
+                                'cost': 2,
+                            },
+                            'account/discountType': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/export': {
+                                'cost': 2,
+                            },
+                            'account/asset_book/order_deal_fee/total': {
+                                'cost': 2,
+                            },
+                            'account/contract/fee_rate': {
+                                'cost': 2,
+                            },
+                            'account/contract/zero_fee_rate': {
+                                'cost': 2,
+                            },
+                            'position/list/history_positions': {
+                                'cost': 2,
+                            },
+                            'position/open_positions': {
+                                'cost': 2,
+                            },
+                            'position/funding_records': {
+                                'cost': 2,
+                            },
+                            'position/position_mode': {
+                                'cost': 2,
+                            },
+                            'order/list/open_orders/{symbol}': {
+                                'cost': 2,
+                            },
+                            'order/list/open_orders': {
+                                'cost': 2,
+                            },
+                            'order/list/history_orders': {
+                                'cost': 2,
+                            },
+                            'order/list/order_deals/v3': {
+                                'cost': 2,
+                            },
+                            'order/external/{symbol}/{external_oid}': {
+                                'cost': 2,
+                            },
+                            'order/get/{order_id}': {
+                                'cost': 2,
+                            },
+                            'order/batch_query': {
+                                'cost': 8,
+                            },
+                            'order/deal_details/{order_id}': {
+                                'cost': 2,
+                            },
+                            'order/list/order_deals': {
+                                'cost': 2,
+                            },
+                            'order/list/close_orders': {
+                                'cost': 2,
+                            },
+                            'planorder/list/orders': {
+                                'cost': 2,
+                            },
+                            'stoporder/list/orders': {
+                                'cost': 2,
+                            },
+                            'stoporder/open_orders': {
+                                'cost': 2,
+                            },
+                            'stoporder/order_details/{stop_order_id}': {
+                                'cost': 2,
+                            },
+                            'account/risk_limit': {
+                                'cost': 2,
+                            },
+                            'account/tiered_fee_rate': {
+                                'cost': 2,
+                            },
+                            'position/leverage': {
+                                'cost': 2,
+                            },
+                            'account/tiered_fee_rate/v2': {
+                                'cost': 2,
+                            },
+                            'trackorder/list/orders': {
+                                'cost': 2,
+                            },
+                            'market_maker/self_trade/blacklist': {
+                                'cost': 2,
+                            },
+                            'market_maker/self_trade/blacklist/search': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'account/asset/analysis/v3': {'cost': 2},
-                            'account/asset/analysis/calendar/daily/v3': {'cost': 2},
-                            'account/asset/analysis/calendar/monthly/v3': {'cost': 2},
-                            'account/asset/analysis/recent/v3': {'cost': 2},
-                            'position/change_margin': {'cost': 2},
-                            'position/change_auto_add_im': {'cost': 2},
-                            'position/change_leverage': {'cost': 2},
-                            'position/change_position_mode': {'cost': 2},
-                            'position/reverse': {'cost': 2},
-                            'position/close_all': {'cost': 10},
-                            'order/create': {'cost': 2},
-                            'order/submit': {'cost': 2},
-                            'order/submit_batch': {'cost': 40},
-                            'order/chase_limit_order': {'cost': 40},
-                            'order/change_limit_order': {'cost': 40},
-                            'order/cancel': {'cost': 2},
-                            'order/batch_cancel_with_external': {'cost': 2},
-                            'order/cancel_with_external': {'cost': 2},
-                            'order/cancel_all': {'cost': 2},
-                            'order/open_order_total_count': {'cost': 2},
-                            'order/batch_query_with_external': {'cost': 2},
-                            'account/change_risk_level': {'cost': 2},
-                            'planorder/place': {'cost': 2},
-                            'planorder/place/v2': {'cost': 2},
-                            'planorder/cancel': {'cost': 2},
-                            'planorder/cancel_all': {'cost': 2},
-                            'planorder/change_stop_order': {'cost': 2},
-                            'stoporder/place': {'cost': 2},
-                            'stoporder/cancel': {'cost': 2},
-                            'stoporder/cancel_all': {'cost': 2},
-                            'stoporder/change_price': {'cost': 2},
-                            'stoporder/change_plan_price': {'cost': 2},
-                            'trackorder/place': {'cost': 2},
-                            'trackorder/cancel': {'cost': 2},
-                            'trackorder/change_order': {'cost': 2},
-                            'market_maker/self_trade/blacklist/create': {'cost': 2},
-                            'market_maker/self_trade/blacklist/update': {'cost': 2},
-                            'market_maker/self_trade/blacklist/delete': {'cost': 2},
+                            'account/asset/analysis/v3': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/calendar/daily/v3': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/calendar/monthly/v3': {
+                                'cost': 2,
+                            },
+                            'account/asset/analysis/recent/v3': {
+                                'cost': 2,
+                            },
+                            'position/change_margin': {
+                                'cost': 2,
+                            },
+                            'position/change_auto_add_im': {
+                                'cost': 2,
+                            },
+                            'position/change_leverage': {
+                                'cost': 2,
+                            },
+                            'position/change_position_mode': {
+                                'cost': 2,
+                            },
+                            'position/reverse': {
+                                'cost': 2,
+                            },
+                            'position/close_all': {
+                                'cost': 10,
+                            },
+                            'order/create': {
+                                'cost': 2,
+                            },
+                            'order/submit': {
+                                'cost': 2,
+                            },
+                            'order/submit_batch': {
+                                'cost': 40,
+                            },
+                            'order/chase_limit_order': {
+                                'cost': 40,
+                            },
+                            'order/change_limit_order': {
+                                'cost': 40,
+                            },
+                            'order/cancel': {
+                                'cost': 2,
+                            },
+                            'order/batch_cancel_with_external': {
+                                'cost': 2,
+                            },
+                            'order/cancel_with_external': {
+                                'cost': 2,
+                            },
+                            'order/cancel_all': {
+                                'cost': 2,
+                            },
+                            'order/open_order_total_count': {
+                                'cost': 2,
+                            },
+                            'order/batch_query_with_external': {
+                                'cost': 2,
+                            },
+                            'account/change_risk_level': {
+                                'cost': 2,
+                            },
+                            'planorder/place': {
+                                'cost': 2,
+                            },
+                            'planorder/place/v2': {
+                                'cost': 2,
+                            },
+                            'planorder/cancel': {
+                                'cost': 2,
+                            },
+                            'planorder/cancel_all': {
+                                'cost': 2,
+                            },
+                            'planorder/change_stop_order': {
+                                'cost': 2,
+                            },
+                            'stoporder/place': {
+                                'cost': 2,
+                            },
+                            'stoporder/cancel': {
+                                'cost': 2,
+                            },
+                            'stoporder/cancel_all': {
+                                'cost': 2,
+                            },
+                            'stoporder/change_price': {
+                                'cost': 2,
+                            },
+                            'stoporder/change_plan_price': {
+                                'cost': 2,
+                            },
+                            'trackorder/place': {
+                                'cost': 2,
+                            },
+                            'trackorder/cancel': {
+                                'cost': 2,
+                            },
+                            'trackorder/change_order': {
+                                'cost': 2,
+                            },
+                            'market_maker/self_trade/blacklist/create': {
+                                'cost': 2,
+                            },
+                            'market_maker/self_trade/blacklist/update': {
+                                'cost': 2,
+                            },
+                            'market_maker/self_trade/blacklist/delete': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
                 'spot2': {
                     'public': {
                         'get': {
-                            'market/symbols': {'cost': 1},
-                            'market/coin/list': {'cost': 2},
-                            'common/timestamp': {'cost': 1},
-                            'common/ping': {'cost': 2},
-                            'market/ticker': {'cost': 1},
-                            'market/depth': {'cost': 1},
-                            'market/deals': {'cost': 1},
-                            'market/kline': {'cost': 1},
-                            'market/api_default_symbols': {'cost': 2},
+                            'market/symbols': {
+                                'cost': 1,
+                            },
+                            'market/coin/list': {
+                                'cost': 2,
+                            },
+                            'common/timestamp': {
+                                'cost': 1,
+                            },
+                            'common/ping': {
+                                'cost': 2,
+                            },
+                            'market/ticker': {
+                                'cost': 1,
+                            },
+                            'market/depth': {
+                                'cost': 1,
+                            },
+                            'market/deals': {
+                                'cost': 1,
+                            },
+                            'market/kline': {
+                                'cost': 1,
+                            },
+                            'market/api_default_symbols': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'account/info': {'cost': 1},
-                            'order/open_orders': {'cost': 1},
-                            'order/list': {'cost': 1},
-                            'order/query': {'cost': 1},
-                            'order/deals': {'cost': 1},
-                            'order/deal_detail': {'cost': 1},
-                            'asset/deposit/address/list': {'cost': 2},
-                            'asset/deposit/list': {'cost': 2},
-                            'asset/address/list': {'cost': 2},
-                            'asset/withdraw/list': {'cost': 2},
-                            'asset/internal/transfer/record': {'cost': 10},
-                            'account/balance': {'cost': 10},
-                            'asset/internal/transfer/info': {'cost': 10},
-                            'market/api_symbols': {'cost': 2},
+                            'account/info': {
+                                'cost': 1,
+                            },
+                            'order/open_orders': {
+                                'cost': 1,
+                            },
+                            'order/list': {
+                                'cost': 1,
+                            },
+                            'order/query': {
+                                'cost': 1,
+                            },
+                            'order/deals': {
+                                'cost': 1,
+                            },
+                            'order/deal_detail': {
+                                'cost': 1,
+                            },
+                            'asset/deposit/address/list': {
+                                'cost': 2,
+                            },
+                            'asset/deposit/list': {
+                                'cost': 2,
+                            },
+                            'asset/address/list': {
+                                'cost': 2,
+                            },
+                            'asset/withdraw/list': {
+                                'cost': 2,
+                            },
+                            'asset/internal/transfer/record': {
+                                'cost': 10,
+                            },
+                            'account/balance': {
+                                'cost': 10,
+                            },
+                            'asset/internal/transfer/info': {
+                                'cost': 10,
+                            },
+                            'market/api_symbols': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'order/place': {'cost': 1},
-                            'order/place_batch': {'cost': 1},
-                            'order/advanced/place_batch': {'cost': 1},
-                            'asset/withdraw': {'cost': 2},
-                            'asset/internal/transfer': {'cost': 10},
+                            'order/place': {
+                                'cost': 1,
+                            },
+                            'order/place_batch': {
+                                'cost': 1,
+                            },
+                            'order/advanced/place_batch': {
+                                'cost': 1,
+                            },
+                            'asset/withdraw': {
+                                'cost': 2,
+                            },
+                            'asset/internal/transfer': {
+                                'cost': 10,
+                            },
                         },
                         'delete': {
-                            'order/cancel': {'cost': 1},
-                            'order/cancel_by_symbol': {'cost': 1},
-                            'asset/withdraw': {'cost': 2},
+                            'order/cancel': {
+                                'cost': 1,
+                            },
+                            'order/cancel_by_symbol': {
+                                'cost': 1,
+                            },
+                            'asset/withdraw': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
                 'broker': {
                     'private': {
                         'get': {
-                            'sub-account/universalTransfer': {'cost': 1},
-                            'sub-account/list': {'cost': 1},
-                            'sub-account/status': {'cost': 1},
-                            'sub-account/apiKey': {'cost': 1},
-                            'capital/deposit/subAddress': {'cost': 1},
-                            'capital/deposit/subHisrec': {'cost': 1},
-                            'capital/deposit/subHisrec/getall': {'cost': 1},
-                            'rebate/taxQuery': {'cost': 1},
+                            'sub-account/universalTransfer': {
+                                'cost': 1,
+                            },
+                            'sub-account/list': {
+                                'cost': 1,
+                            },
+                            'sub-account/status': {
+                                'cost': 1,
+                            },
+                            'sub-account/apiKey': {
+                                'cost': 1,
+                            },
+                            'capital/deposit/subAddress': {
+                                'cost': 1,
+                            },
+                            'capital/deposit/subHisrec': {
+                                'cost': 1,
+                            },
+                            'capital/deposit/subHisrec/getall': {
+                                'cost': 1,
+                            },
+                            'rebate/taxQuery': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'sub-account/virtualSubAccount': {'cost': 1},
-                            'sub-account/apiKey': {'cost': 1},
-                            'capital/deposit/subAddress': {'cost': 1},
-                            'capital/withdraw/apply': {'cost': 1},
-                            'sub-account/universalTransfer': {'cost': 1},
-                            'sub-account/futures': {'cost': 1},
+                            'sub-account/virtualSubAccount': {
+                                'cost': 1,
+                            },
+                            'sub-account/apiKey': {
+                                'cost': 1,
+                            },
+                            'capital/deposit/subAddress': {
+                                'cost': 1,
+                            },
+                            'capital/withdraw/apply': {
+                                'cost': 1,
+                            },
+                            'sub-account/universalTransfer': {
+                                'cost': 1,
+                            },
+                            'sub-account/futures': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'sub-account/apiKey': {'cost': 1},
+                            'sub-account/apiKey': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
             },
             'precisionMode': TICK_SIZE,
             'timeframes': {
-                '1m': '1m',  # spot, swap
-                '5m': '5m',  # spot, swap
-                '15m': '15m',  # spot, swap
-                '30m': '30m',  # spot, swap
-                '1h': '1h',  # spot, swap
-                '4h': '4h',  # spot, swap
-                '8h': '8h',  # swap
-                '1d': '1d',  # spot, swap
-                '1w': '1w',  # swap
-                '1M': '1M',  # spot, swap
+                '1m': '1m',
+                '5m': '5m',
+                '15m': '15m',
+                '30m': '30m',
+                '1h': '1h',
+                '4h': '4h',
+                '8h': '8h',
+                '1d': '1d',
+                '1w': '1w',
+                '1M': '1M',
             },
             'fees': {
                 'trading': {
@@ -536,7 +1018,7 @@ class mexc(Exchange, ImplicitAPI):
                         '1M': 'Month1',
                     },
                 },
-                'defaultType': 'spot',  # spot, swap
+                'defaultType': 'spot',
                 'defaultNetwork': 'ERC20',
                 'defaultNetworks': {
                     'ETH': 'ERC20',
@@ -566,7 +1048,7 @@ class mexc(Exchange, ImplicitAPI):
                     # 'ALPH': 'Alephium(ALPH)',
                     # 'ARB': 'Arbitrum One(ARB)',
                     # 'ARBITRUM': 'ArbitrumOne(ARB)',
-                    'ASTR': 'ASTAR',  # ASTAREVM is different
+                    'ASTR': 'ASTAR',
                     # 'ATOM': 'Cosmos(ATOM)',
                     # 'AVAXC': 'Avalanche C Chain(AVAX CCHAIN)',
                     # 'AVAXX': 'Avalanche X Chain(AVAX XCHAIN)',
@@ -592,162 +1074,15 @@ class mexc(Exchange, ImplicitAPI):
                     'OASIS': 'ROSE',
                     'OKC': 'OKT',
                     'RSK': 'RBTC',
-                    # 'RVN': 'Ravencoin(RVN)',
-                    # 'SATOX': 'Satoxcoin(SATOX)',
-                    # 'SC': 'SC',
-                    # 'SCRT': 'SCRT',
-                    # 'SDN': 'SDN',
-                    # 'SGB': 'SGB',
-                    # 'SOL': 'Solana(SOL)',
-                    # 'STAR': 'STAR',
-                    # 'STARK': 'Starknet(STARK)',
-                    # 'STEEM': 'STEEM',
-                    # 'SYS': 'SYS',
-                    # 'TAO': 'Bittensor(TAO)',
-                    # 'TIA': 'Celestia(TIA)',
-                    # 'TOMO': 'TOMO',
-                    # 'TON': 'Toncoin(TON)',
-                    # 'TRC10': 'TRC10',
-                    # 'TRC20': 'Tron(TRC20)',
-                    # 'UGAS': 'UGAS(Ultrain)',
-                    # 'VET': 'VeChain(VET)',
-                    # 'VEX': 'Vexanium(VEX)',
-                    # 'VSYS': 'VSYS',
-                    # 'WAVES': 'WAVES',
-                    # 'WAX': 'WAX',
-                    # 'WEMIX': 'WEMIX',
-                    # 'XCH': 'Chia(XCH)',
-                    # 'XDC': 'XDC',
-                    # 'XEC': 'XEC',
-                    # 'XLM': 'Stellar(XLM)',
-                    # 'XMR': 'Monero(XMR)',
-                    # 'XNA': 'Neurai(XNA)',
-                    # 'XPR': 'XPR Network',
-                    # 'XRD': 'XRD',
-                    # 'XRP': 'Ripple(XRP)',
-                    # 'XTZ': 'XTZ',
-                    # 'XVG': 'XVG',
-                    # 'XYM': 'XYM',
-                    # 'ZEC': 'ZEC',
-                    # 'ZEN': 'ZEN',
-                    # 'ZIL': 'Zilliqa(ZIL)',
-                    # 'ZTG': 'ZTG',
-                    # todo: uncomment below after consensus
-                    # 'ALAYA': 'ATP',
-                    # 'ANDUSCHAIN': 'DEB',
-                    # 'ASSETMANTLE': 'MNTL',
-                    # 'AXE': 'AXE',
-                    # 'BITCOINHD': 'BHD',
-                    # 'BITCOINVAULT': 'BTCV',
-                    # 'BITKUB': 'KUB',
-                    # 'BITSHARES_OLD': 'BTS',
-                    # 'BITSHARES': 'NBS',
-                    # 'BYTZ': 'BYTZ',
-                    # 'CANTO': 'CANTO', // CANTOEVM
-                    # 'CENNZ': 'CENNZ',
-                    # 'CHAINX': 'PCX',
-                    # 'CONCODRIUM': 'CCD',
-                    # 'CONTENTVALUENETWORK': 'CVNT',
-                    # 'CORTEX': 'CTXC',
-                    # 'CYPHERIUM': 'CPH',
-                    # 'DANGNN': 'DGC',
-                    # 'DARWINIASMARTCHAIN': 'Darwinia Smart Chain',
-                    # 'DHEALTH': 'DHP',
-                    # 'DOGECOIN': [ 'DOGE', 'DOGECHAIN' ], // todo after unification
-                    # 'DRAC': 'DRAC',
-                    # 'DRAKEN': 'DRK',
-                    # 'ECOCHAIN': 'ECOC',
-                    # 'ELECTRAPROTOCOL': 'XEP',
-                    # 'EMERALD': 'EMERALD', // sits on top of OASIS
-                    # 'EVMOS': 'EVMOS', // EVMOSETH is different
-                    # 'EXOSAMA': 'SAMA',
-                    # 'FIBOS': 'FO',
-                    # 'FILECASH': 'FIC',
-                    # 'FIRMACHAIN': 'FCT',
-                    # 'FIRO': 'XZC',
-                    # 'FNCY': 'FNCY',
-                    # 'FRUITS': 'FRTS',
-                    # 'GLEEC': 'GLEEC',
-                    # 'GXCHAIN': 'GXC',
-                    # 'HANDSHAKE': 'HNS',
-                    # 'HPB': 'HPB',
-                    # 'HSHARE': 'HC',
-                    # 'HUAHUA': 'HUAHUA',
-                    # 'HUPAYX': 'HPX',
-                    # 'INDEXCHAIN': 'IDX',
-                    # 'INTCHAIN': 'INT',
-                    # 'INTEGRITEE': 'TEER',
-                    # 'INTERLAY': 'INTR',
-                    # 'IOEX': 'IOEX',
-                    # 'JUNO': 'JUNO',
-                    # 'KASPA': 'KASPA',
-                    # 'KEKCHAIN': 'KEKCHAIN',
-                    # 'KINTSUGI': 'KINT',
-                    # 'KOINOS': 'KOINOS',
-                    # 'KONSTELLATION': 'DARC',
-                    # 'KUJIRA': 'KUJI',
-                    # 'KULUPU': 'KLP',
-                    # 'LBRY': 'LBC',
-                    # 'LEDGIS': 'LED',
-                    # 'LIGHTNINGBITCOIN': 'LBTC',
-                    # 'LINE': 'LINE',
-                    # 'MDNA': 'DNA',
-                    # 'MDUKEY': 'MDU',
-                    # 'METAMUI': 'MMUI',
-                    # 'METAVERSE_ETP': 'ETP',
-                    # 'METER': 'MTRG',
-                    # 'MEVERSE': 'MEVerse',
-                    # 'NEWTON': 'NEW',
-                    # 'NODLE': 'NODLE',
-                    # 'ORIGYN': 'OGY',
-                    # 'PAC': 'PAC',
-                    # 'PASTEL': 'PSL',
-                    # 'PHALA': 'Khala',
-                    # 'PLEX': 'PLEX',
-                    # 'PMG': 'PMG',
-                    # 'POINT': 'POINT', // POINTEVM is different
-                    # 'PROOFOFMEMES': 'POM',
-                    # 'PROXIMAX': 'XPX',
-                    # 'RCHAIN': 'REV',
-                    # 'REBUS': 'REBUS', // REBUSEVM is different
-                    # 'RIZON': 'ATOLO',
-                    # 'SENTINEL': 'DVPN',
-                    # 'SERO': 'SERO',
-                    # 'TECHPAY': 'TPC',
-                    # 'TELOSCOIN': 'TLOS', // todo
-                    # 'TERRA': 'LUNA2',
-                    # 'TERRACLASSIC': 'LUNC',
-                    # 'TLOS': 'TELOS', // todo
-                    # 'TOMAINFO': 'TON',
-                    # 'TONGTONG': 'TTC',
-                    # 'TURTLECOIN': 'TRTL',
-                    # 'ULORD': 'UT',
-                    # 'ULTRAIN': 'UGAS',
-                    # 'UMEE': 'UMEE',
-                    # 'VDIMENSION': 'VOLLAR',
-                    # 'VEXANIUM': 'VEX',
-                    # 'VNT': 'VNT',
-                    # 'WAYKICHAIN': 'WICC',
-                    # 'WHITECOIN': 'XWC',
-                    # 'WITNET': 'WIT',
-                    # 'XDAI': 'XDAI',
-                    # 'XX': 'XX',
-                    # 'YAS': 'YAS',
-                    # 'ZENITH': 'ZENITH',
-                    # 'ZKSYNC': 'ZKSYNC',
-                    # // 'BAJUN': '',
-                    # OKB <> OKT (for usdt it's exception) for OKC, PMEER, FLARE, STRD, ZEL, FUND, "NONE", CRING, FREETON, QTZ  (probably unique network is meant), HT, BSC(RACAV1), BSC(RACAV2), AMBROSUS, BAJUN, NOM. their individual info is at https://www.mexc.com/api/platform/asset/spot/{COINNAME}
                 },
                 'networksById': {
                     'BNB Smart Chain(BEP20-RACAV1)': 'BEP20',
                     'BNB Smart Chain(BEP20-RACAV2)': 'BEP20',
                     'BNB Smart Chain(BEP20)': 'BEP20',
                     'Ethereum(ERC20)': 'ERC20',
-                    # TODO: unified names undecided for PEPE COIN BSC, SMART BLOCKCHAIN, f(x)Core, Syscoin Rollux, Syscoin UTXO,
-                    # zkSync Era, zkSync Lite, Darwinia Smart Chain, Arbitrum One(ARB-Bridged), Optimism(OP-Bridged), Polygon(MATIC-Bridged)
                 },
-                'recvWindow': 5 * 1000,  # 5 sec, default
-                'maxTimeTillEnd': 90 * 86400 * 1000 - 1,  # 90 days
+                'recvWindow': 5 * 1000,
+                'maxTimeTillEnd': 90 * 86400 * 1000 - 1,
                 'broker': 'CCXT',
             },
             'features': {
@@ -762,7 +1097,7 @@ class mexc(Exchange, ImplicitAPI):
                             'mark': False,
                             'index': False,
                         },
-                        'stopLossPrice': False,  # todo
+                        'stopLossPrice': False,
                         'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
@@ -771,9 +1106,9 @@ class mexc(Exchange, ImplicitAPI):
                             'PO': True,
                             'GTD': False,
                         },
-                        'hedged': True,  # todo implement
+                        'hedged': True,
                         'trailing': False,
-                        'leverage': True,  # todo implement
+                        'leverage': True,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
@@ -841,13 +1176,13 @@ class mexc(Exchange, ImplicitAPI):
                             'index': True,
                         },
                         'triggerDirection': True,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'hedged': True,
-                        'leverage': True,  # todo
+                        'leverage': True,
                         'marketBuyByCost': False,
                     },
-                    'createOrders': None,  # todo: needs implementation https://mexcdevelop.github.io/apidocs/contract_v1_en/#order-under-maintenance:~:text=Order%20the%20contract%20in%20batch
+                    'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 100,
@@ -901,24 +1236,24 @@ class mexc(Exchange, ImplicitAPI):
                 'BEYONDPROTOCOL': 'BEYOND',
                 'BIFI': 'BIFIF',
                 'BYN': 'BEYONDFI',
-                'COFI': 'COFIX',  # conflict with CoinFi
+                'COFI': 'COFIX',
                 'DFI': 'DFISTARTER',
                 'DFT': 'DFUTURE',
                 'DRK': 'DRK',
                 'EGC': 'EGORASCREDIT',
-                'FLUX1': 'FLUX',  # switched places
-                'FLUX': 'FLUX1',  # switched places
-                'FREE': 'FREEROSSDAO',  # conflict with FREE Coin
+                'FLUX1': 'FLUX',
+                'FLUX': 'FLUX1',
+                'FREE': 'FREEROSSDAO',
                 'GAS': 'GASDAO',
                 'GASNEO': 'GAS',
-                'GMT': 'GMTTOKEN',  # Conflict with GMT (STEPN)
-                'STEPN': 'GMT',  # Conflict with GMT Token
-                'HERO': 'STEPHERO',  # conflict with Metahero
+                'GMT': 'GMTTOKEN',
+                'STEPN': 'GMT',
+                'HERO': 'STEPHERO',
                 'MIMO': 'MIMOSA',
-                'PROS': 'PROSFINANCE',  # conflict with Prosper
+                'PROS': 'PROSFINANCE',
                 'SIN': 'SINCITYTOKEN',
                 'SOUL': 'SOULSWAP',
-                'XBT': 'XBT',  # restore original mapping
+                'XBT': 'XBT',
             },
             'exceptions': {
                 'exact': {
@@ -926,139 +1261,139 @@ class mexc(Exchange, ImplicitAPI):
                     '-1128': BadRequest,
                     '-2011': BadRequest,
                     '-1121': BadSymbol,
-                    '401': AuthenticationError,  # No authority / Not logged in or login has expired
-                    '402': AuthenticationError,  # API Key expired, please apply again
-                    '403': PermissionDenied,  # Access Denied
-                    '406': PermissionDenied,  # Accessing IP is not in the whitelist
-                    '429': RateLimitExceeded,  # Too Many Requests
-                    '500': ExchangeError,  # Internal error
-                    '501': ExchangeNotAvailable,  # System busy, try again later
-                    '503': ExchangeNotAvailable,  # service not available, please try again
-                    '504': RequestTimeout,  # Gateway Time-out
-                    '510': RateLimitExceeded,  # Requests are too frequent, please try again later
-                    '511': PermissionDenied,  # You do not have access to the interface
-                    '513': BadRequest,  # Invalid request, please try again later
-                    '601': BadRequest,  # Data parsing error
-                    '603': BadRequest,  # Repeated request
-                    '604': OnMaintenance,  # Sorry, this feature is under maintenance
-                    '701': PermissionDenied,  # Please enable API Key read access
-                    '702': PermissionDenied,  # Please enable API Key write access
-                    '703': PermissionDenied,  # Trading information read access is required
-                    '704': PermissionDenied,  # Please enable API Key trading information write access
-                    '801': OnMaintenance,  # System under maintenance
-                    '1000': AuthenticationError,  # Account does not exist
-                    '1001': BadSymbol,  # Contract does not exist
-                    '10101': InsufficientFunds,  # {"msg":"资金不足","code":10101}
-                    '2009': InvalidOrder,  # {"success":false,"code":2009,"message":"Position is not exists or closed."}
+                    '401': AuthenticationError,
+                    '402': AuthenticationError,
+                    '403': PermissionDenied,
+                    '406': PermissionDenied,
+                    '429': RateLimitExceeded,
+                    '500': ExchangeError,
+                    '501': ExchangeNotAvailable,
+                    '503': ExchangeNotAvailable,
+                    '504': RequestTimeout,
+                    '510': RateLimitExceeded,
+                    '511': PermissionDenied,
+                    '513': BadRequest,
+                    '601': BadRequest,
+                    '603': BadRequest,
+                    '604': OnMaintenance,
+                    '701': PermissionDenied,
+                    '702': PermissionDenied,
+                    '703': PermissionDenied,
+                    '704': PermissionDenied,
+                    '801': OnMaintenance,
+                    '1000': AuthenticationError,
+                    '1001': BadSymbol,
+                    '10101': InsufficientFunds,
+                    '2009': InvalidOrder,
                     '2011': BadRequest,
                     '30004': InsufficientFunds,
-                    '33333': BadRequest,  # {"msg":"Not support transfer","code":33333}
+                    '33333': BadRequest,
                     '44444': BadRequest,
                     '1002': InvalidOrder,
                     '30019': BadRequest,
                     '30005': InvalidOrder,
                     '2003': InvalidOrder,
                     '2005': InsufficientFunds,
-                    '400': BadRequest,  # {"msg":"The start time cannot be earlier than 90 days","code":400}
+                    '400': BadRequest,
                     # '500': OnMaintenance, // {"code": 500,"message": "Under maintenance, please try again later","announcement": "https://www.mexc.com/support/articles/17827791510263"}
                     '600': BadRequest,
-                    '70011': PermissionDenied,  # {"code":70011,"msg":"Pair user ban trade apikey."}
-                    '88004': InsufficientFunds,  # {"msg":"超出最大可借，最大可借币为:18.09833211","code":88004}
-                    '88009': ExchangeError,  # v3 {"msg":"Loan record does not exist","code":88009}
-                    '88013': InvalidOrder,  # {"msg":"最小交易额不能小于：5USDT","code":88013}
-                    '88015': InsufficientFunds,  # {"msg":"持仓不足","code":88015}
-                    '700003': InvalidNonce,  # {"code":700003,"msg":"Timestamp for this request is outside of the recvWindow."}
-                    '26': ExchangeError,  # operation not allowed
-                    '602': AuthenticationError,  # Signature verification failed
-                    '10001': AuthenticationError,  # user does not exist
-                    '10007': BadSymbol,  # {"code":10007,"msg":"bad symbol"}
-                    '10015': BadRequest,  # user id cannot be null
-                    '10072': BadRequest,  # invalid access key
-                    '10073': BadRequest,  # invalid Request-Time
-                    '10095': InvalidOrder,  # amount cannot be null
-                    '10096': InvalidOrder,  # amount decimal places is too long
-                    '10097': InvalidOrder,  # amount is error
-                    '10098': InvalidOrder,  # risk control system detected abnormal
-                    '10099': BadRequest,  # user sub account does not open
-                    '10100': BadRequest,  # this currency transfer is not supported
-                    '10102': InvalidOrder,  # amount cannot be zero or negative
-                    '10103': ExchangeError,  # this account transfer is not supported
-                    '10200': BadRequest,  # transfer operation processing
-                    '10201': BadRequest,  # transfer in failed
-                    '10202': BadRequest,  # transfer out failed
-                    '10206': BadRequest,  # transfer is disabled
-                    '10211': BadRequest,  # transfer is forbidden
-                    '10212': BadRequest,  # This withdrawal address is not on the commonly used address list or has been invalidated
-                    '10216': ExchangeError,  # no address available. Please try again later
-                    '10219': ExchangeError,  # asset flow writing failed please try again
-                    '10222': BadRequest,  # currency cannot be null
-                    '10232': BadRequest,  # currency does not exist
-                    '10259': ExchangeError,  # Intermediate account does not configured in redisredis
-                    '10265': ExchangeError,  # Due to risk control, withdrawal is unavailable, please try again later
-                    '10268': BadRequest,  # remark length is too long
-                    '11444': OnMaintenance,  # This feature is temporarily unavailable. For details, please refer to our official announcement. Thank you for your understanding and cooperation
-                    '20001': ExchangeError,  # subsystem is not supported
-                    '20002': ExchangeError,  # Internal system error please contact support
-                    '22222': BadRequest,  # record does not exist
-                    '30000': ExchangeError,  # suspended transaction for the symbol
-                    '30001': InvalidOrder,  # The current transaction direction is not allowed to place an order
-                    '30002': InvalidOrder,  # The minimum transaction volume cannot be less than :
-                    '30003': InvalidOrder,  # The maximum transaction volume cannot be greater than :
-                    '30010': InvalidOrder,  # no valid trade price
-                    '30014': InvalidOrder,  # invalid symbol
-                    '30016': InvalidOrder,  # trading disabled
-                    '30018': AccountSuspended,  # {"msg":"账号暂时不能下单，请联系客服","code":30018}
-                    '30020': AuthenticationError,  # no permission for the symbol
-                    '30021': BadRequest,  # invalid symbol
-                    '30025': InvalidOrder,  # no exist opponent order
-                    '30026': BadRequest,  # invalid order ids
-                    '30027': InvalidOrder,  # The currency has reached the maximum position limit, the buying is suspended
-                    '30028': InvalidOrder,  # The currency triggered the platform risk control, the selling is suspended
-                    '30029': InvalidOrder,  # Cannot exceed the maximum order limit
-                    '30032': InvalidOrder,  # Cannot exceed the maximum position
-                    '30041': InvalidOrder,  # current order type can not place order
-                    '30087': InvalidOrder,  # {"msg":"Order price exceeds allowed range","code":30087}
-                    '60005': ExchangeError,  # your account is abnormal
-                    '700001': AuthenticationError,  # {"code":700002,"msg":"Signature for this request is not valid."} // same message for expired API keys
-                    '700002': AuthenticationError,  # Signature for this request is not valid // or the API secret is incorrect
-                    '700004': BadRequest,  # Param 'origClientOrderId' or 'orderId' must be sent, but both were empty/null
-                    '700005': InvalidNonce,  # recvWindow must less than 60000
-                    '700006': BadRequest,  # IP non white list
-                    '700007': AuthenticationError,  # No permission to access the endpoint
-                    '700008': BadRequest,  # Illegal characters found in parameter
-                    '700013': AuthenticationError,  # Invalid Content-Type v3
-                    '730001': BadRequest,  # Pair not found
-                    '730002': BadRequest,  # Your input param is invalid
-                    '730000': ExchangeError,  # Request failed, please contact the customer service
-                    '730003': ExchangeError,  # Unsupported operation, please contact the customer service
-                    '730100': ExchangeError,  # Unusual user status
-                    '730600': BadRequest,  # Sub-account Name cannot be null
-                    '730601': BadRequest,  # Sub-account Name must be a combination of 8-32 letters and numbers
-                    '730602': BadRequest,  # Sub-account remarks cannot be null
-                    '730700': BadRequest,  # API KEY remarks cannot be null
-                    '730701': BadRequest,  # API KEY permission cannot be null
-                    '730702': BadRequest,  # API KEY permission does not exist
-                    '730703': BadRequest,  # The IP information is incorrect, and a maximum of 10 IPs are allowed to be bound only
-                    '730704': BadRequest,  # The bound IP format is incorrect, please refill
-                    '730705': BadRequest,  # At most 30 groups of Api Keys are allowed to be created only
-                    '730706': BadRequest,  # API KEY information does not exist
-                    '730707': BadRequest,  # accessKey cannot be null
-                    '730101': BadRequest,  # The user Name already exists
-                    '140001': BadRequest,  # sub account does not exist
-                    '140002': AuthenticationError,  # sub account is forbidden
+                    '70011': PermissionDenied,
+                    '88004': InsufficientFunds,
+                    '88009': ExchangeError,
+                    '88013': InvalidOrder,
+                    '88015': InsufficientFunds,
+                    '700003': InvalidNonce,
+                    '26': ExchangeError,
+                    '602': AuthenticationError,
+                    '10001': AuthenticationError,
+                    '10007': BadSymbol,
+                    '10015': BadRequest,
+                    '10072': BadRequest,
+                    '10073': BadRequest,
+                    '10095': InvalidOrder,
+                    '10096': InvalidOrder,
+                    '10097': InvalidOrder,
+                    '10098': InvalidOrder,
+                    '10099': BadRequest,
+                    '10100': BadRequest,
+                    '10102': InvalidOrder,
+                    '10103': ExchangeError,
+                    '10200': BadRequest,
+                    '10201': BadRequest,
+                    '10202': BadRequest,
+                    '10206': BadRequest,
+                    '10211': BadRequest,
+                    '10212': BadRequest,
+                    '10216': ExchangeError,
+                    '10219': ExchangeError,
+                    '10222': BadRequest,
+                    '10232': BadRequest,
+                    '10259': ExchangeError,
+                    '10265': ExchangeError,
+                    '10268': BadRequest,
+                    '11444': OnMaintenance,
+                    '20001': ExchangeError,
+                    '20002': ExchangeError,
+                    '22222': BadRequest,
+                    '30000': ExchangeError,
+                    '30001': InvalidOrder,
+                    '30002': InvalidOrder,
+                    '30003': InvalidOrder,
+                    '30010': InvalidOrder,
+                    '30014': InvalidOrder,
+                    '30016': InvalidOrder,
+                    '30018': AccountSuspended,
+                    '30020': AuthenticationError,
+                    '30021': BadRequest,
+                    '30025': InvalidOrder,
+                    '30026': BadRequest,
+                    '30027': InvalidOrder,
+                    '30028': InvalidOrder,
+                    '30029': InvalidOrder,
+                    '30032': InvalidOrder,
+                    '30041': InvalidOrder,
+                    '30087': InvalidOrder,
+                    '60005': ExchangeError,
+                    '700001': AuthenticationError,
+                    '700002': AuthenticationError,
+                    '700004': BadRequest,
+                    '700005': InvalidNonce,
+                    '700006': BadRequest,
+                    '700007': AuthenticationError,
+                    '700008': BadRequest,
+                    '700013': AuthenticationError,
+                    '730001': BadRequest,
+                    '730002': BadRequest,
+                    '730000': ExchangeError,
+                    '730003': ExchangeError,
+                    '730100': ExchangeError,
+                    '730600': BadRequest,
+                    '730601': BadRequest,
+                    '730602': BadRequest,
+                    '730700': BadRequest,
+                    '730701': BadRequest,
+                    '730702': BadRequest,
+                    '730703': BadRequest,
+                    '730704': BadRequest,
+                    '730705': BadRequest,
+                    '730706': BadRequest,
+                    '730707': BadRequest,
+                    '730101': BadRequest,
+                    '140001': BadRequest,
+                    '140002': AuthenticationError,
                 },
                 'broad': {
-                    'Order quantity error, please try to modify.': BadRequest,  # code:2011
-                    'Combination of optional parameters invalid': BadRequest,  # code:-2011
-                    'api market order is disabled': BadRequest,  #
-                    'Contract not allow place order!': InvalidOrder,  # code:1002
-                    'Oversold': InsufficientFunds,  # code:30005
-                    'Insufficient position': InsufficientFunds,  # code:30004
-                    'Insufficient balance!': InsufficientFunds,  # code:2005
-                    'Bid price is great than max allow price': InvalidOrder,  # code:2003
-                    'Invalid symbol.': BadSymbol,  # code:-1121
-                    'Param error!': BadRequest,  # code:600
-                    'maintenance': OnMaintenance,  # {"code": 500,"message": "Under maintenance, please try again later","announcement": "https://www.mexc.com/support/articles/17827791510263"}
+                    'Order quantity error, please try to modify.': BadRequest,
+                    'Combination of optional parameters invalid': BadRequest,
+                    'api market order is disabled': BadRequest,
+                    'Contract not allow place order!': InvalidOrder,
+                    'Oversold': InsufficientFunds,
+                    'Insufficient position': InsufficientFunds,
+                    'Insufficient balance!': InsufficientFunds,
+                    'Bid price is great than max allow price': InvalidOrder,
+                    'Invalid symbol.': BadSymbol,
+                    'Param error!': BadRequest,
+                    'maintenance': OnMaintenance,
                 },
             },
         })
@@ -1067,24 +1402,29 @@ class mexc(Exchange, ImplicitAPI):
         """
         the latest known information on the availability of the exchange API
 
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/test-connectivity  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-server-time  # swap
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/test-connectivity // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-server-time // swap
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         marketType, query = self.handle_market_type_and_params('fetchStatus', None, params)
-        response = {}
-        status = None
-        updated = None
         if marketType == 'spot':
-            response = self.spotPublicGetPing(query)
+            spotResponse = self.spotPublicGetPing(query)
             #
             #     {}
             #
-            keys = list(response.keys())
+            spotResponseCopy = self.extend({}, spotResponse)
+            keys = list(spotResponseCopy.keys())
             length = len(keys)
-            status = self.json(response) if (length > 0) else 'ok'
+            status = self.json(spotResponse) if (length > 0) else 'ok'
+            return {
+                'status': status,
+                'updated': None,
+                'url': None,
+                'eta': None,
+                'info': spotResponse,
+            }
         elif marketType == 'swap':
             response = self.contractPublicGetPing(query)
             #
@@ -1092,27 +1432,32 @@ class mexc(Exchange, ImplicitAPI):
             #
             success = self.safe_bool(response, 'success', False)
             status = 'ok' if success else self.json(response)
-            updated = self.safe_integer(response, 'data')
+            return {
+                'status': status,
+                'updated': self.safe_integer(response, 'data'),
+                'url': None,
+                'eta': None,
+                'info': response,
+            }
         return {
-            'status': status,
-            'updated': updated,
+            'status': None,
+            'updated': None,
             'url': None,
             'eta': None,
-            'info': response,
+            'info': {},
         }
 
     def fetch_time(self, params: dict = {}) -> Int:
         """
         fetches the current integer timestamp in milliseconds from the exchange server
 
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/check-server-time  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-server-time  # swap
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/check-server-time // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-server-time // swap
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         marketType, query = self.handle_market_type_and_params('fetchTime', None, params)
-        response: dict
         if marketType == 'spot':
             response = self.spotPublicGetTime(query)
             #
@@ -1234,8 +1579,8 @@ class mexc(Exchange, ImplicitAPI):
         """
         retrieves data on all markets for mexc
 
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/exchange-information  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info  # swap
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/exchange-information // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info // swap
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
@@ -1245,11 +1590,11 @@ class mexc(Exchange, ImplicitAPI):
         spotMarketPromise = self.fetch_spot_markets(params)
         swapMarketPromise = self.fetch_swap_markets(params)
         spotMarket, swapMarket = [spotMarketPromise, swapMarketPromise]
-        return self.array_concat(spotMarket, swapMarket)
+        return (spotMarket + swapMarket)
 
     def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         """
- @ignore
+        @ignore
         retrieves data on all spot markets for mexc
 
         https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/exchange-information
@@ -1375,7 +1720,7 @@ class mexc(Exchange, ImplicitAPI):
 
     def fetch_swap_markets(self, params: dict = {}) -> list[Market]:
         """
- @ignore
+        @ignore
         retrieves data on all swap markets for mexc
 
         https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info
@@ -1441,9 +1786,9 @@ class mexc(Exchange, ImplicitAPI):
             settleId = self.safe_string(market, 'settleCoin')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
-            if (base is None) or (quote is None):
-                continue
             settle = self.safe_currency_code(settleId)
+            if (base is None) or (quote is None) or (settle is None):
+                continue
             state = self.safe_string(market, 'state')
             isLinear = quote == settle
             result.append({
@@ -1501,11 +1846,10 @@ class mexc(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/order-book // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-order-book-depth // swap
 
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/order-book  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-order-book-depth  # swap
-
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1519,7 +1863,7 @@ class mexc(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             response = self.spotPublicGetDepth(self.extend(request, params))
             #
             #     {
@@ -1538,7 +1882,7 @@ class mexc(Exchange, ImplicitAPI):
             spotOrderbook = self.parse_order_book(response, symbol, spotTimestamp)
             spotOrderbook['nonce'] = self.safe_integer(response, 'lastUpdateId')
             return spotOrderbook
-        elif self.safe_bool(market, 'swap', False):
+        elif market['swap']:
             response = self.contractPublicGetDepthSymbol(self.extend(request, params))
             #
             #     {
@@ -1563,9 +1907,9 @@ class mexc(Exchange, ImplicitAPI):
             swapOrderbook = self.parse_order_book(data, symbol, timestamp)
             swapOrderbook['nonce'] = self.safe_integer(data, 'version')
             return swapOrderbook
-        raise NotSupported(self.id + ' fetchOrderBook() does not support ' + self.safe_string(market, 'type', '') + ' markets')
+        raise NotSupported(self.id + ' fetchOrderBook() does not support ' + market['type'] + ' markets')
 
-    def parse_order_book_bid_ask(self, bidask: object, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
+    def parse_order_book_bid_ask(self, bidask: dict | list, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) -> list[Num]:
         countKey = 2
         price = self.safe_number(bidask, priceKey)
         amount = self.safe_number(bidask, amountKey)
@@ -1576,10 +1920,9 @@ class mexc(Exchange, ImplicitAPI):
 
     def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/recent-trades-list  # spot
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/compressedaggregate-trades-list  # spot aggregated
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-recent-trades  # swap
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/recent-trades-list // spot
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/compressedaggregate-trades-list // spot aggregated
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-recent-trades // swap
 
         get the list of most recent trades for a particular symbol
         :param str symbol: unified symbol of the market to fetch trades for
@@ -1597,8 +1940,7 @@ class mexc(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit
-        trades = []
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             until = self.safe_integer_2(params, 'endTime', 'until')
             if since is not None:
                 request['startTime'] = since
@@ -1611,14 +1953,6 @@ class mexc(Exchange, ImplicitAPI):
             method = self.safe_string(self.options, 'fetchTradesMethod', 'spotPublicGetAggTrades')
             method = self.safe_string(params, 'method', method)  # AggTrades, HistoricalTrades, Trades
             paramsOmitted = self.omit(params, ['method'])
-            if method == 'spotPublicGetAggTrades':
-                trades = self.spotPublicGetAggTrades(self.extend(request, paramsOmitted))
-            elif method == 'spotPublicGetHistoricalTrades':
-                trades = self.spotPublicGetHistoricalTrades(self.extend(request, paramsOmitted))
-            elif method == 'spotPublicGetTrades':
-                trades = self.spotPublicGetTrades(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchTrades() not support self method')
             #
             #     /trades, /historicalTrades
             #
@@ -1649,7 +1983,14 @@ class mexc(Exchange, ImplicitAPI):
             #         },
             #     ]
             #
-        elif self.safe_bool(market, 'swap', False):
+            if method == 'spotPublicGetAggTrades':
+                return self.parse_trades(self.spotPublicGetAggTrades(self.extend(request, paramsOmitted)), market, since, limit)
+            elif method == 'spotPublicGetHistoricalTrades':
+                return self.parse_trades(self.spotPublicGetHistoricalTrades(self.extend(request, paramsOmitted)), market, since, limit)
+            elif method == 'spotPublicGetTrades':
+                return self.parse_trades(self.spotPublicGetTrades(self.extend(request, paramsOmitted)), market, since, limit)
+            raise NotSupported(self.id + ' fetchTrades() not support this method')
+        elif market['swap']:
             response = self.contractPublicGetDealsSymbol(self.extend(request, params))
             #
             #     {
@@ -1668,7 +2009,8 @@ class mexc(Exchange, ImplicitAPI):
             #     }
             #
             trades = self.safe_list(response, 'data', [])
-        return self.parse_trades(trades, market, since, limit)
+            return self.parse_trades(trades, market, since, limit)
+        return self.parse_trades([], market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         id = None
@@ -1676,7 +2018,6 @@ class mexc(Exchange, ImplicitAPI):
         orderId = None
         symbol = None
         fee = None
-        type = None
         side = None
         takerOrMaker = None
         priceString = None
@@ -1684,7 +2025,8 @@ class mexc(Exchange, ImplicitAPI):
         costString = None
         marketResolved = None
         # if swap
-        if 'v' in trade:
+        swapVolume = self.safe_string(trade, 'v')
+        if swapVolume is not None:
             #
             # swap: fetchTrades
             #
@@ -1699,7 +2041,7 @@ class mexc(Exchange, ImplicitAPI):
             #
             timestamp = self.safe_integer(trade, 't')
             marketResolved = self.safe_market(None, market)
-            symbol = marketResolved['symbol']
+            symbol = self.safe_string(marketResolved, 'symbol')
             priceString = self.safe_string(trade, 'p')
             amountString = self.safe_string(trade, 'v')
             side = self.parse_order_side(self.safe_string(trade, 'T'))
@@ -1757,12 +2099,13 @@ class mexc(Exchange, ImplicitAPI):
             #
             marketId = self.safe_string(trade, 'symbol')
             marketResolved = self.safe_market(marketId, market)
-            symbol = marketResolved['symbol']
+            symbol = self.safe_string(marketResolved, 'symbol')
             id = self.safe_string_2(trade, 'id', 'a')
             priceString = self.safe_string_2(trade, 'price', 'p')
             orderId = self.safe_string(trade, 'orderId')
             # if swap
-            if 'positionMode' in trade:
+            positionMode = self.safe_string(trade, 'positionMode')
+            if positionMode is not None:
                 timestamp = self.safe_integer(trade, 'timestamp')
                 amountString = self.safe_string(trade, 'vol')
                 side = self.parse_contract_order_side(self.safe_string(trade, 'side'))
@@ -1800,7 +2143,7 @@ class mexc(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'symbol': symbol,
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': priceString,
@@ -1812,11 +2155,10 @@ class mexc(Exchange, ImplicitAPI):
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/klinecandlestick-data  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-candlestick-data  # swap
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-index-price-candles  # index
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-fair-price-candles  # mark
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/klinecandlestick-data // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-candlestick-data // swap
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-index-price-candles // index
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-fair-price-candles // mark
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to fetch OHLCV data for
@@ -1825,17 +2167,17 @@ class mexc(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        maxLimit = 500 if (self.safe_bool(market, 'spot', False)) else 2000  # docs say 1000 for spot, but in practice it's 500
+        maxLimit = 500 if (market['spot']) else 2000  # docs say 1000 for spot, but in practice it's 500
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
-        options = self.safe_dict(self.options, 'timeframes', {})
+        options = self.options['timeframes']
         timeframes = self.safe_dict(options, market['type'], {})
         timeframeValue = self.safe_string(timeframes, timeframe)
         duration = self.parse_timeframe(timeframe) * 1000
@@ -1849,7 +2191,7 @@ class mexc(Exchange, ImplicitAPI):
         paramsUntil = paramsPaginate
         if omitUntil:
             paramsUntil = self.omit(paramsPaginate, ['until'])
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             if since is not None:
                 request['startTime'] = since
             if (since is not None) and (until is None):
@@ -1857,7 +2199,7 @@ class mexc(Exchange, ImplicitAPI):
                 spotWindow = 500 * duration  # maxLimit is 500 for spot
                 now = self.milliseconds()
                 latestStart = now - spotWindow
-                request['endTime'] = self.sum(since, spotWindow) if (since < latestStart) else now
+                request['endTime'] = (since + spotWindow) if (since < latestStart) else now
             if omitUntil and (until is not None):
                 if limit is not None and limit is not None and limit != 0:
                     request['startTime'] = until - (limit * duration)
@@ -1884,7 +2226,7 @@ class mexc(Exchange, ImplicitAPI):
             #     ]
             #
             candles = self.to_array(response)
-        elif self.safe_bool(market, 'swap', False):
+        elif market['swap']:
             if since is not None:
                 request['start'] = self.parse_to_int(since / 1000)
             if until is not None:
@@ -1897,15 +2239,7 @@ class mexc(Exchange, ImplicitAPI):
                         request['start'] = self.parse_to_int((until - swapWindow) / 1000)
             priceType = self.safe_string(paramsUntil, 'price', 'default')
             paramsOmitted = self.omit(paramsUntil, 'price')
-            swapResponse: dict
-            if priceType == 'default':
-                swapResponse = self.contractPublicGetKlineSymbol(self.extend(request, paramsOmitted))
-            elif priceType == 'index':
-                swapResponse = self.contractPublicGetKlineIndexPriceSymbol(self.extend(request, paramsOmitted))
-            elif priceType == 'mark':
-                swapResponse = self.contractPublicGetKlineFairPriceSymbol(self.extend(request, paramsOmitted))
-            else:
-                raise NotSupported(self.id + ' fetchOHLCV() not support self price type, [default, index, mark]')
+            swapResponse = self.request_swap_klines(priceType, self.extend(request, paramsOmitted))
             #
             #     {
             #         "success":true,
@@ -1925,7 +2259,16 @@ class mexc(Exchange, ImplicitAPI):
             candles = self.convert_trading_view_to_ohlcv(data, 'time', 'open', 'high', 'low', 'close', 'vol')
         return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def request_swap_klines(self, priceType: str, request: dict) -> dict:
+        if priceType == 'default':
+            return self.contractPublicGetKlineSymbol(request)
+        elif priceType == 'index':
+            return self.contractPublicGetKlineIndexPriceSymbol(request)
+        elif priceType == 'mark':
+            return self.contractPublicGetKlineFairPriceSymbol(request)
+        raise NotSupported(self.id + ' fetchOHLCV() not support this price type, [default, index, mark]')
+
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -1939,8 +2282,8 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
 
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/api-24hr-ticker-price-change-statistics  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-ticker-contract-market-data  # swap
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/api-24hr-ticker-price-change-statistics // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-ticker-contract-market-data // swap
 
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1956,11 +2299,13 @@ class mexc(Exchange, ImplicitAPI):
             isSingularMarket = length == 1
             market = self.market(symbols[0])
         marketType, query = self.handle_market_type_and_params('fetchTickers', market, params)
-        tickers = None
+        # when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
         if isSingularMarket:
             request['symbol'] = self.safe_string(market, 'id')
         if marketType == 'spot':
-            tickers = self.spotPublicGetTicker24hr(self.extend(request, query))
+            if isSingularMarket:
+                ticker = self.spotPublicGetTicker24hr(self.extend(request, query))
+                return self.parse_tickers([ticker], symbols)
             #
             #     [
             #         {
@@ -1985,6 +2330,7 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
+            return self.parse_tickers(self.spotPublicGetTicker24hr(self.extend(request, query)), symbols)
         elif marketType == 'swap':
             response = self.contractPublicGetTicker(self.extend(request, query))
             #
@@ -2015,20 +2361,22 @@ class mexc(Exchange, ImplicitAPI):
             #     }
             #
             if isSingularMarket:
-                tickers = self.safe_dict(response, 'data', {})  # when queried with a symbol, "data" holds a single ticker object, like in fetchTicker
-            else:
-                tickers = self.safe_list(response, 'data', [])
-        # when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
+                ticker = self.safe_dict(response, 'data', {})  # when queried with a symbol, "data" holds a single ticker object, like in fetchTicker
+                return self.parse_tickers([ticker], symbols)
+            tickers = self.safe_list(response, 'data', [])
+            return self.parse_tickers(tickers, symbols)
         if isSingularMarket:
-            tickers = [tickers]
-        return self.parse_tickers(tickers, symbols)
+            missingTickers = []
+            missingTickers.append(None)
+            return self.parse_tickers(missingTickers, symbols)
+        return self.parse_tickers(None, symbols)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
-        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/api-24hr-ticker-price-change-statistics  # spot
-        https://www.mexc.com/api-docs/futures/market-endpoints/get-ticker-contract-market-data  # swap
+        https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/api-24hr-ticker-price-change-statistics // spot
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-ticker-contract-market-data // swap
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2038,7 +2386,6 @@ class mexc(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         marketType, query = self.handle_market_type_and_params('fetchTicker', market, params)
-        ticker = None
         request = {
             'symbol': market['id'],
         }
@@ -2066,6 +2413,7 @@ class mexc(Exchange, ImplicitAPI):
             #         "count": null
             #     }
             #
+            return self.parse_ticker(self.extend({}, ticker), market)
         elif marketType == 'swap':
             response = self.contractPublicGetTicker(self.extend(request, query))
             #
@@ -2094,8 +2442,9 @@ class mexc(Exchange, ImplicitAPI):
             #     }
             #
             ticker = self.safe_dict(response, 'data', {})
+            return self.parse_ticker(self.extend({}, ticker), market)
         # when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
-        return self.parse_ticker(ticker, market)
+        return self.parse_ticker({}, market)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'symbol')
@@ -2113,9 +2462,9 @@ class mexc(Exchange, ImplicitAPI):
         changePcnt = None
         changeValue = None
         prevClose = None
-        isSwap = self.safe_bool(marketResolved, 'swap', False)
+        isSwap = marketResolved['swap']
         # if swap
-        if isSwap or ('timestamp' in ticker):
+        if isSwap or (self.safe_string(ticker, 'timestamp') is not None):
             #
             #     {
             #         "symbol": "ETH_USDT",
@@ -2146,7 +2495,7 @@ class mexc(Exchange, ImplicitAPI):
             if isSwap and (contractSize is not None):
                 # volume24 counts contracts, amount24 is in the settle currency
                 contractVolume = Precise.string_mul(baseVolume, contractSize)
-                if self.safe_bool(marketResolved, 'inverse', False):
+                if marketResolved['inverse']:
                     baseVolume = quoteVolume
                     quoteVolume = contractVolume
                 else:
@@ -2238,7 +2587,6 @@ class mexc(Exchange, ImplicitAPI):
             isSingularMarket = length == 1
             market = self.market(symbols[0])
         marketType, query = self.handle_market_type_and_params('fetchBidsAsks', market, params)
-        tickers = None
         if marketType == 'spot':
             tickers = self.spotPublicGetTickerBookTicker(query)
             #
@@ -2252,12 +2600,17 @@ class mexc(Exchange, ImplicitAPI):
             #       },
             #     ]
             #
+            # when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
+            if isSingularMarket:
+                return self.parse_tickers([tickers], symbols)
+            return self.parse_tickers(tickers, symbols)
         elif marketType == 'swap':
             raise NotSupported(self.id + ' fetchBidsAsks() is not available for ' + marketType + ' markets')
-        # when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
         if isSingularMarket:
-            tickers = [tickers]
-        return self.parse_tickers(tickers, symbols)
+            missingTickers = []
+            missingTickers.append(None)
+            return self.parse_tickers(missingTickers, symbols)
+        return self.parse_tickers(None, symbols)
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
         """
@@ -2273,7 +2626,7 @@ class mexc(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         req = {
             'cost': cost,
@@ -2294,7 +2647,7 @@ class mexc(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot orders only')
         req = {
             'cost': cost,
@@ -2305,9 +2658,9 @@ class mexc(Exchange, ImplicitAPI):
         """
         create a trade order
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-order  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-plan-order  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-order // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-plan-order // swap trigger
 
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -2319,12 +2672,12 @@ class mexc(Exchange, ImplicitAPI):
         :param float [params.triggerPrice]: The price at which a trigger order is triggered at
         :param str [params.triggerDirection]: *swap only* 'ascending' triggers when the price rises to triggerPrice, 'descending' when it falls to it, default is 'ascending'
         :param bool [params.postOnly]: if True, the order will only be posted if it will be a maker order
-        :param bool [params.reduceOnly]: *contract only* indicates if self order is to reduce the size of a position
+        :param bool [params.reduceOnly]: *contract only* indicates if this order is to reduce the size of a position
         :param bool [params.hedged]: *swap only* True for hedged mode, False for one way mode, default is False
         :param str [params.timeInForce]: 'IOC' or 'FOK', default is 'GTC'
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.leverage]: *contract only* leverage is necessary on isolated margin
-        :param long [params.positionId]: *contract only* it is recommended to hasattr(self, fill) parameter when closing a position
+        :param long [params.positionId]: *contract only* it is recommended to fill in this parameter when closing a position
         :param str [params.externalOid]: *contract only* external order ID
         :param int [params.positionMode]: *contract only*  1:hedge, 2:one-way, default: the user's current config
         :param boolean [params.test]: *spot only* whether to use the test endpoint or not, default is False
@@ -2334,7 +2687,7 @@ class mexc(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         marginMode, query = self.handle_margin_mode_and_params('createOrder', params)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             return self.create_spot_order(market, type, side, amount, price, marginMode, query)
         else:
             return self.create_swap_order(market, type, side, amount, price, marginMode, query)
@@ -2353,14 +2706,13 @@ class mexc(Exchange, ImplicitAPI):
             cost = self.safe_number_2(params, 'cost', 'quoteOrderQty')
             if cost is not None:
                 request['quoteOrderQty'] = self.cost_to_precision(symbol, cost)
+            elif price is None:
+                request['quantity'] = self.amount_to_precision(symbol, amount)
             else:
-                if price is None:
-                    request['quantity'] = self.amount_to_precision(symbol, amount)
-                else:
-                    amountString = self.number_to_string(amount)
-                    priceString = self.number_to_string(price)
-                    quoteAmount = Precise.string_mul(amountString, priceString)
-                    request['quoteOrderQty'] = self.cost_to_precision(symbol, quoteAmount)
+                amountString = self.number_to_string(amount)
+                priceString = self.number_to_string(price)
+                quoteAmount = Precise.string_mul(amountString, priceString)
+                request['quoteOrderQty'] = self.cost_to_precision(symbol, quoteAmount)
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
         if price is not None:
@@ -2387,7 +2739,7 @@ class mexc(Exchange, ImplicitAPI):
 
     def create_spot_order(self, market: MarketInterface, type: OrderType, side: OrderSide, amount: Num, price: Num = None, marginMode: Str = None, params: dict = {}) -> Order:
         """
- @ignore
+        @ignore
         create a trade order
 
         https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order
@@ -2407,11 +2759,7 @@ class mexc(Exchange, ImplicitAPI):
         test = self.safe_bool(params, 'test', False)
         paramsOmitted = self.omit(params, 'test')
         request = self.create_spot_order_request(market, type, side, amount, price, marginMode, paramsOmitted)
-        response: dict
-        if test:
-            response = self.spotPrivatePostOrderTest(request)
-        else:
-            response = self.spotPrivatePostOrder(request)
+        response = self.submit_spot_order(request, test is True)
         #
         # spot
         #
@@ -2440,9 +2788,14 @@ class mexc(Exchange, ImplicitAPI):
             order['amount'] = amount
         return order
 
-    def create_swap_order(self, market: MarketInterface, type: object, side: OrderSide, amount: Num, price: Num = None, marginMode: Str = None, params: dict = {}) -> Order:
+    def submit_spot_order(self, request: dict, test: bool) -> dict:
+        if test is True:
+            return self.spotPrivatePostOrderTest(request)
+        return self.spotPrivatePostOrder(request)
+
+    def create_swap_order(self, market: MarketInterface, type: OrderType, side: OrderSide, amount: Num, price: Num = None, marginMode: Str = None, params: dict = {}) -> Order:
         """
- @ignore
+        @ignore
         create a trade order
 
         https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-order
@@ -2457,12 +2810,12 @@ class mexc(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price at which a trigger order is triggered at
         :param bool [params.postOnly]: if True, the order will only be posted if it will be a maker order
-        :param bool [params.reduceOnly]: indicates if self order is to reduce the size of a position
+        :param bool [params.reduceOnly]: indicates if this order is to reduce the size of a position
         :param bool [params.hedged]: *swap only* True for hedged mode, False for one way mode, default is False
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.leverage]: leverage is necessary on isolated margin
-        :param long [params.positionId]: it is recommended to hasattr(self, fill) parameter when closing a position
+        :param long [params.positionId]: it is recommended to fill in this parameter when closing a position
         :param str [params.externalOid]: external order ID
         :param int [params.positionMode]: 1:hedge, 2:one-way, default: the user's current config
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -2478,18 +2831,18 @@ class mexc(Exchange, ImplicitAPI):
                 openType = 1
             else:
                 raise ArgumentsRequired(self.id + ' createSwapOrder() marginMode parameter should be either "cross" or "isolated"')
-        if (type != 'limit') and (type != 'market') and (not self.in_array(type, [1, 2, 3, 4, 5, 6])):
+        if (type != 'limit') and (type != 'market') and ((type not in [1, 2, 3, 4, 5, 6])):
             raise InvalidOrder(self.id + ' createSwapOrder() order type must either limit, market, or 1 for limit orders, 2 for post-only orders, 3 for IOC orders, 4 for FOK orders, 5 for market orders or 6 to convert market price to current price')
-        postOnly, paramsPostOnly = self.handle_post_only(type == 'market', type == 2, params)
         orderType = 0  # typed seed, every branch below assigns it
-        if postOnly:
-            orderType = 2
-        elif type == 'limit':
+        if type == 'limit':
             orderType = 1
         elif type == 'market':
             orderType = 6
         else:
             orderType = self.parse_to_int(type)
+        postOnly, paramsPostOnly = self.handle_post_only(type == 'market', orderType == 2, params)
+        if postOnly:
+            orderType = 2
         volString = self.amount_to_precision(symbol, amount)
         if volString is None:
             volString = '0'
@@ -2501,14 +2854,7 @@ class mexc(Exchange, ImplicitAPI):
             # 'side': side, // 1 open long, 2 close short, 3 open short, 4 close long
             # order types: 1 limit, 2 post only (PO), 3 IOC, 4 FOK, 5 market, 6 convert market price to current price
             'type': orderType,
-            'openType': openType,  # 1 isolated, 2 cross
-            # 'positionId': 1394650, // long, filling in this parameter when closing a position is recommended
-            # 'externalOid': clientOrderId,
-            # 'triggerPrice': 10.0, // Required for trigger order
-            # 'triggerType': 1, // Required for trigger order 1: more than or equal, 2: less than or equal
-            # 'executeCycle': 1, // Required for trigger order 1: 24 hours,2: 7 days
-            # 'trend': 1, // Required for trigger order 1: latest price, 2: fair price, 3: index price
-            # 'orderType': 1, // Required for trigger order 1: limit order,2:Post Only Maker,3: close or cancel instantly ,4: close or cancel completely,5: Market order
+            'openType': openType,
         }
         if (orderType != 5) and (orderType != 6):
             priceString = self.price_to_precision(symbol, price)
@@ -2528,19 +2874,39 @@ class mexc(Exchange, ImplicitAPI):
             else:
                 sideInteger = 1 if (side == 'buy') else 3
             request['positionMode'] = 1
+        elif reduceOnly:
+            sideInteger = 2 if (side == 'buy') else 4
         else:
-            if reduceOnly:
-                sideInteger = 2 if (side == 'buy') else 4
-            else:
-                sideInteger = 1 if (side == 'buy') else 3
+            sideInteger = 1 if (side == 'buy') else 3
         request['side'] = sideInteger
         paramsReduceOnly = self.omit(paramsPostOnly, 'reduceOnly') if (reduceOnly) else paramsPostOnly  # hedged mode does not accept this parameter
         clientOrderId = self.safe_string_2(paramsReduceOnly, 'clientOrderId', 'externalOid')
         if clientOrderId is not None:
             request['externalOid'] = clientOrderId
-        triggerPrice = self.safe_number_2(paramsReduceOnly, 'triggerPrice', 'stopPrice')
-        paramsOmitted = self.omit(paramsReduceOnly, ['clientOrderId', 'externalOid', 'postOnly', 'stopPrice', 'triggerPrice', 'hedged'])
-        response: dict
+        response = self.submit_swap_order(request, symbol, orderType, paramsReduceOnly)
+        #
+        # Swap
+        #     {"code":200,"data":"2ff3163e8617443cb9c6fc19d42b1ca4"}
+        #
+        # Trigger
+        #     {"success":true,"code":0,"data":259208506303929856}
+        #
+        # {"success":true,"code":0,"data":{"orderId":"814218083416790528","ts":1779795118533}}
+        #
+        data = self.safe_dict(response, 'data')
+        id = None
+        if data is None:
+            id = self.safe_string(response, 'data')  # planorder/place answers with the bare trigger order id
+        else:
+            id = self.safe_string(data, 'orderId')
+        return self.safe_order({
+            'id': id,
+            'timestamp': self.safe_integer(data, 'ts'),
+        }, market)
+
+    def submit_swap_order(self, request: dict, symbol: str, orderType: int, params: dict = {}) -> dict:
+        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
+        paramsOmitted = self.omit(params, ['clientOrderId', 'externalOid', 'postOnly', 'stopPrice', 'triggerPrice', 'hedged'])
         if (triggerPrice is not None) and (triggerPrice != 0):
             request['triggerPrice'] = self.price_to_precision(symbol, triggerPrice)
             triggerDirection, paramsTriggerDirection = self.handle_trigger_direction_and_params(paramsOmitted, 'triggerType', True)
@@ -2558,25 +2924,8 @@ class mexc(Exchange, ImplicitAPI):
             if orderType == 6:
                 planOrderType = 5  # 6 (convert to current price) does not exist for trigger orders, 5 is their market type
             request['orderType'] = self.safe_integer(paramsOmitted, 'orderType', planOrderType)
-            response = self.contractPrivatePostPlanorderPlace(self.extend(request, paramsTriggerDirection))
-        else:
-            response = self.contractPrivatePostOrderCreate(self.extend(request, paramsOmitted))
-        #
-        # Swap
-        #     {"code":200,"data":"2ff3163e8617443cb9c6fc19d42b1ca4"}
-        #
-        # Trigger
-        #     {"success":true,"code":0,"data":259208506303929856}
-        #
-        # {"success":true,"code":0,"data":{"orderId":"814218083416790528","ts":1779795118533}}
-        #
-        data = self.safe_dict(response, 'data')
-        id = None
-        if data is None:
-            id = self.safe_string(response, 'data')  # planorder/place answers with the bare trigger order id
-        else:
-            id = self.safe_string(data, 'orderId')
-        return self.safe_order({'id': id, 'timestamp': self.safe_integer(data, 'ts')}, market)
+            return self.contractPrivatePostPlanorderPlace(self.extend(request, paramsTriggerDirection))
+        return self.contractPrivatePostOrderCreate(self.extend(request, paramsOmitted))
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -2597,17 +2946,16 @@ class mexc(Exchange, ImplicitAPI):
             rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             market = self.market(marketId)
-            if not self.safe_bool(market, 'spot', False):
+            if not market['spot']:
                 raise NotSupported(self.id + ' createOrders() is only supported for spot markets')
             if symbol is None:
                 symbol = marketId
-            else:
-                if symbol != marketId:
-                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
+            elif symbol != marketId:
+                raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             marginMode = None
             marginMode, paramsLoop = self.handle_margin_mode_and_params('createOrder', paramsLoop)
@@ -2643,8 +2991,8 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetches information on an order made by the user
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/query-order  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-order-information-by-order-id  # swap
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/query-order // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-order-information-by-order-id // swap
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -2660,8 +3008,7 @@ class mexc(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        data = {}
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             clientOrderId = self.safe_string(params, 'clientOrderId')
             if clientOrderId is not None:
                 request['origClientOrderId'] = clientOrderId
@@ -2672,9 +3019,9 @@ class mexc(Exchange, ImplicitAPI):
             if marginMode is not None:
                 if marginMode != 'isolated':
                     raise BadRequest(self.id + ' fetchOrder() does not support marginMode ' + marginMode + ' for spot-margin trading')
-                data = self.spotPrivateGetMarginOrder(self.extend(request, query))
-            else:
-                data = self.spotPrivateGetOrder(self.extend(request, query))
+                marginOrder = self.spotPrivateGetMarginOrder(self.extend(request, query))
+                return self.parse_order(self.extend({}, marginOrder), market)
+            spotOrder = self.spotPrivateGetOrder(self.extend(request, query))
             #
             # spot
             #
@@ -2719,7 +3066,8 @@ class mexc(Exchange, ImplicitAPI):
             #         "updateTime": 1662153107000
             #     }
             #
-        elif self.safe_bool(market, 'swap', False):
+            return self.parse_order(self.extend({}, spotOrder), market)
+        elif market['swap']:
             request['order_id'] = id
             response = self.contractPrivateGetOrderGetOrderId(self.extend(request, params))
             #
@@ -2754,16 +3102,17 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            data = self.safe_value(response, 'data')
-        return self.parse_order(data, market)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
+        return self.parse_order({}, market)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple orders made by the user
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -2779,7 +3128,7 @@ class mexc(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         until = self.safe_integer(params, 'until')
         paramsOmitted = self.omit(params, 'until')
         marketType, query = self.handle_market_type_and_params('fetchOrders', market, paramsOmitted)
@@ -2793,13 +3142,10 @@ class mexc(Exchange, ImplicitAPI):
                 request['endTime'] = until
             if limit is not None:
                 request['limit'] = limit
-            spotResponse: List
             if marginMode is not None:
                 if marginMode != 'isolated':
                     raise BadRequest(self.id + ' fetchOrders() does not support marginMode ' + marginMode + ' for spot-margin trading')
-                spotResponse = self.spotPrivateGetMarginAllOrders(self.extend(request, queryInner))
-            else:
-                spotResponse = self.spotPrivateGetAllOrders(self.extend(request, queryInner))
+                return self.parse_orders(self.spotPrivateGetMarginAllOrders(self.extend(request, queryInner)), market, since, limit)
             #
             # spot
             #
@@ -2848,7 +3194,7 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            return self.parse_orders(spotResponse, market, since, limit)
+            return self.parse_orders(self.spotPrivateGetAllOrders(self.extend(request, queryInner)), market, since, limit)
         else:
             if since is not None:
                 request['start_time'] = since
@@ -2857,12 +3203,11 @@ class mexc(Exchange, ImplicitAPI):
                     raise ExchangeError(self.id + ' fetchOrders() requires a numeric options["maxTimeTillEnd"]')
                 end = self.safe_integer(paramsOmitted, 'end_time', until)
                 if end is None:
-                    request['end_time'] = self.sum(since, maxTimeTillEnd)
+                    request['end_time'] = (since + maxTimeTillEnd)
+                elif (maxTimeTillEnd is not None) and ((end - since) > maxTimeTillEnd):
+                    raise BadRequest(self.id + ' end is invalid, i.e. exceeds allowed 90 days.')
                 else:
-                    if (maxTimeTillEnd is not None) and ((end - since) > maxTimeTillEnd):
-                        raise BadRequest(self.id + ' end is invalid, i.e. exceeds allowed 90 days.')
-                    else:
-                        request['end_time'] = until
+                    request['end_time'] = until
             elif until is not None:
                 maxTimeTillEnd = self.safe_integer(self.options, 'maxTimeTillEnd')
                 if maxTimeTillEnd is None:
@@ -2911,7 +3256,7 @@ class mexc(Exchange, ImplicitAPI):
                 #          ]
                 #     }
                 #
-                ordersOfRegular = self.safe_value(response, 'data')
+                ordersOfRegular = self.safe_list(response, 'data', [])
             else:
                 # the Planorder endpoints work not only for stop-market orders, but also for stop-limit orders that were supposed to have a separate endpoint
                 response = self.contractPrivateGetPlanorderListOrders(self.extend(request, query))
@@ -2941,8 +3286,8 @@ class mexc(Exchange, ImplicitAPI):
                 #         ]
                 #     }
                 #
-                ordersOfTrigger = self.safe_value(response, 'data')
-            merged = self.array_concat(ordersOfTrigger, ordersOfRegular)
+                ordersOfTrigger = self.safe_list(response, 'data', [])
+            merged = (ordersOfTrigger + ordersOfRegular)
             return self.parse_orders(merged, market, since, limit, paramsOmitted)
 
     def fetch_orders_by_ids(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -2952,7 +3297,7 @@ class mexc(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         marketType, query = self.handle_market_type_and_params('fetchOrdersByIds', market, params)
         if marketType == 'spot':
             raise NotSupported(self.id + ' fetchOrdersByIds() is not supported for ' + marketType)
@@ -3000,9 +3345,9 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetch all unfilled currently open orders
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/current-open-orders  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-current-orders  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/current-open-orders // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-current-orders // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
@@ -3023,13 +3368,10 @@ class mexc(Exchange, ImplicitAPI):
             if symbol is not None:
                 request['symbol'] = self.safe_string(market, 'id')
             marginMode, query = self.handle_margin_mode_and_params('fetchOpenOrders', paramsMarketType)
-            response: List
             if marginMode is not None:
                 if marginMode != 'isolated':
                     raise BadRequest(self.id + ' fetchOpenOrders() does not support marginMode ' + marginMode + ' for spot-margin trading')
-                response = self.spotPrivateGetMarginOpenOrders(self.extend(request, query))
-            else:
-                response = self.spotPrivateGetOpenOrders(self.extend(request, query))
+                return self.parse_orders(self.spotPrivateGetMarginOpenOrders(self.extend(request, query)), market, since, limit)
             #
             # spot
             #
@@ -3078,7 +3420,7 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            return self.parse_orders(response, market, since, limit)
+            return self.parse_orders(self.spotPrivateGetOpenOrders(self.extend(request, query)), market, since, limit)
         else:
             trigger = self.safe_bool_2(paramsMarketType, 'stop', 'trigger')
             swapParams = self.omit(paramsMarketType, ['stop', 'trigger'])
@@ -3098,9 +3440,9 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetches information on multiple closed orders made by the user
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -3114,9 +3456,9 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetches information on multiple canceled orders made by the user
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: timestamp in ms of the earliest order, default is None
@@ -3144,9 +3486,9 @@ class mexc(Exchange, ImplicitAPI):
         """
         cancels an open order
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-order  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-orders  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-planned-orders  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-order // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-orders // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-planned-orders // swap trigger
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -3161,10 +3503,9 @@ class mexc(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
         marginMode, query = self.handle_margin_mode_and_params('cancelOrder', paramsMarketType)
-        data: dict
         if marketType == 'spot':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
@@ -3179,9 +3520,9 @@ class mexc(Exchange, ImplicitAPI):
             if marginMode is not None:
                 if marginMode != 'isolated':
                     raise BadRequest(self.id + ' cancelOrder() does not support marginMode ' + marginMode + ' for spot-margin trading')
-                data = self.spotPrivateDeleteMarginOrder(self.extend(requestInner, query))
-            else:
-                data = self.spotPrivateDeleteOrder(self.extend(requestInner, query))
+                marginRows = self.spotPrivateDeleteMarginOrder(self.extend(requestInner, query))
+                return self.parse_order(self.safe_dict(marginRows, 0, {}), market)
+            spotResponse = self.extend({}, self.spotPrivateDeleteOrder(self.extend(requestInner, query)))
             #
             # spot
             #
@@ -3216,22 +3557,29 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
+            return self.parse_order(spotResponse, market)
         else:
             trigger = self.safe_bool_2(query, 'stop', 'trigger')
             method = self.safe_string(self.options, 'cancelOrder', 'contractPrivatePostOrderCancel')  # contractPrivatePostOrderCancel, contractPrivatePostPlanorderCancel
             method = self.safe_string(query, 'method', method)
             if trigger is True:
                 method = 'contractPrivatePostPlanorderCancel'
-            response: dict
-            if method == 'contractPrivatePostOrderCancel':
-                response = self.contractPrivatePostOrderCancel([id])  # the request cannot be changed or extended. This is the only way to send.
-            elif method == 'contractPrivatePostPlanorderCancel':
+            if method == 'contractPrivatePostPlanorderCancel':
                 if symbol is None:
                     raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument for trigger orders')
-                cancelRequest = {'symbol': self.safe_string(market, 'id'), 'orderId': id}
-                response = self.contractPrivatePostPlanorderCancel([cancelRequest])  # the request cannot be changed or extended. This is the only way to send.
-            else:
-                raise NotSupported(self.id + ' cancelOrder() not support self method')
+                cancelRequest = {
+                    'symbol': self.safe_string(market, 'id'),
+                    'orderId': id,
+                }
+                planResponse = self.contractPrivatePostPlanorderCancel([cancelRequest])  # the request cannot be changed or extended. This is the only way to send.
+                return self.safe_order({
+                    'id': id,
+                    'symbol': self.safe_string(market, 'symbol'),
+                    'info': planResponse,
+                }, market)  # planorder/cancel answers without data, failures are raised by handleErrors
+            elif method != 'contractPrivatePostOrderCancel':
+                raise NotSupported(self.id + ' cancelOrder() not support this method')
+            response = self.contractPrivatePostOrderCancel([id])  # the request cannot be changed or extended. This is the only way to send.
             #
             #     {
             #         "success": true,
@@ -3245,14 +3593,12 @@ class mexc(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            if method == 'contractPrivatePostPlanorderCancel':
-                return self.safe_order({'id': id, 'symbol': self.safe_string(market, 'symbol'), 'info': response}, market)  # planorder/cancel answers without data, failures are raised by handleErrors
-            data = self.safe_value(response, 'data')
-            order = self.safe_dict(data, 0)
-            errorMsg = self.safe_string(order, 'errorMsg', '')
+            rows = self.safe_list(response, 'data', [])
+            data = self.safe_dict(rows, 0, {})
+            errorMsg = self.safe_string(data, 'errorMsg', '')
             if errorMsg != 'success':
                 raise InvalidOrder(self.id + ' cancelOrder() the order with id ' + id + ' cannot be cancelled: ' + errorMsg)
-        return self.parse_order(data, market)
+            return self.parse_order(self.extend({}, data), market)
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3293,12 +3639,12 @@ class mexc(Exchange, ImplicitAPI):
         """
         cancel all open orders
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-all-open-orders-on-a-symbol  # spot
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-all-orders  # spot all symbols
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-all-orders-under-a-contract  # swap
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-all-planned-orders  # swap trigger
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-all-open-orders-on-a-symbol // spot
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-all-orders // spot all symbols
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-all-orders-under-a-contract // swap
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-all-planned-orders // swap trigger
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -3344,19 +3690,19 @@ class mexc(Exchange, ImplicitAPI):
             # the Planorder endpoints work not only for stop-market orders but also for stop-limit orders that are supposed to have separate endpoint
             method = self.safe_string(self.options, 'cancelAllOrders', 'contractPrivatePostOrderCancelAll')
             method = self.safe_string(paramsMarketType, 'method', method)
-            swapResponse = {}
-            if method == 'contractPrivatePostOrderCancelAll':
-                swapResponse = self.contractPrivatePostOrderCancelAll(self.extend(request, paramsMarketType))
-            elif method == 'contractPrivatePostPlanorderCancelAll':
-                swapResponse = self.contractPrivatePostPlanorderCancelAll(self.extend(request, paramsMarketType))
             #
             #     {
             #         "success": true,
             #         "code": "0"
             #     }
             #
-            data = self.safe_list(swapResponse, 'data', [])
-            return self.parse_orders(data, market)
+            if method == 'contractPrivatePostOrderCancelAll':
+                swapResponse = self.contractPrivatePostOrderCancelAll(self.extend(request, paramsMarketType))
+                return self.parse_orders(self.safe_list(swapResponse, 'data', []), market)
+            elif method == 'contractPrivatePostPlanorderCancelAll':
+                planResponse = self.contractPrivatePostPlanorderCancelAll(self.extend(request, paramsMarketType))
+                return self.parse_orders(self.safe_list(planResponse, 'data', []), market)
+            return []
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -3537,11 +3883,7 @@ class mexc(Exchange, ImplicitAPI):
                 'status': 'rejected',
                 'clientOrderId': self.safe_string(order, 'newClientOrderId'),
             })
-        id = None
-        if isinstance(order, str):
-            id = order
-        else:
-            id = self.safe_string_2(order, 'orderId', 'id')
+        id = self.safe_string_2(order, 'orderId', 'id')
         timeInForce = self.parse_order_time_in_force(self.safe_string(order, 'timeInForce'))
         typeRaw = self.safe_string(order, 'type')
         if timeInForce is None:
@@ -3578,7 +3920,7 @@ class mexc(Exchange, ImplicitAPI):
             'triggerPrice': self.safe_number_2(order, 'stopPrice', 'triggerPrice'),
             'average': self.safe_number(order, 'dealAvgPrice'),
             'amount': self.safe_number_2(order, 'origQty', 'vol'),
-            'cost': self.safe_number(order, 'cummulativeQuoteQty'),  # 'cummulativeQuoteQty' vs 'origQuoteOrderQty'
+            'cost': self.safe_number(order, 'cummulativeQuoteQty'),
             'filled': self.safe_number_2(order, 'executedQty', 'dealVol'),
             'remaining': None,
             'fee': fee,
@@ -3597,10 +3939,10 @@ class mexc(Exchange, ImplicitAPI):
 
     def parse_contract_order_side(self, side: Str) -> Str:
         sides = {
-            '1': 'buy',  # open long
-            '2': 'buy',  # close short
-            '3': 'sell',  # open short
-            '4': 'sell',  # close long
+            '1': 'buy',
+            '2': 'buy',
+            '3': 'sell',
+            '4': 'sell',
         }
         return self.safe_string(sides, side, side)
 
@@ -3623,13 +3965,12 @@ class mexc(Exchange, ImplicitAPI):
             'PARTIALLY_FILLED': 'open',
             'PARTIALLY_CANCELED': 'canceled',
             # contracts v1
-            '1': 'open',  # regular: uninformed, trigger: untriggered
+            '1': 'open',
             '2': 'open',
             '3': 'closed',
             '4': 'canceled',
-            # '5': 'invalid', //  TODO: wt?
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order_time_in_force(self, status: Str) -> Str:
         statuses = {
@@ -3647,39 +3988,11 @@ class mexc(Exchange, ImplicitAPI):
             'FILL_OR_KILL': 'FOK',
             'MARKET': 'IOC',
         }
-        return self.safe_string(statuses, orderType, orderType)
+        return self.safe_string(statuses, (orderType), orderType)
 
-    def fetch_account_helper(self, type: Str, params: dict) -> dict:
+    def fetch_account_helper(self, type: Str, params: dict) -> Optional[dict]:
         if type == 'spot':
             return self.spotPrivateGetAccount(params)
-            #
-            #     {
-            #         "makerCommission": "20",
-            #         "takerCommission": "20",
-            #         "buyerCommission": "0",
-            #         "sellerCommission": "0",
-            #         "canTrade": true,
-            #         "canWithdraw": true,
-            #         "canDeposit": true,
-            #         "updateTime": null,
-            #         "accountType": "SPOT",
-            #         "balances": [
-            #             {
-            #                 "asset": "BTC",
-            #                 "free": "0.002",
-            #                 "locked": "0"
-            #             },
-            #             {
-            #                 "asset": "USDT",
-            #                 "free": "88.120131350620957006",
-            #                 "locked": "0"
-            #             },
-            #         ],
-            #         "permissions": [
-            #             "SPOT"
-            #         ]
-            #     }
-            #
         elif type == 'swap':
             response = self.contractPrivateGetAccountAssets(params)
             #
@@ -3711,8 +4024,8 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetch all the accounts associated with a profile
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-information  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-account-assets  # swap
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-information // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-account-assets // swap
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dictionary of `account structures <https://docs.ccxt.com/?id=account-structure>` indexed by the account type
@@ -3749,7 +4062,7 @@ class mexc(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchTradingFee() supports spot markets only')
         request = {
             'symbol': market['id'],
@@ -3839,14 +4152,16 @@ class mexc(Exchange, ImplicitAPI):
         #
         isMarginType = marketType == 'margin'
         isSwapType = marketType == 'swap'
-        wallet: List
+        wallet = None
         if isMarginType:
             wallet = self.safe_list(response, 'assets', [])
         elif isSwapType:
             wallet = self.safe_list(response, 'data', [])
         else:
             wallet = self.safe_list(response, 'balances', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         if isMarginType:
             for i in range(0, len(wallet)):
                 entry = self.safe_dict(wallet, i)
@@ -3882,7 +4197,7 @@ class mexc(Exchange, ImplicitAPI):
                     result[code] = account
             return self.safe_balance(result)
 
-    def parse_balance_helper(self, entry: dict):
+    def parse_balance_helper(self, entry: dict) -> BalanceAccount:
         account = self.account()
         account['used'] = self.safe_string(entry, 'locked')
         account['free'] = self.safe_string(entry, 'free')
@@ -3896,24 +4211,21 @@ class mexc(Exchange, ImplicitAPI):
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-information  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-account-assets  # swap
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-information // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-account-assets // swap
         https://mexcdevelop.github.io/apidocs/spot_v3_en/#isolated-account
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.symbols]:  # required for margin, market id's separated by commas
+        :param str [params.symbols]: // required for margin, market id's separated by commas
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
             self.load_markets()
-        marketType = None
         request = {}
-        paramsMarketType = None
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         marginMode = self.safe_string(paramsMarketType, 'marginMode')
         isMargin = self.safe_bool(paramsMarketType, 'margin', False)
         paramsOmitted2 = self.omit(paramsMarketType, ['margin', 'marginMode'])
-        response: dict
         if (marginMode is not None) or (isMargin) or (marketType == 'margin'):
             parsedSymbols = None
             symbol = self.safe_string(paramsOmitted2, 'symbol')
@@ -3926,16 +4238,10 @@ class mexc(Exchange, ImplicitAPI):
                 market = self.market(symbol)
                 parsedSymbols = market['id']
             self.check_required_argument('fetchBalance', parsedSymbols, 'symbol or symbols')
-            marketType = 'margin'
             request['symbols'] = parsedSymbols
             paramsOmitted = self.omit(paramsOmitted2, ['symbol', 'symbols'])
-            response = self.spotPrivateGetMarginIsolatedAccount(self.extend(request, paramsOmitted))
-        elif marketType == 'spot':
-            response = self.spotPrivateGetAccount(self.extend(request, paramsOmitted2))
-        elif marketType == 'swap':
-            response = self.contractPrivateGetAccountAssets(self.extend(request, paramsOmitted2))
-        else:
-            raise NotSupported(self.id + ' fetchBalance() not support self method')
+            isolatedAccount = self.spotPrivateGetMarginIsolatedAccount(self.extend(request, paramsOmitted))
+            return self.custom_parse_balance(isolatedAccount, 'margin')
         #
         # spot
         #
@@ -4020,14 +4326,20 @@ class mexc(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        return self.custom_parse_balance(response, marketType)
+        if marketType == 'spot':
+            spotAccount = self.spotPrivateGetAccount(self.extend(request, paramsOmitted2))
+            return self.custom_parse_balance(spotAccount, marketType)
+        elif marketType == 'swap':
+            contractAccount = self.contractPrivateGetAccountAssets(self.extend(request, paramsOmitted2))
+            return self.custom_parse_balance(contractAccount, marketType)
+        raise NotSupported(self.id + ' fetchBalance() not support this method')
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-trade-list  # spot
-        https://mexcdevelop.github.io/apidocs/contract_v1_en/#get-all-transaction-details-of-the-user-s-order  # swap legacy endpoint
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-trade-list // spot
+        https://mexcdevelop.github.io/apidocs/contract_v1_en/#get-all-transaction-details-of-the-user-s-order // swap legacy endpoint
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
@@ -4045,7 +4357,6 @@ class mexc(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        trades = []
         if marketType == 'spot':
             if since is not None:
                 request['startTime'] = since
@@ -4055,7 +4366,7 @@ class mexc(Exchange, ImplicitAPI):
             if until is not None:
                 request['endTime'] = until
             paramsUntil = self.omit(paramsMarketType, 'until') if (until is not None) else paramsMarketType
-            trades = self.spotPrivateGetMyTrades(self.extend(request, paramsUntil))
+            spotTrades = self.spotPrivateGetMyTrades(self.extend(request, paramsUntil))
             #
             # spot
             #
@@ -4077,12 +4388,13 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
+            return self.parse_trades(spotTrades, market, since, limit)
         else:
             if since is not None:
                 request['start_time'] = since
                 end = self.safe_integer(paramsMarketType, 'end_time')
                 if end is None:
-                    request['end_time'] = self.sum(since, self.options['maxTimeTillEnd'])
+                    request['end_time'] = (since + (self.options['maxTimeTillEnd'] if isinstance(self.options['maxTimeTillEnd'], (int, float)) else 0))
             if limit is not None:
                 request['page_size'] = limit
             response = self.contractPrivateGetOrderListOrderDeals(self.extend(request, paramsMarketType))
@@ -4109,15 +4421,15 @@ class mexc(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            trades = self.safe_list(response, 'data', [])
-        return self.parse_trades(trades, market, since, limit)
+            swapTrades = self.safe_list(response, 'data', [])
+            return self.parse_trades(swapTrades, market, since, limit)
 
     def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all the trades made from a single order
 
-        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-trade-list  # spot
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-trade-records-by-order-id  # swap
+        https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-trade-list // spot
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-trade-records-by-order-id // swap
 
         :param str id: order id
         :param str symbol: unified market symbol
@@ -4133,13 +4445,12 @@ class mexc(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         marketType, query = self.handle_market_type_and_params('fetchOrderTrades', market, params)
-        trades = []
         if marketType == 'spot':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchOrderTrades() requires a symbol argument')
             request['symbol'] = self.safe_string(market, 'id')
             request['orderId'] = id
-            trades = self.spotPrivateGetMyTrades(self.extend(request, query))
+            spotTrades = self.spotPrivateGetMyTrades(self.extend(request, query))
             #
             # spot
             #
@@ -4161,6 +4472,7 @@ class mexc(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
+            return self.parse_trades(spotTrades, market, since, limit, query)
         else:
             request['order_id'] = id
             response = self.contractPrivateGetOrderDealDetailsOrderId(self.extend(request, query))
@@ -4187,8 +4499,8 @@ class mexc(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            trades = self.safe_list(response, 'data', [])
-        return self.parse_trades(trades, market, since, limit, query)
+            swapTrades = self.safe_list(response, 'data', [])
+            return self.parse_trades(swapTrades, market, since, limit, query)
 
     def modify_margin_helper(self, symbol: str, amount: Num, addOrReduce: Str, params: dict = {}) -> MarginModification:
         positionId = self.safe_integer(params, 'positionId')
@@ -4235,7 +4547,7 @@ class mexc(Exchange, ImplicitAPI):
         """
         return self.modify_margin_helper(symbol, amount, 'ADD', params)
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -4262,7 +4574,7 @@ class mexc(Exchange, ImplicitAPI):
                 raise ArgumentsRequired(self.id + ' setLeverage() requires a positionId parameter or a symbol argument with openType and positionType parameters, use openType 1 or 2 for isolated or cross margin respectively, use positionType 1 or 2 for long or short positions')
             else:
                 request['openType'] = openType
-                request['symbol'] = self.safe_string(market, 'id')
+                request['symbol'] = market['id']
                 request['positionType'] = positionType
         else:
             request['positionId'] = positionId
@@ -4270,7 +4582,7 @@ class mexc(Exchange, ImplicitAPI):
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-funding-fee-details
 
@@ -4283,15 +4595,10 @@ class mexc(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = None
-        request = {
-            # 'symbol': market['id'],
-            # 'position_id': positionId,
-            # 'page_num': 1,
-            # 'page_size': limit, // default 20, max 100
-        }
+        request = {}
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = self.safe_string(market, 'id')
+            request['symbol'] = market['id']
         if limit is not None:
             request['page_size'] = limit
         response = self.contractPrivateGetPositionFundingRecords(self.extend(request, params))
@@ -4346,14 +4653,19 @@ class mexc(Exchange, ImplicitAPI):
 
     def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
+        # fetchFundingRate, fetchFundingRates
+        #
         #     {
         #         "symbol": "BTC_USDT",
-        #         "fundingRate": 0.000014,
-        #         "maxFundingRate": 0.003,
-        #         "minFundingRate": -0.003,
+        #         "fundingRate": 0.000074,
+        #         "maxFundingRate": 0.0018,
+        #         "minFundingRate": -0.0018,
         #         "collectCycle": 8,
-        #         "nextSettleTime": 1643241600000,
-        #         "timestamp": 1643240373359
+        #         "nextSettleTime": 1797465600000,
+        #         "timestamp": 1797446612372,
+        #         "idxPrice": 42962,
+        #         "fairPrice": 42946.2,
+        #         "fundingType": 0
         #     }
         #
         # watchFundingRate
@@ -4376,8 +4688,8 @@ class mexc(Exchange, ImplicitAPI):
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': None,
-            'indexPrice': None,
+            'markPrice': self.safe_number(contract, 'fairPrice'),
+            'indexPrice': self.safe_number(contract, 'idxPrice'),
             'interestRate': None,
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
@@ -4429,17 +4741,57 @@ class mexc(Exchange, ImplicitAPI):
         #         "code": 0,
         #         "data": {
         #             "symbol": "BTC_USDT",
-        #             "fundingRate": 0.000014,
-        #             "maxFundingRate": 0.003,
-        #             "minFundingRate": -0.003,
+        #             "fundingRate": 0.000074,
+        #             "maxFundingRate": 0.0018,
+        #             "minFundingRate": -0.0018,
         #             "collectCycle": 8,
-        #             "nextSettleTime": 1643241600000,
-        #             "timestamp": 1643240373359
+        #             "nextSettleTime": 1797465600000,
+        #             "timestamp": 1797446612372,
+        #             "idxPrice": 42962,
+        #             "fairPrice": 42946.2,
+        #             "fundingType": 0
         #         }
         #     }
         #
         result = self.safe_dict(response, 'data', {})
         return self.parse_funding_rate(result, market)
+
+    def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
+        """
+        fetch the current funding rates of multiple swap markets
+
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+
+        :param str[] [symbols]: unified market symbols, all swap markets are returned if not assigned
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a dictionary of `funding rate structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexed by market symbols
+        """
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, 'swap')
+        response = self.contractPublicGetFundingRate(params)
+        #
+        #     {
+        #         "success": true,
+        #         "code": 0,
+        #         "data": [
+        #             {
+        #                 "symbol": "BTC_USDT",
+        #                 "fundingRate": 0.0001,
+        #                 "maxFundingRate": 0.0018,
+        #                 "minFundingRate": -0.0018,
+        #                 "collectCycle": 8,
+        #                 "nextSettleTime": 1796227200000,
+        #                 "timestamp": 1796216384081,
+        #                 "idxPrice": 60007.2,
+        #                 "fairPrice": 59983.7,
+        #                 "fundingType": 0
+        #             }
+        #         ]
+        #     }
+        #
+        data = self.safe_list(response, 'data', [])
+        return self.parse_funding_rates(data, symbolsNormalized)
 
     def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
@@ -4460,8 +4812,6 @@ class mexc(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'page_size': limit, // optional
-            # 'page_num': 1, // optional, current page number, default is 1
         }
         if limit is not None:
             request['page_size'] = limit
@@ -4506,11 +4856,11 @@ class mexc(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
         """
-        retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, if a market has a leverage tier of 0, then the leverage tiers cannot be obtained for self market
+        retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, if a market has a leverage tier of 0, then the leverage tiers cannot be obtained for this market
 
         https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info
 
@@ -4570,7 +4920,7 @@ class mexc(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data')
         return self.parse_leverage_tiers(data, symbolsNormalized, 'symbol')
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
         #
         #    {
         #        "symbol": "BTC_USDT",
@@ -4632,7 +4982,7 @@ class mexc(Exchange, ImplicitAPI):
                     'info': info,
                 },
             ]
-        while(Precise.string_lt(floor, maxVol)):
+        while Precise.string_lt(floor, maxVol):
             cap = Precise.string_add(floor, riskIncrVol)
             maxLev = self.parse_number(Precise.string_div('1', initialMarginRate))
             tiers.append({
@@ -4695,7 +5045,7 @@ class mexc(Exchange, ImplicitAPI):
             networkUnified = self.network_id_to_code(networkCode, code)
             networks = self.safe_dict(currency, 'networks', {})
             if (networkUnified is not None) and (networkUnified in networks):
-                network = {} if (networkUnified is None) else self.safe_dict(networks, networkUnified, {})
+                network = self.safe_dict(networks, networkUnified, {})
                 networkInfo = self.safe_dict(network, 'info', {})
                 networkId = self.safe_string(networkInfo, 'network')
             else:
@@ -4744,7 +5094,7 @@ class mexc(Exchange, ImplicitAPI):
         networkUnified = self.network_id_to_code(networkCode, code)
         networks = self.safe_dict(currency, 'networks', {})
         if (networkUnified is not None) and (networkUnified in networks):
-            network = {} if (networkUnified is None) else self.safe_dict(networks, networkUnified, {})
+            network = self.safe_dict(networks, networkUnified, {})
             networkInfo = self.safe_dict(network, 'info', {})
             networkId = self.safe_string(networkInfo, 'network')
         else:
@@ -4763,13 +5113,13 @@ class mexc(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/deposit-address-supporting-network
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.network]: the chain of currency, self only apply for multi-chain currency, and there is no need for single chain currency
+        :param str [params.network]: the chain of currency, this only apply for multi-chain currency, and there is no need for single chain currency
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         network = self.safe_string(params, 'network')
@@ -4778,7 +5128,7 @@ class mexc(Exchange, ImplicitAPI):
         if network is not None:
             key = self.network_id_to_code(network, code)
         else:
-            options = self.safe_dict(self.options, 'defaultNetworks')
+            options = self.options['defaultNetworks']
             defaultNetworkForCurrency = self.safe_string(options, code)
             if defaultNetworkForCurrency is not None:
                 key = defaultNetworkForCurrency
@@ -4786,7 +5136,8 @@ class mexc(Exchange, ImplicitAPI):
                 keys = list(addressStructures.keys())
                 key = self.safe_string(keys, 0)
         if (key is None) or (self.safe_dict(addressStructures, key) is None):
-            raise InvalidAddress(self.id + ' fetchDepositAddress() cannot find a deposit address for ' + code + ', and network' + network + 'consider creating one using .createDepositAddress() method or in MEXC website')
+            networkDisplay = network if (network is not None) else ''
+            raise InvalidAddress(self.id + ' fetchDepositAddress() cannot find a deposit address for ' + code + ', and network' + networkDisplay + 'consider creating one using .createDepositAddress() method or in MEXC website')
         return self.safe_dict(addressStructures, key)
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -4803,20 +5154,14 @@ class mexc(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'coin': currency['id'] + network example: USDT-TRX,
-            # 'status': 'status',
-            # 'startTime': since, // default 90 days
-            # 'endTime': this.nonce(),
-            # 'limit': limit, // default 1000, maximum 1000
-        }
+        request = {}
         currency = None
         rawNetwork = None
         if code is not None:
             rawNetwork = self.safe_string(params, 'network')
         if code is not None:
             currency = self.currency(code)
-            currencyId = currency['id']
+            currencyId = self.safe_string(currency, 'id', '')
             request['coin'] = currencyId
             # currently mexc does not have network names unified so for certain things we might need TRX or TRC-20
             # due to that I'm applying the network parameter directly so the user can control it on its side
@@ -4865,13 +5210,7 @@ class mexc(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'coin': currency['id'],
-            # 'status': 'status',
-            # 'startTime': since, // default 90 days
-            # 'endTime': this.nonce(),
-            # 'limit': limit, // default 1000, maximum 1000
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -4970,7 +5309,7 @@ class mexc(Exchange, ImplicitAPI):
         currencyWithNetwork = self.safe_string(transaction, 'coin')
         if currencyWithNetwork is not None:
             currencyParts = currencyWithNetwork.split('-')
-            currencyId = currencyParts[0]
+            currencyId = self.safe_string(currencyParts, 0)
         code = self.safe_currency_code(currencyId, currency)
         network = None
         rawNetwork = self.safe_string(transaction, 'network')
@@ -5016,25 +5355,25 @@ class mexc(Exchange, ImplicitAPI):
     def parse_transaction_status_by_type(self, status: Str, type: Str = None) -> Str:
         statusesByType = {
             'deposit': {
-                '1': 'failed',  # SMALL
-                '2': 'pending',  # TIME_DELAY
-                '3': 'pending',  # LARGE_DELAY
-                '4': 'pending',  # PENDING
-                '5': 'ok',  # SUCCESS
-                '6': 'pending',  # AUDITING
-                '7': 'failed',  # REJECTED
+                '1': 'failed',
+                '2': 'pending',
+                '3': 'pending',
+                '4': 'pending',
+                '5': 'ok',
+                '6': 'pending',
+                '7': 'failed',
             },
             'withdrawal': {
-                '1': 'pending',  # APPLY
-                '2': 'pending',  # AUDITING
-                '3': 'pending',  # WAIT
-                '4': 'pending',  # PROCESSING
-                '5': 'pending',  # WAIT_PACKAGING
-                '6': 'pending',  # WAIT_CONFIRM
-                '7': 'ok',  # SUCCESS
-                '8': 'failed',  # FAILED
-                '9': 'canceled',  # CANCEL
-                '10': 'pending',  # MANUAL
+                '1': 'pending',
+                '2': 'pending',
+                '3': 'pending',
+                '4': 'pending',
+                '5': 'pending',
+                '6': 'pending',
+                '7': 'ok',
+                '8': 'failed',
+                '9': 'canceled',
+                '10': 'pending',
             },
         }
         statuses = self.safe_dict(statusesByType, type, {})
@@ -5281,8 +5620,8 @@ class mexc(Exchange, ImplicitAPI):
         """
         fetch a history of internal transfers made on an account
 
-        https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/query-user-universal-transfer-history  # spot universal transfer
-        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-asset-transfer-records  # swap
+        https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/query-user-universal-transfer-history // spot universal transfer
+        https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-asset-transfer-records // swap
 
         :param str [code]: unified currency code of the currency transferred
         :param int [since]: the earliest time in ms to fetch transfers for
@@ -5316,7 +5655,6 @@ class mexc(Exchange, ImplicitAPI):
             request['toAccountType'] = self.safe_string(accountTypes, toAccountType, toAccountType)
         else:
             raise ArgumentsRequired(self.id + ' fetchTransfers() requires a toAccountType parameter, one of "SPOT", "FUTURES"')
-        resultList = []
         if marketType == 'spot':
             if since is not None:
                 request['startTime'] = since
@@ -5343,38 +5681,14 @@ class mexc(Exchange, ImplicitAPI):
             #     ],
             #     "total": 1
             # }
-            resultList = self.safe_list(response, 'rows', [])
+            return self.parse_transfers(self.safe_list(response, 'rows', []), currency, since, limit)
         elif marketType == 'swap':
             if limit is not None:
                 request['page_size'] = limit
             response = self.contractPrivateGetAccountTransferRecord(self.extend(request, paramsToAccountType))
             data = self.safe_dict(response, 'data')
-            resultList = self.safe_value(data, 'resultList')
-            #
-            #     {
-            #         "success": true,
-            #         "code": "0",
-            #         "data": {
-            #             "pageSize": "20",
-            #             "totalCount": "10",
-            #             "totalPage": "1",
-            #             "currentPage": "1",
-            #             "resultList": [
-            #                 {
-            #                     "id": "2980812",
-            #                     "txid": "fa8a1e7bf05940a3b7025856dc48d025",
-            #                     "currency": "USDT",
-            #                     "amount": "22.90213135",
-            #                     "type": "IN",
-            #                     "state": "SUCCESS",
-            #                     "createTime": "1648849076000",
-            #                     "updateTime": "1648849076000"
-            #                 },
-            #             ]
-            #         }
-            #     }
-            #
-        return self.parse_transfers(resultList, currency, since, limit)
+            return self.parse_transfers(self.safe_list(data, 'resultList', []), currency, since, limit)
+        return self.parse_transfers([], currency, since, limit)
 
     def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -5421,7 +5735,7 @@ class mexc(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         paramsOmitted = params
         if isIsolatedMargin:
-            paramsOmitted = self.omit(params, 'symbol')
+            paramsOmitted = self.omit(paramsOmitted, 'symbol')
         response = self.spotPrivatePostCapitalTransfer(self.extend(request, paramsOmitted))
         #
         #     {
@@ -5523,14 +5837,14 @@ class mexc(Exchange, ImplicitAPI):
             'FAILED': 'failed',
             'WAIT': 'pending',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
-        https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/withdrawnew  # on-chain withdrawal
-        https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/internal-transfer  # internal transfer
+        https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/withdrawnew // on-chain withdrawal
+        https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/internal-transfer // internal transfer
 
         :param str code: unified currency code
         :param float amount: the amount to withdraw
@@ -5563,9 +5877,9 @@ class mexc(Exchange, ImplicitAPI):
             #     }
             #
             return self.parse_transaction(responseForInternal, currency)
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         networkRaw = self.safe_string_2(paramsWithdrawTag, 'network', 'netWork')  # this line allows the user to specify either ERC20 or ETH
-        network = self.network_code_to_id(self.safe_string(networks, networkRaw, networkRaw), self.safe_string(currency, 'code'))  # handle ETH > ERC-20 alias
+        network = self.network_code_to_id(self.safe_string(networks, networkRaw, networkRaw), currency['code'])  # handle ETH > ERC-20 alias
         self.check_address(address, code, tagResolved)
         request = {
             'coin': currency['id'],
@@ -5585,19 +5899,20 @@ class mexc(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
         https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/modify-user-position-mode
 
         :param bool hedged: set to True to use dualSidePosition
-        :param str symbol: not used by setPositionMode()
+        :param str symbol: not used by setPositionMode ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
+        positionMode = 1 if hedged else 2
         request = {
-            'positionMode': 1 if hedged else 2,  # 1 Hedge, 2 One-way, before changing position mode make sure that there are no active orders, planned orders, or open positions, the risk limit level will be reset to 1
+            'positionMode': positionMode,
         }
         response = self.contractPrivatePostPositionChangePositionMode(self.extend(request, params))
         #
@@ -5632,7 +5947,7 @@ class mexc(Exchange, ImplicitAPI):
             'hedged': (positionMode == 1),
         }
 
-    def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
+    def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}) -> dict:
         """
         fetch deposit and withdrawal fees
 
@@ -5683,8 +5998,8 @@ class mexc(Exchange, ImplicitAPI):
             currencyId = self.safe_string(entry, 'coin')
             currency = self.safe_currency(currencyId)
             code = self.safe_string(currency, 'code')
-            if (codes is None) or (self.in_array(code, codes)):
-                withdrawFees[code] = self.parse_transaction_fee(entry, currency)
+            if (codes is None) or ((code in codes)):
+                withdrawFees[(code)] = self.parse_transaction_fee(entry, currency)
         return {
             'withdraw': withdrawFees,
             'deposit': {},
@@ -5725,7 +6040,7 @@ class mexc(Exchange, ImplicitAPI):
             networkId = self.safe_string(networkEntry, 'network')
             networkCode = self.safe_string(self.options['networks'], networkId, networkId)
             fee = self.safe_number(networkEntry, 'withdrawFee')
-            result[networkCode] = fee
+            result[(networkCode)] = fee
         return result
 
     def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -5772,7 +6087,7 @@ class mexc(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_withdraw_fees(response, codes, 'coin')
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         #    {
         #        "coin": "AGLD",
@@ -5801,12 +6116,13 @@ class mexc(Exchange, ImplicitAPI):
         #
         networkList = self.safe_list(fee, 'networkList', [])
         result = self.deposit_withdraw_fee(fee)
+        networks = {}
         for j in range(0, len(networkList)):
             networkEntry = self.safe_dict(networkList, j)
             networkId = self.safe_string(networkEntry, 'network')
             networkCode = self.network_id_to_code(networkId, self.safe_string(currency, 'code'))
             if networkCode is not None:
-                result['networks'][networkCode] = {
+                networks[networkCode] = {
                     'withdraw': {
                         'fee': self.safe_number(networkEntry, 'withdrawFee'),
                         'percentage': None,
@@ -5816,6 +6132,7 @@ class mexc(Exchange, ImplicitAPI):
                         'percentage': None,
                     },
                 }
+        result['networks'] = networks
         return self.assign_default_deposit_withdraw_fees(result)
 
     def fetch_leverage(self, symbol: str, params: dict = {}) -> Leverage:
@@ -5866,14 +6183,15 @@ class mexc(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_leverage(data, market)
+        return self.parse_leverage_list(data, market)
 
-    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+    def parse_leverage_list(self, leverages: list[dict], market: Market = None) -> Leverage:
         marginMode = None
         longLeverage = None
         shortLeverage = None
-        for i in range(0, len(leverage)):
-            entry = self.safe_dict(leverage, i)
+        numLeverages = len(leverages)
+        for i in range(0, numLeverages):
+            entry = self.safe_dict(leverages, i)
             openType = self.safe_integer(entry, 'openType')
             positionType = self.safe_integer(entry, 'positionType')
             if positionType == 1:
@@ -5882,17 +6200,27 @@ class mexc(Exchange, ImplicitAPI):
                 shortLeverage = self.safe_integer(entry, 'leverage')
             marginMode = 'isolated' if (openType == 1) else 'cross'
         return {
-            'info': leverage,
+            'info': leverages,
             'symbol': self.safe_string(market, 'symbol'),
             'marginMode': marginMode,
             'longLeverage': longLeverage,
             'shortLeverage': shortLeverage,
         }
 
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+        # setMarginMode answers { success, code }: no per-side leverage rows to read
+        return {
+            'info': leverage,
+            'symbol': self.safe_string(market, 'symbol'),
+            'marginMode': None,
+            'longLeverage': None,
+            'shortLeverage': None,
+        }
+
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None) -> list:
         """
- @ignore
-        marginMode specified by params["marginMode"], self.options["marginMode"], self.options["defaultMarginMode"], params["margin"] = True or self.options["defaultType"] = 'margin'
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.margin]: True for trading spot-margin
         :returns Array: the marginMode in lowercase
@@ -5915,7 +6243,7 @@ class mexc(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch, default=1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.type]: position type，1: long, 2: short
         :param int [params.page_num]: current page number, default is 1
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
@@ -5975,7 +6303,7 @@ class mexc(Exchange, ImplicitAPI):
         positions = self.parse_positions(data, symbols, params)
         return self.filter_by_since_limit(positions, since, limit)
 
-    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -5991,7 +6319,7 @@ class mexc(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             raise NotSupported(self.id + ' setMarginMode() supports contract markets only')
         marginModeLower = marginMode.lower()
         if marginModeLower != 'isolated' and marginModeLower != 'cross':
@@ -6000,9 +6328,10 @@ class mexc(Exchange, ImplicitAPI):
         if leverage is None:
             raise ArgumentsRequired(self.id + ' setMarginMode() requires a leverage parameter')
         direction = self.safe_string_lower_2(params, 'direction', 'positionId')
+        openType = 1 if (marginModeLower == 'isolated') else 2
         request = {
             'leverage': leverage,
-            'openType': 1 if (marginModeLower == 'isolated') else 2,
+            'openType': openType,
         }
         if symbol is not None:
             request['symbol'] = market['id']
@@ -6030,12 +6359,12 @@ class mexc(Exchange, ImplicitAPI):
             if section == 'broker':
                 apiUrl = self.safe_string(self.urls['api'][section], access)
                 if apiUrl is None:
-                    raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                    raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
                 url = apiUrl + '/' + pathValue
             else:
                 apiUrl = self.safe_string(self.urls['api'][section], access)
                 if apiUrl is None:
-                    raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                    raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
                 url = apiUrl + '/api/' + self.version + '/' + pathValue
             urlParams = self.extend(paramsValue, {})
             if access == 'private':
@@ -6067,7 +6396,7 @@ class mexc(Exchange, ImplicitAPI):
         elif section == 'contract' or section == 'spot2':
             apiUrl = self.safe_string(self.urls['api'][section], access)
             if apiUrl is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = apiUrl + '/' + self.implode_params(pathValue, paramsValue)
             paramsOmitted = self.omit(paramsValue, self.extract_params(pathValue))
             if access == 'public':
@@ -6094,9 +6423,14 @@ class mexc(Exchange, ImplicitAPI):
                     'source': self.safe_string(self.options, 'broker', 'CCXT'),
                     'Signature': signature,
                 }
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         # spot

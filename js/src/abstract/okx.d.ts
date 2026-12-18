@@ -296,6 +296,7 @@ declare abstract class Exchange extends _Exchange {
     privateGetAffiliateInviteeDetail(params?: {}): Promise<Dict>;
     privateGetAffiliatePerformanceSummary(params?: {}): Promise<Dict>;
     privateGetAffiliateInviteeList(params?: {}): Promise<Dict>;
+    privateGetAffiliateInviteeRelation(params?: {}): Promise<Dict>;
     privateGetAffiliateLinkList(params?: {}): Promise<Dict>;
     privateGetAffiliateCoInviterList(params?: {}): Promise<Dict>;
     privateGetAffiliateSubAffiliateList(params?: {}): Promise<Dict>;

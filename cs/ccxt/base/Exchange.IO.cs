@@ -14,7 +14,7 @@ public partial class BaseExchange
         return Task.FromResult<object>(null);
     }
 
-    public void ensureWhitelistedFile(object filePath)
+    private void ensureWhitelistedFile(object filePath)
     {
         var sanitized = Path.GetFullPath(filePath as string);
         var exts = new[] { "ccxtfile", "pem", "wasm" };

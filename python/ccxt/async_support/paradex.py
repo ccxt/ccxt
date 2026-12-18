@@ -5,23 +5,23 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.paradex import ImplicitAPI
-from ccxt.base.types import Balances, Currency, FundingHistory, Greeks, AllGreeks, Int, Leverage, Liquidation, MarginMode, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import AllGreeks, Balances, Bool, Currency, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Greeks, Int, Leverage, Liquidation, MarginMode, Market, MarketInterface, Num, OpenInterest, Option, OptionChain, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import OperationRejected
 from ccxt.base.errors import AccountNotEnabled
 from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -163,145 +163,397 @@ class paradex(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'bbo/{market}': {'cost': 1},
-                        'bbo/{market}/interactive': {'cost': 1},
-                        'funding/data': {'cost': 1},
-                        'markets': {'cost': 1},
-                        'markets/history': {'cost': 1},
-                        'markets/klines': {'cost': 1},
-                        'markets/settlement-price': {'cost': 1},
-                        'markets/summary': {'cost': 1},
-                        'orderbook/{market}': {'cost': 1},
-                        'orderbook/{market}/impact-price': {'cost': 1},
-                        'orderbook/{market}/interactive': {'cost': 1},
-                        'insurance': {'cost': 1},
-                        'jwks.json': {'cost': 1},
-                        'onboarding': {'cost': 1},
-                        'referrals/config': {'cost': 1},
-                        'staking/balance/history/global': {'cost': 1},
-                        'staking/config': {'cost': 1},
-                        'system/announcements': {'cost': 1},
-                        'system/config': {'cost': 1},
-                        'system/portfolio-margin-config': {'cost': 1},
-                        'system/state': {'cost': 1},
-                        'system/time': {'cost': 1},
-                        'system/volume-tiers': {'cost': 1},
-                        'trades': {'cost': 1},
-                        'vaults': {'cost': 1},
-                        'vaults/analytics': {'cost': 1},
-                        'vaults/balance': {'cost': 1},
-                        'vaults/config': {'cost': 1},
-                        'vaults/history': {'cost': 1},
-                        'vaults/positions': {'cost': 1},
-                        'vaults/summary': {'cost': 1},
-                        'vaults/transfers': {'cost': 1},
-                        'xp/fee-config': {'cost': 1},
-                        'xp/public-transfers': {'cost': 1},
-                        'xp/transfer/{transfer_id}': {'cost': 1},
+                        'bbo/{market}': {
+                            'cost': 1,
+                        },
+                        'bbo/{market}/interactive': {
+                            'cost': 1,
+                        },
+                        'funding/data': {
+                            'cost': 1,
+                        },
+                        'markets': {
+                            'cost': 1,
+                        },
+                        'markets/history': {
+                            'cost': 1,
+                        },
+                        'markets/klines': {
+                            'cost': 1,
+                        },
+                        'markets/settlement-price': {
+                            'cost': 1,
+                        },
+                        'markets/summary': {
+                            'cost': 1,
+                        },
+                        'orderbook/{market}': {
+                            'cost': 1,
+                        },
+                        'orderbook/{market}/impact-price': {
+                            'cost': 1,
+                        },
+                        'orderbook/{market}/interactive': {
+                            'cost': 1,
+                        },
+                        'insurance': {
+                            'cost': 1,
+                        },
+                        'jwks.json': {
+                            'cost': 1,
+                        },
+                        'onboarding': {
+                            'cost': 1,
+                        },
+                        'referrals/config': {
+                            'cost': 1,
+                        },
+                        'staking/balance/history/global': {
+                            'cost': 1,
+                        },
+                        'staking/config': {
+                            'cost': 1,
+                        },
+                        'system/announcements': {
+                            'cost': 1,
+                        },
+                        'system/config': {
+                            'cost': 1,
+                        },
+                        'system/portfolio-margin-config': {
+                            'cost': 1,
+                        },
+                        'system/state': {
+                            'cost': 1,
+                        },
+                        'system/time': {
+                            'cost': 1,
+                        },
+                        'system/volume-tiers': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'vaults': {
+                            'cost': 1,
+                        },
+                        'vaults/analytics': {
+                            'cost': 1,
+                        },
+                        'vaults/balance': {
+                            'cost': 1,
+                        },
+                        'vaults/config': {
+                            'cost': 1,
+                        },
+                        'vaults/history': {
+                            'cost': 1,
+                        },
+                        'vaults/positions': {
+                            'cost': 1,
+                        },
+                        'vaults/summary': {
+                            'cost': 1,
+                        },
+                        'vaults/transfers': {
+                            'cost': 1,
+                        },
+                        'xp/fee-config': {
+                            'cost': 1,
+                        },
+                        'xp/public-transfers': {
+                            'cost': 1,
+                        },
+                        'xp/transfer/{transfer_id}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account': {'cost': 2.5},
-                        'account/compliance': {'cost': 2.5},
-                        'account/history': {'cost': 2.5},
-                        'account/info': {'cost': 2.5},
-                        'account/margin': {'cost': 2.5},
-                        'account/profile': {'cost': 2.5},
-                        'account/settings': {'cost': 2.5},
-                        'account/subaccounts': {'cost': 2.5},
-                        'account/summary': {'cost': 2.5},
-                        'balance': {'cost': 2.5},
-                        'fills': {'cost': 2.5},
-                        'funding/payments': {'cost': 2.5},
-                        'positions': {'cost': 2.5},
-                        'tradebusts': {'cost': 2.5},
-                        'transactions': {'cost': 2.5},
-                        'account/keys/subkeys': {'cost': 2.5},
-                        'account/keys/subkeys/{public_key}': {'cost': 2.5},
-                        'account/tokens': {'cost': 2.5},
-                        'algo/orders': {'cost': 2.5},
-                        'algo/orders-history': {'cost': 2.5},
-                        'algo/orders/{algo_id}': {'cost': 2.5},
-                        'block-trades': {'cost': 2.5},
-                        'block-trades/{block_trade_id}': {'cost': 2.5},
-                        'block-trades/{block_trade_id}/offers': {'cost': 2.5},
-                        'block-trades/{block_trade_id}/offers/{offer_id}': {'cost': 2.5},
-                        'liquidations': {'cost': 2.5},
-                        'orders': {'cost': 2.5},
-                        'orders-history': {'cost': 2.5},
-                        'orders/by_client_id/{client_id}': {'cost': 2.5},
-                        'orders/{order_id}': {'cost': 2.5},
-                        'referrals/qr-code': {'cost': 2.5},
-                        'referrals/summary': {'cost': 2.5},
-                        'rfqs': {'cost': 2.5},
-                        'rfqs/drafts': {'cost': 2.5},
-                        'rfqs/markets': {'cost': 2.5},
-                        'rfqs/{rfq_id}/bbo': {'cost': 2.5},
-                        'staking/balance/history': {'cost': 2.5},
-                        'staking/history': {'cost': 2.5},
-                        'staking/summary': {'cost': 2.5},
-                        'transfers': {'cost': 2.5},
-                        'vaults/account-summary': {'cost': 2.5},
-                        'vaults/mine': {'cost': 2.5},
-                        'xp/account-balance': {'cost': 2.5},
-                        'xp/transfers': {'cost': 2.5},
-                        # 'points_data/{market}/{program}': 1,
+                        'account': {
+                            'cost': 2.5,
+                        },
+                        'account/compliance': {
+                            'cost': 2.5,
+                        },
+                        'account/history': {
+                            'cost': 2.5,
+                        },
+                        'account/info': {
+                            'cost': 2.5,
+                        },
+                        'account/margin': {
+                            'cost': 2.5,
+                        },
+                        'account/profile': {
+                            'cost': 2.5,
+                        },
+                        'account/settings': {
+                            'cost': 2.5,
+                        },
+                        'account/subaccounts': {
+                            'cost': 2.5,
+                        },
+                        'account/summary': {
+                            'cost': 2.5,
+                        },
+                        'balance': {
+                            'cost': 2.5,
+                        },
+                        'fills': {
+                            'cost': 2.5,
+                        },
+                        'funding/payments': {
+                            'cost': 2.5,
+                        },
+                        'positions': {
+                            'cost': 2.5,
+                        },
+                        'tradebusts': {
+                            'cost': 2.5,
+                        },
+                        'transactions': {
+                            'cost': 2.5,
+                        },
+                        'account/keys/subkeys': {
+                            'cost': 2.5,
+                        },
+                        'account/keys/subkeys/{public_key}': {
+                            'cost': 2.5,
+                        },
+                        'account/tokens': {
+                            'cost': 2.5,
+                        },
+                        'algo/orders': {
+                            'cost': 2.5,
+                        },
+                        'algo/orders-history': {
+                            'cost': 2.5,
+                        },
+                        'algo/orders/{algo_id}': {
+                            'cost': 2.5,
+                        },
+                        'block-trades': {
+                            'cost': 2.5,
+                        },
+                        'block-trades/{block_trade_id}': {
+                            'cost': 2.5,
+                        },
+                        'block-trades/{block_trade_id}/offers': {
+                            'cost': 2.5,
+                        },
+                        'block-trades/{block_trade_id}/offers/{offer_id}': {
+                            'cost': 2.5,
+                        },
+                        'liquidations': {
+                            'cost': 2.5,
+                        },
+                        'orders': {
+                            'cost': 2.5,
+                        },
+                        'orders-history': {
+                            'cost': 2.5,
+                        },
+                        'orders/by_client_id/{client_id}': {
+                            'cost': 2.5,
+                        },
+                        'orders/{order_id}': {
+                            'cost': 2.5,
+                        },
+                        'referrals/qr-code': {
+                            'cost': 2.5,
+                        },
+                        'referrals/summary': {
+                            'cost': 2.5,
+                        },
+                        'rfqs': {
+                            'cost': 2.5,
+                        },
+                        'rfqs/drafts': {
+                            'cost': 2.5,
+                        },
+                        'rfqs/markets': {
+                            'cost': 2.5,
+                        },
+                        'rfqs/{rfq_id}/bbo': {
+                            'cost': 2.5,
+                        },
+                        'staking/balance/history': {
+                            'cost': 2.5,
+                        },
+                        'staking/history': {
+                            'cost': 2.5,
+                        },
+                        'staking/summary': {
+                            'cost': 2.5,
+                        },
+                        'transfers': {
+                            'cost': 2.5,
+                        },
+                        'vaults/account-summary': {
+                            'cost': 2.5,
+                        },
+                        'vaults/mine': {
+                            'cost': 2.5,
+                        },
+                        'xp/account-balance': {
+                            'cost': 2.5,
+                        },
+                        'xp/transfers': {
+                            'cost': 2.5,
+                        },
                     },
                     'post': {
-                        'account/compliance': {'cost': 1},
-                        'account/margin/{market}': {'cost': 1},
-                        'account/profile/market_max_slippage/{market}': {'cost': 1},
-                        'account/profile/notifications': {'cost': 1},
-                        'account/profile/notifications/last_seen': {'cost': 1},
-                        'account/profile/referral_code': {'cost': 1},
-                        'account/profile/refresh_inventory': {'cost': 1},
-                        'account/profile/size_currency_display': {'cost': 1},
-                        'account/profile/username': {'cost': 1},
-                        'account/referrer': {'cost': 1},
-                        'account/settings/trading_value_display': {'cost': 1},
-                        'account/paradigm/enable': {'cost': 1},
-                        'account/terminal-token': {'cost': 1},
-                        'account/keys/subkeys/activate': {'cost': 1},
-                        'account/keys/subkeys': {'cost': 1},
-                        'account/tokens': {'cost': 1},
-                        'algo/orders': {'cost': 1},
-                        'auth': {'cost': 2.5},
-                        'block-trades': {'cost': 1},
-                        'block-trades/{block_trade_id}/execute': {'cost': 1},
-                        'block-trades/{block_trade_id}/offers': {'cost': 1},
-                        'block-trades/{block_trade_id}/offers/{offer_id}/execute': {'cost': 1},
-                        'onboarding': {'cost': 2.5},
-                        'orders': {'cost': 1},
-                        'orders/batch': {'cost': 1},
-                        'rfqs': {'cost': 1},
-                        'rfqs/drafts': {'cost': 1},
-                        'rfqs/{rfq_id}/execute': {'cost': 1},
-                        'v2/auth': {'cost': 2.5},
-                        'v2/onboarding': {'cost': 2.5},
-                        'vaults': {'cost': 1},
-                        'xp/transfer': {'cost': 1},
-                        # 'account/profile/max_slippage': 1,
+                        'account/compliance': {
+                            'cost': 1,
+                        },
+                        'account/margin/{market}': {
+                            'cost': 1,
+                        },
+                        'account/profile/market_max_slippage/{market}': {
+                            'cost': 1,
+                        },
+                        'account/profile/notifications': {
+                            'cost': 1,
+                        },
+                        'account/profile/notifications/last_seen': {
+                            'cost': 1,
+                        },
+                        'account/profile/referral_code': {
+                            'cost': 1,
+                        },
+                        'account/profile/refresh_inventory': {
+                            'cost': 1,
+                        },
+                        'account/profile/size_currency_display': {
+                            'cost': 1,
+                        },
+                        'account/profile/username': {
+                            'cost': 1,
+                        },
+                        'account/referrer': {
+                            'cost': 1,
+                        },
+                        'account/settings/trading_value_display': {
+                            'cost': 1,
+                        },
+                        'account/paradigm/enable': {
+                            'cost': 1,
+                        },
+                        'account/terminal-token': {
+                            'cost': 1,
+                        },
+                        'account/keys/subkeys/activate': {
+                            'cost': 1,
+                        },
+                        'account/keys/subkeys': {
+                            'cost': 1,
+                        },
+                        'account/tokens': {
+                            'cost': 1,
+                        },
+                        'algo/orders': {
+                            'cost': 1,
+                        },
+                        'auth': {
+                            'cost': 2.5,
+                        },
+                        'block-trades': {
+                            'cost': 1,
+                        },
+                        'block-trades/{block_trade_id}/execute': {
+                            'cost': 1,
+                        },
+                        'block-trades/{block_trade_id}/offers': {
+                            'cost': 1,
+                        },
+                        'block-trades/{block_trade_id}/offers/{offer_id}/execute': {
+                            'cost': 1,
+                        },
+                        'onboarding': {
+                            'cost': 2.5,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
+                        'rfqs': {
+                            'cost': 1,
+                        },
+                        'rfqs/drafts': {
+                            'cost': 1,
+                        },
+                        'rfqs/{rfq_id}/execute': {
+                            'cost': 1,
+                        },
+                        'v2/auth': {
+                            'cost': 2.5,
+                        },
+                        'v2/onboarding': {
+                            'cost': 2.5,
+                        },
+                        'vaults': {
+                            'cost': 1,
+                        },
+                        'xp/transfer': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'account/profile': {'cost': 1},
-                        'account/keys/subkeys/{public_key}': {'cost': 1},
-                        'account/keys/subkeys/{public_key}/allowed-cidrs': {'cost': 1},
-                        'account/tokens/{lookup_id}/allowed-cidrs': {'cost': 1},
-                        'orders/{order_id}': {'cost': 1},
+                        'account/profile': {
+                            'cost': 1,
+                        },
+                        'account/keys/subkeys/{public_key}': {
+                            'cost': 1,
+                        },
+                        'account/keys/subkeys/{public_key}/allowed-cidrs': {
+                            'cost': 1,
+                        },
+                        'account/tokens/{lookup_id}/allowed-cidrs': {
+                            'cost': 1,
+                        },
+                        'orders/{order_id}': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'account/keys/subkeys/{public_key}': {'cost': 1},
-                        'account/tokens/{lookup_id}': {'cost': 1},
-                        'algo/orders/{algo_id}': {'cost': 1},
-                        'block-trades/{block_trade_id}': {'cost': 1},
-                        'block-trades/{block_trade_id}/offers/{offer_id}': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'orders/batch': {'cost': 1},
-                        'orders/by_client_id/{client_id}': {'cost': 1},
-                        'orders/{order_id}': {'cost': 1},
-                        'rfqs/drafts/{draft_id}': {'cost': 1},
-                        'rfqs/{rfq_id}': {'cost': 1},
+                        'account/keys/subkeys/{public_key}': {
+                            'cost': 1,
+                        },
+                        'account/tokens/{lookup_id}': {
+                            'cost': 1,
+                        },
+                        'algo/orders/{algo_id}': {
+                            'cost': 1,
+                        },
+                        'block-trades/{block_trade_id}': {
+                            'cost': 1,
+                        },
+                        'block-trades/{block_trade_id}/offers/{offer_id}': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/batch': {
+                            'cost': 1,
+                        },
+                        'orders/by_client_id/{client_id}': {
+                            'cost': 1,
+                        },
+                        'orders/{order_id}': {
+                            'cost': 1,
+                        },
+                        'rfqs/drafts/{draft_id}': {
+                            'cost': 1,
+                        },
+                        'rfqs/{rfq_id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -394,19 +646,19 @@ class paradex(Exchange, ImplicitAPI):
                     'BATCH_SIZE_OUT_OF_RANGE': OperationRejected,
                     'ISOLATED_MARKET_ACCOUNT_MISMATCH': OperationRejected,
                     'POINTS_SUMMARY_NOT_FOUND': OperationRejected,
-                    '-32700': BadRequest,  # Parse error
-                    '-32600': BadRequest,  # Invalid request
-                    '-32601': BadRequest,  # Method not found
-                    '-32602': BadRequest,  # Invalid parameterss
-                    '-32603': ExchangeError,  # Internal error
-                    '100': BadRequest,  # Method error
-                    '40110': AuthenticationError,  # Malformed Bearer Token
-                    '40111': AuthenticationError,  # Invalid Bearer Token
-                    '40112': PermissionDenied,  # Geo IP blocked
-                    '40300': PermissionDenied,  # Permission denied
-                    '40301': NotSupported,  # SBE encoding required
-                    '42900': OperationRejected,  # Max subscriptions per connection, a retry does not help until a channel is unsubscribed
-                    '42901': RateLimitExceeded,  # Rate limited
+                    '-32700': BadRequest,
+                    '-32600': BadRequest,
+                    '-32601': BadRequest,
+                    '-32602': BadRequest,
+                    '-32603': ExchangeError,
+                    '100': BadRequest,
+                    '40110': AuthenticationError,
+                    '40111': AuthenticationError,
+                    '40112': PermissionDenied,
+                    '40300': PermissionDenied,
+                    '40301': NotSupported,
+                    '42900': OperationRejected,
+                    '42901': RateLimitExceeded,
                 },
                 'broad': {
                     # INVALID_REQUEST_PARAMETER is shared by every validation failure, its message tells them apart
@@ -416,10 +668,9 @@ class paradex(Exchange, ImplicitAPI):
                 },
             },
             'precisionMode': TICK_SIZE,
-            'commonCurrencies': {
-            },
+            'commonCurrencies': {},
             'options': {
-                'paradexAccount': None,  # add {"privateKey": "copy Paradex Private Key from UI", "publicKey": "used when onboard (optional)", "address": "copy Paradex Address from UI"}
+                'paradexAccount': None,
                 'broker': 'CCXT',
                 'fetchMarkets': {
                     # the venue lists thousands of dated options, drop 'option' to load perpetuals and spot only
@@ -464,7 +715,7 @@ class paradex(Exchange, ImplicitAPI):
                         'iceberg': False,
                     },
                     'createOrders': {
-                        'max': 10,  # https://docs.paradex.trade/api/prod/orders/batch
+                        'max': 10,
                     },
                     'fetchMyTrades': {
                         'marginMode': False,
@@ -553,8 +804,9 @@ class paradex(Exchange, ImplicitAPI):
         #     }
         #
         status = self.safe_string(response, 'status')
+        statusValue = 'ok' if (status == 'ok') else 'maintenance'
         return {
-            'status': 'ok' if (status == 'ok') else 'maintenance',
+            'status': statusValue,
             'updated': None,
             'eta': None,
             'url': None,
@@ -568,16 +820,20 @@ class paradex(Exchange, ImplicitAPI):
         https://docs.paradex.trade/api/prod/markets/get-markets
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param string[]|str [params.types]: the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
+        :param str[]|str [params.types]: the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
         :returns dict[]: an array of objects representing market data
         """
-        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets', {})
+        fetchMarketsOptions = self.options['fetchMarkets']
         # the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         typesSource = params if ('types' in params) else fetchMarketsOptions
-        types = self.safe_list(typesSource, 'types')
-        if types is None:
-            typesString = self.safe_string(typesSource, 'types', 'swap,spot,option')
+        types = ['swap', 'spot', 'option']
+        typesString = self.safe_string(typesSource, 'types')
+        if typesString is not None:
             types = typesString.split(',')
+        else:
+            typesList = self.safe_string_list(typesSource, ['types'])
+            if typesList is not None:
+                types = typesList
         request = self.omit(params, 'types')
         response = await self.publicGetMarkets(request)
         #
@@ -617,7 +873,7 @@ class paradex(Exchange, ImplicitAPI):
         # the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         assetKinds = {}
         for i in range(0, len(types)):
-            marketType = types[i]
+            marketType = self.safe_string(types, i, '')
             if marketType == 'swap':
                 assetKinds['PERP'] = True
             elif marketType == 'spot':
@@ -781,6 +1037,9 @@ class paradex(Exchange, ImplicitAPI):
             isOpen = (openAt is None) or (openAt <= now)
             isLive = (expiry is None) or (expiry == 0) or (expiry > now)
             active = (tradingMode != 'RFQ_ONLY') and isOpen and isLive
+        linear = None if (isSpot) else True
+        inverse = None if (isSpot) else False
+        contractSize = None if (isSpot) else self.parse_number('1')
         return self.safe_market_structure({
             'id': marketId,
             'symbol': symbol,
@@ -798,11 +1057,11 @@ class paradex(Exchange, ImplicitAPI):
             'option': isOption,
             'active': active,
             'contract': not isSpot,
-            'linear': None if (isSpot) else True,
-            'inverse': None if (isSpot) else False,
+            'linear': linear,
+            'inverse': inverse,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': None if (isSpot) else self.parse_number('1'),
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': expireDatetime,
             'strike': self.parse_number(strikePrice),
@@ -842,35 +1101,37 @@ class paradex(Exchange, ImplicitAPI):
         #
         parts = symbol.split('-')
         partsLength = len(parts)
-        base = None
-        quote = None
+        base = ''
+        quote = ''
         settle = None
         expiryDate = None
-        strike = None
-        optionType = None
+        strike = ''
+        optionType = ''
         if symbol.find('/') > -1:
             if partsLength != 4:
                 raise BadSymbol(self.id + ' does not have market symbol ' + symbol)
             pair = parts[0]
             pairParts = pair.split('/')
-            base = self.safe_string(pairParts, 0)
+            base = self.safe_string(pairParts, 0, '')
             quoteAndSettle = self.safe_string(pairParts, 1, '')
             quoteParts = quoteAndSettle.split(':')
-            quote = self.safe_string(quoteParts, 0)
+            quote = self.safe_string(quoteParts, 0, '')
             settle = self.safe_string(quoteParts, 1, quote)
             expiryDate = self.safe_string(parts, 1)
-            strike = self.safe_string(parts, 2)
-            optionType = self.safe_string(parts, 3)
+            strike = self.safe_string(parts, 2, '')
+            optionType = self.safe_string(parts, 3, '')
         else:
             if partsLength != 5:
                 raise BadSymbol(self.id + ' does not have market symbol ' + symbol)
-            base = self.safe_string(parts, 0)
-            quote = self.safe_string(parts, 1)
+            base = self.safe_string(parts, 0, '')
+            quote = self.safe_string(parts, 1, '')
             settle = 'USDC'  # every option on the venue settles in USDC
             expiryDate = self.convert_market_id_expire_date(self.safe_string(parts, 2))
             strikeId = parts[3]
             strike = strikeId.replace('_', '.')
-            optionType = self.safe_string(parts, 4)
+            optionType = self.safe_string(parts, 4, '')
+        if expiryDate is None:
+            raise BadSymbol(self.id + ' does not have market symbol ' + symbol)
         # the id carries the day without a leading zero, 6NOV26
         idDate = self.convert_expire_date_to_market_id_date(expiryDate)
         if idDate.startswith('0'):
@@ -879,14 +1140,17 @@ class paradex(Exchange, ImplicitAPI):
         datetime = self.convert_expire_date(expiryDate)
         timestamp = self.parse8601(datetime)
         active = None
-        if (timestamp is not None) and (self.sum(timestamp, 86400000) <= self.milliseconds()):
-            active = False
-        strikeInId = ''
-        if strike is not None:
-            strikeInId = strike.replace('.', '_')
+        if timestamp is not None:
+            nextDay = self.parse_to_int((timestamp + 86400000))
+            if nextDay <= self.milliseconds():
+                active = False
+        strikeInId = strike.replace('.', '_')
+        idTail = '-' + strikeInId + '-' + optionType
+        symbolTail = '-' + strike + '-' + optionType
+        optionTypeValue = 'call' if (optionType == 'C') else 'put'
         return {
-            'id': base + '-' + quote + '-' + idDate + '-' + strikeInId + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiryDate + '-' + strike + '-' + optionType,
+            'id': base + '-' + quote + '-' + idDate + idTail,
+            'symbol': base + '/' + quote + ':' + settle + '-' + expiryDate + symbolTail,
             'base': base,
             'quote': quote,
             'settle': settle,
@@ -907,7 +1171,7 @@ class paradex(Exchange, ImplicitAPI):
             'contractSize': self.parse_number('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': 'call' if (optionType == 'C') else 'put',
+            'optionType': optionTypeValue,
             'strike': self.parse_number(strike),
             'precision': {
                 'amount': None,
@@ -1054,9 +1318,9 @@ class paradex(Exchange, ImplicitAPI):
         loadedFees = self.filter_loaded_summaries(fees)
         result = {}
         for i in range(0, len(loadedFees)):
-            fee = self.parse_trading_fee(loadedFees[i])
-            symbol = fee['symbol']
-            result[symbol] = fee
+            fee = self.parse_trading_fee(self.extend({}, loadedFees[i]))
+            symbol = self.safe_string(fee, 'symbol')
+            result[(symbol)] = fee
         return result
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -1071,8 +1335,8 @@ class paradex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param str [params.price]: "last", "mark", "index"(sent as "underlying"), default is "last"
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.price]: "last", "mark", "index" (sent as "underlying"), default is "last"
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1092,7 +1356,7 @@ class paradex(Exchange, ImplicitAPI):
             # the exchange names the index price "underlying" and rejects "index"
             request['price_kind'] = 'underlying' if (price == 'index') else price
         requestUntil, paramsUntil = self.handle_until_option('end_at', request, paramsPaginate)
-        hasEnd = ('end_at' in requestUntil)
+        hasEnd = (self.safe_integer(requestUntil, 'end_at') is not None)
         paramsOmitted = self.omit(paramsUntil, ['price'])
         # exchange has undocumented limit slightly above, but 1000 is reliable limit
         limitResolved = 1000 if ((limit is None) or (limit > 1000)) else limit
@@ -1100,15 +1364,16 @@ class paradex(Exchange, ImplicitAPI):
         if since is not None:
             requestUntil['start_at'] = since
             # the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
-            windowEnd = self.sum(self.parse_to_int(since), windowLength - 1)
-            endAt = self.safe_integer(requestUntil, 'end_at', windowEnd)
-            if not hasEnd or (endAt > windowEnd):
-                requestUntil['end_at'] = windowEnd
+            barWindowEnd = self.parse_to_int((since + (windowLength - 1)))
+            clampedEndAt = self.safe_integer(requestUntil, 'end_at', barWindowEnd)
+            if not hasEnd or (clampedEndAt > barWindowEnd):
+                requestUntil['end_at'] = barWindowEnd
         else:
             endAtRaw = self.safe_integer(requestUntil, 'end_at', self.milliseconds())
             endAt = self.parse_to_int(endAtRaw)
+            startAt = endAt - (windowLength - 1)
             requestUntil['end_at'] = endAt
-            requestUntil['start_at'] = endAt - windowLength + 1
+            requestUntil['start_at'] = startAt
         response = await self.publicGetMarketsKlines(self.extend(requestUntil, paramsOmitted))
         #
         #     {
@@ -1127,7 +1392,7 @@ class paradex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'results', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1720071900000,
@@ -1186,12 +1451,13 @@ class paradex(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'results', [])
-        rows = self.filter_loaded_summaries(data) if (request['market'] == 'ALL') else data
-        return self.parse_tickers(rows, symbolsNormalized)
+        if self.safe_string(request, 'market') == 'ALL':
+            return self.parse_tickers(self.filter_loaded_summaries(data), symbolsNormalized)
+        return self.parse_tickers(data, symbolsNormalized)
 
     def summary_market_id(self, symbols: Strings = None) -> str:
         """
- @ignore
+        @ignore
         the market a markets/summary request asks for, the endpoint takes one market id or ALL, which answers for every market on the venue in megabytes, so a single symbol is asked for by name
         :param str[]|None symbols: unified market symbols
         :returns str: the market id, or ALL
@@ -1199,15 +1465,15 @@ class paradex(Exchange, ImplicitAPI):
         if symbols is not None:
             symbolsLength = len(symbols)
             if symbolsLength == 1:
-                return self.market(symbols[0])['id']
+                return self.safe_string(self.market(symbols[0]), 'id', '')
         return 'ALL'
 
     def filter_loaded_summaries(self, summaries: list[dict], marketType: Str = None) -> list[dict]:
         """
- @ignore
+        @ignore
         keeps the markets or markets/summary rows of loaded markets, the endpoints also answer for the USDC collateral and for market types left out by options.fetchMarkets.types
         :param dict[] summaries: the results of markets or markets/summary
-        :param str [marketType]: keep self market type only
+        :param str [marketType]: keep this market type only
         :returns dict[]: the rows of loaded markets
         """
         result = []
@@ -1222,7 +1488,7 @@ class paradex(Exchange, ImplicitAPI):
                     result.append(summary)
                 else:
                     market = self.safe_market(marketId)
-                    if market['type'] == marketType:
+                    if self.safe_string(market, 'type') == marketType:
                         result.append(summary)
         return result
 
@@ -1292,7 +1558,7 @@ class paradex(Exchange, ImplicitAPI):
         last = self.safe_string(ticker, 'last_traded_price')
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'created_at')
         return self.safe_ticker({
             'symbol': symbol,
@@ -1338,8 +1604,9 @@ class paradex(Exchange, ImplicitAPI):
         response = await self.publicGetMarketsSummary(self.extend(request, params))
         data = self.safe_list(response, 'results', [])
         # only a perpetual funds, the other rows are dropped before they are parsed
-        rows = self.filter_loaded_summaries(data, 'swap') if (request['market'] == 'ALL') else data
-        return self.parse_funding_rates(rows, symbolsNormalized)
+        if self.safe_string(request, 'market') == 'ALL':
+            return self.parse_funding_rates(self.filter_loaded_summaries(data, 'swap'), symbolsNormalized)
+        return self.parse_funding_rates(data, symbolsNormalized)
 
     async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -1354,8 +1621,9 @@ class paradex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        rates = await self.fetch_funding_rates([market['symbol']], params)
-        rate = self.safe_dict(rates, market['symbol'])
+        marketSymbol = market['symbol']
+        rates = await self.fetch_funding_rates([marketSymbol], params)
+        rate = self.safe_dict(rates, marketSymbol)
         if rate is None:
             raise BadSymbol(self.id + ' fetchFundingRate() could not find a funding rate for ' + symbol)
         return rate
@@ -1394,9 +1662,10 @@ class paradex(Exchange, ImplicitAPI):
         interval = None
         if (hours is not None) and Precise.string_gt(hours, '0'):
             interval = hours + 'h'
+        symbol = marketResolved['symbol'] if funds else None
         return {
             'info': contract,
-            'symbol': marketResolved['symbol'] if funds else None,
+            'symbol': symbol,
             'markPrice': self.safe_number(contract, 'mark_price'),
             'indexPrice': self.safe_number(contract, 'underlying_price'),
             'interestRate': None,
@@ -1417,20 +1686,22 @@ class paradex(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.paradex.trade/api/prod/markets/get-orderbook
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return, up to 100 per side, default is 20
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.price_tick]: aggregate the levels to self price increment, one of the values the market allows
+        :param str [params.price_tick]: aggregate the levels to this price increment, one of the values the market allows
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {'market': market['id']}
+        request = {
+            'market': market['id'],
+        }
         if limit is not None:
             request['depth'] = min(limit, 100)
         response = await self.publicGetOrderbookMarket(self.extend(request, params))
@@ -1469,7 +1740,7 @@ class paradex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1505,9 +1776,12 @@ class paradex(Exchange, ImplicitAPI):
         #     }
         #
         trades = self.safe_list(response, 'results', [])
+        tagged = []
         for i in range(0, len(trades)):
-            trades[i]['next'] = self.safe_string(response, 'next')
-        return self.parse_trades(trades, market, since, limit)
+            tagged.append(self.extend(trades[i], {
+                'next': self.safe_string(response, 'next'),
+            }))
+        return self.parse_trades(tagged, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1583,12 +1857,12 @@ class paradex(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         request = {
             'market': market['id'],
@@ -1640,7 +1914,7 @@ class paradex(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(interest, 'created_at')
         marketId = self.safe_string(interest, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_open_interest({
             'symbol': symbol,
             'openInterestAmount': self.safe_string(interest, 'open_interest'),
@@ -1650,18 +1924,18 @@ class paradex(Exchange, ImplicitAPI):
             'info': interest,
         }, marketResolved)
 
-    def hash_message(self, message: object) -> str:
+    def hash_message(self, message: str | bytes) -> str:
         hashed = self.hash(message, 'keccak', 'hex')
         return '0x' + hashed
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
-        r = signature['r']
-        s = signature['s']
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        r = self.safe_string(signature, 'r', '')
+        s = self.safe_string(signature, 's', '')
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
-    def sign_message(self, message: object, privateKey: str) -> str:
+    def sign_message(self, message: str | bytes, privateKey: str) -> str:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
     async def get_system_config(self) -> dict:
@@ -1693,7 +1967,10 @@ class paradex(Exchange, ImplicitAPI):
             domain = await self.prepare_paradex_domain(True)
             messageTypes = {
                 'Constant': [
-                    {'name': 'action', 'type': 'string'},
+                    {
+                        'name': 'action',
+                        'type': 'string',
+                    },
                 ],
             }
             message = {
@@ -1701,11 +1978,7 @@ class paradex(Exchange, ImplicitAPI):
             }
             msg = self.eth_encode_structured_data(domain, messageTypes, message)
             signature = self.sign_message(msg, self.privateKey)
-            account = self.retrieve_stark_account(
-                signature,
-                self.safe_string(systemConfig, 'paraclear_account_hash'),
-                self.safe_string(systemConfig, 'paraclear_account_proxy_hash')
-            )
+            account = self.retrieve_stark_account(signature, self.safe_string(systemConfig, 'paraclear_account_hash'), self.safe_string(systemConfig, 'paraclear_account_proxy_hash'))
             self.options['paradexAccount'] = account
         return self.safe_dict(self.options, 'paradexAccount', {})
 
@@ -1717,15 +1990,20 @@ class paradex(Exchange, ImplicitAPI):
         domain = await self.prepare_paradex_domain()
         messageTypes = {
             'Constant': [
-                {'name': 'action', 'type': 'felt'},
+                {
+                    'name': 'action',
+                    'type': 'felt',
+                },
             ],
         }
         msg = self.starknet_encode_structured_data(domain, messageTypes, req, self.safe_string(account, 'address'))
         signature = self.starknet_sign(msg, account['privateKey'])
-        params['signature'] = signature
-        params['account'] = self.safe_string(account, 'address')
-        params['public_key'] = self.safe_string(account, 'publicKey')
-        response = await self.privatePostOnboarding(params)
+        request = {
+            'signature': signature,
+            'account': self.safe_string(account, 'address'),
+            'public_key': self.safe_string(account, 'publicKey'),
+        }
+        response = await self.privatePostOnboarding(self.extend(params, request))
         return response
 
     async def authenticate_rest(self, params: dict = {}) -> Str:
@@ -1750,20 +2028,37 @@ class paradex(Exchange, ImplicitAPI):
         domain = await self.prepare_paradex_domain()
         messageTypes = {
             'Request': [
-                {'name': 'method', 'type': 'felt'},
-                {'name': 'path', 'type': 'felt'},
-                {'name': 'body', 'type': 'felt'},
-                {'name': 'timestamp', 'type': 'felt'},
-                {'name': 'expiration', 'type': 'felt'},
+                {
+                    'name': 'method',
+                    'type': 'felt',
+                },
+                {
+                    'name': 'path',
+                    'type': 'felt',
+                },
+                {
+                    'name': 'body',
+                    'type': 'felt',
+                },
+                {
+                    'name': 'timestamp',
+                    'type': 'felt',
+                },
+                {
+                    'name': 'expiration',
+                    'type': 'felt',
+                },
             ],
         }
         msg = self.starknet_encode_structured_data(domain, messageTypes, req, self.safe_string(account, 'address'))
         signature = self.starknet_sign(msg, account['privateKey'])
-        params['signature'] = signature
-        params['account'] = self.safe_string(account, 'address')
-        params['timestamp'] = req['timestamp']
-        params['expiration'] = req['expiration']
-        response = await self.privatePostAuth(params)
+        request = {
+            'signature': signature,
+            'account': self.safe_string(account, 'address'),
+            'timestamp': now,
+            'expiration': expires,
+        }
+        response = await self.privatePostAuth(self.extend(params, request))
         #
         # {
         #     jwt_token: "ooooccxtooootoooootheoooomoonooooo"
@@ -1811,7 +2106,7 @@ class paradex(Exchange, ImplicitAPI):
             clientOrderId = None
         marketId = self.safe_string(order, 'market')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string(order, 'price')
         amount = self.safe_string(order, 'size')
         orderType = self.safe_string(order, 'type')
@@ -1841,7 +2136,7 @@ class paradex(Exchange, ImplicitAPI):
         flags = self.safe_list(order, 'flags')
         reduceOnly = None
         if flags is not None:
-            reduceOnly = self.in_array('REDUCE_ONLY', flags)
+            reduceOnly = ('REDUCE_ONLY' in flags)
         return self.safe_order({
             'id': orderId,
             'clientOrderId': clientOrderId,
@@ -1878,9 +2173,9 @@ class paradex(Exchange, ImplicitAPI):
             'IOC': 'IOC',
             'GTC': 'GTC',
             'POST_ONLY': 'PO',
-            'RPI': 'PO',  # retail price improvement orders only rest on the book, the raw instruction stays in info
+            'RPI': 'PO',
         }
-        return self.safe_string(timeInForces, timeInForce)
+        return self.safe_string(timeInForces, (timeInForce))
 
     def parse_order_status(self, status: Str) -> Str:
         if status is not None:
@@ -1909,7 +2204,7 @@ class paradex(Exchange, ImplicitAPI):
     def scale_number(self, num: Str) -> Str:
         return Precise.string_mul(num, '100000000')
 
-    def encode_time_in_force(self, timeInForce: Str) -> Str:
+    def encode_time_in_force(self, timeInForce: str) -> Str:
         timeInForces = {
             'GTC': 'GTC',
             'IOC': 'IOC',
@@ -1928,13 +2223,14 @@ class paradex(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
+        reduceOnlyParam = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
+        reduceOnly = (reduceOnlyParam is True)
         orderType = type.upper()
         orderSide = side.upper()
         request = {
             'market': market['id'],
             'side': orderSide,
-            'type': orderType,  # LIMIT/MARKET/STOP_LIMIT/STOP_MARKET,STOP_LOSS_MARKET,STOP_LOSS_LIMIT,TAKE_PROFIT_MARKET,TAKE_PROFIT_LIMIT
+            'type': orderType,
         }
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
         stopLossPrice = self.safe_string(params, 'stopLossPrice')
@@ -1944,7 +2240,7 @@ class paradex(Exchange, ImplicitAPI):
         isStopLossOrder = (stopLossPrice is not None)
         isStopOrder = (triggerPrice is not None) or isTakeProfitOrder or isStopLossOrder
         timeInForce = self.safe_string_upper(params, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, None, params)
+        postOnly = self.is_post_only(isMarket, False, params)
         instruction = 'GTC'
         if timeInForce is not None:
             instruction = self.encode_time_in_force(timeInForce)
@@ -1969,7 +2265,8 @@ class paradex(Exchange, ImplicitAPI):
         isTakeProfitOrStopLoss = isStopLossOrder or isTakeProfitOrder
         sizeString = '0'
         # a stop loss or take profit order with a size of 0 closes the whole position when triggered
-        if not isTakeProfitOrStopLoss or ((amount is not None) and (amount > 0)):
+        amountStr = self.number_to_string(amount)
+        if not isTakeProfitOrStopLoss or ((amountStr is not None) and Precise.string_gt(amountStr, '0')):
             sizeString = self.amount_to_precision(symbol, amount)
         stopPrice = None
         if isStopOrder:
@@ -1989,10 +2286,21 @@ class paradex(Exchange, ImplicitAPI):
             request['trigger_price'] = stopPrice
         request['size'] = sizeString
         if reduceOnly is True:
-            request['flags'] = [
-                'REDUCE_ONLY',
-            ]
-        paramsOmitted = self.omit(paramsRecvWindow, ['reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
+            request['flags'] = ['REDUCE_ONLY']
+        paramsOmitted = self.omit(paramsRecvWindow, [
+            'reduceOnly',
+            'reduce_only',
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'post_only',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ])
         return self.extend(request, paramsOmitted)
 
     async def sign_order_request(self, request: dict, modify: bool = False) -> dict:
@@ -2002,26 +2310,52 @@ class paradex(Exchange, ImplicitAPI):
         if orderType is None:
             raise ExchangeError(self.id + ' signOrderRequest() missing orderType')
         isMarket = (orderType.find('MARKET') >= 0)
+        orderPrice = '0'
+        if not isMarket:
+            orderPrice = self.scale_number(self.safe_string(request, 'price'))
+        encodedMarket = self.string_to_base16(self.safe_string(request, 'market'))
+        side = '1' if (self.safe_string(request, 'side') == 'BUY') else '2'
         orderReq = {
             'timestamp': now,
-            'market': self.string_to_base16(self.safe_string(request, 'market')),
-            'side': '1' if (self.safe_string(request, 'side') == 'BUY') else '2',
+            'market': encodedMarket,
+            'side': side,
             'orderType': self.string_to_base16(self.safe_string(request, 'type')),
             'size': self.scale_number(self.safe_string(request, 'size')),
-            'price': '0' if (isMarket) else self.scale_number(self.safe_string(request, 'price')),
+            'price': orderPrice,
         }
         orderFields = [
-            {'name': 'timestamp', 'type': 'felt'},
-            {'name': 'market', 'type': 'felt'},
-            {'name': 'side', 'type': 'felt'},
-            {'name': 'orderType', 'type': 'felt'},
-            {'name': 'size', 'type': 'felt'},
-            {'name': 'price', 'type': 'felt'},
+            {
+                'name': 'timestamp',
+                'type': 'felt',
+            },
+            {
+                'name': 'market',
+                'type': 'felt',
+            },
+            {
+                'name': 'side',
+                'type': 'felt',
+            },
+            {
+                'name': 'orderType',
+                'type': 'felt',
+            },
+            {
+                'name': 'size',
+                'type': 'felt',
+            },
+            {
+                'name': 'price',
+                'type': 'felt',
+            },
         ]
         messageTypes = {}
         if modify:
             orderReq['id'] = self.safe_string(request, 'id')
-            orderFields.append({'name': 'id', 'type': 'felt'})
+            orderFields.append({
+                'name': 'id',
+                'type': 'felt',
+            })
             messageTypes = {
                 'ModifyOrder': orderFields,
             }
@@ -2054,7 +2388,7 @@ class paradex(Exchange, ImplicitAPI):
         :param float [params.triggerPrice]: The price a trigger order is triggered at
         :param float [params.stopLossPrice]: the price that a stop loss order is triggered at, an amount of 0 closes the whole position
         :param float [params.takeProfitPrice]: the price that a take profit order is triggered at, an amount of 0 closes the whole position
-        :param str [params.timeInForce]: "GTC", "IOC", "PO" or "RPI"(retail price improvement), "FOK" and "GTD" are not supported
+        :param str [params.timeInForce]: "GTC", "IOC", "PO" or "RPI" (retail price improvement), "FOK" and "GTD" are not supported
         :param bool [params.postOnly]: True or False
         :param bool [params.reduceOnly]: Ensures that the executed order does not flip the opened position.
         :param str [params.clientOrderId]: a unique id for the order
@@ -2120,7 +2454,7 @@ class paradex(Exchange, ImplicitAPI):
         """
         if amount is None:
             raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument')
-        isMarket = (type is not None) and (type.upper() == 'MARKET')
+        isMarket = (type is not None) and ((type).upper() == 'MARKET')
         if (price is None) and not isMarket:
             raise ArgumentsRequired(self.id + ' editOrder() requires a price argument for limit orders')
         await self.authenticate_rest()
@@ -2129,9 +2463,11 @@ class paradex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = self.create_order_request(symbol, type, side, amount, price, params)
         request = self.omit(request, ['instruction', 'client_id', 'flags', 'recv_window'])
-        request['order_id'] = id
-        request['id'] = id
-        request = await self.sign_order_request(request, True)
+        editRequest = self.extend(request, {
+            'order_id': id,
+            'id': id,
+        })
+        request = await self.sign_order_request(editRequest, True)
         response = await self.privatePutOrdersOrderId(request)
         #
         #     {
@@ -2227,7 +2563,7 @@ class paradex(Exchange, ImplicitAPI):
         for i in range(0, len(orders)):
             responseOrder = self.safe_dict(responseOrders, i)
             if responseOrder is not None:
-                result.append(self.parse_order(responseOrder))
+                result.append(self.parse_order(self.extend({}, responseOrder)))
             else:
                 error = self.safe_dict(errors, i)
                 result.append(self.safe_order({
@@ -2254,13 +2590,12 @@ class paradex(Exchange, ImplicitAPI):
             await self.load_markets()
         request = {}
         clientOrderId = self.safe_string_n(params, ['clOrdID', 'clientOrderId', 'client_order_id'])
-        response: dict
         if clientOrderId is not None:
             request['client_id'] = clientOrderId
-            response = await self.privateDeleteOrdersByClientIdClientId(self.extend(request, params))
-        else:
-            request['order_id'] = id
-            response = await self.privateDeleteOrdersOrderId(self.extend(request, params))
+            canceled = await self.privateDeleteOrdersByClientIdClientId(self.extend(request, params))
+            return self.parse_order(canceled)
+        request['order_id'] = id
+        response = await self.privateDeleteOrdersOrderId(self.extend(request, params))
         #
         # if success, no response...
         #
@@ -2284,7 +2619,7 @@ class paradex(Exchange, ImplicitAPI):
         clientOrderIds = self.safe_list_n(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids'])
         paramsOmitted = self.omit(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids'])
         hasOrderIds = (ids is not None)
-        hasClientOrderIds = (clientOrderIds is not None) and (isinstance(clientOrderIds, list))
+        hasClientOrderIds = (clientOrderIds is not None)
         if not hasOrderIds and not hasClientOrderIds:
             raise ArgumentsRequired(self.id + ' cancelOrders() requires a non-empty ids argument or a non-empty clientOrderIds parameter')
         request = {}
@@ -2363,7 +2698,11 @@ class paradex(Exchange, ImplicitAPI):
         #
         # if success, no response...
         #
-        return [self.safe_order({'info': response})]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2384,13 +2723,12 @@ class paradex(Exchange, ImplicitAPI):
         request = {}
         clientOrderId = self.safe_string_n(params, ['clOrdID', 'clientOrderId', 'client_order_id'])
         paramsOmitted = self.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id'])
-        response: dict
         if clientOrderId is not None:
             request['client_id'] = clientOrderId
-            response = await self.privateGetOrdersByClientIdClientId(self.extend(request, paramsOmitted))
-        else:
-            request['order_id'] = id
-            response = await self.privateGetOrdersOrderId(self.extend(request, paramsOmitted))
+            order = await self.privateGetOrdersByClientIdClientId(self.extend(request, paramsOmitted))
+            return self.parse_order(order)
+        request['order_id'] = id
+        response = await self.privateGetOrdersOrderId(self.extend(request, paramsOmitted))
         #
         #     {
         #         "id": "1718941725080201704028870000",
@@ -2489,8 +2827,9 @@ class paradex(Exchange, ImplicitAPI):
         paginationCursor = self.safe_string(response, 'next')
         ordersLength = len(orders)
         if (paginationCursor is not None) and (ordersLength > 0):
-            first = orders[0]
-            first['next'] = paginationCursor
+            first = self.extend(orders[0], {
+                'next': paginationCursor,
+            })
             orders[0] = first
         return self.parse_orders(orders, market, since, limit)
 
@@ -2578,7 +2917,9 @@ class paradex(Exchange, ImplicitAPI):
         return self.parse_balance_list(data)
 
     def parse_balance_list(self, response: list[dict]) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(response)):
             balance = self.safe_dict(response, i, {})
             currencyId = self.safe_string(balance, 'token')
@@ -2599,7 +2940,7 @@ class paradex(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: the latest time in ms to fetch entries for
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -2644,9 +2985,12 @@ class paradex(Exchange, ImplicitAPI):
         #     }
         #
         trades = self.safe_list(response, 'results', [])
+        tagged = []
         for i in range(0, len(trades)):
-            trades[i]['next'] = self.safe_string(response, 'next')
-        return self.parse_trades(trades, market, since, limit)
+            tagged.append(self.extend(trades[i], {
+                'next': self.safe_string(response, 'next'),
+            }))
+        return self.parse_trades(tagged, market, since, limit)
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -2666,8 +3010,10 @@ class paradex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'results', [])
         # unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
         matching = []
+        marketId = self.safe_string(market, 'id', '')
         for i in range(0, len(data)):
-            if self.safe_string(data[i], 'market') == market['id']:
+            rowMarketId = self.safe_string(data[i], 'market', '')
+            if rowMarketId == marketId:
                 matching.append(data[i])
         positions = self.parse_positions(matching, [market['symbol']])
         return self.safe_dict(positions, 0, {})
@@ -2751,7 +3097,7 @@ class paradex(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'market')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         side = self.safe_string_lower(position, 'side')
         # side carries the direction, the unified contracts is a magnitude whether or not size is signed
         quantity = Precise.string_abs(self.safe_string(position, 'size'))
@@ -2766,7 +3112,7 @@ class paradex(Exchange, ImplicitAPI):
             'entryPrice': self.safe_number(position, 'average_entry_price'),
             'markPrice': None,
             'notional': self.parse_number(notionalString),
-            'collateral': None,  # cross margin is held at the account level, the position payload only carries its cost
+            'collateral': None,
             'unrealizedPnl': self.safe_number(position, 'unrealized_pnl'),
             'realizedPnl': self.safe_number(position, 'realized_pnl'),
             'side': side,
@@ -2783,7 +3129,7 @@ class paradex(Exchange, ImplicitAPI):
             'leverage': self.safe_number(position, 'leverage'),
             'liquidationPrice': liquidationPrice,
             'marginRatio': None,
-            'marginMode': 'cross',  # isolated margin positions live on their own sub-account
+            'marginMode': 'cross',
             'percentage': None,
         })
 
@@ -2826,7 +3172,7 @@ class paradex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'results', [])
         return self.parse_liquidations(data, market, since, limit)
 
-    def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
+    def parse_liquidation(self, liquidation: dict | list, market: Market = None) -> Liquidation:
         #
         #     {
         #         "created_at": 1697213130097,
@@ -2858,7 +3204,7 @@ class paradex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         await self.authenticate_rest()
@@ -2867,7 +3213,9 @@ class paradex(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchDeposits', 'paginate', False)
         if paginate:
             # a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
-            transactions = await self.fetch_paginated_call_cursor('fetchDeposits', code, since, None, self.extend(paramsPaginate, {'allKinds': True}), 'next', 'cursor', None, 100)
+            transactions = await self.fetch_paginated_call_cursor('fetchDeposits', code, since, None, self.extend(paramsPaginate, {
+                'allKinds': True,
+            }), 'next', 'cursor', None, 100)
             transactionsOfKind = self.filter_transactions_by_kind(transactions, 'DEPOSIT')
             return self.filter_by_since_limit(transactionsOfKind, since, limit)
         allKinds = self.safe_bool(paramsPaginate, 'allKinds', False)
@@ -2903,13 +3251,13 @@ class paradex(Exchange, ImplicitAPI):
         rows = self.safe_list(response, 'results', [])
         # the cursor pagination reads the next page cursor from the parsed entries
         next = self.safe_string(response, 'next')
-        for i in range(0, len(rows)):
-            rows[i]['next'] = next
         deposits = []
         for i in range(0, len(rows)):
-            row = rows[i]
-            if allKinds or (self.safe_string(row, 'kind') == 'DEPOSIT'):
-                deposits.append(row)
+            if allKinds or (self.safe_string(rows[i], 'kind') == 'DEPOSIT'):
+                withCursor = self.extend(rows[i], {
+                    'next': next,
+                })
+                deposits.append(withCursor)
         return self.parse_transactions(deposits, None, since, limit)
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2923,7 +3271,7 @@ class paradex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch withdrawals for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         await self.authenticate_rest()
@@ -2932,7 +3280,9 @@ class paradex(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
             # a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
-            transactions = await self.fetch_paginated_call_cursor('fetchWithdrawals', code, since, None, self.extend(paramsPaginate, {'allKinds': True}), 'next', 'cursor', None, 100)
+            transactions = await self.fetch_paginated_call_cursor('fetchWithdrawals', code, since, None, self.extend(paramsPaginate, {
+                'allKinds': True,
+            }), 'next', 'cursor', None, 100)
             transactionsOfKind = self.filter_transactions_by_kind(transactions, 'WITHDRAWAL')
             return self.filter_by_since_limit(transactionsOfKind, since, limit)
         allKinds = self.safe_bool(paramsPaginate, 'allKinds', False)
@@ -2968,13 +3318,13 @@ class paradex(Exchange, ImplicitAPI):
         rows = self.safe_list(response, 'results', [])
         # the cursor pagination reads the next page cursor from the parsed entries
         next = self.safe_string(response, 'next')
-        for i in range(0, len(rows)):
-            rows[i]['next'] = next
         deposits = []
         for i in range(0, len(rows)):
-            row = rows[i]
-            if allKinds or (self.safe_string(row, 'kind') == 'WITHDRAWAL'):
-                deposits.append(row)
+            if allKinds or (self.safe_string(rows[i], 'kind') == 'WITHDRAWAL'):
+                withCursor = self.extend(rows[i], {
+                    'next': next,
+                })
+                deposits.append(withCursor)
         return self.parse_transactions(deposits, None, since, limit)
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
@@ -2988,7 +3338,7 @@ class paradex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of transfer structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         await self.authenticate_rest()
@@ -3031,9 +3381,12 @@ class paradex(Exchange, ImplicitAPI):
         rows = self.safe_list(response, 'results', [])
         # the cursor pagination reads the next page cursor from the parsed entries
         next = self.safe_string(response, 'next')
+        tagged = []
         for i in range(0, len(rows)):
-            rows[i]['next'] = next
-        return self.parse_transfers(rows, currency, since, limit)
+            tagged.append(self.extend(rows[i], {
+                'next': next,
+            }))
+        return self.parse_transfers(tagged, currency, since, limit)
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -3142,7 +3495,7 @@ class paradex(Exchange, ImplicitAPI):
             'COMPLETED': 'ok',
             'FAILED': 'failed',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     async def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
         """
@@ -3175,7 +3528,7 @@ class paradex(Exchange, ImplicitAPI):
         # }
         #
         configs = self.safe_list(response, 'configs')
-        return self.parse_margin_mode(self.safe_dict(configs, 0), market)
+        return self.parse_margin_mode(self.safe_dict(configs, 0, {}), market)
 
     def parse_margin_mode(self, rawMarginMode: dict, market: Market = None) -> MarginMode:
         marketId = self.safe_string(rawMarginMode, 'market')
@@ -3187,7 +3540,7 @@ class paradex(Exchange, ImplicitAPI):
             'marginMode': marginMode,
         }
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -3208,7 +3561,8 @@ class paradex(Exchange, ImplicitAPI):
         leverage = leverageOption
         if leverage is None:
             # the endpoint always sets the leverage too, keep the current one instead of resetting it
-            currentLeverage = await self.fetch_leverage(symbol)
+            leverageSymbol = market['symbol']
+            currentLeverage = await self.fetch_leverage(leverageSymbol)
             leverage = self.safe_integer(currentLeverage, 'longLeverage')
             if leverage is None:
                 raise ArgumentsRequired(self.id + ' setMarginMode() requires a params.leverage argument, the current leverage of ' + market['symbol'] + ' could not be fetched')
@@ -3250,7 +3604,7 @@ class paradex(Exchange, ImplicitAPI):
         # }
         #
         configs = self.safe_list(response, 'configs')
-        return self.parse_leverage(self.safe_dict(configs, 0), market)
+        return self.parse_leverage(self.safe_dict(configs, 0, {}), market)
 
     def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         marketId = self.safe_string(leverage, 'market')
@@ -3271,14 +3625,14 @@ class paradex(Exchange, ImplicitAPI):
         }
         return self.safe_string(modes, mode, mode)
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
         https://docs.paradex.trade/api/prod/account/upsert-account-margin
 
         :param float leverage: the rate of leverage
-        :param str [symbol]: unified market symbol(is mandatory for swap markets)
+        :param str [symbol]: unified market symbol (is mandatory for swap markets)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'cross' or 'isolated'
         :returns dict: response from the exchange
@@ -3404,8 +3758,9 @@ class paradex(Exchange, ImplicitAPI):
         #
         results = self.safe_list(response, 'results', [])
         # the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
-        rows = self.filter_loaded_summaries(results, 'option') if (request['market'] == 'ALL') else results
-        return self.parse_all_greeks(rows, symbolsNormalized)
+        if self.safe_string(request, 'market') == 'ALL':
+            return self.parse_all_greeks(self.filter_loaded_summaries(results, 'option'), symbolsNormalized)
+        return self.parse_all_greeks(results, symbolsNormalized)
 
     def parse_greeks(self, greeks: dict, market: Market = None) -> Greeks:
         #
@@ -3440,7 +3795,7 @@ class paradex(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(greeks, 'symbol')
         marketResolved = self.safe_market(marketId, market, None, 'option')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(greeks, 'created_at')
         greeksData = self.safe_dict(greeks, 'greeks', {})
         return {
@@ -3541,14 +3896,14 @@ class paradex(Exchange, ImplicitAPI):
         result = {}
         prefix = code + '-'
         for i in range(0, len(data)):
-            entry = data[i]
-            marketId = self.safe_string(entry, 'symbol', '')
+            marketId = self.safe_string(data[i], 'symbol', '')
             # the id starts with the base, so the other underlyings are skipped before the market is resolved
             if marketId.startswith(prefix):
                 # options left out by options.fetchMarkets.types are rebuilt from their id
                 market = self.safe_market(marketId)
                 if market['option'] is True:
-                    result[market['symbol']] = self.parse_option(entry, None, market)
+                    optionSymbol = self.safe_string(market, 'symbol', '')
+                    result[optionSymbol] = self.parse_option(self.safe_dict(data, i, {}), None, market)
         return result
 
     def parse_option(self, chain: dict, currency: Currency = None, market: Market = None) -> Option:
@@ -3604,7 +3959,7 @@ class paradex(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://docs.paradex.trade/api/prod/account/get-funding
 
@@ -3614,7 +3969,7 @@ class paradex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.cursor]: returns the next paginated page
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if symbol is None:
@@ -3657,9 +4012,12 @@ class paradex(Exchange, ImplicitAPI):
         results = self.safe_list(response, 'results', [])
         # the cursor pagination reads the next page cursor from the parsed entries
         next = self.safe_string(response, 'next')
+        tagged = []
         for i in range(0, len(results)):
-            results[i]['next'] = next
-        return self.parse_incomes(results, market, since, limit)
+            tagged.append(self.extend(results[i], {
+                'next': next,
+            }))
+        return self.parse_incomes(tagged, market, since, limit)
 
     def parse_income(self, income: dict, market: Market = None) -> object:
         #
@@ -3697,7 +4055,7 @@ class paradex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of funding rate structures
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times, back from until(default now) to since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times, back from until (default now) to since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -3708,14 +4066,21 @@ class paradex(Exchange, ImplicitAPI):
         rowSpacing = 5000  # the venue records a funding rate observation every five seconds
         if paginate:
             if since is None:
-                raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a since argument when paginate is True')
+                raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a since argument when paginate is true')
             # the pages run newest first from end_at and the cursor keeps the start_at filter, so they stop at since,
             # end_at is set to as many full pages from since as the calls allow, so the rows begin at since
             paginationCalls, paramsCalls = self.handle_option_integer_and_params(paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10)
-            endAt = self.safe_integer(paramsCalls, 'until')
-            if endAt is None:
-                endAt = min(self.milliseconds(), self.sum(since, paginationCalls * 5000 * rowSpacing))
-            paramsEndAt = self.extend(self.omit(paramsPaginate, 'until'), {'end_at': endAt})
+            until = self.safe_integer(paramsCalls, 'until')
+            pageSpan = self.parse_to_int(paginationCalls * 25000000)  # 5000 rows per page * 5000ms rowSpacing
+            sinceEnd = (since + pageSpan)
+            endAt = self.milliseconds()
+            if sinceEnd < endAt:
+                endAt = sinceEnd
+            if until is not None:
+                endAt = until
+            paramsEndAt = self.extend(self.omit(paramsPaginate, 'until'), {
+                'end_at': endAt,
+            })
             # the cursor helper returns the newest rows first, the limit is applied once they are oldest first
             pages = await self.fetch_paginated_call_cursor('fetchFundingRateHistory', symbol, since, None, paramsEndAt, 'next', 'cursor', None, 5000)
             sortedPages = self.sort_by(pages, 'timestamp')
@@ -3733,10 +4098,10 @@ class paradex(Exchange, ImplicitAPI):
             requestUntil['start_at'] = since
             # a page holds the newest rows of its range, so a range wider than one page would return the latest
             # rows and skip since, the range is cut to one page of rows from since
-            windowEnd = self.sum(since, pageSize * rowSpacing)
-            endAt = self.safe_integer(requestUntil, 'end_at', windowEnd)
-            if not ('end_at' in requestUntil) or (endAt > windowEnd):
-                requestUntil['end_at'] = windowEnd
+            pageWindowEnd = self.parse_to_int((since + (pageSize * rowSpacing)))
+            pageEndAt = self.safe_integer(requestUntil, 'end_at', pageWindowEnd)
+            if (self.safe_integer(requestUntil, 'end_at') is None) or (pageEndAt > pageWindowEnd):
+                requestUntil['end_at'] = pageWindowEnd
         response = await self.publicGetFundingData(self.extend(requestUntil, paramsUntil))
         #
         # {
@@ -3762,7 +4127,7 @@ class paradex(Exchange, ImplicitAPI):
         next = self.safe_string(response, 'next')
         rates = []
         for i in range(0, len(results)):
-            rate = results[i]
+            rate = self.extend({}, results[i])
             if next is not None:
                 rate['next'] = next  # the cursor helper reads it from info, the last page has none
             timestamp = self.safe_integer(rate, 'created_at')
@@ -3775,7 +4140,7 @@ class paradex(Exchange, ImplicitAPI):
                 'datetime': datetime,
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
@@ -3787,7 +4152,7 @@ class paradex(Exchange, ImplicitAPI):
             version = 'v2'
         baseApiUrl = self.safe_string(self.urls['api'], version)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_hostname(baseApiUrl) + '/' + self.implode_params(pathValue, params)
         query = self.omit(params, self.extract_params(pathValue))
         if apiName == 'public':
@@ -3837,10 +4202,20 @@ class paradex(Exchange, ImplicitAPI):
             #     }
             # }
             bodyResolved = privateBody
-            return {'url': url, 'method': method, 'body': bodyResolved, 'headers': privateHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodyResolved,
+                'headers': privateHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -3886,7 +4261,7 @@ class paradex(Exchange, ImplicitAPI):
         # the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
         if (errorCode == 'INVALID_REQUEST_PARAMETER') and (message is not None):
             # an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
-            if (message.find('market') == 0) and (message.find('does not exist') >= 0):
+            if message.startswith('market') and (message.find('does not exist') >= 0):
                 raise BadSymbol(feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
         self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)

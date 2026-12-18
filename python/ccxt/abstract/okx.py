@@ -298,6 +298,7 @@ class ImplicitAPI:
     private_get_affiliate_invitee_detail = privateGetAffiliateInviteeDetail = Entry[_Dict]('affiliate/invitee/detail', ['private'], 'GET', {'cost': 1})
     private_get_affiliate_performance_summary = privateGetAffiliatePerformanceSummary = Entry[_Dict]('affiliate/performance/summary', ['private'], 'GET', {'cost': 3.3333333333333335})
     private_get_affiliate_invitee_list = privateGetAffiliateInviteeList = Entry[_Dict]('affiliate/invitee/list', ['private'], 'GET', {'cost': 3.3333333333333335})
+    private_get_affiliate_invitee_relation = privateGetAffiliateInviteeRelation = Entry[_Dict]('affiliate/invitee/relation', ['private'], 'GET', {'cost': 3.3333333333333335})
     private_get_affiliate_link_list = privateGetAffiliateLinkList = Entry[_Dict]('affiliate/link/list', ['private'], 'GET', {'cost': 3.3333333333333335})
     private_get_affiliate_co_inviter_list = privateGetAffiliateCoInviterList = Entry[_Dict]('affiliate/co-inviter/list', ['private'], 'GET', {'cost': 3.3333333333333335})
     private_get_affiliate_sub_affiliate_list = privateGetAffiliateSubAffiliateList = Entry[_Dict]('affiliate/sub-affiliate/list', ['private'], 'GET', {'cost': 3.3333333333333335})

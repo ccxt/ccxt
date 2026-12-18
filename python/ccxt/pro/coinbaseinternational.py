@@ -5,11 +5,11 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade
+from ccxt.base.types import Balances, Bool, FundingRate, FundingRates, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 
 
 class coinbaseinternational(ccxt.async_support.coinbaseinternational):
@@ -70,10 +70,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
                 },
             },
             'streaming': {
-                'keepAlive': 15000,  # idle sockets are closed (1011) after ~30s without client messages, see ping()
+                'keepAlive': 15000,
             },
             'options': {
-                'wsAuthRefreshRatio': 0.8,  # re-authenticate the private socket after 80% of the session lifetime
+                'wsAuthRefreshRatio': 0.8,
                 'ws': {
                     'timeframes': {
                         '1m': '1',
@@ -103,17 +103,17 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         })
 
     def request_id(self) -> int:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
     def get_ws_url(self, isPrivate: bool = False) -> str:
-        if self.isNativeDeribitCredentials() is True:
+        if self.is_native_deribit_credentials() is True:
             return 'wss://www.deribit.com/ws/api/v2'
         if isPrivate:
-            return self.safe_string(self.urls['api'], 'wsPrivate', '')
+            return self.urls['api']['wsPrivate']
         else:
-            return self.safe_string(self.urls['api'], 'ws', '')
+            return self.urls['api']['ws']
 
     def ping(self, client: Client) -> dict | Str:
         refreshAt = self.safe_integer(self.options, 'wsAuthRefreshAt')
@@ -121,7 +121,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         if isPrivateClient and (refreshAt is not None) and (self.milliseconds() >= refreshAt):
             # re-authenticate in-band before the session expires, also while no watch call is pending
             # retry in 60s if this attempt fails; a successful reply reschedules via handleAuthenticationMessage
-            self.options['wsAuthRefreshAt'] = self.sum(self.milliseconds(), 60000)
+            self.options['wsAuthRefreshAt'] = (self.milliseconds() + 60000)
             requestId = self.request_id()
             self.options['wsAuthRequestId'] = requestId
             params = {
@@ -129,10 +129,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
                 'client_id': self.apiKey,
                 'client_secret': self.secret,
             }
-            if self.isNativeDeribitCredentials() is False:
+            if self.is_native_deribit_credentials() is False:
                 params = {
                     'grant_type': 'coinbase_cdp',
-                    'token': self.create_auth_token(self.seconds(), None, None, self.isEddsaSecret()),
+                    'token': self.create_auth_token(self.seconds(), None, None, self.is_eddsa_secret()),
                 }
             return {
                 'jsonrpc': '2.0',
@@ -148,9 +148,9 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             'params': {},
         }
 
-    async def subscribe(self, channels: list[str], messageHashes: list[str], isPrivate: bool = False, params: dict = {}):
+    async def subscribe(self, channels: list[str], messageHashes: list[str], isPrivate: bool = False, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         subscribes to websocket channels
 
         https://docs.deribit.com/api-reference/subscription-management/public-subscribe
@@ -160,10 +160,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str[] messageHashes: message hashes to resolve
         :param boolean [isPrivate]: whether to authenticate and subscribe privately
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the subscription result
         """
-        paramsResolved = self.handleRouteAndParams('subscribe', params)
+        paramsResolved = self.handle_route_and_params('subscribe', params)
         url = self.get_ws_url(False)
         method = 'public/subscribe'
         if isPrivate:
@@ -186,9 +186,9 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             return await self.watch(url, self.safe_string(messageHashes, 0, ''), extendedRequest, self.safe_string(channels, 0, ''), extendedRequest)
         return await self.watch_multiple(url, messageHashes, extendedRequest, channels, extendedRequest)
 
-    async def un_subscribe(self, channels: list[str], isPrivate: bool = False, params: dict = {}):
+    async def un_subscribe(self, channels: list[str], isPrivate: bool = False, params: dict = {}) -> bool:
         """
- @ignore
+        @ignore
         unsubscribes from websocket channels
 
         https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
@@ -197,10 +197,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str[] channels: exchange channel names
         :param boolean [isPrivate]: whether to authenticate and unsubscribe privately
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns boolean: True when unsubscription has been requested
         """
-        paramsResolved = self.handleRouteAndParams('unSubscribe', params)
+        paramsResolved = self.handle_route_and_params('unSubscribe', params)
         url = self.get_ws_url(False)
         method = 'public/unsubscribe'
         if isPrivate:
@@ -222,7 +222,9 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         client = self.client(url)
         self.watch_multiple(url, unWatchMessageHashes, self.deep_extend(request, paramsResolved), unWatchMessageHashes)
         for i in range(0, channelsLength):
-            self.clean_unsubscription(client, self.safe_string(channels, i, ''), self.safe_string(unWatchMessageHashes, i, ''))
+            channel = self.safe_string(channels, i, '')
+            unWatchHash = self.safe_string(unWatchMessageHashes, i, '')
+            self.clean_unsubscription(client, channel, unWatchHash)
         return True
 
     async def watch_balance(self, params: dict = {}) -> Balances:
@@ -233,11 +235,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         https://docs.deribit.com/subscriptions/user/userportfoliocurrency
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.currency]: currency code to watch, default is any
         :returns dict: a `balance structure <https://docs.ccxt.com/#/?id=balance-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchBalance', params)
+        paramsResolved = self.handle_route_and_params('watchBalance', params)
         currency, paramsCurrency = self.handle_option_string_and_params(paramsResolved, 'watchBalance', 'currency', 'any')
         channel = 'user.portfolio.' + currency
         return await self.subscribe([channel], ['balance'], True, paramsCurrency)
@@ -245,7 +247,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
     def handle_balance(self, client: Client, message: dict):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
-        parsed = self.parseBalanceList(data)
+        parsed = self.parse_balance_list(data, [data])
         self.balance = self.deep_extend(self.balance, parsed)
         client.resolve(self.balance, 'balance')
 
@@ -260,11 +262,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default raw
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchMyTrades', params)
+        paramsResolved = self.handle_route_and_params('watchMyTrades', params)
         if self.markets is None:
             await self.load_markets()
         interval, paramsInterval = self.handle_option_string_and_params(paramsResolved, 'watchMyTrades', 'interval', 'raw')
@@ -286,10 +288,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchMyTrades', params)
+        paramsResolved = self.handle_route_and_params('unWatchMyTrades', params)
         interval, paramsInterval = self.handle_option_string_and_params(paramsResolved, 'watchMyTrades', 'interval', 'raw')
         channel = 'user.trades.any.any.' + interval
         if symbol is not None:
@@ -322,11 +324,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest order to fetch
         :param int [limit]: the maximum number of orders to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default raw
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchOrders', params)
+        paramsResolved = self.handle_route_and_params('watchOrders', params)
         if self.markets is None:
             await self.load_markets()
         interval, paramsInterval = self.handle_option_string_and_params(paramsResolved, 'watchOrders', 'interval', 'raw')
@@ -353,10 +355,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest order to fetch
         :param int [limit]: the maximum number of orders to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchOrdersForSymbols', params)
+        paramsResolved = self.handle_route_and_params('watchOrdersForSymbols', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -381,10 +383,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchOrders', params)
+        paramsResolved = self.handle_route_and_params('unWatchOrders', params)
         interval, paramsInterval = self.handle_option_string_and_params(paramsResolved, 'watchOrders', 'interval', 'raw')
         channel = 'user.orders.any.any.' + interval
         if symbol is not None:
@@ -399,11 +401,12 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             self.orders = ArrayCacheBySymbolById(limit)
         params = self.safe_dict(message, 'params', {})
         channel = self.safe_string(params, 'channel')
-        data = self.safe_value(params, 'data', {})
+        dataList = self.safe_list(params, 'data')
         orders = []
-        if isinstance(data, list):
-            orders = self.parse_orders(data)
+        if dataList is not None:
+            orders = self.parse_orders(dataList)
         else:
+            data = self.safe_dict(params, 'data', {})
             orders = [self.parse_order(data)]
         ordersLength = len(orders)
         for i in range(0, ordersLength):
@@ -421,11 +424,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest position to fetch
         :param int [limit]: the maximum number of positions to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default raw
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/#/?id=position-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchPositions', params)
+        paramsResolved = self.handle_route_and_params('watchPositions', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols)
@@ -441,6 +444,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             channels.append('user.changes.any.any.' + interval)
         positions = await self.subscribe(channels, channels, True, paramsInterval)
         if self.newUpdates:
+            # The subscription resolves the live position cache, not a JSON list.
             return positions
         return self.filter_by_symbols_since_limit(self.positions, symbolsResolved, since, limit, True)
 
@@ -453,10 +457,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchPositions', params)
+        paramsResolved = self.handle_route_and_params('unWatchPositions', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols)
@@ -483,12 +487,17 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         positionsLength = len(positions)
         for i in range(0, positionsLength):
             position = positions[i]
-            if position['side'] is None:
+            if self.safe_string(position, 'side') is None:
                 # flat (direction: zero) position, the cache is keyed by side so reset both sides
-                position['side'] = 'long'
-                shortPosition = self.clone(position)
-                shortPosition['side'] = 'short'
+                shortPosition = self.extend(position, {
+                    'side': 'short',
+                })
                 self.positions.append(shortPosition)
+                longPosition = self.extend(position, {
+                    'side': 'long',
+                })
+                self.positions.append(longPosition)
+                continue
             self.positions.append(position)
         client.resolve(self.positions, channel)
 
@@ -501,12 +510,12 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchFundingRate', params)
+        paramsResolved = self.handle_route_and_params('watchFundingRate', params)
         ticker = await self.watch_ticker(symbol, paramsResolved)
-        return self.parse_funding_rate(ticker['info'], self.market(symbol))
+        return self.parse_funding_rate(self.extend({}, self.safe_dict(ticker, 'info', {})), self.market(symbol))
 
     async def watch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -517,10 +526,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] symbols: a list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a dictionary of `funding rates structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexe by market symbols
         """
-        paramsResolved = self.handleRouteAndParams('watchFundingRates', params)
+        paramsResolved = self.handle_route_and_params('watchFundingRates', params)
         if symbols is None:
             raise ArgumentsRequired(self.id + ' watchFundingRates() requires an array of symbols')
         if self.markets is None:
@@ -532,7 +541,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         for i in range(0, tickerSymbolsLength):
             symbol = tickerSymbols[i]
             ticker = tickers[symbol]
-            result[symbol] = self.parse_funding_rate(ticker['info'], self.market(symbol))
+            result[symbol] = self.parse_funding_rate(self.extend({}, self.safe_dict(ticker, 'info', {})), self.market(symbol))
         return result
 
     async def un_watch_funding_rate(self, symbol: str, params: dict = {}) -> object:
@@ -544,10 +553,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchFundingRate', params)
+        paramsResolved = self.handle_route_and_params('unWatchFundingRate', params)
         return await self.un_watch_ticker(symbol, paramsResolved)
 
     async def un_watch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> object:
@@ -559,10 +568,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchFundingRates', params)
+        paramsResolved = self.handle_route_and_params('unWatchFundingRates', params)
         return await self.un_watch_tickers(symbols, paramsResolved)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -574,11 +583,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str [symbol]: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default 100ms
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchTicker', params)
+        paramsResolved = self.handle_route_and_params('watchTicker', params)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -596,10 +605,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchTicker', params)
+        paramsResolved = self.handle_route_and_params('unWatchTicker', params)
         return await self.un_watch_tickers([symbol], paramsResolved)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -611,11 +620,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default 100ms
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchTickers', params)
+        paramsResolved = self.handle_route_and_params('watchTickers', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -644,10 +653,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchTickers', params)
+        paramsResolved = self.handle_route_and_params('unWatchTickers', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -667,11 +676,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default 100ms
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchMarkPrice', params)
+        paramsResolved = self.handle_route_and_params('watchMarkPrice', params)
         return await self.watch_ticker(symbol, paramsResolved)
 
     async def watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -683,11 +692,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] symbols: unified symbols of the markets to watch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.interval]: notification interval, default 100ms
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/#/?id=ticker-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchMarkPrices', params)
+        paramsResolved = self.handle_route_and_params('watchMarkPrices', params)
         return await self.watch_tickers(symbols, paramsResolved)
 
     async def un_watch_mark_price(self, symbol: str, params: dict = {}) -> object:
@@ -699,10 +708,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchMarkPrice', params)
+        paramsResolved = self.handle_route_and_params('unWatchMarkPrice', params)
         return await self.un_watch_ticker(symbol, paramsResolved)
 
     async def un_watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> object:
@@ -714,10 +723,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchMarkPrices', params)
+        paramsResolved = self.handle_route_and_params('unWatchMarkPrices', params)
         return await self.un_watch_tickers(symbols, paramsResolved)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -729,10 +738,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified symbols of the markets to watch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/#/?id=ticker-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchBidsAsks', params)
+        paramsResolved = self.handle_route_and_params('watchBidsAsks', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -744,7 +753,9 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         ticker = await self.subscribe(channels, channels, False, paramsResolved)
         if self.newUpdates:
             result = {}
-            result[ticker['symbol']] = ticker
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                result[tickerSymbol] = ticker
             return result
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsResolved)
 
@@ -757,10 +768,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchBidsAsks', params)
+        paramsResolved = self.handle_route_and_params('unWatchBidsAsks', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -783,12 +794,12 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         ticker = self.parse_ws_bid_ask(data)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         self.bidsasks[symbol] = ticker
         channel = self.safe_string(params, 'channel')
         client.resolve(ticker, channel)
 
-    def parse_ws_bid_ask(self, ticker: object, market: Market = None) -> Ticker:
+    def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'instrument_name')
         marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(ticker, 'timestamp')
@@ -815,17 +826,20 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        paramsResolved = self.handleRouteAndParams('watchOHLCV', params)
+        paramsResolved = self.handle_route_and_params('watchOHLCV', params)
         if self.markets is None:
             await self.load_markets()
         symbolResolved = self.symbol(symbol)
-        ohlcvs = await self.watch_ohlcv_for_symbols([[symbolResolved, timeframe]], since, limit, paramsResolved)
-        return ohlcvs[symbolResolved][timeframe]
+        ohlcvs = await self.watch_ohlcv_for_symbols([
+            [symbolResolved, timeframe],
+        ], since, limit, paramsResolved)
+        bySymbol = ohlcvs[symbolResolved]
+        return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data for multiple markets and timeframes
 
@@ -836,26 +850,23 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a dictionary of OHLCV arrays indexed by symbol and timeframe
         """
-        paramsResolved = self.handleRouteAndParams('watchOHLCVForSymbols', params)
+        paramsResolved = self.handle_route_and_params('watchOHLCVForSymbols', params)
         symbolsAndTimeframesLength = len(symbolsAndTimeframes)
         if symbolsAndTimeframesLength == 0 or not isinstance(symbolsAndTimeframes[0], list):
-            raise ArgumentsRequired(self.id + " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]")
+            raise ArgumentsRequired(self.id + ' watchOHLCVForSymbols() requires an array of symbols and timeframes, like [[\'BTC/USDC\', \'1m\']]')
         if self.markets is None:
             await self.load_markets()
         channels = []
         for i in range(0, symbolsAndTimeframesLength):
             current = symbolsAndTimeframes[i]
-            currentTimeframe = self.safe_string(current, 1)
+            currentTimeframe = self.safe_string(current, 1, '')
             resolution = self.safe_string(self.timeframes, currentTimeframe, currentTimeframe)
             market = self.market(self.safe_string(current, 0))
             channels.append('chart.trades.' + self.safe_string(market, 'id', '') + '.' + resolution)
-        resolved = await self.subscribe(channels, channels, False, paramsResolved)
-        symbol = self.safe_string(resolved, 0)
-        timeframe = self.safe_string(resolved, 1)
-        ohlcv = self.safe_value(resolved, 2)
+        symbol, timeframe, ohlcv = await self.subscribe(channels, channels, False, paramsResolved)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = ohlcv.getLimit(symbol, limit)
@@ -872,11 +883,13 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str symbol: unified market symbol
         :param str timeframe: the length of time each candle represents
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchOHLCV', params)
-        return await self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], paramsResolved)
+        paramsResolved = self.handle_route_and_params('unWatchOHLCV', params)
+        return await self.un_watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], paramsResolved)
 
     async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> object:
         """
@@ -887,17 +900,17 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[][] symbolsAndTimeframes: array of arrays containing unified symbols and timeframes
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchOHLCVForSymbols', params)
+        paramsResolved = self.handle_route_and_params('unWatchOHLCVForSymbols', params)
         if self.markets is None:
             await self.load_markets()
         channels = []
         symbolsAndTimeframesLength = len(symbolsAndTimeframes)
         for i in range(0, symbolsAndTimeframesLength):
             current = symbolsAndTimeframes[i]
-            timeframe = self.safe_string(current, 1)
+            timeframe = self.safe_string(current, 1, '')
             resolution = self.safe_string(self.timeframes, timeframe, timeframe)
             market = self.market(self.safe_string(current, 0))
             channels.append('chart.trades.' + self.safe_string(market, 'id', '') + '.' + resolution)
@@ -911,11 +924,11 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
         resolution = self.safe_string(parts, 3)
-        wsOptions = self.safe_dict(self.options, 'ws', {})
+        wsOptions = self.options['ws']
         timeframes = self.safe_dict(wsOptions, 'timeframes', {})
         timeframe = self.find_timeframe(resolution, timeframes)
         self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        if self.safe_value(self.ohlcvs[symbol], timeframe) is None:
+        if not ((timeframe) in self.ohlcvs[symbol]):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
         stored = self.ohlcvs[symbol][timeframe]
@@ -925,7 +938,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         resolved = [symbol, timeframe, stored]
         client.resolve(resolved, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'tick'),
             self.safe_number(ohlcv, 'open'),
@@ -946,10 +959,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
         """
-        paramsResolved = self.handleRouteAndParams('watchTrades', params)
+        paramsResolved = self.handle_route_and_params('watchTrades', params)
         return await self.watch_trades_for_symbols([symbol], since, limit, paramsResolved)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -963,10 +976,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
         """
-        paramsResolved = self.handleRouteAndParams('watchTradesForSymbols', params)
+        paramsResolved = self.handle_route_and_params('watchTradesForSymbols', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -994,10 +1007,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchTrades', params)
+        paramsResolved = self.handle_route_and_params('unWatchTrades', params)
         return await self.un_watch_trades_for_symbols([symbol], paramsResolved)
 
     async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
@@ -1009,10 +1022,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] symbols: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchTradesForSymbols', params)
+        paramsResolved = self.handle_route_and_params('unWatchTradesForSymbols', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols, None, False)
@@ -1035,18 +1048,17 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             tradesArrayCache = ArrayCache(limit)
             self.trades[symbol] = tradesArrayCache
-        tradesArray = self.trades[symbol]
+        tradesArray = self.trades[(symbol)]
         dataLength = len(data)
         for i in range(0, dataLength):
-            trade = self.parse_trade(data[i], market)
+            trade = self.parse_trade(self.safe_dict(data, i, {}), market)
             tradesArray.append(trade)
-        self.trades[symbol] = tradesArray
+        self.trades[(symbol)] = tradesArray
         client.resolve(tradesArray, channel)
-        return message
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/orderbook/bookinstrument_nameinterval
         https://docs.deribit.com/subscriptions/orderbook/bookinstrument_nameinterval
@@ -1055,15 +1067,15 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchOrderBook', params)
+        paramsResolved = self.handle_route_and_params('watchOrderBook', params)
         return await self.watch_order_book_for_symbols([symbol], limit, paramsResolved)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/websocket/orderbook/bookinstrument_nameinterval
         https://docs.deribit.com/subscriptions/orderbook/bookinstrument_nameinterval
@@ -1072,10 +1084,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str[] symbols:
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('watchOrderBookForSymbols', params)
+        paramsResolved = self.handle_route_and_params('watchOrderBookForSymbols', params)
         if self.markets is None:
             await self.load_markets()
         interval, paramsInterval = self.handle_option_string_and_params(paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms')
@@ -1105,10 +1117,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchOrderBook', params)
+        paramsResolved = self.handle_route_and_params('unWatchOrderBook', params)
         return await self.un_watch_order_book_for_symbols([symbol], paramsResolved)
 
     async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
@@ -1120,10 +1132,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] symbols: unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unWatchOrderBookForSymbols', params)
+        paramsResolved = self.handle_route_and_params('unWatchOrderBookForSymbols', params)
         if self.markets is None:
             await self.load_markets()
         interval, paramsInterval = self.handle_option_string_and_params(paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms')
@@ -1149,12 +1161,17 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         symbol = self.safe_symbol(marketId)
         timestamp = self.safe_integer(data, 'timestamp')
         channel = self.safe_string(params, 'channel')
-        channelParts = channel.split('.')
+        if channel is None:
+            raise ExchangeError(self.id + ' order book update has no channel')
+        channelParts = (channel).split('.')
         channelPartsLength = len(channelParts)
         isGrouped = channelPartsLength == 5
         if not (symbol in self.orderbooks):
             limit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
-            self.orderbooks[symbol] = self.order_book({}, limit) if isGrouped else self.counted_order_book({}, limit)
+            if isGrouped:
+                self.orderbooks[symbol] = self.order_book({}, limit)
+            else:
+                self.orderbooks[symbol] = self.counted_order_book({}, limit)
         orderbook = self.orderbooks[symbol]
         nonce = self.safe_integer(orderbook, 'nonce')
         if not isGrouped and (type != 'snapshot') and (nonce is None):
@@ -1166,8 +1183,8 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             if (type != 'snapshot') and (nonce is not None) and (previousChangeId != nonce):
                 # drop the stale book and reject only this channels future
                 del self.orderbooks[symbol]
-                if channel in client.subscriptions:
-                    del client.subscriptions[channel]
+                if (channel) in client.subscriptions:
+                    del client.subscriptions[(channel)]
                 client.reject(ExchangeError(self.id + ' order book update has a nonce mismatch'), channel)
                 self.spawn(self.resubscribe_order_book, channel)
                 return
@@ -1188,9 +1205,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         url = self.get_ws_url(isPrivate)
         if isPrivate:
             await self.authenticate()
+        requestMethod = 'private/unsubscribe' if isPrivate else 'public/unsubscribe'
         request = {
             'jsonrpc': '2.0',
-            'method': 'private/unsubscribe' if isPrivate else 'public/unsubscribe',
+            'method': requestMethod,
             'params': {
                 'channels': [channel],
             },
@@ -1202,7 +1220,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             del client.subscriptions[channel]
         await self.subscribe([channel], [channel], isPrivate, {})
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         action = self.safe_string(delta, 0)
         price = self.safe_number(delta, 1)
         amount = self.safe_number(delta, 2)
@@ -1211,12 +1229,12 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         elif action == 'delete':
             bookside.storeArray([price, amount, 0])
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list[list]):
         deltasLength = len(deltas)
         for i in range(0, deltasLength):
             self.handle_delta(bookside, self.safe_list(deltas, i))
 
-    def handle_error_message(self, client: Client, message: object) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> Bool:
         error = self.safe_dict(message, 'error')
         if error is None:
             return False
@@ -1259,27 +1277,28 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         channel = self.safe_string(params, 'channel')
         if channel is not None:
             parts = channel.split('.')
-            channelId = self.safe_string(parts, 0)
-            userChannel = self.safe_string(parts, 1)
-            userHandlers = {
-                'portfolio': self.handle_balance,
-                'trades': self.handle_my_trades,
-                'orders': self.handle_orders,
-                'changes': self.handle_positions,
-            }
-            handlers = {
-                'ticker': self.handle_ticker,
-                'incremental_ticker': self.handle_ticker,
-                'quote': self.handle_bid_ask,
-                'book': self.handle_order_book,
-                'trades': self.handle_trades,
-                'chart': self.handle_ohlcv,
-                'user': self.safe_value(userHandlers, userChannel),
-            }
-            handler = self.safe_value(handlers, channelId)
-            if handler is None:
+            topic = self.safe_string(parts, 0, '')
+            userChannel = self.safe_string(parts, 1, '') if (topic == 'user') else ''
+            if (topic == 'ticker') or (topic == 'incremental_ticker'):
+                self.handle_ticker(client, message)
+            elif topic == 'quote':
+                self.handle_bid_ask(client, message)
+            elif topic == 'book':
+                self.handle_order_book(client, message)
+            elif topic == 'trades':
+                self.handle_trades(client, message)
+            elif topic == 'chart':
+                self.handle_ohlcv(client, message)
+            elif userChannel == 'portfolio':
+                self.handle_balance(client, message)
+            elif userChannel == 'trades':
+                self.handle_my_trades(client, message)
+            elif userChannel == 'orders':
+                self.handle_orders(client, message)
+            elif userChannel == 'changes':
+                self.handle_positions(client, message)
+            else:
                 raise NotSupported(self.id + ' no handler found for websocket channel ' + channel)
-            handler(client, message)
             return
         requestId = self.safe_string(message, 'id')
         if requestId is not None:
@@ -1290,7 +1309,12 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             if requestId == authRequestId:
                 self.handle_authentication_message(client, message)
                 return
-            client.resolve(self.safe_value(message, 'result', message), requestId)
+            if not ('result' in message):
+                client.resolve(message, requestId)
+            elif self.is_empty_string(message['result']):
+                client.resolve(None, requestId)
+            else:
+                client.resolve(message['result'], requestId)
 
     def handle_authentication_message(self, client: Client, message: dict):
         #
@@ -1310,33 +1334,37 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         ratio = self.safe_number(self.options, 'wsAuthRefreshRatio')
         refreshRatio = 0.8 if (ratio is None) else ratio
         now = self.milliseconds()
-        self.options['wsAuthRefreshAt'] = self.sum(now, self.parse_to_int(expiresIn * 1000 * refreshRatio))
+        self.options['wsAuthRefreshAt'] = (now + self.parse_to_int(expiresIn * 1000 * refreshRatio))
         client.lastPong = now
         client.resolve(result, 'authenticated')
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         authenticates the private websocket session
 
         https://docs.cdp.coinbase.com/api-reference/authentication/public-auth
         https://docs.deribit.com/api-reference/authentication/public-auth
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the authentication response
         """
-        paramsResolved = self.handleRouteAndParams('authenticate', params)
+        paramsResolved = self.handle_route_and_params('authenticate', params)
         url = self.get_ws_url(True)
         client = self.client(url)
         messageHash = 'authenticated'
-        future = self.safe_value(client.subscriptions, messageHash)
-        if future is not None:
+        pending = (messageHash in client.futures)
+        future = client.futures[messageHash] if pending else None
+        subscribed = (messageHash in client.subscriptions)
+        if subscribed and not pending:
             refreshAt = self.safe_integer(self.options, 'wsAuthRefreshAt')
-            if (refreshAt is not None) and (self.milliseconds() >= refreshAt) and not (messageHash in client.futures):
+            if (refreshAt is not None) and (self.milliseconds() >= refreshAt):
                 del client.subscriptions[messageHash]
-                future = None
-        if future is None:
+                subscribed = False
+            else:
+                future = client.subscriptions[messageHash]
+        if not subscribed:
             self.check_required_credentials()
             requestId = self.request_id()
             self.options['wsAuthRequestId'] = requestId
@@ -1345,10 +1373,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
                 'client_id': self.apiKey,
                 'client_secret': self.secret,
             }
-            if self.isNativeDeribitCredentials() is False:
+            if self.is_native_deribit_credentials() is False:
                 paramsAuth = {
                     'grant_type': 'coinbase_cdp',
-                    'token': self.create_auth_token(self.seconds(), None, None, self.isEddsaSecret()),
+                    'token': self.create_auth_token(self.seconds(), None, None, self.is_eddsa_secret()),
                 }
             request = {
                 'jsonrpc': '2.0',
@@ -1361,17 +1389,17 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             client.subscriptions[messageHash] = future
         return await future
 
-    async def request_ws(self, method: str, params: dict = {}, isPrivate: bool = False):
+    async def request_ws(self, method: str, params: dict = {}, isPrivate: bool = False) -> object:
         """
- @ignore
+        @ignore
         sends a websocket JSON-RPC request
         :param str method: exchange JSON-RPC method name
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param boolean [isPrivate]: whether to authenticate before sending the request
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('requestWs', params)
+        paramsResolved = self.handle_route_and_params('requestWs', params)
         url = self.get_ws_url(True)
         if isPrivate:
             await self.authenticate()
@@ -1397,34 +1425,34 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: number of contracts for native Deribit derivatives, otherwise the exchange order amount(base currency for spot)
+        :param float amount: number of contracts for derivatives, the base currency amount for spot
         :param float [price]: the price at which the order is to be fulfilled
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('createOrderWs', params)
+        paramsResolved = self.handle_route_and_params('createOrderWs', params)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
         request = {
             'instrument_name': market['id'],
-            'amount': self.parse_number(self.getOrderAmount(market, amount)),
+            'amount': self.parse_number(self.get_order_amount(market, amount)),
             'type': type,
         }
-        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
+        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'])
         if triggerPrice is not None:
             request['type'] = 'stop_limit' if (type == 'limit') else 'stop_market'
             request['trigger_price'] = triggerPrice
+            request['trigger'] = self.safe_string(paramsResolved, 'trigger', 'last_price')
         if type == 'limit':
             if price is None:
                 raise ArgumentsRequired(self.id + ' createOrderWs() requires a price argument for limit orders')
             request['price'] = self.parse_number(self.price_to_precision(symbol, price))
         postOnly = self.safe_bool_2(paramsResolved, 'postOnly', 'post_only')
-        if self.isNativeDeribitCredentials() is True:
-            reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
-            if reduceOnly is not None:
-                request['reduce_only'] = reduceOnly
+        reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
+        if reduceOnly is not None:
+            request['reduce_only'] = reduceOnly
         if postOnly is not None:
             request['post_only'] = postOnly
             request['reject_post_only'] = postOnly
@@ -1444,9 +1472,19 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             brokerId = self.safe_string(self.options, 'brokerId')
             if brokerId is not None:
                 request['label'] = brokerId + '-' + self.uuid22()
-        paramsRequest = self.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price'])
-        if self.isNativeDeribitCredentials() is True:
-            paramsRequest = self.omit(paramsRequest, ['reduceOnly', 'reduce_only'])
+        paramsRequest = self.omit(paramsResolved, [
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'post_only',
+            'timeInForce',
+            'tif',
+            'triggerPrice',
+            'stopPrice',
+            'stop_price',
+            'reduceOnly',
+            'reduce_only',
+        ])
         result = await self.request_ws('private/' + side, self.extend(request, paramsRequest), True)
         order = self.safe_dict(result, 'order', {})
         order['trades'] = self.safe_list(result, 'trades', [])
@@ -1463,19 +1501,21 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str symbol: unified market symbol
         :param str type: not used by coinbaseinternational editOrderWs
         :param str side: not used by coinbaseinternational editOrderWs
-        :param float [amount]: new order amount, in contracts for native Deribit derivatives
+        :param float [amount]: new order amount, in contracts for derivatives
         :param float [price]: new order price
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('editOrderWs', params)
+        paramsResolved = self.handle_route_and_params('editOrderWs', params)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {'order_id': id}
+        request = {
+            'order_id': id,
+        }
         if amount is not None:
-            request['amount'] = self.parse_number(self.getOrderAmount(market, amount))
+            request['amount'] = self.parse_number(self.get_order_amount(market, amount))
         if price is not None:
             request['price'] = self.parse_number(self.price_to_precision(symbol, price))
         triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
@@ -1497,17 +1537,19 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str id: order id
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('cancelOrderWs', params)
+        paramsResolved = self.handle_route_and_params('cancelOrderWs', params)
         if self.markets is None:
             await self.load_markets()
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        result = await self.request_ws('private/cancel', self.extend({'order_id': id}, paramsResolved), True)
-        return self.parse_order(result, market)
+        result = await self.request_ws('private/cancel', self.extend({
+            'order_id': id,
+        }, paramsResolved), True)
+        return self.parse_order(self.extend({}, result), market)
 
     async def cancel_all_orders_ws(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1520,20 +1562,26 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('cancelAllOrdersWs', params)
+        paramsResolved = self.handle_route_and_params('cancelAllOrdersWs', params)
         method = 'private/cancel_all'
         paramsRequest = paramsResolved
         if symbol is not None:
             if self.markets is None:
                 await self.load_markets()
             market = self.market(symbol)
-            paramsRequest = self.extend({'instrument_name': market['id']}, paramsResolved)
+            paramsRequest = self.extend({
+                'instrument_name': market['id'],
+            }, paramsResolved)
             method = 'private/cancel_all_by_instrument'
         result = await self.request_ws(method, paramsRequest, True)
-        return [self.safe_order({'info': result})]
+        return [
+            self.safe_order({
+                'info': result,
+            }),
+        ]
 
     async def fetch_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1545,17 +1593,19 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str id: order id
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('fetchOrderWs', params)
+        paramsResolved = self.handle_route_and_params('fetchOrderWs', params)
         market = None
         if symbol is not None:
             if self.markets is None:
                 await self.load_markets()
             market = self.market(symbol)
-        result = await self.request_ws('private/get_order_state', self.extend({'order_id': id}, paramsResolved), True)
-        return self.parse_order(result, market)
+        result = await self.request_ws('private/get_order_state', self.extend({
+            'order_id': id,
+        }, paramsResolved), True)
+        return self.parse_order(self.extend({}, result), market)
 
     async def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1568,16 +1618,18 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest order
         :param int [limit]: the maximum number of orders to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('fetchOpenOrdersWs', params)
+        paramsResolved = self.handle_route_and_params('fetchOpenOrdersWs', params)
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOpenOrdersWs() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {'instrument_name': market['id']}
+        request = {
+            'instrument_name': market['id'],
+        }
         if limit is not None:
             request['count'] = limit
         result = await self.request_ws('private/get_open_orders_by_instrument', self.extend(request, paramsResolved), True)
@@ -1594,21 +1646,25 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest order
         :param int [limit]: the maximum number of orders to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('fetchOrdersWs', params)
+        paramsResolved = self.handle_route_and_params('fetchOrdersWs', params)
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOrdersWs() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {'instrument_name': market['id']}
+        request = {
+            'instrument_name': market['id'],
+        }
         if limit is not None:
             request['count'] = limit
         result = await self.request_ws('private/get_order_history_by_instrument', self.extend(request, paramsResolved), True)
-        orders = self.safe_list(result, 'orders', result)
-        return self.parse_orders(orders, market, since, limit)
+        # Both a bare order list and an envelope with an orders list are supported.
+        orders = self.safe_list(result, 'orders')
+        rows = (result) if (orders is None) else orders
+        return self.parse_orders(rows, market, since, limit)
 
     async def fetch_balance_ws(self, params: dict = {}) -> Balances:
         """
@@ -1619,16 +1675,19 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         https://docs.deribit.com/api-reference/account-management/private-get_account_summary
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a `balance structure <https://docs.ccxt.com/#/?id=balance-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('fetchBalanceWs', params)
+        paramsResolved = self.handle_route_and_params('fetchBalanceWs', params)
         result = await self.request_ws('private/get_account_summaries', paramsResolved, True)
         summaries = self.safe_list(result, 'summaries', [])
-        balance = {'info': result}
+        balance = {
+            'info': result,
+        }
         summariesLength = len(summaries)
         for i in range(0, summariesLength):
-            balance = self.deep_extend(balance, self.parseBalanceList(summaries[i]))
+            summary = self.safe_dict(summaries, i, {})
+            balance = self.deep_extend(balance, self.parse_balance_list(summary, [summary]))
         return self.safe_balance(balance)
 
     async def fetch_my_trades_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1643,16 +1702,19 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param int [since]: timestamp in ms of the earliest trade
         :param int [limit]: the maximum number of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('fetchMyTradesWs', params)
+        paramsResolved = self.handle_route_and_params('fetchMyTradesWs', params)
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyTradesWs() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {'instrument_name': market['id'], 'include_old': True}
+        request = {
+            'instrument_name': market['id'],
+            'include_old': True,
+        }
         if limit is not None:
             request['count'] = limit
         result = await self.request_ws('private/get_user_trades_by_instrument', self.extend(request, paramsResolved), True)
@@ -1668,10 +1730,10 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/#/?id=position-structure>`
         """
-        paramsResolved = self.handleRouteAndParams('fetchPositionsWs', params)
+        paramsResolved = self.handle_route_and_params('fetchPositionsWs', params)
         if self.markets is None:
             await self.load_markets()
         symbolsResolved = self.market_symbols(symbols)
@@ -1679,9 +1741,9 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         positions = self.parse_positions(result)
         return self.filter_by_array_positions(positions, 'symbol', symbolsResolved)
 
-    async def set_heartbeat(self, interval: Int = 30, params: dict = {}):
+    async def set_heartbeat(self, interval: Int = 30, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         enables heartbeat messages for the private websocket connection
 
         https://docs.cdp.coinbase.com/api-reference/session-management/public-set_heartbeat
@@ -1689,31 +1751,33 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param int [interval]: heartbeat interval in seconds, minimum 10
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('setHeartbeat', params)
-        request = self.extend({'interval': interval}, paramsResolved)
+        paramsResolved = self.handle_route_and_params('setHeartbeat', params)
+        request = self.extend({
+            'interval': interval,
+        }, paramsResolved)
         return await self.request_ws('public/set_heartbeat', request)
 
-    async def disable_heartbeat(self, params: dict = {}):
+    async def disable_heartbeat(self, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         disables heartbeat messages for the private websocket connection
 
         https://docs.cdp.coinbase.com/api-reference/session-management/public-disable_heartbeat
         https://docs.deribit.com/api-reference/session-management/public-disable_heartbeat
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('disableHeartbeat', params)
+        paramsResolved = self.handle_route_and_params('disableHeartbeat', params)
         return await self.request_ws('public/disable_heartbeat', paramsResolved)
 
-    async def set_cancel_on_disconnect(self, enabled: Bool, params: dict = {}):
+    async def set_cancel_on_disconnect(self, enabled: Bool, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         enables or disables cancel on disconnect
 
         https://docs.cdp.coinbase.com/api-reference/session-management/private-enable_cancel_on_disconnect
@@ -1723,33 +1787,33 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param bool enabled: whether cancel on disconnect should be enabled
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.scope]: connection or account, default connection
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('setCancelOnDisconnect', params)
+        paramsResolved = self.handle_route_and_params('setCancelOnDisconnect', params)
         method = 'private/enable_cancel_on_disconnect' if (enabled is True) else 'private/disable_cancel_on_disconnect'
         return await self.request_ws(method, paramsResolved, True)
 
-    async def get_cancel_on_disconnect(self, params: dict = {}):
+    async def get_cancel_on_disconnect(self, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         gets the cancel on disconnect configuration
 
         https://docs.cdp.coinbase.com/api-reference/session-management/private-get_cancel_on_disconnect
         https://docs.deribit.com/api-reference/session-management/private-get_cancel_on_disconnect
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.scope]: connection or account, default connection
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('getCancelOnDisconnect', params)
+        paramsResolved = self.handle_route_and_params('getCancelOnDisconnect', params)
         return await self.request_ws('private/get_cancel_on_disconnect', paramsResolved, True)
 
-    async def unsubscribe_all_ws(self, isPrivate: bool = False, params: dict = {}):
+    async def unsubscribe_all_ws(self, isPrivate: bool = False, params: dict = {}) -> object:
         """
- @ignore
+        @ignore
         unsubscribes from all websocket channels
 
         https://docs.cdp.coinbase.com/api-reference/subscription-management/public-unsubscribe_all
@@ -1759,27 +1823,27 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
 
         :param bool [isPrivate]: whether to unsubscribe from private channels
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('unsubscribeAllWs', params)
+        paramsResolved = self.handle_route_and_params('unsubscribeAllWs', params)
         method = 'private/unsubscribe_all' if isPrivate else 'public/unsubscribe_all'
         return await self.request_ws(method, paramsResolved, isPrivate)
 
     async def logout_ws(self, params: dict = {}):
         """
- @ignore
+        @ignore
         gracefully logs out of the private websocket session
 
         https://docs.cdp.coinbase.com/api-reference/authentication/private-logout
         https://docs.deribit.com/api-reference/authentication/private-logout
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param bool [params.invalidate_token]: whether to invalidate session tokens, default True
         :returns dict: the exchange response
         """
-        paramsResolved = self.handleRouteAndParams('logoutWs', params)
+        paramsResolved = self.handle_route_and_params('logoutWs', params)
         await self.authenticate()
         url = self.get_ws_url(True)
         client = self.client(url)
@@ -1790,4 +1854,3 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             'params': paramsResolved,
         }
         await client.send(request)
-        return None

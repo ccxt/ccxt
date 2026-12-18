@@ -7,28 +7,27 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.kraken import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, MarketInterface, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, MarketInterface, Num, Order, OrderBook, OrderBookL3, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import RestrictedLocation
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import CancelPending
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import RestrictedLocation
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -89,6 +88,7 @@ class kraken(Exchange, ImplicitAPI):
                 'fetchIndexOHLCV': False,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
+                'fetchL3OrderBook': True,
                 'fetchLedger': True,
                 'fetchLedgerEntry': True,
                 'fetchLeverageTiers': False,
@@ -112,7 +112,7 @@ class kraken(Exchange, ImplicitAPI):
                 'fetchTradingFees': False,
                 'fetchWithdrawals': True,
                 'setLeverage': False,
-                'setMarginMode': False,  # Kraken only supports cross margin
+                'setMarginMode': False,
                 'transfer': True,
                 'withdraw': True,
             },
@@ -132,7 +132,8 @@ class kraken(Exchange, ImplicitAPI):
                 'api': {
                     'public': 'https://api.kraken.com',
                     'private': 'https://api.kraken.com',
-                    'zendesk': 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles',  # use the public zendesk api to receive article bodies and bypass new anti-spam protections
+                    'funding': 'https://api.kraken.com',
+                    'zendesk': 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles',
                 },
                 'www': 'https://www.kraken.com',
                 'doc': 'https://docs.kraken.com/api-reference/',
@@ -174,83 +175,276 @@ class kraken(Exchange, ImplicitAPI):
             'api': {
                 'zendesk': {
                     'get': {
-                        '360000292886': {'cost': 1},
-                        '201893608': {'cost': 1},
+                        '360000292886': {
+                            'cost': 1,
+                        },
+                        '201893608': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'public': {
                     'get': {
                         # rate-limits explained in comment in the top of this file
-                        'Time': {'cost': 1},
-                        'SystemStatus': {'cost': 1},
-                        'MaintenanceSchedule': {'cost': 1},
-                        'Assets': {'cost': 1},
-                        'AssetPairs': {'cost': 1},
-                        'Ticker': {'cost': 1},
-                        'OHLC': {'cost': 1.2},  # 1.2 because 1 triggers too many requests immediately
-                        'Depth': {'cost': 1.2},
-                        'GroupedBook': {'cost': 1.2},
-                        'Trades': {'cost': 1.2},
-                        'Spread': {'cost': 1},
-                        'PreTrade': {'cost': 1},
-                        'PostTrade': {'cost': 1},
+                        'Time': {
+                            'cost': 1,
+                        },
+                        'SystemStatus': {
+                            'cost': 1,
+                        },
+                        'MaintenanceSchedule': {
+                            'cost': 1,
+                        },
+                        'Assets': {
+                            'cost': 1,
+                        },
+                        'AssetPairs': {
+                            'cost': 1,
+                        },
+                        'Ticker': {
+                            'cost': 1,
+                        },
+                        'OHLC': {
+                            'cost': 1.2,
+                        },
+                        'Depth': {
+                            'cost': 1.2,
+                        },
+                        'GroupedBook': {
+                            'cost': 1.2,
+                        },
+                        'Trades': {
+                            'cost': 1.2,
+                        },
+                        'Spread': {
+                            'cost': 1,
+                        },
+                        'PreTrade': {
+                            'cost': 1,
+                        },
+                        'PostTrade': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'Level3': {'cost': 1.2},
+                        'Level3': {
+                            'cost': 1.2,
+                        },
                         # account
-                        'Balance': {'cost': 3},
-                        'BalanceEx': {'cost': 3},
-                        'CreditLines': {'cost': 3},
-                        'TradeBalance': {'cost': 3},
-                        'OpenOrders': {'cost': 3},
-                        'ClosedOrders': {'cost': 3},
-                        'QueryOrders': {'cost': 3},
-                        'OrderAmends': {'cost': 3},
-                        'TradesHistory': {'cost': 6},
-                        'QueryTrades': {'cost': 3},
-                        'OpenPositions': {'cost': 3},
-                        'Ledgers': {'cost': 6},
-                        'QueryLedgers': {'cost': 3},
-                        'TradeVolume': {'cost': 3},
-                        'AddExport': {'cost': 3},
-                        'ExportStatus': {'cost': 3},
-                        'RetrieveExport': {'cost': 3},
-                        'RemoveExport': {'cost': 3},
-                        'GetApiKeyInfo': {'cost': 3},
-                        'ListWalletAccounts': {'cost': 3},
+                        'Balance': {
+                            'cost': 3,
+                        },
+                        'BalanceEx': {
+                            'cost': 3,
+                        },
+                        'CreditLines': {
+                            'cost': 3,
+                        },
+                        'TradeBalance': {
+                            'cost': 3,
+                        },
+                        'OpenOrders': {
+                            'cost': 3,
+                        },
+                        'ClosedOrders': {
+                            'cost': 3,
+                        },
+                        'QueryOrders': {
+                            'cost': 3,
+                        },
+                        'OrderAmends': {
+                            'cost': 3,
+                        },
+                        'TradesHistory': {
+                            'cost': 6,
+                        },
+                        'QueryTrades': {
+                            'cost': 3,
+                        },
+                        'OpenPositions': {
+                            'cost': 3,
+                        },
+                        'Ledgers': {
+                            'cost': 6,
+                        },
+                        'QueryLedgers': {
+                            'cost': 3,
+                        },
+                        'TradeVolume': {
+                            'cost': 3,
+                        },
+                        'AddExport': {
+                            'cost': 3,
+                        },
+                        'ExportStatus': {
+                            'cost': 3,
+                        },
+                        'RetrieveExport': {
+                            'cost': 3,
+                        },
+                        'RemoveExport': {
+                            'cost': 3,
+                        },
+                        'GetApiKeyInfo': {
+                            'cost': 3,
+                        },
+                        'ListWalletAccounts': {
+                            'cost': 3,
+                        },
                         # trading
-                        'AddOrder': {'cost': 0},
-                        'AmendOrder': {'cost': 0},
-                        'CancelOrder': {'cost': 0},
-                        'CancelAll': {'cost': 3},
-                        'CancelAllOrdersAfter': {'cost': 3},
-                        'GetWebSocketsToken': {'cost': 3},
-                        'AddOrderBatch': {'cost': 0},
-                        'CancelOrderBatch': {'cost': 0},
-                        'EditOrder': {'cost': 0},
+                        'AddOrder': {
+                            'cost': 0,
+                        },
+                        'AmendOrder': {
+                            'cost': 0,
+                        },
+                        'CancelOrder': {
+                            'cost': 0,
+                        },
+                        'CancelAll': {
+                            'cost': 3,
+                        },
+                        'CancelAllOrdersAfter': {
+                            'cost': 3,
+                        },
+                        'GetWebSocketsToken': {
+                            'cost': 3,
+                        },
+                        'AddOrderBatch': {
+                            'cost': 0,
+                        },
+                        'CancelOrderBatch': {
+                            'cost': 0,
+                        },
+                        'EditOrder': {
+                            'cost': 0,
+                        },
                         # funding
-                        'DepositMethods': {'cost': 3},
-                        'DepositAddresses': {'cost': 3},
-                        'DepositStatus': {'cost': 3},
-                        'WithdrawMethods': {'cost': 3},
-                        'WithdrawAddresses': {'cost': 3},
-                        'WithdrawInfo': {'cost': 3},
-                        'Withdraw': {'cost': 3},
-                        'WithdrawStatus': {'cost': 3},
-                        'WithdrawCancel': {'cost': 3},
-                        'WalletTransfer': {'cost': 3},
+                        'DepositMethods': {
+                            'cost': 3,
+                        },
+                        'DepositAddresses': {
+                            'cost': 3,
+                        },
+                        'DepositStatus': {
+                            'cost': 3,
+                        },
+                        'WithdrawMethods': {
+                            'cost': 3,
+                        },
+                        'WithdrawAddresses': {
+                            'cost': 3,
+                        },
+                        'WithdrawInfo': {
+                            'cost': 3,
+                        },
+                        'Withdraw': {
+                            'cost': 3,
+                        },
+                        'WithdrawStatus': {
+                            'cost': 3,
+                        },
+                        'WithdrawCancel': {
+                            'cost': 3,
+                        },
+                        'WalletTransfer': {
+                            'cost': 3,
+                        },
                         # sub accounts
-                        'CreateSubaccount': {'cost': 3},
-                        'AccountTransfer': {'cost': 3},
+                        'CreateSubaccount': {
+                            'cost': 3,
+                        },
+                        'AccountTransfer': {
+                            'cost': 3,
+                        },
                         # earn
-                        'Earn/Allocate': {'cost': 3},
-                        'Earn/Deallocate': {'cost': 3},
-                        'Earn/AllocateStatus': {'cost': 3},
-                        'Earn/DeallocateStatus': {'cost': 3},
-                        'Earn/Strategies': {'cost': 3},
-                        'Earn/Allocations': {'cost': 3},
+                        'Earn/Allocate': {
+                            'cost': 3,
+                        },
+                        'Earn/Deallocate': {
+                            'cost': 3,
+                        },
+                        'Earn/AllocateStatus': {
+                            'cost': 3,
+                        },
+                        'Earn/DeallocateStatus': {
+                            'cost': 3,
+                        },
+                        'Earn/Strategies': {
+                            'cost': 3,
+                        },
+                        'Earn/Allocations': {
+                            'cost': 3,
+                        },
+                        'GetClosedStrategies': {
+                            'cost': 3,
+                        },
+                        'GetOpenStrategies': {
+                            'cost': 3,
+                        },
+                        'ListAccountTransfers': {
+                            'cost': 3,
+                        },
+                        'QueryStrategies': {
+                            'cost': 3,
+                        },
+                    },
+                },
+                'funding': {
+                    'get': {
+                        'v1/fees/{method_id}': {
+                            'cost': 3,
+                        },
+                        'v1/addresses': {
+                            'cost': 3,
+                        },
+                        'v1/assets/{direction}': {
+                            'cost': 3,
+                        },
+                        'v2/deposit/addresses': {
+                            'cost': 3,
+                        },
+                        'v1/limits/deposit/{asset_class}/{asset}': {
+                            'cost': 3,
+                        },
+                        'v1/deposits': {
+                            'cost': 3,
+                        },
+                        'v1/methods/{direction}': {
+                            'cost': 3,
+                        },
+                        'v1/networks': {
+                            'cost': 3,
+                        },
+                        'v1/limits/withdrawal/{asset_class}/{asset}': {
+                            'cost': 3,
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3,
+                        },
+                    },
+                    'post': {
+                        'v1/addresses': {
+                            'cost': 3,
+                        },
+                        'v1/withdrawals': {
+                            'cost': 3,
+                        },
+                    },
+                    'put': {
+                        'v1/deposit/address': {
+                            'cost': 3,
+                        },
+                        'v1/addresses/{id}': {
+                            'cost': 3,
+                        },
+                    },
+                    'delete': {
+                        'v1/addresses/{id}': {
+                            'cost': 3,
+                        },
                     },
                 },
             },
@@ -284,8 +478,8 @@ class kraken(Exchange, ImplicitAPI):
             },
             'options': {
                 'mica': True,
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'marketsByAltname': {},
                 'delistedMarketsById': {},
                 # cannot withdraw/deposit these
@@ -343,7 +537,7 @@ class kraken(Exchange, ImplicitAPI):
                     'LTC': 'Litecoin',
                     'MANA': 'MANA',
                     'MATIC': 'Polygon' + ' ' + '(MATIC)',
-                    'MINA': 'Mina',  # inspected from webui
+                    'MINA': 'Mina',
                     'MIR': 'Mirror Protocol' + ' ' + '(MIR)',
                     'MKR': 'Maker' + ' ' + '(MKR)',
                     'MLN': 'MLN',
@@ -366,9 +560,9 @@ class kraken(Exchange, ImplicitAPI):
                     'SAND': 'The Sandbox' + ' ' + '(SAND)',
                     'SC': 'Siacoin',
                     'SDN': 'Shiden' + ' ' + '(SDN)',
-                    'SOL': 'Solana',  # their deposit method api doesn't work for SOL - was guessed
+                    'SOL': 'Solana',
                     'SNX': 'Synthetix  Network' + ' ' + '(SNX)',
-                    'SRM': 'Serum',  # inspected from webui
+                    'SRM': 'Serum',
                     'STORJ': 'Storj' + ' ' + '(STORJ)',
                     'SUSHI': 'Sushiswap' + ' ' + '(SUSHI)',
                     'TBTC': 'tBTC',
@@ -387,7 +581,7 @@ class kraken(Exchange, ImplicitAPI):
                     'ZEC': 'Zcash' + ' ' + '(Transparent)',
                     'ZRX': '0x' + ' ' + '(ZRX)',
                 },
-                'withdrawMethods': {  # keeping it here because deposit and withdraw return different networks codes
+                'withdrawMethods': {
                     'Lightning': 'Lightning',
                     'Bitcoin': 'BTC',
                     'Ripple': 'XRP',
@@ -472,14 +666,14 @@ class kraken(Exchange, ImplicitAPI):
                     'OriginTrail': 'OTP',
                     'Celestia': 'TIA',
                 },
-                'marketHelperProps': ['marketsByAltname', 'delistedMarketsById'],  # used by setMarketsFromExchange
+                'marketHelperProps': ['marketsByAltname', 'delistedMarketsById'],
             },
             'features': {
                 'spot': {
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': False,  # todo
+                        'triggerPrice': False,
                         'triggerPriceType': None,
                         'triggerDirection': False,
                         'stopLossPrice': True,
@@ -496,8 +690,8 @@ class kraken(Exchange, ImplicitAPI):
                         'leverage': False,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
-                        'selfTradePrevention': True,  # todo implement
-                        'iceberg': True,  # todo implement
+                        'selfTradePrevention': True,
+                        'iceberg': True,
                     },
                     'createOrders': {
                         'min': 2,
@@ -549,17 +743,17 @@ class kraken(Exchange, ImplicitAPI):
                 },
             },
             'precisionMode': TICK_SIZE,
-            'rollingWindowSize': 10000.0,  # https://docs.kraken.com/api/docs/guides/custody-rest-ratelimits
+            'rollingWindowSize': 10000,
             'exceptions': {
                 'exact': {
-                    'EQuery:Invalid asset pair': BadSymbol,  # {"error":["EQuery:Invalid asset pair"]}
+                    'EQuery:Invalid asset pair': BadSymbol,
                     'EAPI:Invalid key': AuthenticationError,
-                    'EFunding:Unknown withdraw key': InvalidAddress,  # {"error":["EFunding:Unknown withdraw key"]}
+                    'EFunding:Unknown withdraw key': InvalidAddress,
                     'EFunding:Invalid amount': InsufficientFunds,
                     'EService:Unavailable': ExchangeNotAvailable,
                     'EDatabase:Internal error': ExchangeNotAvailable,
                     'EService:Busy': ExchangeNotAvailable,
-                    'EQuery:Unknown asset': BadSymbol,  # {"error":["EQuery:Unknown asset"]}
+                    'EQuery:Unknown asset': BadSymbol,
                     'EAPI:Rate limit exceeded': DDoSProtection,
                     'EOrder:Rate limit exceeded': DDoSProtection,
                     'EGeneral:Internal error': ExchangeNotAvailable,
@@ -573,12 +767,12 @@ class kraken(Exchange, ImplicitAPI):
                     'EGeneral:Invalid arguments': BadRequest,
                     'ESession:Invalid session': AuthenticationError,
                     'EAPI:Invalid nonce': InvalidNonce,
-                    'EFunding:No funding method': BadRequest,  # {"error":"EFunding:No funding method"}
-                    'EFunding:Unknown asset': BadSymbol,  # {"error":["EFunding:Unknown asset"]}
-                    'EService:Market in post_only mode': OnMaintenance,  # {"error":["EService:Market in post_only mode"]}
-                    'EService:Market in cancel_only mode': OnMaintenance,  # {"error":["EService:Market in cancel_only mode"]}
-                    'EGeneral:Too many requests': DDoSProtection,  # {"error":["EGeneral:Too many requests"]}
-                    'ETrade:User Locked': AccountSuspended,  # {"error":["ETrade:User Locked"]}
+                    'EFunding:No funding method': BadRequest,
+                    'EFunding:Unknown asset': BadSymbol,
+                    'EService:Market in post_only mode': OnMaintenance,
+                    'EService:Market in cancel_only mode': OnMaintenance,
+                    'EGeneral:Too many requests': DDoSProtection,
+                    'ETrade:User Locked': AccountSuspended,
                 },
                 'broad': {
                     ':Invalid order': InvalidOrder,
@@ -588,12 +782,12 @@ class kraken(Exchange, ImplicitAPI):
                     ':IInsufficient funds': InsufficientFunds,
                     ':Cancel pending': CancelPending,
                     ':Rate limit exceeded': RateLimitExceeded,
-                    'trading restricted for': RestrictedLocation,  # {"error":["EAccount:Invalid permissions:EUR/JPY trading restricted for AE."]}
+                    'trading restricted for': RestrictedLocation,
                 },
             },
         })
 
-    def fee_to_precision(self, symbol: Str, fee: object) -> str:
+    def fee_to_precision(self, symbol: Str, fee: str | float) -> str:
         market = self.market(symbol)
         marketPrecision = self.safe_dict(market, 'precision', {})
         return self.decimal_to_precision(fee, TRUNCATE, marketPrecision['amount'], self.precisionMode)
@@ -783,8 +977,9 @@ class kraken(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result')
         statusRaw = self.safe_string(result, 'status')
+        status = 'ok' if (statusRaw == 'online') else 'maintenance'
         return {
-            'status': 'ok' if (statusRaw == 'online') else 'maintenance',
+            'status': status,
             'updated': None,
             'eta': None,
             'url': None,
@@ -895,13 +1090,14 @@ class kraken(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' parseCurrency() missing code')
         isFiat = code.find('.HOLD') >= 0
         rawCurrencyOmitted = self.omit(rawCurrency, '_coin_id')
+        currencyType = 'fiat' if isFiat else 'crypto'
         return self.safe_currency_structure({
             'id': id,
             'code': code,
             'info': rawCurrencyOmitted,
             'name': self.safe_string(rawCurrencyOmitted, 'altname'),
             'active': self.safe_string(rawCurrencyOmitted, 'status') == 'enabled',
-            'type': 'fiat' if isFiat else 'crypto',
+            'type': currencyType,
             'deposit': None,
             'withdraw': None,
             'fee': None,
@@ -921,13 +1117,16 @@ class kraken(Exchange, ImplicitAPI):
 
     def safe_currency_code(self, currencyId: Str, currency: Currency = None) -> Str:
         if currencyId is None:
-            return currencyId
+            return None
         if currencyId.find('.') > 0:
             # if ID contains .M, .S or .F, then it can't contain X or Z prefix. in such case, ID equals to ALTNAME
             parts = currencyId.split('.')
             firstPart = self.safe_string(parts, 0)
-            secondPart = self.safe_string(parts, 1)
-            return super(kraken, self).safe_currency_code(firstPart, currency) + '.' + secondPart
+            secondPart = self.safe_string(parts, 1, '')
+            resolvedCurrency = self.safe_currency(firstPart, currency)
+            code = self.safe_string(resolvedCurrency, 'code')
+            if code is not None:
+                return code + '.' + secondPart
         return super(kraken, self).safe_currency_code(currencyId, currency)
 
     async def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
@@ -983,8 +1182,9 @@ class kraken(Exchange, ImplicitAPI):
     def parse_trading_fee(self, fee: dict, market: MarketInterface) -> TradingFeeInterface:
         makerFees = self.safe_dict(fee, 'fees_maker', {})
         takerFees = self.safe_dict(fee, 'fees', {})
-        symbolMakerFee = self.safe_dict(makerFees, market['id'], {})
-        symbolTakerFee = self.safe_dict(takerFees, market['id'], {})
+        marketId = self.safe_string(market, 'id', '')
+        symbolMakerFee = self.safe_dict(makerFees, marketId, {})
+        symbolTakerFee = self.safe_dict(takerFees, marketId, {})
         return {
             'info': fee,
             'symbol': market['symbol'],
@@ -994,7 +1194,7 @@ class kraken(Exchange, ImplicitAPI):
             'tierBased': True,
         }
 
-    def parse_order_book_bid_ask(self, bidask: object, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
+    def parse_order_book_bid_ask(self, bidask: list, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) -> list[Num]:
         price = self.safe_number(bidask, priceKey)
         amount = self.safe_number(bidask, amountKey)
         timestamp = self.safe_integer(bidask, 2)
@@ -1002,7 +1202,7 @@ class kraken(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.kraken.com/api-reference/market-data/get-order-book
 
@@ -1048,6 +1248,54 @@ class kraken(Exchange, ImplicitAPI):
         if wsName is not None:
             orderbook = self.safe_dict(result, wsName, orderbook)
         return self.parse_order_book(orderbook, symbol)
+
+    async def fetch_l3_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBookL3:
+        """
+        fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+
+        https://docs.kraken.com/api-reference/market-data/query-l3-order-book
+
+        :param str symbol: unified market symbol
+        :param int [limit]: max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order book structure <https://docs.ccxt.com/#/?id=order-book-structure>`
+        """
+        await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'pair': market['id'],
+        }
+        if limit is not None:
+            request['depth'] = limit
+        response = await self.privatePostLevel3(self.extend(request, params))
+        #
+        # {
+        #     error: [],
+        #     result: {
+        #         pair: 'XBTUSDT',
+        #         bids: [
+        #             {
+        #                 price: '48304.80000',
+        #                 qty: '0.03828557',
+        #                 order_id: 'O757NP-E3KIB-4L2SMS',
+        #                 timestamp: '1796801095369962784'
+        #             },
+        #             ...
+        #         ],
+        #         asks: [
+        #             {
+        #                 price: '48313.60000',
+        #                 qty: '0.08013473',
+        #                 order_id: 'OZGVSH-T6IQP-O73FL4',
+        #                 timestamp: '1796801095893426346'
+        #             },
+        #             ...
+        #         ]
+        #     }
+        # }
+        #
+        result = self.safe_dict(response, 'result')
+        return self.parse_order_book_l3(result, market['symbol'], None, 'bids', 'asks', 'price', 'qty', 'order_id')
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1117,8 +1365,9 @@ class kraken(Exchange, ImplicitAPI):
             for i in range(0, len(symbolsNormalized)):
                 symbol = symbolsNormalized[i]
                 market = self.market(symbol)
-                if self.safe_bool(market, 'active', False):
-                    marketIds.append(market['id'])
+                if market['active']:
+                    marketId = self.safe_string(market, 'id', '')
+                    marketIds.append(marketId)
             request['pair'] = ','.join(marketIds)
         response = await self.publicGetTicker(self.extend(request, params))
         tickers = self.safe_dict(response, 'result', {})
@@ -1127,8 +1376,8 @@ class kraken(Exchange, ImplicitAPI):
         for i in range(0, len(ids)):
             id = ids[i]
             market = self.safe_market(id)
-            symbol = market['symbol']
-            ticker = tickers[id]
+            symbol = self.safe_string(market, 'symbol', '')
+            ticker = self.safe_dict(tickers, id, {})
             result[symbol] = self.parse_ticker(ticker, market)
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
@@ -1150,10 +1399,10 @@ class kraken(Exchange, ImplicitAPI):
         }
         response = await self.publicGetTicker(self.extend(request, params))
         tickerResult = self.safe_dict(response, 'result', {})
-        ticker = self.safe_value(tickerResult, market['id'])
-        return self.parse_ticker(ticker, market)
+        marketId = self.safe_string(market, 'id', '')
+        return self.parse_ticker(self.safe_dict(tickerResult, marketId, {}), market)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1591475640,
@@ -1186,7 +1435,7 @@ class kraken(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1235,7 +1484,7 @@ class kraken(Exchange, ImplicitAPI):
             'transfer': 'transfer',
             'margin': 'margin',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -1255,9 +1504,7 @@ class kraken(Exchange, ImplicitAPI):
         #
         id = self.safe_string(item, 'id')
         direction = None
-        account = None
         referenceId = self.safe_string(item, 'refid')
-        referenceAccount = None
         type = self.parse_ledger_entry_type(self.safe_string(item, 'type'))
         currencyId = self.safe_string(item, 'asset')
         code = self.safe_currency_code(currencyId, currency)
@@ -1273,9 +1520,9 @@ class kraken(Exchange, ImplicitAPI):
             'info': item,
             'id': id,
             'direction': direction,
-            'account': account,
+            'account': None,
             'referenceId': referenceId,
-            'referenceAccount': referenceAccount,
+            'referenceAccount': None,
             'type': type,
             'currency': code,
             'amount': self.parse_number(amount),
@@ -1335,7 +1582,7 @@ class kraken(Exchange, ImplicitAPI):
         items = []
         for i in range(0, len(keys)):
             key = keys[i]
-            value = ledger[key]
+            value = self.extend({}, ledger[key])
             value['id'] = key
             items.append(value)
         return self.parse_ledger(items, currency, since, limit)
@@ -1363,7 +1610,7 @@ class kraken(Exchange, ImplicitAPI):
         items = []
         for i in range(0, len(keys)):
             key = keys[i]
-            value = result[key]
+            value = self.extend({}, result[key])
             value['id'] = key
             items.append(value)
         return self.parse_ledger(items)
@@ -1446,20 +1693,20 @@ class kraken(Exchange, ImplicitAPI):
         orderId = None
         fee = None
         symbol = None
-        isOrderTrade = (not isinstance(trade, list)) and (not isinstance(trade, str)) and ('ordertxid' in trade)
+        tradeIsList = isinstance(trade, list)
+        tradeIsString = isinstance(trade, str)
+        isOrderTrade = (not tradeIsList) and (not tradeIsString) and (self.safe_string(trade, 'ordertxid') is not None)
         marketResolved = market
         if isOrderTrade:
             marketResolved = self.resolve_market_by_altname_or_id(self.safe_string(trade, 'pair'), market)
-        if isinstance(trade, list):
+        if tradeIsList:
             timestamp = self.safe_timestamp(trade, 2)
             side = 'sell' if (self.safe_string(trade, 3) == 's') else 'buy'
             type = 'limit' if (self.safe_string(trade, 4) == 'l') else 'market'
             price = self.safe_string(trade, 0)
             amount = self.safe_string(trade, 1)
-            tradeLength = len(trade)
-            if tradeLength > 6:
-                id = self.safe_string(trade, 6)  # artificially added as per #1794
-        elif isinstance(trade, str):
+            id = self.safe_string(trade, 6)  # artificially added as per #1794
+        elif tradeIsString:
             id = trade
         elif isOrderTrade:
             orderId = self.safe_string(trade, 'ordertxid')
@@ -1469,12 +1716,11 @@ class kraken(Exchange, ImplicitAPI):
             type = self.safe_string(trade, 'ordertype')
             price = self.safe_string(trade, 'price')
             amount = self.safe_string(trade, 'vol')
-            if 'fee' in trade:
-                currency = None
-                if marketResolved is not None:
-                    currency = self.safe_string(marketResolved, 'quote')
+            tradeFee = self.safe_string(trade, 'fee')
+            if tradeFee is not None:
+                currency = self.safe_string(marketResolved, 'quote')
                 fee = {
-                    'cost': self.safe_string(trade, 'fee'),
+                    'cost': tradeFee,
                     'currency': currency,
                 }
         else:
@@ -1485,8 +1731,9 @@ class kraken(Exchange, ImplicitAPI):
             type = self.safe_string(trade, 'ord_type')
             price = self.safe_string(trade, 'price')
             amount = self.safe_string(trade, 'qty')
-        if marketResolved is not None:
-            symbol = self.safe_string(marketResolved, 'symbol')
+        resolvedSymbol = self.safe_string(marketResolved, 'symbol')
+        if resolvedSymbol is not None:
+            symbol = resolvedSymbol
         cost = self.safe_string(trade, 'cost')
         maker = self.safe_bool(trade, 'maker')
         takerOrMaker = None
@@ -1555,10 +1802,9 @@ class kraken(Exchange, ImplicitAPI):
         length = len(trades)
         if length <= 0:
             return []
-        lastTrade = trades[length - 1]
         lastTradeId = self.safe_string(result, 'last')
-        lastTrade.append(lastTradeId)
-        trades[length - 1] = lastTrade
+        lastTrade = self.safe_list(trades, length - 1, [])
+        trades[length - 1] = (lastTrade + [lastTradeId])
         return self.parse_trades(trades, market, since, limit)
 
     def parse_balance(self, response: dict) -> Balances:
@@ -1615,7 +1861,7 @@ class kraken(Exchange, ImplicitAPI):
 
         https://docs.kraken.com/api-reference/trading/add-order
 
-        :param str symbol: unified symbol of the market to create an order in(only USD markets are supported)
+        :param str symbol: unified symbol of the market to create an order in (only USD markets are supported)
         :param str side: 'buy' or 'sell'
         :param float cost: how much you want to trade in units of the quote currency
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1657,7 +1903,7 @@ class kraken(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately
-        :param bool [params.reduceOnly]: *margin only* indicates if self order is to reduce the size of a position
+        :param bool [params.reduceOnly]: *margin only* indicates if this order is to reduce the size of a position
         :param float [params.stopLossPrice]: *margin only* the price that a stop loss order is triggered at
         :param float [params.takeProfitPrice]: *margin only* the price that a take profit order is triggered at
         :param str [params.trailingAmount]: *margin only* the quote amount to trail away from the current market price
@@ -1695,7 +1941,7 @@ class kraken(Exchange, ImplicitAPI):
         # it's impossible to know if the order was created using cost or base currency
         # because kraken only returns something like this: { order: 'buy 10.00000000 LTCUSD @ market' }
         # this usingCost flag is used to help the parsing but omitted from the order
-        return self.parse_order(result)
+        return self.parse_order(self.extend({}, result))
 
     async def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -1718,15 +1964,14 @@ class kraken(Exchange, ImplicitAPI):
             marketId = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 symbol = marketId
-            else:
-                if symbol != marketId:
-                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
+            elif symbol != marketId:
+                raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             market = self.market(marketId)
             orderSymbols.append(marketId)
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             parsedAmount = self.amount_to_precision(market['symbol'], amount)
             req = {
@@ -1768,12 +2013,13 @@ class kraken(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_orders(self.safe_list(result, 'orders'))
 
-    def find_market_by_altname_or_id(self, id: object) -> MarketInterface:
+    def find_market_by_altname_or_id(self, id: Str) -> MarketInterface:
         marketsByAltname = self.safe_dict(self.options, 'marketsByAltname', {})
-        if id in marketsByAltname:
-            return self.safe_dict(marketsByAltname, id)
-        else:
-            return self.safe_market(id)
+        if (id is not None) and (id in marketsByAltname):
+            found = self.safe_dict(marketsByAltname, id)
+            if found is not None:
+                return found
+        return self.safe_market(id)
 
     def resolve_market_by_altname_or_id(self, marketId: Str, market: Market = None) -> Market:
         foundMarket = self.find_market_by_altname_or_id(marketId)
@@ -1784,12 +2030,13 @@ class kraken(Exchange, ImplicitAPI):
             return self.get_delisted_market_by_id(marketId)
         return market
 
-    def get_delisted_market_by_id(self, id: Str) -> object:
+    def get_delisted_market_by_id(self, id: Str) -> Market:
         if id is None:
             return None
-        market = self.safe_dict(self.options['delistedMarketsById'], id)
-        if market is not None:
-            return market
+        delistedMarketsByIdDict = self.safe_dict(self.options, 'delistedMarketsById', {})
+        cachedMarket = self.safe_dict(delistedMarketsByIdDict, id)
+        if cachedMarket is not None:
+            return cachedMarket
         baseIdStart = 0
         baseIdEnd = 3
         quoteIdStart = 3
@@ -1810,19 +2057,20 @@ class kraken(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         symbol = base + '/' + quote
-        market = {
+        delistedMarket = {
             'symbol': symbol,
             'base': base,
             'quote': quote,
             'baseId': baseId,
             'quoteId': quoteId,
         }
-        self.options['delistedMarketsById'][id] = market
-        return market
+        delistedMarketsByIdDict[id] = delistedMarket
+        self.options['delistedMarketsById'] = delistedMarketsByIdDict
+        return delistedMarket
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            'pending': 'open',  # order pending book entry
+            'pending': 'open',
             'open': 'open',
             'pending_new': 'open',
             'new': 'open',
@@ -1969,17 +2217,21 @@ class kraken(Exchange, ImplicitAPI):
             if part4 == 'limit' or part4 == 'market':
                 descriptionType = part4  # eg, limit, market
             else:
-                descriptionType = part4 + ' ' + part5  # eg. stop loss, take profit, trailing stop
-            if descriptionType == 'stop loss' or descriptionType == 'take profit':
+                part4String = self.safe_string(parts, 4, '')
+                part5String = self.safe_string(parts, 5, '')
+                descriptionType = part4String + ' ' + part5String  # eg. stop loss, take profit, trailing stop
+            # split parts carry no spaces, so the joined type is 'stop loss' / 'take profit' exactly when the two parts match
+            if (part4 == 'stop' and part5 == 'loss') or (part4 == 'take' and part5 == 'profit'):
                 triggerPrice = self.safe_string(parts, 6)
                 price = self.safe_string(parts, 9)
-            elif descriptionType == 'limit':
+            elif part4 == 'limit':
                 price = self.safe_string(parts, 5)
         descriptionSide = self.safe_string(description, 'type')
         if descriptionSide is not None:
             side = descriptionSide
         rawType = self.safe_string(description, 'ordertype', descriptionType)  # orderType has dash, e.g. trailing-stop
-        marketId = self.safe_string(description, 'pair', marketId)
+        if self.safe_string(description, 'pair') is not None:
+            marketId = self.safe_string(description, 'pair')
         marketResolved = self.resolve_market_by_altname_or_id(marketId, market)
         symbol = None
         timestamp = self.safe_timestamp(orderOmitted, 'opentm')
@@ -2002,11 +2254,11 @@ class kraken(Exchange, ImplicitAPI):
                 price = self.safe_string_2(orderOmitted, 'limitprice', 'price')
         flags = self.safe_string(orderOmitted, 'oflags', '')
         isPostOnly = flags.find('post') > -1
-        average = self.safe_number(orderOmitted, 'price')
+        average = self.safe_string(orderOmitted, 'price')
         if marketResolved is not None:
             symbol = self.safe_string(marketResolved, 'symbol')
-            if 'fee' in orderOmitted:
-                feeCost = self.safe_string(orderOmitted, 'fee')
+            feeCost = self.safe_string(orderOmitted, 'fee')
+            if feeCost is not None:
                 fee = {
                     'cost': feeCost,
                     'rate': None,
@@ -2025,11 +2277,16 @@ class kraken(Exchange, ImplicitAPI):
         rawTrades = self.safe_list(orderOmitted, 'trades', [])
         trades = []
         for i in range(0, len(rawTrades)):
-            rawTrade = rawTrades[i]
-            if isinstance(rawTrade, str):
-                trades.append(self.safe_trade({'id': rawTrade, 'order': id, 'symbol': symbol, 'info': {}}))
+            rawTradeId = self.safe_string(rawTrades, i)
+            if rawTradeId is not None:
+                trades.append(self.safe_trade({
+                    'id': rawTradeId,
+                    'order': id,
+                    'symbol': symbol,
+                    'info': {},
+                }))
             else:
-                trades.append(rawTrade)
+                trades.append(rawTrades[i])
         # as mentioned in #24192 PR, this field is not something consistent/actual
         # triggerPrice = this.omitZero (this.safeString (order, 'stopprice', triggerPrice));
         stopLossPrice = None
@@ -2055,7 +2312,7 @@ class kraken(Exchange, ImplicitAPI):
         # unlike from endpoints which provide eg: "take-profit-limit"
         # for "space-delimited" orders we dont have market/limit suffixes, their format is
         # eg: `stop loss > limit 123`, so we need to parse them manually
-        if self.in_array(typeParsed, ['stop loss', 'take profit']):
+        if (typeParsed in ['stop loss', 'take profit']):
             typeParsed = 'market' if (price is None) else 'limit'
         amendId = self.safe_string(orderOmitted, 'amend_id')
         if amendId is not None:
@@ -2143,7 +2400,10 @@ class kraken(Exchange, ImplicitAPI):
                 trailingPercentString = ('+' + trailingPercent) if (trailingPercent.endswith('%')) else ('+' + trailingPercent + '%')
             trailingAmountString = '+' + trailingAmount if (trailingAmount is not None) else None  # must use + for this
             offset = self.safe_string(paramsOmitted2, 'offset', '-')  # can use + or - for this
-            trailingLimitAmountString = offset + self.number_to_string(trailingLimitAmount) if (trailingLimitAmount is not None) else None
+            trailingLimitAmountString = None
+            if trailingLimitAmount is not None:
+                limitAmountString = self.number_to_string(trailingLimitAmount)
+                trailingLimitAmountString = offset + limitAmountString
             trailingActivationPriceType = self.safe_string(paramsOmitted2, 'trigger', 'last')
             request['trigger'] = trailingActivationPriceType
             if isLimitOrder or (trailingLimitAmount is not None) or (trailingLimitPercent is not None):
@@ -2169,10 +2429,10 @@ class kraken(Exchange, ImplicitAPI):
         rawClose = self.safe_dict(paramsOmitted2, 'close')
         if rawClose is not None:
             close = self.extend({}, rawClose)
-            closePrice = self.safe_value(close, 'price')
+            closePrice = self.safe_string(close, 'price')
             if closePrice is not None:
                 close['price'] = self.price_to_precision(symbol, closePrice)
-            closePrice2 = self.safe_value(close, 'price2')  # stopPrice
+            closePrice2 = self.safe_string(close, 'price2')  # stopPrice
             if closePrice2 is not None:
                 close['price2'] = self.price_to_precision(symbol, closePrice2)
             request['close'] = close
@@ -2188,7 +2448,17 @@ class kraken(Exchange, ImplicitAPI):
             request['oflags'] = extendedPostFlags
         if (flags is not None) and not ('oflags' in request):
             request['oflags'] = flags
-        paramsOmitted3 = self.omit(paramsPostOnly, ['timeInForce', 'reduceOnly', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset'])
+        paramsOmitted3 = self.omit(paramsPostOnly, [
+            'timeInForce',
+            'reduceOnly',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trailingLimitAmount',
+            'trailingLimitPercent',
+            'offset',
+        ])
         return [request, paramsOmitted3]
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -2218,8 +2488,8 @@ class kraken(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
-            raise NotSupported(self.id + ' editOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders, only spot orders are accepted')
+        if not market['spot']:
+            raise NotSupported(self.id + ' editOrder() does not support ' + market['type'] + ' orders, only spot orders are accepted')
         request = {
             'txid': id,
         }
@@ -2237,10 +2507,25 @@ class kraken(Exchange, ImplicitAPI):
             request['order_qty'] = self.amount_to_precision(symbol, amount)
         if price is not None:
             request['limit_price'] = self.price_to_precision(symbol, price)
-        allTriggerPrices = self.safe_string_n(paramsOmitted, ['stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent'])
+        allTriggerPrices = self.safe_string_n(paramsOmitted, [
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trailingLimitAmount',
+            'trailingLimitPercent',
+        ])
         if allTriggerPrices is not None:
             offset = self.safe_string(paramsOmitted, 'offset')
-            paramsOmitted = self.omit(paramsOmitted, ['stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset'])
+            paramsOmitted = self.omit(paramsOmitted, [
+                'stopLossPrice',
+                'takeProfitPrice',
+                'trailingAmount',
+                'trailingPercent',
+                'trailingLimitAmount',
+                'trailingLimitPercent',
+                'offset',
+            ])
             if offset is not None:
                 request['trigger_price'] = offset + allTriggerPrices
             else:
@@ -2255,7 +2540,7 @@ class kraken(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2270,16 +2555,18 @@ class kraken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        clientOrderId = self.safe_value_2(params, 'userref', 'clientOrderId')
+        userref = self.safe_string(params, 'userref')
+        clientOrderId = self.safe_string(params, 'clientOrderId')
         request = {
-            'trades': True,  # whether or not to include trades in output (optional, default false)
-            'txid': id,  # do not comma separate a list of ids - use fetchOrdersByIds instead
-            # 'userref': 'optional', // restrict results to given user reference id (optional)
+            'trades': True,
+            'txid': id,
         }
         query = params
-        if clientOrderId is not None:
-            request['userref'] = clientOrderId
-            query = self.omit(params, ['userref', 'clientOrderId'])
+        if (userref is not None) or (clientOrderId is not None):
+            # Preserve the supplied reference as a string or integer.
+            reference = params['userref'] if (userref is not None) else params['clientOrderId']
+            request['userref'] = reference
+            query = self.omit(query, ['userref', 'clientOrderId'])
         response = await self.privatePostQueryOrders(self.extend(request, query))
         #
         #     {
@@ -2318,10 +2605,12 @@ class kraken(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        result = self.safe_dict(response, 'result', [])
+        result = self.safe_dict(response, 'result', {})
         if not (id in result):
             raise OrderNotFound(self.id + ' fetchOrder() could not find order id ' + id)
-        return self.parse_order(self.extend({'id': id}, result[id]))
+        return self.parse_order(self.extend({
+            'id': id,
+        }, result[id]))
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2339,14 +2628,14 @@ class kraken(Exchange, ImplicitAPI):
         orderTrades = self.safe_list(params, 'trades')
         tradeIds = []
         if orderTrades is None:
-            raise ArgumentsRequired(self.id + " fetchOrderTrades() requires a unified order structure in the params argument or a 'trades' param (an array of trade id strings)")
+            raise ArgumentsRequired(self.id + ' fetchOrderTrades() requires a unified order structure in the params argument or a \'trades\' param (an array of trade id strings)')
         else:
             for i in range(0, len(orderTrades)):
-                orderTrade = orderTrades[i]
-                if isinstance(orderTrade, str):
-                    tradeIds.append(orderTrade)
+                orderTradeId = self.safe_string(orderTrades, i)
+                if orderTradeId is not None:
+                    tradeIds.append(orderTradeId)
                 else:
-                    tradeIds.append(self.safe_string(orderTrade, 'id'))
+                    tradeIds.append(self.safe_string(orderTrades[i], 'id'))
         if self.markets is None:
             await self.load_markets()
         symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
@@ -2357,16 +2646,19 @@ class kraken(Exchange, ImplicitAPI):
         batches = []
         batch = []
         for i in range(0, numTradeIds):
-            batch.append(tradeIds[i])
-            if len(batch) >= batchSize:
-                batches.append(batch)
+            tradeId = self.safe_string(tradeIds, i, '')
+            batch.append(tradeId)
+            batchLength = len(batch)
+            if batchLength >= batchSize:
+                fullBatch = ','.join(batch)
+                batches.append(fullBatch)
                 batch = []
-        batches.append(batch)
+        lastBatch = ','.join(batch)
+        batches.append(lastBatch)
         result = []
         for j in range(0, len(batches)):
-            requestIds = batches[j]
             request = {
-                'txid': ','.join(requestIds),
+                'txid': batches[j],
             }
             response = await self.privatePostQueryTrades(request)
             #
@@ -2390,13 +2682,17 @@ class kraken(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            rawTrades = self.safe_value(response, 'result')
+            rawTrades = self.safe_dict(response, 'result', {})
             ids = list(rawTrades.keys())
+            rawTradesWithIds = {}
             for i in range(0, len(ids)):
-                rawTrades[ids[i]]['id'] = ids[i]
-            trades = self.parse_trades(rawTrades, None, since, limit)
+                rawTradeId = ids[i]
+                rawTradeWithId = self.extend({}, rawTrades[rawTradeId])
+                rawTradeWithId['id'] = rawTradeId
+                rawTradesWithIds[rawTradeId] = rawTradeWithId
+            trades = self.parse_trades(self.to_array(rawTradesWithIds), None, since, limit)
             tradesFilteredBySymbol = self.filter_by_symbol(trades, symbolResolved)
-            result = self.array_concat(result, tradesFilteredBySymbol)
+            result = (result + tradesFilteredBySymbol)
         return result
 
     async def fetch_orders_by_ids(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -2413,8 +2709,8 @@ class kraken(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         response = await self.privatePostQueryOrders(self.extend({
-            'trades': True,  # whether or not to include trades in output (optional, default false)
-            'txid': ','.join(ids),  # comma delimited list of transaction ids to query info about (20 maximum)
+            'trades': True,
+            'txid': ','.join(ids),
         }, params))
         result = self.safe_dict(response, 'result', {})
         orders = []
@@ -2422,7 +2718,9 @@ class kraken(Exchange, ImplicitAPI):
         for i in range(0, len(orderIds)):
             id = orderIds[i]
             item = result[id]
-            order = self.parse_order(self.extend({'id': id}, item))
+            order = self.parse_order(self.extend({
+                'id': id,
+            }, item))
             orders.append(order)
         return orders
 
@@ -2442,13 +2740,7 @@ class kraken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'type': 'all', // any position, closed position, closing position, no position
-            # 'trades': false, // whether or not to include trades related to position in output
-            # 'start': 1234567890, // starting unix timestamp or trade tx id of results (exclusive)
-            # 'end': 1234567890, // ending unix timestamp or trade tx id of results (inclusive)
-            # 'ofs' = result offset
-        }
+        request = {}
         if since is not None:
             request['start'] = self.parse_to_int(since / 1000)
         until = self.safe_string_2(params, 'until', 'till')
@@ -2488,12 +2780,16 @@ class kraken(Exchange, ImplicitAPI):
         tradesResult = self.safe_dict(response, 'result', {})
         trades = self.safe_dict(tradesResult, 'trades', {})
         ids = list(trades.keys())
+        tradesWithIds = {}
         for i in range(0, len(ids)):
-            trades[ids[i]]['id'] = ids[i]
+            tradeId = ids[i]
+            tradeWithId = self.extend({}, trades[tradeId])
+            tradeWithId['id'] = tradeId
+            tradesWithIds[tradeId] = tradeWithId
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        tradesList = self.to_array(trades)
+        tradesList = self.to_array(tradesWithIds)
         return self.parse_trades(tradesList, market, since, limit)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2511,19 +2807,23 @@ class kraken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        response = None
-        requestId = self.safe_value(params, 'userref', id)  # string or integer
+        requestId = params['userref'] if (self.safe_string(params, 'userref') is not None) else id
         paramsUserref = self.omit(params, 'userref')
         request = {
-            'txid': requestId,  # order id or userref
+            'txid': requestId,
         }
         clientOrderId = self.safe_string_2(paramsUserref, 'clientOrderId', 'cl_ord_id')
         paramsOmitted = self.omit(paramsUserref, ['clientOrderId', 'cl_ord_id']) if (clientOrderId is not None) else paramsUserref
         if clientOrderId is not None:
             request['cl_ord_id'] = clientOrderId
             request = self.omit(request, 'txid')
+        response = await self.request_order_cancellation(self.extend(request, paramsOmitted))
+        return self.safe_order({
+            'info': response,
+        })
+
+    async def request_order_cancellation(self, request: dict) -> dict:
         try:
-            response = await self.privatePostCancelOrder(self.extend(request, paramsOmitted))
             #
             #    {
             #        error: [],
@@ -2532,14 +2832,12 @@ class kraken(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return await self.privatePostCancelOrder(request)
         except Exception as e:
             if (self.last_http_response is not None) and (self.last_http_response != ''):
                 if self.last_http_response.find('EOrder:Unknown order') >= 0:
                     raise OrderNotFound(self.id + ' cancelOrder() error ' + self.last_http_response)
             raise e
-        return self.safe_order({
-            'info': response,
-        })
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2547,7 +2845,7 @@ class kraken(Exchange, ImplicitAPI):
 
         https://docs.kraken.com/api-reference/trading/cancel-order-batch
 
-        :param str[] ids: open orders transaction ID(txid) or user reference(userref)
+        :param str[] ids: open orders transaction ID (txid) or user reference (userref)
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -2576,7 +2874,7 @@ class kraken(Exchange, ImplicitAPI):
 
         https://docs.kraken.com/api-reference/trading/cancel-all-orders
 
-        :param str [symbol]: unified market symbol, not used by kraken cancelAllOrders(all open orders are cancelled)
+        :param str [symbol]: unified market symbol, not used by kraken cancelAllOrders (all open orders are cancelled)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2597,7 +2895,7 @@ class kraken(Exchange, ImplicitAPI):
             }),
         ]
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -2615,8 +2913,9 @@ class kraken(Exchange, ImplicitAPI):
             await self.load_markets()
         if timeout is None:
             raise ExchangeError(self.id + ' cancelAllOrdersAfter() missing timeout')
+        timeoutSeconds = (self.parse_to_int(timeout / 1000)) if (timeout > 0) else 0
         request = {
-            'timeout': (self.parse_to_int(timeout / 1000)) if (timeout > 0) else 0,
+            'timeout': timeoutSeconds,
         }
         response = await self.privatePostCancelAllOrdersAfter(self.extend(request, params))
         #
@@ -2705,7 +3004,9 @@ class kraken(Exchange, ImplicitAPI):
         for i in range(0, len(orderIds)):
             id = orderIds[i]
             item = open[id]
-            orders.append(self.extend({'id': id}, item))
+            orders.append(self.extend({
+                'id': id,
+            }, item))
         return self.parse_orders(orders, market, since, limit)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -2787,7 +3088,9 @@ class kraken(Exchange, ImplicitAPI):
         for i in range(0, len(orderIds)):
             id = orderIds[i]
             item = closed[id]
-            orders.append(self.extend({'id': id}, item))
+            orders.append(self.extend({
+                'id': id,
+            }, item))
         return self.parse_orders(orders, market, since, limit)
 
     def parse_transaction_status(self, status: Str) -> Str:
@@ -2803,7 +3106,7 @@ class kraken(Exchange, ImplicitAPI):
         return self.safe_string(statuses, status, status)
 
     def parse_network(self, network: Str) -> Str:
-        withdrawMethods = self.safe_dict(self.options, 'withdrawMethods', {})
+        withdrawMethods = self.options['withdrawMethods']
         return self.safe_string(withdrawMethods, network, network)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
@@ -2912,7 +3215,7 @@ class kraken(Exchange, ImplicitAPI):
             },
         }
 
-    def parse_transactions_by_type(self, type: str, transactions: object, code: Str = None, since: Int = None, limit: Int = None) -> list[Transaction]:
+    def parse_transactions_by_type(self, type: str, transactions: list[dict], code: Str = None, since: Int = None, limit: Int = None) -> list[Transaction]:
         result = []
         for i in range(0, len(transactions)):
             transaction = self.parse_transaction(self.extend({
@@ -3002,7 +3305,7 @@ class kraken(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest transaction entry
         :param int [params.end]: timestamp in seconds of the latest transaction entry
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -3062,20 +3365,18 @@ class kraken(Exchange, ImplicitAPI):
         #        }
         #     }
         #
-        rawWithdrawals = None
-        result = self.safe_value(response, 'result')
-        if not isinstance(result, list):
-            rawWithdrawals = self.add_pagination_cursor_to_result(result)
-        else:
-            rawWithdrawals = result
+        resultList = self.safe_list(response, 'result')
+        if resultList is not None:
+            return self.parse_transactions_by_type('withdrawal', resultList, code, since, limit)
+        rawWithdrawals = self.add_pagination_cursor_to_result(self.safe_dict(response, 'result', {}))
         return self.parse_transactions_by_type('withdrawal', rawWithdrawals, code, since, limit)
 
-    def add_pagination_cursor_to_result(self, result: dict) -> list:
+    def add_pagination_cursor_to_result(self, result: dict) -> list[dict]:
         cursor = self.safe_string(result, 'next_cursor')
         data = self.safe_list(result, 'withdrawals', [])
         dataLength = len(data)
         if cursor is not None and dataLength > 0:
-            last = data[dataLength - 1]
+            last = self.extend({}, self.safe_dict(data, dataLength - 1, {}))
             last['next_cursor'] = cursor
             data[dataLength - 1] = last
         return data
@@ -3097,7 +3398,7 @@ class kraken(Exchange, ImplicitAPI):
 
     async def fetch_deposit_methods(self, code: str, params: dict = {}) -> list[dict]:
         """
-        fetch deposit methods for a currency associated with self account
+        fetch deposit methods for a currency associated with this account
 
         https://docs.kraken.com/api-reference/funding/get-deposit-methods
 
@@ -3140,7 +3441,7 @@ class kraken(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.kraken.com/api-reference/funding/get-deposit-addresses
 
@@ -3158,7 +3459,7 @@ class kraken(Exchange, ImplicitAPI):
         codeResolved = code
         if (code == 'USDT') and (network == 'TRC20'):
             codeResolved = code + '-' + network
-        defaultDepositMethods = self.safe_dict(self.options, 'depositMethods', {})
+        defaultDepositMethods = self.options['depositMethods']
         defaultDepositMethod = self.safe_string(defaultDepositMethods, codeResolved)
         depositMethod = self.safe_string(paramsOmitted, 'method', defaultDepositMethod)
         # if the user has specified an exchange-specific method in params
@@ -3176,8 +3477,7 @@ class kraken(Exchange, ImplicitAPI):
                         break
             # if depositMethod was not specified, fallback to the first available deposit method
             if depositMethod is None:
-                firstDepositMethod = self.safe_dict(depositMethods, 0, {})
-                depositMethod = self.safe_string(firstDepositMethod, 'method')
+                depositMethod = self.safe_string(self.safe_dict(depositMethods, 0, {}), 'method')
         request = {
             'asset': currency['id'],
             'method': depositMethod,
@@ -3207,7 +3507,7 @@ class kraken(Exchange, ImplicitAPI):
         address = self.safe_string(depositAddress, 'address')
         tag = self.safe_string(depositAddress, 'tag')
         currencyResolved = self.safe_currency(None, currency)
-        code = currencyResolved['code']
+        code = self.safe_string(currencyResolved, 'code')
         self.check_address(address)
         return {
             'info': depositAddress,
@@ -3225,7 +3525,7 @@ class kraken(Exchange, ImplicitAPI):
 
         :param str code: unified currency code
         :param float amount: the amount to withdraw
-        :param str address: the address to withdraw to, not required can be '' or None/none/None
+        :param str address: the address to withdraw to, not required can be '' or None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
@@ -3239,7 +3539,6 @@ class kraken(Exchange, ImplicitAPI):
             request = {
                 'asset': currency['id'],
                 'amount': amount,
-                # 'address': address,
             }
             if address is not None and address != '':
                 request['address'] = address
@@ -3255,7 +3554,7 @@ class kraken(Exchange, ImplicitAPI):
             #
             result = self.safe_dict(response, 'result', {})
             return self.parse_transaction(result, currency)
-        raise ExchangeError(self.id + " withdraw() requires a 'key' parameter (withdrawal key name, as set up on your account)")
+        raise ExchangeError(self.id + ' withdraw() requires a \'key\' parameter (withdrawal key name, as set up on your account)')
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -3263,7 +3562,7 @@ class kraken(Exchange, ImplicitAPI):
 
         https://docs.kraken.com/api-reference/account-data/get-open-positions
 
-        :param str[] [symbols]: not used by fetchPositions()
+        :param str[] [symbols]: not used by fetchPositions ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
@@ -3271,8 +3570,8 @@ class kraken(Exchange, ImplicitAPI):
             await self.load_markets()
         request = {
             # 'txid': 'comma delimited list of transaction ids to restrict output to',
-            'docalcs': 'true',  # whether or not to include profit/loss calculations
-            'consolidation': 'market',  # what to consolidate the positions data around, market will consolidate positions based on market pair
+            'docalcs': 'true',
+            'consolidation': 'market',
         }
         response = await self.privatePostOpenPositions(self.extend(request, params))
         #
@@ -3375,7 +3674,7 @@ class kraken(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def parse_account_type(self, account: str) -> Str:
+    def parse_account_type(self, account: str) -> str:
         accountByType = {
             'spot': 'Spot Wallet',
             'swap': 'Futures Wallet',
@@ -3398,10 +3697,9 @@ class kraken(Exchange, ImplicitAPI):
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
-
         https://docs.kraken.com/api-reference/transfers/initiate-wallet-transfer
 
-        transfers currencies between sub-accounts(only spot->swap direction is supported)
+        transfers currencies between sub-accounts (only spot->swap direction is supported)
         :param str code: Unified currency code
         :param float amount: Size of the transfer
         :param str fromAccount: 'spot' or 'Spot Wallet'
@@ -3472,6 +3770,49 @@ class kraken(Exchange, ImplicitAPI):
             if len(params) > 0:
                 # rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + self.urlencode_nested(params)
+        elif apiName == 'funding':
+            url = '/funding/' + self.implode_params(path, params)
+            paramsOmitted = self.omit(params, self.extract_params(path))
+            self.check_required_credentials()
+            nonce = str(self.incrementing_nonce())
+            queryParams = {}
+            bodyParams = {}
+            if (method == 'GET') or (method == 'DELETE'):
+                queryParams = paramsOmitted
+            else:
+                accountId = self.safe_string(paramsOmitted, 'account_id')
+                if accountId is not None:
+                    queryParams['account_id'] = accountId
+                bodyParams = self.omit(paramsOmitted, 'account_id')
+            query = self.urlencode_nested(queryParams)
+            if query != '':
+                url += '?' + query
+            # a request without body parameters is sent without a body, the signature then covers the nonce only
+            body = None
+            bodySigned = ''
+            if not self.is_empty(bodyParams):
+                bodySigned = self.json(bodyParams)
+                body = bodySigned
+            nonceAndBody = nonce + bodySigned
+            hash = self.hash(self.encode(nonceAndBody), 'sha256', 'binary')
+            signaturePayload = (self.encode(url) + hash)
+            signature = self.hmac(signaturePayload, self.base64_to_binary(self.secret), hashlib.sha512, 'base64')
+            headersSigned = {
+                'API-Key': self.apiKey,
+                'API-Sign': signature,
+                'API-Nonce': nonce,
+            }
+            if body is not None:
+                headersSigned['Content-Type'] = 'application/json'
+            baseApiUrl = self.safe_string(self.urls['api'], apiName)
+            if baseApiUrl is None:
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+            return {
+                'url': baseApiUrl + url,
+                'method': method,
+                'body': body,
+                'headers': headersSigned,
+            }
         elif apiName == 'private':
             price = self.safe_string(params, 'price')
             isTriggerPercent = False
@@ -3486,13 +3827,17 @@ class kraken(Exchange, ImplicitAPI):
             # rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
             bodySigned = None
             if isJsonBody:
-                bodySigned = self.json(self.extend({'nonce': nonce}, params))
+                bodySigned = self.json(self.extend({
+                    'nonce': nonce,
+                }, params))
             else:
-                bodySigned = self.urlencode_nested(self.extend({'nonce': nonce}, params))
+                bodySigned = self.urlencode_nested(self.extend({
+                    'nonce': nonce,
+                }, params))
             auth = self.encode(nonce + bodySigned)
             hash = self.hash(auth, 'sha256', 'binary')
             binary = self.encode(url)
-            binhash = self.binary_concat(binary, hash)
+            binhash = (binary + hash)
             secret = self.base64_to_binary(self.secret)
             signature = self.hmac(binhash, secret, hashlib.sha512, 'base64')
             headersSigned = {
@@ -3505,46 +3850,55 @@ class kraken(Exchange, ImplicitAPI):
                 headersSigned['Content-Type'] = 'application/x-www-form-urlencoded'
             baseApiUrl = self.safe_string(self.urls['api'], apiName)
             if baseApiUrl is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             urlSigned = baseApiUrl + url
-            return {'url': urlSigned, 'method': method, 'body': bodySigned, 'headers': headersSigned}
+            return {
+                'url': urlSigned,
+                'method': method,
+                'body': bodySigned,
+                'headers': headersSigned,
+            }
         else:
             url = '/' + path
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        return {'url': apiUrl + url, 'method': method, 'body': None, 'headers': None}
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        return {
+            'url': apiUrl + url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
     def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if code == 520:
             raise ExchangeNotAvailable(self.id + ' ' + str(code) + ' ' + reason)
         if response is None:
             return None
-        if self.safe_string(body, 0) == '{':
-            if not isinstance(response, str):
-                message = self.id + ' ' + body
-                errors = self.safe_list(response, 'error')
-                if errors is not None:
-                    numErrors = len(errors)
-                    if numErrors > 0:
-                        for i in range(0, numErrors):
-                            error = errors[i]
+        if body.startswith('{'):
+            message = self.id + ' ' + body
+            errors = self.safe_list(response, 'error')
+            if errors is not None:
+                numErrors = len(errors)
+                if numErrors > 0:
+                    for i in range(0, numErrors):
+                        error = self.safe_string(errors, i)
+                        self.throw_exactly_matched_exception(self.exceptions['exact'], error, message)
+                        self.throw_broadly_matched_exception(self.exceptions['broad'], error, message)
+                    raise ExchangeError(message)
+            # handleCreateOrdersErrors:
+            result = self.safe_dict(response, 'result')
+            if result is not None:
+                if 'orders' in result:
+                    orders = self.safe_list(result, 'orders', [])
+                    for i in range(0, len(orders)):
+                        order = self.safe_dict(orders, i)
+                        error = self.safe_string(order, 'error')
+                        if error is not None:
                             self.throw_exactly_matched_exception(self.exceptions['exact'], error, message)
                             self.throw_broadly_matched_exception(self.exceptions['broad'], error, message)
-                        raise ExchangeError(message)
-                # handleCreateOrdersErrors:
-                if 'result' in response:
-                    result = self.safe_dict(response, 'result', {})
-                    if 'orders' in result:
-                        orders = self.safe_list(result, 'orders', [])
-                        for i in range(0, len(orders)):
-                            order = self.safe_dict(orders, i)
-                            error = self.safe_string(order, 'error')
-                            if error is not None:
-                                self.throw_exactly_matched_exception(self.exceptions['exact'], error, message)
-                                self.throw_broadly_matched_exception(self.exceptions['broad'], error, message)
-                                raise ExchangeError(message)
+                            raise ExchangeError(message)
         return None
