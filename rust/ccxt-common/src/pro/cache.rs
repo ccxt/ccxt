@@ -65,6 +65,7 @@ fn new_marker(kind: &str, max_size: Value) -> Value {
 pub struct Cache(Value);
 
 impl Cache {
+    pub fn from_ref(v: &Value) -> Option<Cache> { if crate::value::cache_kind_of(v) { Some(Cache(v.clone())) } else { None } }
     pub fn append(&mut self, item: impl Into<Value>) { crate::value::cache_append(&mut self.0, item.into()) }
     pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { crate::value::cache_get_limit(&mut self.0, symbol, limit) }
     pub fn clear(&mut self) { crate::value::cache_clear(&mut self.0) }

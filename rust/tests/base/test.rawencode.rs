@@ -2,28 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testRawencode() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // todo: add sort
-    // todo: add nulls
-    let dict2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::Str("+&".into()));
-        m
-    });
-    // as key-order not preserved, expect mixed orde
-    let expected2a: String = "a=1&b=+&".to_string();
-    let expected2b: String = "b=+&&a=1".to_string();
-    let result2: String = exchange.rawencode(dict2, &[]);
-    assert!((result2 == expected2a) || (result2 == expected2b));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let dict2 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Str("+&".into()))]));
+    let expected2a = "a=1&b=+&";
+    let expected2b = "b=+&&a=1";
+    let result2 = exchange.rawencode(&dict2, &[]);
+    assert!(((result2.as_str() == expected2a) || (result2.as_str() == expected2b)));
 }

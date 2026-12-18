@@ -15,20 +15,24 @@ function test_extend() {
     ));
     $obj1 = array(
         'a' => 1,
-        'b' => [1, 2],
-        'c' => [array(
-    'test1' => 1,
-    'test2' => 1,
-)],
+        'b' => array(1, 2),
+        'c' => array(
+            array(
+                'test1' => 1,
+                'test2' => 1,
+            ),
+        ),
         'd' => null,
         'e' => 'not_undefined',
         'sub' => array(
             'a' => 1,
-            'b' => [1, 2],
-            'c' => [array(
-    'test1' => 1,
-    'test2' => 2,
-)],
+            'b' => array(1, 2),
+            'c' => array(
+                array(
+                    'test1' => 1,
+                    'test2' => 2,
+                ),
+            ),
             'd' => null,
             'e' => 'not_undefined',
             'other1' => 'x',
@@ -37,20 +41,24 @@ function test_extend() {
     );
     $obj2 = array(
         'a' => 2,
-        'b' => [3, 4],
-        'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+        'b' => array(3, 4),
+        'c' => array(
+            array(
+                'test1' => 2,
+                'test3' => 3,
+            ),
+        ),
         'd' => 'not_undefined',
         'e' => null,
         'sub' => array(
             'a' => 2,
-            'b' => [3, 4],
-            'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+            'b' => array(3, 4),
+            'c' => array(
+                array(
+                    'test1' => 2,
+                    'test3' => 3,
+                ),
+            ),
             'd' => 'not_undefined',
             'e' => null,
             'other2' => 'y',
@@ -59,47 +67,49 @@ function test_extend() {
     );
     // snapshot originals for mutation checks
     $obj1_snapshot_a = $obj1['a'];
-    $obj1_before_b = $exchange->safe_list($obj1, 'b', []);
+    $obj1_before_b = $exchange->safe_list($obj1, 'b', array());
     $obj1_snapshot_b0 = $obj1_before_b[0];
     $obj1_snapshot_other_1 = $obj1['other1'];
     $obj2_snapshot_a = $obj2['a'];
-    $obj2_before_b = $exchange->safe_list($obj2, 'b', []);
+    $obj2_before_b = $exchange->safe_list($obj2, 'b', array());
     $obj2_snapshot_b0 = $obj2_before_b[0];
     $obj2_snapshot_other_2 = $obj2['other2'];
     // --- test 1: basic extend ---
     $extended = $exchange->extend($obj1, $obj2);
-    $extended_b = $exchange->safe_list($extended, 'b', []);
-    $extended_c = $exchange->safe_list($extended, 'c', []);
+    $extended_b = $exchange->safe_list($extended, 'b', array());
+    $extended_c = $exchange->safe_list($extended, 'c', array());
     $extended_c0 = $exchange->safe_dict($extended_c, 0, array());
     tbfe_check_extended($extended, true, $extended_b, $extended_c0);
     // --- mutation check: obj1 must NOT be mutated ---
     assert($obj1['a'] === $obj1_snapshot_a, 'obj1.a was mutated after extend');
-    $obj1_after_b = $exchange->safe_list($obj1, 'b', []);
+    $obj1_after_b = $exchange->safe_list($obj1, 'b', array());
     assert($obj1_after_b[0] === $obj1_snapshot_b0, 'obj1.b[0] was mutated after extend');
     assert($obj1['other1'] === $obj1_snapshot_other_1, 'obj1[\'other1\'] was mutated after extend');
     // --- mutation check: obj2 must NOT be mutated ---
     assert($obj2['a'] === $obj2_snapshot_a, 'obj2.a was mutated after extend');
-    $obj2_after_b = $exchange->safe_list($obj2, 'b', []);
+    $obj2_after_b = $exchange->safe_list($obj2, 'b', array());
     assert($obj2_after_b[0] === $obj2_snapshot_b0, 'obj2.b[0] was mutated after extend');
     assert($obj2['other2'] === $obj2_snapshot_other_2, 'obj2[\'other2\'] was mutated after extend');
     // --- test 2: multi-step extend – apply a third patch on top of the first result ---
     $obj3 = array(
         'a' => 3,
-        'b' => [5, 6],
-        'c' => [array(
-    'test1' => 3,
-    'test4' => 4,
-)],
+        'b' => array(5, 6),
+        'c' => array(
+            array(
+                'test1' => 3,
+                'test4' => 4,
+            ),
+        ),
         'd' => 'step3',
         'e' => 'back_to_string',
         'other3' => 'z',
     );
     $extended2 = $exchange->extend($extended, $obj3);
     assert($extended2['a'] === 3, 'step2: a');
-    $extended2_b = $exchange->safe_list($extended2, 'b', []);
+    $extended2_b = $exchange->safe_list($extended2, 'b', array());
     assert($extended2_b[0] === 5, 'step2: b[0]');
     assert($extended2_b[1] === 6, 'step2: b[1]');
-    $extended2_c = $exchange->safe_list($extended2, 'c', []);
+    $extended2_c = $exchange->safe_list($extended2, 'c', array());
     $extended2_c0 = $exchange->safe_dict($extended2_c, 0, array());
     assert($extended2_c0['test1'] === 3, 'step2: c[0].test1');
     assert(!(is_array($extended2_c0) && array_key_exists('test2', $extended2_c0)), 'step2: c[0] should not have test2');
@@ -112,7 +122,7 @@ function test_extend() {
     assert($extended2['other3'] === 'z', 'step2: extended2[\'other3\'] added');
     // --- mutation check: first result must NOT be mutated by second extend ---
     assert($extended['a'] === 2, 'extended[\'a\'] was mutated by second extend');
-    $extended_after_b = $exchange->safe_list($extended, 'b', []);
+    $extended_after_b = $exchange->safe_list($extended, 'b', array());
     assert($extended_after_b[0] === 3, 'extended[\'b\'][0] was mutated by second extend');
     assert(!(is_array($extended) && array_key_exists('other3', $extended)), 'extended[\'other3\'] should not exist after second extend');
     // --- test 3: four-step chained extend on same base object ---
@@ -141,7 +151,7 @@ function test_extend() {
     assert($r3['p2'] === true, 'chain: r3[\'p2\'] should be present');
     assert($r3['p3'] === true, 'chain: r3[\'p3\'] should be present');
     // --- mutation check: each intermediate must be unaffected ---
-    assert($base['x'] === 0, 'base[\'x\'] was mutated during chain');
+    assert(in_array($base['x'], array(0, 0.0), true), 'base[\'x\'] was mutated during chain');
     assert($r1['x'] === 1, 'r1[\'x\'] was mutated during chain');
     assert($r2['x'] === 2, 'r2[\'x\'] was mutated during chain');
     assert(!(is_array($r1) && array_key_exists('p3', $r1)), 'r1[\'p3\'] leaked into r1');
@@ -166,7 +176,6 @@ function test_extend() {
     assert($with_values['keep2'] === 'B', 'withValues[\'keep2\'] was mutated');
 }
 
-
 function tbfe_check_extended($extended, $has_sub, $extended_b, $extended_c0) {
     assert($extended['a'] === 2);
     assert($extended_b[0] === 3);
@@ -179,6 +188,6 @@ function tbfe_check_extended($extended, $has_sub, $extended_b, $extended_c0) {
     assert($extended['other1'] === 'x');
     assert($extended['other2'] === 'y');
     if ($has_sub) {
-        assert(is_array($extended) && array_key_exists('sub', $extended));
+        assert((is_array($extended) && array_key_exists('sub', $extended)));
     }
 }

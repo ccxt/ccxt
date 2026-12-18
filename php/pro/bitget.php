@@ -6,10 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ChecksumError;
+use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
-use ccxt\ChecksumError;
 use ccxt\UnsubscribeError;
 use ccxt\Precise;
 use React\Async;
@@ -90,19 +90,19 @@ class bitget extends \ccxt\async\bitget {
             'exceptions' => array(
                 'ws' => array(
                     'exact' => array(
-                        '30001' => '\\ccxt\\BadRequest', // {"event":"error","code":30001,"msg":"instType:sp,channel:candleundefined,instId:BTCUSDT doesn't exist"}
-                        '30002' => '\\ccxt\\AuthenticationError', // illegal request
-                        '30003' => '\\ccxt\\BadRequest', // invalid op
-                        '30004' => '\\ccxt\\AuthenticationError', // requires login
-                        '30005' => '\\ccxt\\AuthenticationError', // login failed
-                        '30006' => '\\ccxt\\RateLimitExceeded', // too many requests
-                        '30007' => '\\ccxt\\RateLimitExceeded', // request over limit,connection close
-                        '30011' => '\\ccxt\\AuthenticationError', // invalid ACCESS_KEY
-                        '30012' => '\\ccxt\\AuthenticationError', // invalid ACCESS_PASSPHRASE
-                        '30013' => '\\ccxt\\AuthenticationError', // invalid ACCESS_TIMESTAMP
-                        '30014' => '\\ccxt\\BadRequest', // Request timestamp expired
-                        '30015' => '\\ccxt\\AuthenticationError', // { event: 'error', code: 30015, msg: 'Invalid sign' }
-                        '30016' => '\\ccxt\\BadRequest', // { event: 'error', code: 30016, msg: 'Param error' }
+                        '30001' => '\\ccxt\\BadRequest',
+                        '30002' => '\\ccxt\\AuthenticationError',
+                        '30003' => '\\ccxt\\BadRequest',
+                        '30004' => '\\ccxt\\AuthenticationError',
+                        '30005' => '\\ccxt\\AuthenticationError',
+                        '30006' => '\\ccxt\\RateLimitExceeded',
+                        '30007' => '\\ccxt\\RateLimitExceeded',
+                        '30011' => '\\ccxt\\AuthenticationError',
+                        '30012' => '\\ccxt\\AuthenticationError',
+                        '30013' => '\\ccxt\\AuthenticationError',
+                        '30014' => '\\ccxt\\BadRequest',
+                        '30015' => '\\ccxt\\AuthenticationError',
+                        '30016' => '\\ccxt\\BadRequest',
                     ),
                     'broad' => array(),
                 ),
@@ -110,19 +110,19 @@ class bitget extends \ccxt\async\bitget {
         ));
     }
 
-    public function get_inst_type(?string $methodName, array $market, bool $uta = false, $params = array()): array {
-        $useProductType = ($market === null) || ($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false));
+    public function get_inst_type(?string $methodName, ?array $market, bool $uta = false, $params = array()): array {
+        $useProductType = ($market === null) || ($market['swap']) || ($market['future']);
         $instTypeDefault = 'SPOT';
         $paramsProductType = $params;
         if ($useProductType) {
-            list($instTypeDefault, $paramsProductType) = $this->handleProductTypeAndParams($market, $params);
+            list($instTypeDefault, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         }
         list($instTypeOption, $paramsInstType) = $this->handle_option_string_and_params($paramsProductType, $methodName, 'instType', $instTypeDefault);
         if ($uta && ($instTypeOption !== null)) {
             $instTypeLower = strtolower($instTypeOption);
-            return array( $instTypeLower, $paramsInstType );
+            return array($instTypeLower, $paramsInstType);
         }
-        return array( $instTypeOption, $paramsInstType );
+        return array($instTypeOption, $paramsInstType);
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -131,22 +131,22 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Tickers-Channel
          *
-         * @param {string} $symbol unified $symbol of the $market to watch the ticker for
+         * @param {string} $symbol unified symbol of the market to watch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'ticker:' . $symbolValue;
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchTicker', 'uta', false);
         list($instType, $paramsValue) = $this->get_inst_type('watchTicker', $market, $uta, $paramsUta);
@@ -177,7 +177,7 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to unwatch the ticker for
+         * @param {string} $symbol unified symbol of the market to unwatch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -196,10 +196,10 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Tickers-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to watch the $tickers for
+         * @param {string[]} $symbols unified symbol of the market to watch the tickers for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -242,7 +242,7 @@ class bitget extends \ccxt\async\bitget {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsList);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // default
         //
@@ -300,7 +300,7 @@ class bitget extends \ccxt\async\bitget {
         //
         $this->handle_bid_ask($client, $message);
         $ticker = $this->parse_ws_ticker($message);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         if ($symbol !== null) {
             $this->tickers[$symbol] = $ticker;
         }
@@ -448,16 +448,16 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Tickers-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -500,9 +500,9 @@ class bitget extends \ccxt\async\bitget {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsList);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         $ticker = $this->parse_ws_bid_ask($message);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         if ($symbol !== null) {
             $this->bidsasks[$symbol] = $ticker;
         }
@@ -542,26 +542,26 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, close price, and the volume of a market
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Candlesticks-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Candlesticks-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Candlesticks-Channel
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        $timeframes = $this->safe_dict($this->options, 'timeframes');
+        $symbolValue = $market['symbol'];
+        $timeframes = $this->options['timeframes'];
         $interval = $this->safe_string($timeframes, $timeframe);
         $messageHash = null;
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchOHLCV', 'uta', false);
@@ -572,7 +572,9 @@ class bitget extends \ccxt\async\bitget {
         list($instType, $paramsInstType) = $this->get_inst_type('watchOHLCV', $market, $isStockOrUta, $paramsStock);
         $paramsRequest = $paramsInstType;
         if ($isStockOrUta) {
-            $paramsRequest = $this->extend($paramsInstType, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsInstType, array(
+                'uta' => true,
+            ));
         }
         $args = array(
             'instType' => $instType,
@@ -602,22 +604,22 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unsubscribe from the ohlcv $channel
+         * unsubscribe from the ohlcv channel
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Candlesticks-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Candlesticks-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Candlesticks-Channel
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch the ohlcv for
+         * @param {string} $symbol unified symbol of the market to unwatch the ohlcv for
          * @param {string} [$timeframe] the period for the ratio, default is 1 minute
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $timeframes = $this->safe_dict($this->options, 'timeframes');
+        $timeframes = $this->options['timeframes'];
         $interval = $this->safe_string($timeframes, $timeframe);
         $channel = '';
         $market = $this->market($symbol);
@@ -631,7 +633,10 @@ class bitget extends \ccxt\async\bitget {
         list($instType, $paramsInstType) = $this->get_inst_type('watchOHLCV', $market, $isStockOrUta, $paramsStock);
         $paramsRequest = $paramsInstType;
         if ($isStockOrUta) {
-            $paramsRequest = $this->extend($paramsInstType, array( 'uta' => true, 'interval' => $interval ));
+            $paramsRequest = $this->extend($paramsInstType, array(
+                'uta' => true,
+                'interval' => $interval,
+            ));
         }
         $args = array(
             'instType' => $instType,
@@ -652,7 +657,7 @@ class bitget extends \ccxt\async\bitget {
         return Async\await($this->un_watch_channel($symbol, $channel, $messageHash, 'watchOHLCV', $paramsRequest));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "action": "snapshot",
@@ -719,7 +724,6 @@ class bitget extends \ccxt\async\bitget {
         $marketId = $this->safe_string_2($arg, 'instId', 'symbol');
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
         $channel = $this->safe_string_2($arg, 'channel', 'topic', '');
         $interval = $this->safe_string($arg, 'interval');
         $isUta = null;
@@ -729,17 +733,18 @@ class bitget extends \ccxt\async\bitget {
         } else {
             $isUta = true;
         }
-        $timeframes = $this->safe_dict($this->options, 'timeframes');
+        $timeframes = $this->options['timeframes'];
         $timeframe = $this->find_timeframe($interval, $timeframes);
         if ($timeframe === null) {
             return;
         }
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $parsed = $this->parse_ws_ohlcv($data[$i], $market);
@@ -790,14 +795,7 @@ class bitget extends \ccxt\async\bitget {
         $low = $this->safe_number_2($ohlcv, 'low', 3);
         $close = $this->safe_number_2($ohlcv, 'close', 4);
         $volume = $this->safe_number_2($ohlcv, 'volume', $volumeIndex);
-        return array(
-            $timestamp,
-            $open,
-            $high,
-            $low,
-            $close,
-            $volume,
-        );
+        return array($timestamp, $open, $high, $low, $close, $volume);
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -812,13 +810,13 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Order-Book-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account (uta), defaults to false
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
@@ -827,17 +825,17 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         * unsubscribe from the orderbook $channel
+         * unsubscribe from the orderbook channel
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Depth-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Order-Book-Channel
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] orderbook $limit, default is null
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] orderbook limit, default is undefined
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -850,7 +848,9 @@ class bitget extends \ccxt\async\bitget {
         $isStockOrUta = ($isStockSpot || $uta);
         $paramsRequest = $paramsUta;
         if ($isStockOrUta) {
-            $paramsRequest = $this->extend($paramsUta, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsUta, array(
+                'uta' => true,
+            ));
         }
         $channel = 'books';
         $limit = $this->safe_integer($paramsRequest, 'limit');
@@ -860,7 +860,7 @@ class bitget extends \ccxt\async\bitget {
             $paramsOmitted = $this->omit($paramsRequest, 'limit');
         }
         if ($isFixedDepth) {
-            $channel .= (string) $limit;
+            $channel .= ((string) $limit);
         }
         return Async\await($this->un_watch_channel($symbol, $channel, 'orderbook', 'watchOrderBook', $paramsOmitted));
     }
@@ -874,14 +874,16 @@ class bitget extends \ccxt\async\bitget {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $marketSymbol = $market['symbol'];
         $messageHash = 'unsubscribe:' . $messageHashTopic . ':' . $marketSymbol;
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, $methodName, 'uta', false);
         list($privateChannel, $paramsPrivateChannel) = $this->handle_option_bool_and_params($paramsUta, $methodName, 'privateChannel', false);
         list($instType, $paramsInstType) = $this->get_inst_type($methodName, $market, $uta, $paramsPrivateChannel);
         $paramsRequest = $paramsInstType;
         if ($uta) {
-            $paramsRequest = $this->omit($this->extend($paramsInstType, array( 'uta' => true )), 'interval');
+            $paramsRequest = $this->omit($this->extend($paramsInstType, array(
+                'uta' => true,
+            )), 'interval');
         }
         $args = array(
             'instType' => $instType,
@@ -914,11 +916,11 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/Order-Book-Channel
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -937,7 +939,7 @@ class bitget extends \ccxt\async\bitget {
         $channel = 'books';
         $incrementalFeed = true;
         if (($limit === 1) || ($limit === 5) || ($limit === 15) || ($limit === 50)) {
-            $channel .= (string) $limit;
+            $channel .= ((string) $limit);
             // books50 sends a snapshot first and incremental updates afterwards
             $incrementalFeed = ($limit === 50);
         }
@@ -976,7 +978,7 @@ class bitget extends \ccxt\async\bitget {
         }
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //   {
         //       "action":"snapshot",
@@ -1043,11 +1045,11 @@ class bitget extends \ccxt\async\bitget {
         $timestamp = $this->safe_integer($rawOrderBook, 'ts');
         $incrementalBook = (($channel === 'books') || ($channel === 'books50'));
         if ($incrementalBook) {
-            // storedOrderBook = this.safeValue (this.orderbooks, symbol);
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 // const ob = this.orderBook ({});
-                $ob = $this->counted_order_book(array());
-                $ob['symbol'] = $symbol;
+                $ob = $this->counted_order_book(array(
+                    'symbol' => $symbol,
+                ));
                 $this->orderbooks[$symbol] = $ob;
             }
             $storedOrderBook = $this->orderbooks[$symbol];
@@ -1055,7 +1057,9 @@ class bitget extends \ccxt\async\bitget {
             $isSnapshot = ($action === 'snapshot'); // snapshot does not have a checksum
             if ($isSnapshot) {
                 // a snapshot replaces the book, e.g. after a reconnect, levels absent from it must not survive
-                $storedOrderBook->reset(array( 'symbol' => $symbol ));
+                $storedOrderBook->reset(array(
+                    'symbol' => $symbol,
+                ));
             }
             $asks = $this->safe_list_2($rawOrderBook, 'asks', 'a', array());
             $bids = $this->safe_list_2($rawOrderBook, 'bids', 'b', array());
@@ -1075,14 +1079,14 @@ class bitget extends \ccxt\async\bitget {
                 $payloadArray = array();
                 for ($i = 0; $i < 25; $i++) {
                     if ($i < $bidsLength) {
-                        $bidLevel = $storedBids[$i];
-                        $bidParts = $bidLevel[2];
+                        $bidLevel = $this->safe_list($storedBids, $i);
+                        $bidParts = $this->safe_list($bidLevel, 2);
                         $payloadArray[] = $this->safe_string($bidParts, 0, '');
                         $payloadArray[] = $this->safe_string($bidParts, 1, '');
                     }
                     if ($i < $asksLength) {
-                        $askLevel = $storedAsks[$i];
-                        $askParts = $askLevel[2];
+                        $askLevel = $this->safe_list($storedAsks, $i);
+                        $askParts = $this->safe_list($askLevel, 2);
                         $payloadArray[] = $this->safe_string($askParts, 0, '');
                         $payloadArray[] = $this->safe_string($askParts, 1, '');
                     }
@@ -1106,13 +1110,13 @@ class bitget extends \ccxt\async\bitget {
             $bidsKey = 'bids';
             $asksKey = 'asks';
             // bitget UTA has `a` and `b` instead of `asks` and `bids`
-            if (is_array($rawOrderBook) && array_key_exists('a' ?? '', $rawOrderBook)) {
-                if (!(is_array($rawOrderBook) && array_key_exists('asks' ?? '', $rawOrderBook))) {
+            if (is_array($rawOrderBook) && array_key_exists('a', $rawOrderBook)) {
+                if (!(is_array($rawOrderBook) && array_key_exists('asks', $rawOrderBook))) {
                     $asksKey = 'a';
                 }
             }
-            if (is_array($rawOrderBook) && array_key_exists('b' ?? '', $rawOrderBook)) {
-                if (!(is_array($rawOrderBook) && array_key_exists('bids' ?? '', $rawOrderBook))) {
+            if (is_array($rawOrderBook) && array_key_exists('b', $rawOrderBook)) {
+                if (!(is_array($rawOrderBook) && array_key_exists('bids', $rawOrderBook))) {
                     $bidsKey = 'b';
                 }
             }
@@ -1122,7 +1126,7 @@ class bitget extends \ccxt\async\bitget {
         $client->resolve($this->orderbooks[$symbol], $messageHash);
     }
 
-    public function handle_check_sum_error(Client $client, string $symbol, string $messageHash, string $checksumMessage) {
+    public function handle_check_sum_error(Client $client, string $symbol, string $messageHash, string $checksumMessage): PromiseInterface {
         return Async\async(self::do_handle_check_sum_error(...))($client, $symbol, $messageHash, $checksumMessage);
     }
 
@@ -1132,7 +1136,7 @@ class bitget extends \ccxt\async\bitget {
         $client->reject($error, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta, 0, 1);
         // we store the string representations in the orderbook for checksum calculation
         // this simplifies the code for generating checksums as we do not need to do any complex number transformations
@@ -1140,7 +1144,7 @@ class bitget extends \ccxt\async\bitget {
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -1152,20 +1156,20 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Trades-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/New-Trades-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/New-Trades-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account (uta), defaults to false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1174,18 +1178,18 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/public/Trades-Channel
          * @see https://www.bitget.com/api-doc/contract/websocket/public/New-Trades-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/New-Trades-Channel
          *
-         * @param {string[]} $symbols unified $symbol of the $market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $symbolsLength = count($symbols);
         if ($symbolsLength === 0) {
@@ -1226,7 +1230,9 @@ class bitget extends \ccxt\async\bitget {
         }
         $paramsRequest = $paramsCursor;
         if ($uta) {
-            $paramsRequest = $this->extend($paramsCursor, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsCursor, array(
+                'uta' => true,
+            ));
         }
         $trades = Async\await($this->watch_public_multiple($uta, $messageHashes, $topics, $paramsRequest));
         $first = $this->safe_dict($trades, 0);
@@ -1257,9 +1263,9 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/contract/websocket/public/New-Trades-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/public/New-Trades-Channel
          *
-         * @param {string} $symbol unified $symbol of the market to unwatch the trades for
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
          * @return {any} status of the unwatch request
          */
         $values = $this->handle_option_bool_and_params($params, 'watchTrades', 'uta', false);
@@ -1271,7 +1277,7 @@ class bitget extends \ccxt\async\bitget {
         return Async\await($this->un_watch_channel($symbol, $channelTopic, 'trade', 'watchTrades', $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "action": "snapshot",
@@ -1315,18 +1321,17 @@ class bitget extends \ccxt\async\bitget {
         $marketId = $this->safe_string_2($arg, 'instId', 'symbol');
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $data = $this->safe_list($message, 'data', array());
         $length = count($data);
         // fix chronological order by reversing
         for ($i = 0; $i < $length; $i++) {
             $index = $length - $i - 1;
-            $rawTrade = $data[$index];
+            $rawTrade = $this->safe_dict($data, $index, array());
             $parsed = $this->parse_ws_trade($rawTrade, $market);
             $stored->append($parsed);
         }
@@ -1443,7 +1448,7 @@ class bitget extends \ccxt\async\bitget {
             $instIdResolved = $instId;
         }
         $marketResolved = $this->safe_market($instIdResolved, $market, null, $defaultType);
-        $timestamp = $this->safe_integer_n($trade, array( 'uTime', 'cTime', 'ts', 'T', 'execTime' ));
+        $timestamp = $this->safe_integer_n($trade, array('uTime', 'cTime', 'ts', 'T', 'execTime'));
         $feeDetail = $this->safe_list($trade, 'feeDetail', array());
         $first = $this->safe_dict($feeDetail, 0);
         $fee = null;
@@ -1458,7 +1463,7 @@ class bitget extends \ccxt\async\bitget {
         }
         return $this->safe_trade(array(
             'info' => $trade,
-            'id' => $this->safe_string_n($trade, array( 'tradeId', 'i', 'execId' )),
+            'id' => $this->safe_string_n($trade, array('tradeId', 'i', 'execId')),
             'order' => $this->safe_string_2($trade, 'orderId', 'L'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -1466,9 +1471,9 @@ class bitget extends \ccxt\async\bitget {
             'type' => $this->safe_string($trade, 'orderType'),
             'side' => $this->safe_string_2($trade, 'side', 'S'),
             'takerOrMaker' => $this->safe_string($trade, 'tradeScope'),
-            'price' => $this->safe_string_n($trade, array( 'priceAvg', 'price', 'execPrice', 'P', 'p' )),
-            'amount' => $this->safe_string_n($trade, array( 'size', 'baseVolume', 'execQty', 'v', 'qty' )),
-            'cost' => $this->safe_string_n($trade, array( 'amount', 'quoteVolume', 'execValue' )),
+            'price' => $this->safe_string_n($trade, array('priceAvg', 'price', 'execPrice', 'P', 'p')),
+            'amount' => $this->safe_string_n($trade, array('size', 'baseVolume', 'execQty', 'v', 'qty')),
+            'cost' => $this->safe_string_n($trade, array('amount', 'quoteVolume', 'execValue')),
             'fee' => $fee,
         ), $marketResolved);
     }
@@ -1484,12 +1489,12 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/contract/websocket/private/Positions-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/private/Positions-Channel
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->instType] one of 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES', default is 'USDT-FUTURES'
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
+         * @param {string} [$params.instType] one of 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES', default is 'USDT-FUTURES'
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
         if ($this->markets === null) {
@@ -1527,7 +1532,9 @@ class bitget extends \ccxt\async\bitget {
         $args[$topicOrChannel] = $channel;
         $paramsRequest = $paramsInstType;
         if ($uta) {
-            $paramsRequest = $this->extend($paramsInstType, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsInstType, array(
+                'uta' => true,
+            ));
         }
         if (!$uta) {
             $args['instId'] = 'default';
@@ -1539,7 +1546,7 @@ class bitget extends \ccxt\async\bitget {
         return $this->filter_by_symbols_since_limit($newPositions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         "action": "snapshot",
@@ -1713,7 +1720,7 @@ class bitget extends \ccxt\async\bitget {
         if ($hedgedId === 'hedge_mode') {
             $hedged = true;
         }
-        $timestamp = $this->safe_integer_n($position, array( 'updatedTime', 'uTime', 'cTime', 'createdTime' ));
+        $timestamp = $this->safe_integer_n($position, array('updatedTime', 'uTime', 'cTime', 'createdTime'));
         $percentageDecimal = $this->safe_string_2($position, 'unrealizedPLR', 'profitRate');
         $percentage = Precise::string_mul($percentageDecimal, '100');
         $contractSize = null;
@@ -1753,7 +1760,7 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://www.bitget.com/api-doc/spot/websocket/private/Order-Channel
          * @see https://www.bitget.com/api-doc/spot/websocket/private/Plan-Order-Channel
@@ -1763,16 +1770,16 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/margin/isolated/websocket/private/Isolate-Orders
          * @see https://www.bitget.com/api-doc/uta/websocket/private/Order-Channel
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] *contract only* set to true for watching trigger $orders
-         * @param {string} [$params->marginMode] 'isolated' or 'cross' for watching spot margin $orders]
-         * @param {string} [$params->type] 'spot', 'swap'
-         * @param {string} [$params->subType] 'linear', 'inverse'
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] *contract only* set to true for watching trigger orders
+         * @param {string} [$params.marginMode] 'isolated' or 'cross' for watching spot margin orders]
+         * @param {string} [$params.type] 'spot', 'swap'
+         * @param {string} [$params.subType] 'linear', 'inverse'
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1788,9 +1795,9 @@ class bitget extends \ccxt\async\bitget {
         $symbolResolved = $symbol;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $marketId = $this->safe_string($market, 'id');
-            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
+            $marketId = $market['id'];
+            $marketSymbol = $market['symbol'];
             $messageHash = $messageHash . ':' . $marketSymbol;
         }
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($paramsTrigger, 'watchOrders', 'uta', false);
@@ -1859,7 +1866,9 @@ class bitget extends \ccxt\async\bitget {
         $args[$topicOrChannel] = $channel;
         $paramsRequest = $paramsMarginMode;
         if ($uta) {
-            $paramsRequest = $this->extend($paramsMarginMode, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsMarginMode, array(
+                'uta' => true,
+            ));
         }
         if (!$uta) {
             $args['instId'] = $instId;
@@ -1872,7 +1881,7 @@ class bitget extends \ccxt\async\bitget {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // spot
         //
@@ -2001,12 +2010,12 @@ class bitget extends \ccxt\async\bitget {
             $market = $this->safe_market($marketId, null, null, $marketType);
             $parsed = $this->parse_ws_order($order, $market);
             $stored->append($parsed);
-            $symbol = $this->safe_string($parsed, 'symbol');
+            $symbol = $parsed['symbol'];
             if ($symbol !== null) {
                 $marketSymbols[$symbol] = true;
             }
         }
-        $keys = is_array($marketSymbols) ? array_keys($marketSymbols) : array();
+        $keys = (is_array($marketSymbols) ? array_keys($marketSymbols) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $symbol = $keys[$i];
             $innerMessageHash = $messageHash . ':' . $symbol;
@@ -2218,7 +2227,7 @@ class bitget extends \ccxt\async\bitget {
             // for spot trigger order, limit price is this
             $price = $this->safe_number($order, 'executePrice');
         }
-        $avgPriceString = $this->safe_string_lower_n($order, array( 'priceAvg', 'fillPrice', 'avgPrice' ));
+        $avgPriceString = $this->safe_string_lower_n($order, array('priceAvg', 'fillPrice', 'avgPrice'));
         $avgPrice = ($avgPriceString === null) ? null : $this->omit_zero($avgPriceString);
         $side = $this->safe_string($order, 'side');
         $type = $this->safe_string($order, 'orderType');
@@ -2246,11 +2255,9 @@ class bitget extends \ccxt\async\bitget {
                         $cost = $newSizeValue;
                     } else {
                         $totalAmount = $newSizeValue;
-                        // we don't have cost for market-sell order
                     }
                 } else {
                     $totalAmount = $this->safe_string_2($order, 'newSize', 'qty');
-                    // we don't have cost for limit order
                 }
             }
         } else {
@@ -2317,17 +2324,17 @@ class bitget extends \ccxt\async\bitget {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches $trades made by the user
+         * watches trades made by the user
          *
          * @see https://www.bitget.com/api-doc/contract/websocket/private/Fill-Channel
          * @see https://www.bitget.com/api-doc/uta/websocket/private/Fill-Channel
          *
-         * @param {str} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {str} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2337,8 +2344,8 @@ class bitget extends \ccxt\async\bitget {
         $symbolResolved = $symbol;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $symbolValue = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
+            $symbolValue = $market['symbol'];
             $messageHash = $messageHash . ':' . $symbolValue;
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
@@ -2364,7 +2371,9 @@ class bitget extends \ccxt\async\bitget {
         $args[$topicOrChannel] = 'fill';
         $paramsRequest = $paramsInstType;
         if ($uta) {
-            $paramsRequest = $this->extend($paramsInstType, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsInstType, array(
+                'uta' => true,
+            ));
         }
         if (!$uta) {
             $args['instId'] = 'default';
@@ -2377,7 +2386,7 @@ class bitget extends \ccxt\async\bitget {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // spot
         // {
@@ -2536,12 +2545,12 @@ class bitget extends \ccxt\async\bitget {
          * @see https://www.bitget.com/api-doc/uta/websocket/private/Account-Channel
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {str} [$params->type] spot or contract if not provided $this->options['defaultType'] is used
-         * @param {string} [$params->instType] one of 'SPOT', 'MARGIN', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-         * @param {string} [$params->marginMode] 'isolated' or 'cross' for watching spot margin balances
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
-         * @param {boolean} [$params->stock] set to true for tokenized $stock balances, defaults to false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {str} [$params.type] spot or contract if not provided this.options['defaultType'] is used
+         * @param {string} [$params.instType] one of 'SPOT', 'MARGIN', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
+         * @param {string} [$params.marginMode] 'isolated' or 'cross' for watching spot margin balances
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @param {boolean} [$params.stock] set to true for tokenized stock balances, defaults to false
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchBalance', 'uta', false);
         list($stock, $paramsStock) = $this->handle_option_bool_and_params($paramsUta, 'watchBalance', 'stock', false);
@@ -2579,7 +2588,9 @@ class bitget extends \ccxt\async\bitget {
         $args[$topicOrChannel] = $channel;
         $paramsRequest = $paramsInstType;
         if ($isStockOrUta) {
-            $paramsRequest = $this->extend($paramsInstType, array( 'uta' => true ));
+            $paramsRequest = $this->extend($paramsInstType, array(
+                'uta' => true,
+            ));
         }
         if (!$isStockOrUta) {
             $args['coin'] = 'default';
@@ -2589,7 +2600,7 @@ class bitget extends \ccxt\async\bitget {
         return Async\await($this->watch_private($isStockOrUta, $messageHash, $messageHash, $args, $paramsRequest));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot
         //
@@ -2679,7 +2690,7 @@ class bitget extends \ccxt\async\bitget {
         //     }
         //
         $arg = $this->safe_dict($message, 'arg', array());
-        $instType = $this->safe_string_lower($arg, 'instType');
+        $instType = $this->safe_string_lower($arg, 'instType', '');
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $rawBalance = $data[$i];
@@ -2737,32 +2748,29 @@ class bitget extends \ccxt\async\bitget {
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function watch_public(bool $uta, string $messageHash, array $args, $params = array()) {
+    public function watch_public(bool $uta, string $messageHash, array $args, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public(...))($uta, $messageHash, $args, $params);
     }
 
     private function do_watch_public(bool $uta, string $messageHash, array $args, $params = array()) {
-        $url = ($uta === true) ? $this->urls['api']['ws']['utaPublic'] : $this->urls['api']['ws']['public'];
+        $urlKey = ($uta === true) ? 'utaPublic' : 'public';
+        $url = $this->safe_string($this->urls['api']['ws'], $urlKey, '');
         $sandboxMode = $this->safe_bool_2($this->options, 'sandboxMode', 'sandbox', false);
         if ($sandboxMode) {
             $instType = $this->safe_string($args, 'instType');
             if (($instType !== 'SCOIN-FUTURES') && ($instType !== 'SUSDT-FUTURES') && ($instType !== 'SUSDC-FUTURES')) {
-                if ($uta === true) {
-                    $url = $this->urls['api']['demo']['utaPublic'];
-                } else {
-                    $url = $this->urls['api']['demo']['public'];
-                }
+                $url = $this->safe_string($this->urls['api']['demo'], $urlKey, '');
             }
         }
         $request = array(
             'op' => 'subscribe',
-            'args' => array( $args ),
+            'args' => array($args),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function un_watch_public(bool $uta, string $messageHash, array $args, $params = array()) {
+    public function un_watch_public(bool $uta, string $messageHash, array $args, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_public(...))($uta, $messageHash, $args, $params);
     }
 
@@ -2781,17 +2789,17 @@ class bitget extends \ccxt\async\bitget {
         }
         $request = array(
             'op' => 'unsubscribe',
-            'args' => array( $args ),
+            'args' => array($args),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function un_watch_private(bool $uta, mixed $messageHash, mixed $args, $params = array()) {
+    public function un_watch_private(bool $uta, string $messageHash, array $args, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_private(...))($uta, $messageHash, $args, $params);
     }
 
-    private function do_un_watch_private(bool $uta, mixed $messageHash, mixed $args, $params = array()) {
+    private function do_un_watch_private(bool $uta, string $messageHash, array $args, $params = array()) {
         $isUta = ($uta === true);
         $url = $isUta ? $this->urls['api']['ws']['utaPrivate'] : $this->urls['api']['ws']['private'];
         $sandboxMode = $this->safe_bool_2($this->options, 'sandboxMode', 'sandbox', false);
@@ -2805,16 +2813,18 @@ class bitget extends \ccxt\async\bitget {
                 }
             }
         }
-        Async\await($this->authenticate(array( 'url' => $url )));
+        Async\await($this->authenticate(array(
+            'url' => $url,
+        )));
         $request = array(
             'op' => 'unsubscribe',
-            'args' => array( $args ),
+            'args' => array($args),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function watch_public_multiple(bool $uta, array $messageHashes, array $argsArray, $params = array()) {
+    public function watch_public_multiple(bool $uta, array $messageHashes, array $argsArray, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public_multiple(...))($uta, $messageHashes, $argsArray, $params);
     }
 
@@ -2836,7 +2846,7 @@ class bitget extends \ccxt\async\bitget {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes));
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -2846,9 +2856,8 @@ class bitget extends \ccxt\async\bitget {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
-        if ($authenticated === null) {
-            $timestamp = (string) $this->seconds();
+        if ($this->safe_bool($client->subscriptions, $messageHash) === null) {
+            $timestamp = ((string) $this->seconds());
             $auth = $timestamp . 'GET' . '/user/verify';
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256', 'base64');
             $operation = 'login';
@@ -2869,7 +2878,7 @@ class bitget extends \ccxt\async\bitget {
         return Async\await($future);
     }
 
-    public function watch_private(bool $uta, string $messageHash, string $subscriptionHash, array $args, $params = array()) {
+    public function watch_private(bool $uta, string $messageHash, string $subscriptionHash, array $args, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($uta, $messageHash, $subscriptionHash, $args, $params);
     }
 
@@ -2886,21 +2895,23 @@ class bitget extends \ccxt\async\bitget {
                 }
             }
         }
-        Async\await($this->authenticate(array( 'url' => $url )));
+        Async\await($this->authenticate(array(
+            'url' => $url,
+        )));
         $request = array(
             'op' => 'subscribe',
-            'args' => array( $args ),
+            'args' => array($args),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $subscriptionHash));
     }
 
-    public function handle_authenticate(Client $client, array $message) {
+    public function handle_authenticate(Client $client, array $message): void {
         //
         //  { event: "login", code: 0 }
         //
         $messageHash = 'authenticated';
-        $future = $this->safe_value($client->futures, $messageHash);
+        $future = $client->futures[$messageHash];
         $future->resolve(true);
     }
 
@@ -2934,13 +2945,13 @@ class bitget extends \ccxt\async\bitget {
         }
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'pong') {
             $this->handle_pong($client, $message);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         //   {
         //       "action": "snapshot",
@@ -3062,8 +3073,8 @@ class bitget extends \ccxt\async\bitget {
         );
         $arg = $this->safe_dict($message, 'arg', array());
         $topic = $this->safe_string_2($arg, 'channel', 'topic', '');
-        $method = $this->safe_value($methods, $topic);
-        if ($method !== null) {
+        if (is_array($methods) && array_key_exists($topic ?? '', $methods)) {
+            $method = $methods[$topic];
             $method($client, $message);
         }
         if (mb_strpos($topic, 'candle') !== false) {
@@ -3078,7 +3089,7 @@ class bitget extends \ccxt\async\bitget {
         return 'ping';
     }
 
-    public function handle_pong(Client $client, mixed $message) {
+    public function handle_pong(Client $client, mixed $message): void {
         $client->lastPong = $this->milliseconds();
     }
 
@@ -3092,7 +3103,7 @@ class bitget extends \ccxt\async\bitget {
         return $message;
     }
 
-    public function handle_order_book_un_subscription(Client $client, array $message) {
+    public function handle_order_book_un_subscription(Client $client, array $message): void {
         //
         //    {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"books","instId":"BTCUSDT"}}
         //
@@ -3127,7 +3138,7 @@ class bitget extends \ccxt\async\bitget {
         $client->resolve(true, $messageHash);
     }
 
-    public function handle_trades_un_subscription(Client $client, array $message) {
+    public function handle_trades_un_subscription(Client $client, array $message): void {
         //
         //    {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"trade","instId":"BTCUSDT"}}
         //
@@ -3158,7 +3169,7 @@ class bitget extends \ccxt\async\bitget {
         $client->resolve(true, $messageHash);
     }
 
-    public function handle_ticker_un_subscription(Client $client, array $message) {
+    public function handle_ticker_un_subscription(Client $client, array $message): void {
         //
         //    {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"trade","instId":"BTCUSDT"}}
         //
@@ -3189,7 +3200,7 @@ class bitget extends \ccxt\async\bitget {
         $client->resolve(true, $messageHash);
     }
 
-    public function handle_ohlcv_un_subscription(Client $client, array $message) {
+    public function handle_ohlcv_un_subscription(Client $client, array $message): void {
         //
         //    {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"candle1m","instId":"BTCUSDT"}}
         //
@@ -3213,7 +3224,7 @@ class bitget extends \ccxt\async\bitget {
         } else {
             $isUta = true;
         }
-        $timeframes = $this->safe_dict($this->options, 'timeframes');
+        $timeframes = $this->options['timeframes'];
         $timeframe = $this->find_timeframe($interval, $timeframes);
         $market = $this->safe_market($instId, null, null, $type);
         $symbol = $this->safe_string($market, 'symbol', '');
@@ -3257,7 +3268,7 @@ class bitget extends \ccxt\async\bitget {
         $argsList = $this->safe_list($message, 'args');
         if ($argsList === null) {
             $arg = $this->safe_dict($message, 'arg', array());
-            $argsList = array( $arg );
+            $argsList = array($arg);
         }
         for ($i = 0; $i < count($argsList); $i++) {
             $arg = $this->safe_dict($argsList, $i);

@@ -16,18 +16,18 @@ function test_fetch_last_prices($exchange, $skipped_properties, $symbol) {
     $checked_symbol = null;
     try {
         $response = $exchange->fetch_last_prices();
-    } catch(\Throwable $e) {
-        $response = $exchange->fetch_last_prices([$symbol]);
+    } catch (\Throwable $e) {
+        $response = $exchange->fetch_last_prices(array($symbol));
         $checked_symbol = $symbol;
     }
     assert_dictionary_response($exchange, $method, $response, $checked_symbol);
-    $values = is_array($response) ? array_values($response) : array();
+    $values = (is_array($response) ? array_values($response) : array());
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $values, $checked_symbol);
     $at_least_one_passed = false;
     for ($i = 0; $i < count($values); $i++) {
         // todo: symbol check here
         test_last_price($exchange, $skipped_properties, $method, $values[$i], $checked_symbol);
-        $at_least_one_passed = $at_least_one_passed || ($exchange->safe_number($values[$i], 'price') > 0);
+        $at_least_one_passed = $at_least_one_passed || (($exchange->safe_number($values[$i], 'price')) > 0);
     }
     assert($at_least_one_passed, $exchange->id . ' ' . $method . ' ' . $checked_symbol . ' at least one symbol should pass the test');
     return true;

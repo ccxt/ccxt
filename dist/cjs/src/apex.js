@@ -662,6 +662,10 @@ class apex extends apex$1["default"] {
         const symbol = baseId + '/' + quote + ':' + settle;
         const takerFee = this.parseNumber('0.0002');
         const makerFee = this.parseNumber('0.0005');
+        const active = this.safeBool(market, 'enableTrade');
+        const contractSize = this.safeNumber(market, 'minOrderSize');
+        const expiryValue = undefined ;
+        const expiryDatetime = undefined ;
         return this.safeMarketStructure({
             'id': id,
             'id2': id2,
@@ -678,15 +682,15 @@ class apex extends apex$1["default"] {
             'swap': true,
             'future': false,
             'option': false,
-            'active': this.safeBool(market, 'enableTrade'),
+            'active': active,
             'contract': true,
             'linear': true,
             'inverse': false,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': this.safeNumber(market, 'minOrderSize'),
-            'expiry': undefined ,
-            'expiryDatetime': undefined ,
+            'contractSize': contractSize,
+            'expiry': expiryValue,
+            'expiryDatetime': expiryDatetime,
             'strike': undefined,
             'optionType': undefined,
             'precision': {
@@ -1385,15 +1389,15 @@ class apex extends apex$1["default"] {
         let marketResolved = market;
         if (market === undefined && marketId !== undefined) {
             if ((this.markets !== undefined) && (marketId in this.markets)) {
-                marketResolved = this.markets[marketId];
+                marketResolved = this.safeDict(this.markets, marketId);
             }
             else if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
-                marketResolved = this.safeDict(this.markets_by_id[marketId], 0);
+                marketResolved = this.safeDict(this.safeList(this.markets_by_id, marketId), 0);
             }
             else {
                 const newMarketId = this.addHyphenBeforeUsdt(marketId);
                 if ((this.markets_by_id !== undefined) && (newMarketId in this.markets_by_id)) {
-                    const markets = this.markets_by_id[newMarketId];
+                    const markets = this.safeList(this.markets_by_id, newMarketId, []);
                     const numMarkets = markets.length;
                     for (let i = 0; i < numMarkets; i++) {
                         const secondId = this.safeString(markets[i], 'id2');
@@ -1470,7 +1474,7 @@ class apex extends apex$1["default"] {
         if (price !== undefined) {
             orderPrice = this.priceToPrecision(symbol, price);
         }
-        const fees = this.safeDict(this.fees, 'swap', {});
+        const fees = this.fees['swap'];
         const taker = this.safeString(fees, 'taker', '0.0005');
         const maker = this.safeString(fees, 'maker', '0.0002');
         const pricePrecision = this.safeNumber(market['precision'], 'price');
@@ -1741,15 +1745,15 @@ class apex extends apex$1["default"] {
     async cancelOrder(id, symbol = undefined, params = {}) {
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clientId', 'clientOrderId', 'client_order_id']);
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['id'] = clientOrderId;
-            response = await this.privatePostV3DeleteClientOrderId(this.extend(request, this.omit(params, ['clientId', 'clientOrderId', 'client_order_id'])));
         }
         else {
             request['id'] = id;
-            response = await this.privatePostV3DeleteOrder(this.extend(request, params));
         }
+        const query = (clientOrderId !== undefined) ? this.omit(params, ['clientId', 'clientOrderId', 'client_order_id']) : params;
+        const requestParams = this.extend(request, query);
+        const response = (clientOrderId !== undefined) ? await this.privatePostV3DeleteClientOrderId(requestParams) : await this.privatePostV3DeleteOrder(requestParams);
         const data = this.safeDict(response, 'data', {});
         return this.safeOrder(data);
     }
@@ -1771,15 +1775,15 @@ class apex extends apex$1["default"] {
         }
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clientId', 'clientOrderId', 'client_order_id']);
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['id'] = clientOrderId;
-            response = await this.privateGetV3OrderByClientOrderId(this.extend(request, this.omit(params, ['clientId', 'clientOrderId', 'client_order_id'])));
         }
         else {
             request['id'] = id;
-            response = await this.privateGetV3Order(this.extend(request, params));
         }
+        const query = (clientOrderId !== undefined) ? this.omit(params, ['clientId', 'clientOrderId', 'client_order_id']) : params;
+        const requestParams = this.extend(request, query);
+        const response = (clientOrderId !== undefined) ? await this.privateGetV3OrderByClientOrderId(requestParams) : await this.privateGetV3Order(requestParams);
         const data = this.safeDict(response, 'data', {});
         return this.parseOrder(data);
     }

@@ -19,4 +19,7 @@ def test_arrays_concat():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    test_shared_methods.assert_deep_equal(exchange, None, 'testArraysConcat', exchange.arrays_concat([['b'], ['a', 'c']]), ['b', 'a', 'c'])
+    test_shared_methods.assert_deep_equal(exchange, None, 'testArraysConcat', exchange.arrays_concat([
+        ['b'],
+        ['a', 'c'],
+    ]), ['b', 'a', 'c'])

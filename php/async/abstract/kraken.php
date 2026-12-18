@@ -388,6 +388,120 @@ abstract class kraken extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function private_post_getclosedstrategies($params = array()) {
+        return $this->request('GetClosedStrategies', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function private_post_getopenstrategies($params = array()) {
+        return $this->request('GetOpenStrategies', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function private_post_listaccounttransfers($params = array()) {
+        return $this->request('ListAccountTransfers', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function private_post_querystrategies($params = array()) {
+        return $this->request('QueryStrategies', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_fees_method_id($params = array()) {
+        return $this->request('v1/fees/{method_id}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_addresses($params = array()) {
+        return $this->request('v1/addresses', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_assets_direction($params = array()) {
+        return $this->request('v1/assets/{direction}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v2_deposit_addresses($params = array()) {
+        return $this->request('v2/deposit/addresses', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_limits_deposit_asset_class_asset($params = array()) {
+        return $this->request('v1/limits/deposit/{asset_class}/{asset}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_deposits($params = array()) {
+        return $this->request('v1/deposits', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_methods_direction($params = array()) {
+        return $this->request('v1/methods/{direction}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_networks($params = array()) {
+        return $this->request('v1/networks', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_limits_withdrawal_asset_class_asset($params = array()) {
+        return $this->request('v1/limits/withdrawal/{asset_class}/{asset}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_get_v1_withdrawals($params = array()) {
+        return $this->request('v1/withdrawals', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_post_v1_addresses($params = array()) {
+        return $this->request('v1/addresses', array('funding'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_post_v1_withdrawals($params = array()) {
+        return $this->request('v1/withdrawals', array('funding'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_put_v1_deposit_address($params = array()) {
+        return $this->request('v1/deposit/address', array('funding'), 'PUT', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_put_v1_addresses_id($params = array()) {
+        return $this->request('v1/addresses/{id}', array('funding'), 'PUT', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function funding_delete_v1_addresses_id($params = array()) {
+        return $this->request('v1/addresses/{id}', array('funding'), 'DELETE', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function zendeskGet201893608($params = array()) {
         return $this->request('201893608', array('zendesk'), 'GET', $params, array("cost" => 1));
     }
@@ -762,5 +876,119 @@ abstract class kraken extends \ccxt\async\Exchange {
      */
     public function privatePostEarnAllocations($params = array()) {
         return $this->request('Earn/Allocations', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privatePostGetClosedStrategies($params = array()) {
+        return $this->request('GetClosedStrategies', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privatePostGetOpenStrategies($params = array()) {
+        return $this->request('GetOpenStrategies', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privatePostListAccountTransfers($params = array()) {
+        return $this->request('ListAccountTransfers', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privatePostQueryStrategies($params = array()) {
+        return $this->request('QueryStrategies', array('private'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1FeesMethodId($params = array()) {
+        return $this->request('v1/fees/{method_id}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1Addresses($params = array()) {
+        return $this->request('v1/addresses', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1AssetsDirection($params = array()) {
+        return $this->request('v1/assets/{direction}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV2DepositAddresses($params = array()) {
+        return $this->request('v2/deposit/addresses', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1LimitsDepositAssetClassAsset($params = array()) {
+        return $this->request('v1/limits/deposit/{asset_class}/{asset}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1Deposits($params = array()) {
+        return $this->request('v1/deposits', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1MethodsDirection($params = array()) {
+        return $this->request('v1/methods/{direction}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1Networks($params = array()) {
+        return $this->request('v1/networks', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1LimitsWithdrawalAssetClassAsset($params = array()) {
+        return $this->request('v1/limits/withdrawal/{asset_class}/{asset}', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingGetV1Withdrawals($params = array()) {
+        return $this->request('v1/withdrawals', array('funding'), 'GET', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingPostV1Addresses($params = array()) {
+        return $this->request('v1/addresses', array('funding'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingPostV1Withdrawals($params = array()) {
+        return $this->request('v1/withdrawals', array('funding'), 'POST', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingPutV1DepositAddress($params = array()) {
+        return $this->request('v1/deposit/address', array('funding'), 'PUT', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingPutV1AddressesId($params = array()) {
+        return $this->request('v1/addresses/{id}', array('funding'), 'PUT', $params, array("cost" => 3));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function fundingDeleteV1AddressesId($params = array()) {
+        return $this->request('v1/addresses/{id}', array('funding'), 'DELETE', $params, array("cost" => 3));
     }
 }

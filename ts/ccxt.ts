@@ -42,7 +42,7 @@ import {BaseError, ExchangeError, AuthenticationError, PermissionDenied, Account
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
 
-const version = '4.5.97';
+const version = '4.5.98';
 
 //-----------------------------------------------------------------------------
 
@@ -116,6 +116,7 @@ import hyperliquid from  './src/hyperliquid.js'
 import independentreserve from  './src/independentreserve.js'
 import indodax from  './src/indodax.js'
 import interactivebrokers from  './src/interactivebrokers.js'
+import kalshi from  './src/kalshi.js'
 import kraken from  './src/kraken.js'
 import krakenfutures from  './src/krakenfutures.js'
 import kucoin from  './src/kucoin.js'
@@ -193,6 +194,7 @@ import derivePro from  './src/pro/derive.js'
 import dydxPro from  './src/pro/dydx.js'
 import etoroPro from  './src/pro/etoro.js'
 import extendedPro from  './src/pro/extended.js'
+import foxbitPro from  './src/pro/foxbit.js'
 import gatePro from  './src/pro/gate.js'
 import gateeuPro from  './src/pro/gateeu.js'
 import geminiPro from  './src/pro/gemini.js'
@@ -315,6 +317,7 @@ const exchanges = {
     'independentreserve':     independentreserve,
     'indodax':                indodax,
     'interactivebrokers':     interactivebrokers,
+    'kalshi':                 kalshi,
     'kraken':                 kraken,
     'krakenfutures':          krakenfutures,
     'kucoin':                 kucoin,
@@ -392,6 +395,7 @@ const pro = {
     'dydx':                   dydxPro,
     'etoro':                  etoroPro,
     'extended':               extendedPro,
+    'foxbit':                 foxbitPro,
     'gate':                   gatePro,
     'gateeu':                 gateeuPro,
     'gemini':                 geminiPro,
@@ -695,6 +699,7 @@ export {
     independentreserve,
     indodax,
     interactivebrokers,
+    kalshi,
     kraken,
     krakenfutures,
     kucoin,

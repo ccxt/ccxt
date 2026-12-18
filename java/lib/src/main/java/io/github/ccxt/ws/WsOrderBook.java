@@ -1,5 +1,6 @@
 package io.github.ccxt.ws;
 
+import io.github.ccxt.base.Time;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -145,7 +146,7 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
             Map<String, Object> snap = (Map<String, Object>) snapshot;
             this.symbol = (String) snap.get("symbol");
             this.timestamp = snap.get("timestamp");
-            this.datetime = snap.get("datetime");
+            this.datetime = this.timestamp == null ? snap.get("datetime") : Time.Iso8601(this.timestamp);
             this.nonce = snap.get("nonce");
 
             Object asksData = snap.get("asks");
@@ -184,7 +185,7 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
             this.symbol = (String) snap.get("symbol");
             this.nonce = snap.get("nonce");
             this.timestamp = snap.get("timestamp");
-            this.datetime = snap.get("datetime");
+            this.datetime = (this.timestamp == null) ? snap.get("datetime") : Time.Iso8601(this.timestamp);
             this.outcome = snap.get("outcome");
             this.outcomeId = snap.get("outcomeId");
             this.market = snap.get("market");
@@ -298,7 +299,7 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
                 Map<String, Object> snap = (Map<String, Object>) snapshot;
                 this.symbol = (String) snap.get("symbol");
                 this.timestamp = snap.get("timestamp");
-                this.datetime = snap.get("datetime");
+                this.datetime = this.timestamp == null ? snap.get("datetime") : Time.Iso8601(this.timestamp);
                 this.nonce = snap.get("nonce");
                 Object asksData = snap.get("asks");
                 if (asksData instanceof List) {

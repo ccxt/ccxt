@@ -6,6 +6,7 @@
 
 use indexmap::IndexMap as HashMap;
 use crate::Value;
+use crate::value::safe_string_static as safe_string;
 
 fn value_f64(v: &Value) -> Option<f64> {
     match v {
@@ -109,7 +110,6 @@ pub struct Market {
 
 impl Market {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut m = Market::default();
         m.id      = safe_string(&v, "id",     None);
         m.symbol  = safe_string(&v, "symbol", None).unwrap_or_default();
@@ -194,7 +194,6 @@ pub struct Ticker {
 
 impl Ticker {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut t = Ticker::default();
         t.symbol         = safe_string(&v, "symbol",      None).unwrap_or_default();
         t.timestamp      = value_i64(v.at("timestamp"));
@@ -242,7 +241,6 @@ pub struct Trade {
 
 impl Trade {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut t = Trade::default();
         t.id             = safe_string(&v, "id",        None);
         t.order          = safe_string(&v, "order",     None);
@@ -297,7 +295,6 @@ pub struct Order {
 
 impl Order {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut o = Order::default();
         o.id              = safe_string(&v, "id",            None);
         o.client_order_id = safe_string(&v, "clientOrderId", None);
@@ -346,7 +343,6 @@ pub struct OrderBook {
 
 impl OrderBook {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut ob = OrderBook::default();
         ob.symbol    = safe_string(&v, "symbol",    None);
         ob.timestamp = value_i64(&crate::value::KeyRead::key_read(&v, "timestamp"));
@@ -416,7 +412,6 @@ pub struct OrderBookL3 {
 
 impl OrderBookL3 {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut ob = OrderBookL3::default();
         ob.symbol    = safe_string(&v, "symbol",    None);
         ob.timestamp = value_i64(&crate::value::KeyRead::key_read(&v, "timestamp"));
@@ -533,7 +528,6 @@ pub struct Transaction {
 
 impl Transaction {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut t = Transaction::default();
         t.id           = safe_string(&v, "id",          None);
         t.txid         = safe_string(&v, "txid",        None);
@@ -575,7 +569,6 @@ pub struct Currency {
 
 impl Currency {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut c = Currency::default();
         c.id        = safe_string(&v, "id",   None);
         c.code      = safe_string(&v, "code", None);
@@ -626,7 +619,6 @@ pub struct Position {
 
 impl Position {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut p = Position::default();
         p.id             = safe_string(&v, "id",     None);
         p.symbol         = safe_string(&v, "symbol", None).unwrap_or_default();
@@ -678,7 +670,6 @@ pub struct Transfer {
 
 impl Transfer {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut t = Transfer::default();
         t.id           = safe_string(&v, "id",        None);
         t.timestamp    = value_i64(v.at("timestamp"));
@@ -715,7 +706,6 @@ pub struct LedgerEntry {
 
 impl LedgerEntry {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut l = LedgerEntry::default();
         l.id        = safe_string(&v, "id",        None);
         l.timestamp = value_i64(v.at("timestamp"));
@@ -764,7 +754,6 @@ pub struct FundingRate {
 
 impl FundingRate {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut f = FundingRate::default();
         f.symbol       = safe_string(&v, "symbol", None).unwrap_or_default();
         f.funding_rate = value_f64(v.at("fundingRate"));
@@ -817,7 +806,6 @@ pub struct Greeks {
 
 impl Greeks {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut g = Greeks::default();
         g.symbol    = safe_string(&v, "symbol", None).unwrap_or_default();
         g.timestamp = value_i64(v.at("timestamp"));
@@ -856,7 +844,6 @@ pub struct Fee {
 
 impl Fee {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut f = Fee::default();
         f.currency = safe_string(&v, "currency", None);
         f.cost     = value_f64(v.at("cost"));
@@ -879,7 +866,6 @@ pub struct TradingFee {
 
 impl TradingFee {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut t = TradingFee::default();
         t.symbol     = safe_string(&v, "symbol", None);
         t.maker      = value_f64(v.at("maker"));
@@ -908,7 +894,6 @@ pub struct Liquidation {
 
 impl Liquidation {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut l = Liquidation::default();
         l.symbol      = safe_string(&v, "symbol", None).unwrap_or_default();
         l.timestamp   = value_i64(v.at("timestamp"));
@@ -939,7 +924,6 @@ pub struct OpenInterest {
 
 impl OpenInterest {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut o = OpenInterest::default();
         o.symbol    = safe_string(&v, "symbol", None).unwrap_or_default();
         o.timestamp = value_i64(v.at("timestamp"));
@@ -965,7 +949,6 @@ pub struct Status {
 
 impl Status {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut s = Status::default();
         s.status  = safe_string(&v, "status", None);
         s.updated = value_i64(v.at("updated"));
@@ -986,7 +969,6 @@ pub struct MarginMode {
 
 impl MarginMode {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut m = MarginMode::default();
         m.symbol      = safe_string(&v, "symbol", None);
         m.margin_mode = safe_string(&v, "marginMode", None);
@@ -1007,7 +989,6 @@ pub struct Leverage {
 
 impl Leverage {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut l = Leverage::default();
         l.symbol         = safe_string(&v, "symbol", None);
         l.margin_mode    = safe_string(&v, "marginMode", None);
@@ -1033,7 +1014,6 @@ pub struct LeverageTier {
 
 impl LeverageTier {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut t = LeverageTier::default();
         t.tier           = value_f64(v.at("tier"));
         t.symbol         = safe_string(&v, "symbol", None);
@@ -1060,7 +1040,6 @@ pub struct BorrowRate {
 
 impl BorrowRate {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut r = BorrowRate::default();
         r.currency  = safe_string(&v, "currency", None);
         r.rate      = value_f64(v.at("rate"));
@@ -1091,7 +1070,6 @@ pub struct BorrowInterest {
 
 impl BorrowInterest {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut r = BorrowInterest::default();
         r.symbol          = safe_string(&v, "symbol", None);
         r.currency        = safe_string(&v, "currency", None);
@@ -1118,7 +1096,6 @@ pub struct DepositAddress {
 
 impl DepositAddress {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut d = DepositAddress::default();
         d.currency = safe_string(&v, "currency", None);
         d.address  = safe_string(&v, "address", None);
@@ -1148,7 +1125,6 @@ pub struct MarginModification {
 
 impl MarginModification {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut m = MarginModification::default();
         m.symbol      = safe_string(&v, "symbol",     None);
         m.mod_type    = safe_string(&v, "type",       None);
@@ -1182,7 +1158,6 @@ pub struct MarginLoan {
 
 impl MarginLoan {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut m = MarginLoan::default();
         m.id        = safe_string(&v, "id",        None);
         m.currency  = safe_string(&v, "currency",  None);
@@ -1214,7 +1189,6 @@ pub struct Conversion {
 
 impl Conversion {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut c = Conversion::default();
         c.id            = safe_string(&v, "id",           None);
         c.timestamp     = value_i64(v.at("timestamp"));
@@ -1245,7 +1219,6 @@ pub struct ADL {
 
 impl ADL {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut a = ADL::default();
         a.symbol     = safe_string(&v, "symbol",     None);
         a.rank       = value_i64(v.at("rank"));
@@ -1272,7 +1245,6 @@ pub struct LongShortRatio {
 
 impl LongShortRatio {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut r = LongShortRatio::default();
         r.symbol           = safe_string(&v, "symbol",         None);
         r.timestamp        = value_i64(v.at("timestamp"));
@@ -1298,7 +1270,6 @@ pub struct FundingRateHistory {
 
 impl FundingRateHistory {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut f = FundingRateHistory::default();
         f.symbol       = safe_string(&v, "symbol",      None);
         f.funding_rate = value_f64(v.at("fundingRate"));
@@ -1324,7 +1295,6 @@ pub struct FundingHistory {
 
 impl FundingHistory {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut f = FundingHistory::default();
         f.id        = safe_string(&v, "id",         None);
         f.symbol    = safe_string(&v, "symbol",     None);
@@ -1349,7 +1319,6 @@ pub struct Account {
 
 impl Account {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut a = Account::default();
         a.id           = safe_string(&v, "id",   None);
         a.account_type = safe_string(&v, "type", None);
@@ -1402,7 +1371,6 @@ pub struct OptionContract {
 
 impl OptionContract {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut o = OptionContract::default();
         o.currency           = safe_string(&v, "currency",          None);
         o.symbol             = safe_string(&v, "symbol",            None);
@@ -1439,7 +1407,6 @@ pub struct LastPrice {
 
 impl LastPrice {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut p = LastPrice::default();
         p.symbol    = safe_string(&v, "symbol",    None);
         p.timestamp = value_i64(v.at("timestamp"));
@@ -1471,7 +1438,6 @@ pub struct IsolatedBorrowRate {
 
 impl IsolatedBorrowRate {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         let mut r = IsolatedBorrowRate::default();
         r.symbol     = safe_string(&v, "symbol",    None);
         r.base       = safe_string(&v, "base",      None);
@@ -1589,7 +1555,6 @@ pub struct PredictionEvent {
 
 impl PredictionEvent {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         PredictionEvent {
             id:          safe_string(&v, "id", None).unwrap_or_default(),
             event:       safe_string(&v, "event", None).unwrap_or_default(),
@@ -1628,7 +1593,6 @@ pub struct PredictionSettlement {
 
 impl PredictionSettlement {
     pub fn from_value(v: Value) -> Self {
-        use crate::value::safe_string;
         PredictionSettlement {
             id:        safe_string(&v, "id", None),
             timestamp: value_i64(v.at("timestamp")),
@@ -1756,6 +1720,23 @@ mod from_value_tests {
         let mut m = HashMap::new();
         for (k, v) in pairs { m.insert(k.to_string(), v.clone()); }
         Value::Map(m)
+    }
+
+    #[test]
+    fn typed_rows_preserve_raw_data_for_shared_and_owned_lists() {
+        use super::FromRaw;
+        let row = dict(&[("id", Value::Int(7)), ("symbol", Value::from("BTC/USDT")),
+                         ("price", Value::from("1.25")), ("side", Value::Bool(true))]);
+        let input = Value::Array(vec![row.clone()]);
+        let shared = Vec::<Trade>::from_raw(input.clone());
+        let owned = Vec::<Trade>::from_raw(input);
+        for trades in [shared, owned] {
+            assert_eq!(trades[0].id.as_deref(), Some("7"));
+            assert_eq!(trades[0].symbol, "BTC/USDT");
+            assert_eq!(trades[0].price, Some(1.25));
+            assert_eq!(trades[0].side, None);
+            assert_eq!(trades[0].raw, row);
+        }
     }
 
     // Malformed order-book rows (non-array, too short, unparseable) must be
@@ -2297,7 +2278,6 @@ impl CancellationRequest {
 
 impl FromRaw for CancellationRequest {
     fn from_raw(v: Value) -> Self {
-        use crate::value::safe_string;
         CancellationRequest {
             id: safe_string(&v, "id", None), client_order_id: safe_string(&v, "clientOrderId", None),
             symbol: safe_string(&v, "symbol", None), raw: v,
@@ -2341,7 +2321,6 @@ impl OrderRequest {
 
 impl FromRaw for OrderRequest {
     fn from_raw(v: Value) -> Self {
-        use crate::value::safe_string;
         let params = match v.at("params").to_owned() { Value::Dict(d) => Some(crate::Params::from(Value::Dict(d))), _ => None };
         OrderRequest {
             id: safe_string(&v, "id", None), symbol: safe_string(&v, "symbol", None), outcome: safe_string(&v, "outcome", None),
@@ -2390,7 +2369,11 @@ impl<T: FromRaw> FromRaw for Vec<T> {
     fn from_raw(v: Value) -> Self {
         // a ws cache (ArrayCache*) resolves as its marker dict; its rows live in the cache store
         let v = crate::value::cache_entries(&v).map(Value::Arr).unwrap_or(v);
-        v.as_array().map(|rows| rows.iter().map(|r| T::from_raw(r.clone())).collect()).unwrap_or_default()
+        let Value::Arr(rows) = v else { return Vec::new() };
+        match std::sync::Arc::try_unwrap(rows) {
+            Ok(owned) => owned.into_iter().map(T::from_raw).collect(),
+            Err(shared) => shared.iter().cloned().map(T::from_raw).collect(),
+        }
     }
 }
 impl<T: IntoRaw> IntoRaw for Vec<T> {

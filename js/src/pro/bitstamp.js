@@ -68,7 +68,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const url = this.urls['api']['ws'];
         const request = {
@@ -95,7 +95,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const channel = 'diff_order_book_' + this.safeString(market, 'id', '');
         const subHash = 'orderbook:' + symbolValue;
         return await this.unWatchChannel(channel, subHash, 'orderbook', [symbolValue], params);
@@ -158,7 +158,10 @@ export default class bitstamp extends bitstampRest {
         const parts = channel.split('_');
         const marketId = this.safeString(parts, 3);
         const symbol = this.safeSymbol(marketId);
-        const storedOrderBook = this.safeValue(this.orderbooks, symbol);
+        if (!(symbol in this.orderbooks)) {
+            return;
+        }
+        const storedOrderBook = this.orderbooks[symbol];
         const nonce = this.safeInteger(storedOrderBook, 'nonce');
         const delta = this.safeDict(message, 'data');
         const deltaNonce = this.safeInteger(delta, 'microtimestamp');
@@ -167,7 +170,8 @@ export default class bitstamp extends bitstampRest {
         }
         const messageHash = 'orderbook:' + symbol;
         if (nonce === undefined) {
-            const cacheLength = this.parseToInt(storedOrderBook.cache.length);
+            const cache = storedOrderBook.cache;
+            const cacheLength = this.parseToInt(cache.length);
             // the rest API is very delayed
             // usually it takes at least 4-5 deltas to resolve
             const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 6));
@@ -185,9 +189,10 @@ export default class bitstamp extends bitstampRest {
     }
     handleBookDelta(orderbook, delta) {
         const timestamp = this.safeTimestamp(delta, 'timestamp');
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601(timestamp);
-        orderbook['nonce'] = this.safeInteger(delta, 'microtimestamp');
+        const book = orderbook;
+        book['timestamp'] = timestamp;
+        book['datetime'] = this.iso8601(timestamp);
+        book['nonce'] = this.safeInteger(delta, 'microtimestamp');
         const bids = this.safeList(delta, 'bids', []);
         const asks = this.safeList(delta, 'asks', []);
         this.handleBidAsks(orderbook['bids'], bids);
@@ -234,7 +239,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         const url = this.urls['api']['ws'];
         const request = {
@@ -265,7 +270,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const channel = 'live_trades_' + this.safeString(market, 'id', '');
         const subHash = 'trades:' + symbolValue;
         return await this.unWatchChannel(channel, subHash, 'trades', [symbolValue], params);
@@ -345,12 +350,11 @@ export default class bitstamp extends bitstampRest {
         const messageHash = 'trades:' + symbol;
         const data = this.safeDict(message, 'data');
         const trade = this.parseWsTrade(data, market);
-        let tradesArray = this.safeValue(this.trades, symbol);
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache(limit);
-            this.trades[symbol] = tradesArray;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const tradesArray = this.trades[symbol];
         tradesArray.append(trade);
         client.resolve(tradesArray, messageHash);
     }
@@ -368,7 +372,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
         const url = this.urls['api']['ws'];
         const request = {
@@ -426,7 +430,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const channel = 'private-my_orders';
         const subscription = {
             'symbol': symbolValue,
@@ -458,7 +462,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         await this.authenticate();
         const userId = this.safeString(this.options, 'userId');
         if (userId === undefined) {
@@ -486,7 +490,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const channel = 'private-my_trades';
         const messageHash = channel + '_' + this.safeString(market, 'id', '');
         const subscription = {
@@ -519,7 +523,7 @@ export default class bitstamp extends bitstampRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         await this.authenticate();
         const userId = this.safeString(this.options, 'userId');
         if (userId === undefined) {

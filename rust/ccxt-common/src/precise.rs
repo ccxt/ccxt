@@ -95,18 +95,99 @@ fn big_align(
 }
 
 pub fn string_add(a: &str, b: &str) -> Option<String> {
+    if let Some((ai, bi, dec)) = small_align(a, b) {
+        return Some(small_to_string(ai + bi, dec));
+    }
     // Arbitrary precision, like CCXT's BigInt-backed `Precise`.
     let (ai, bi, dec) = big_align(precise_parse_big(a)?, precise_parse_big(b)?);
     Some(bigint_to_precise_string(&(ai + bi), dec))
 }
 
 pub fn string_sub(a: &str, b: &str) -> Option<String> {
+    if let Some((ai, bi, dec)) = small_align(a, b) {
+        return Some(small_to_string(ai - bi, dec));
+    }
     let (ai, bi, dec) = big_align(precise_parse_big(a)?, precise_parse_big(b)?);
     Some(bigint_to_precise_string(&(ai - bi), dec))
 }
 
 pub fn string_mul(a: &str, b: &str) -> Option<String> {
-    string_mul_big(a, b)
+    match (small_parse(a), small_parse(b)) {
+        // Two 18-digit integers multiply to under 10^36, which fits in i128.
+        (Some((ai, ad)), Some((bi, bd))) => Some(small_to_string(ai * bi, ad + bd)),
+        _ => string_mul_big(a, b),
+    }
+}
+
+/// A plain decimal of at most 18 digits (`-12.5`, `.5`, `7.`) as `(integer, decimals)`.
+/// Anything else (exponent, `+`, `_`, longer) is left to the arbitrary-precision parser.
+fn small_parse(s: &str) -> Option<(i128, i32)> {
+    plain_parse(s, 18)
+}
+
+/// Two small operands on their larger scale. Each has at most 18 digits and 18 decimals,
+/// so the scaled side stays under 10^36.
+fn small_align(a: &str, b: &str) -> Option<(i128, i128, i32)> {
+    let ((ai, ad), (bi, bd)) = (small_parse(a)?, small_parse(b)?);
+    Some(if ad >= bd { (ai, bi * 10i128.pow((ad - bd) as u32), ad) } else { (ai * 10i128.pow((bd - ad) as u32), bi, bd) })
+}
+
+/// A plain decimal of at most `max_digits` digits; 38 digits is the most i128 always holds.
+fn plain_parse(s: &str, max_digits: u32) -> Option<(i128, i32)> {
+    let (negative, body) = match s.as_bytes().first() {
+        Some(b'-') => (true, &s.as_bytes()[1..]),
+        _ => (false, s.as_bytes()),
+    };
+    let (mut integer, mut digits, mut decimals, mut point) = (0i128, 0u32, 0i32, false);
+    for &c in body {
+        match c {
+            b'0'..=b'9' => {
+                digits += 1;
+                // Stop before the accumulator can overflow on a longer input.
+                if digits > max_digits { return None; }
+                integer = integer * 10 + (c - b'0') as i128;
+                if point { decimals += 1; }
+            }
+            b'.' if !point => point = true,
+            _ => return None,
+        }
+    }
+    if digits == 0 || digits > max_digits { return None; }
+    Some((if negative { -integer } else { integer }, decimals))
+}
+
+/// `bigint_to_precise_string` for an integer that fits in i128.
+fn small_to_string(integer: i128, decimals: i32) -> String {
+    if integer == 0 { return "0".to_string(); }
+    let (mut abs, mut decimals) = (integer.unsigned_abs(), decimals);
+    while abs % 10 == 0 {
+        abs /= 10;
+        decimals -= 1;
+    }
+    let mut buffer = [0u8; 40];
+    let mut at = buffer.len();
+    while abs > 0 {
+        at -= 1;
+        buffer[at] = b'0' + (abs % 10) as u8;
+        abs /= 10;
+    }
+    let digits = std::str::from_utf8(&buffer[at..]).unwrap();
+    let mut out = String::with_capacity(digits.len() + decimals.unsigned_abs() as usize + 3);
+    if integer < 0 { out.push('-'); }
+    if decimals <= 0 {
+        out.push_str(digits);
+        for _ in 0..-decimals { out.push('0'); }
+    } else if digits.len() <= decimals as usize {
+        out.push_str("0.");
+        for _ in 0..decimals as usize - digits.len() { out.push('0'); }
+        out.push_str(digits);
+    } else {
+        let split = digits.len() - decimals as usize;
+        out.push_str(&digits[..split]);
+        out.push('.');
+        out.push_str(&digits[split..]);
+    }
+    out
 }
 
 /// Arbitrary-precision `a * b`: product integer is `a_int * b_int`, with the
@@ -165,6 +246,9 @@ pub fn string_eq(a: &str, b: &str) -> Option<bool> {
 
 /// TS `compare()` — align onto the larger scale, compare the integers.
 fn big_compare(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    if let Some((ai, bi, _)) = small_align(a, b) {
+        return Some(ai.cmp(&bi));
+    }
     let (ai, bi, _) = big_align(precise_parse_big(a)?, precise_parse_big(b)?);
     Some(ai.cmp(&bi))
 }
@@ -186,11 +270,17 @@ pub fn string_le(a: &str, b: &str) -> Option<bool> {
 }
 
 pub fn string_abs(a: &str) -> Option<String> {
+    if let Some((i, d)) = small_parse(a) {
+        return Some(small_to_string(i.abs(), d));
+    }
     let (i, d) = precise_parse_big(a)?;
     Some(bigint_to_precise_string(&i.abs(), d))
 }
 
 pub fn string_neg(a: &str) -> Option<String> {
+    if let Some((i, d)) = small_parse(a) {
+        return Some(small_to_string(-i, d));
+    }
     let (i, d) = precise_parse_big(a)?;
     Some(bigint_to_precise_string(&(-i), d))
 }
@@ -221,6 +311,10 @@ pub fn string_to_precision(a: &str, decimals: u32, mode: u8) -> Option<String> {
 /// Parses a decimal string into `(integer, decimals)` exactly like the
 /// TS `Precise` constructor (handles scientific `e` notation).
 fn precise_parse(s: &str) -> Option<(i128, i32)> {
+    plain_parse(s, 38).or_else(|| precise_parse_slow(s))
+}
+
+fn precise_parse_slow(s: &str) -> Option<(i128, i32)> {
     let mut num = s.to_lowercase();
     let mut modifier: i32 = 0;
     if let Some(epos) = num.find('e') {
@@ -238,6 +332,23 @@ fn precise_parse(s: &str) -> Option<(i128, i32)> {
 
 /// Port of `Precise.reduce()` — strips trailing zeros from the integer.
 fn precise_reduce(integer: i128, decimals: i32) -> (i128, i32) {
+    if integer == 0 { return (0, 0); }
+    let (mut integer, mut decimals) = (integer, decimals);
+    while integer % 10 == 0 {
+        integer /= 10;
+        decimals -= 1;
+    }
+    (integer, decimals)
+}
+
+/// Port of `Precise.toString()`.
+fn precise_to_string(integer: i128, decimals: i32) -> String {
+    small_to_string(integer, decimals)
+}
+
+/// The string-based original, kept as the reference the tests compare against.
+#[cfg(test)]
+fn precise_reduce_legacy(integer: i128, decimals: i32) -> (i128, i32) {
     let string = integer.to_string();
     let start = string.len() as i32 - 1;
     if start == 0 {
@@ -256,9 +367,9 @@ fn precise_reduce(integer: i128, decimals: i32) -> (i128, i32) {
     (new_int, decimals - difference)
 }
 
-/// Port of `Precise.toString()`.
-fn precise_to_string(integer: i128, decimals: i32) -> String {
-    let (integer, decimals) = precise_reduce(integer, decimals);
+#[cfg(test)]
+fn precise_to_string_legacy(integer: i128, decimals: i32) -> String {
+    let (integer, decimals) = precise_reduce_legacy(integer, decimals);
     let sign = if integer < 0 { "-" } else { "" };
     let abs_str = integer.unsigned_abs().to_string();
     let pad_len = if decimals > 0 { decimals as usize } else { 0 };
@@ -691,6 +802,76 @@ impl Precise {
             out
         };
         crate::Value::Str(reduce_string(&s).into())
+    }
+}
+
+#[cfg(test)]
+mod small_path_tests {
+    use super::*;
+
+    fn inputs() -> (Vec<&'static str>, Vec<String>) {
+        let fixed = vec!["0", "-0", "0.0", "1", "-1", ".5", "5.", "-.5", "100", "0.00016000", "47515.46000000", "999999999999999999", "-999999999999999999", "0.000000000000000001", "1000000", "10.10", "1e3", "1E-3", "+5", "1_000", "", "-", ".", "abc", "1.2.3", "1234567890123456789", "12345678901234567890123456789012345678", "123456789012345678901234567890123456789", "99999999999999999999999999999999999999", "999999999999999999999999999999999999999999999999999999999999", "0.000000000000000000000000000000000000000000000000000001"];
+        let mut seed = 0x9e3779b97f4a7c15u64;
+        let mut next = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        let mut all: Vec<String> = fixed.iter().map(|s| s.to_string()).collect();
+        for _ in 0..4000 {
+            let digits = (next() % 22 + 1) as usize;
+            let mut text: String = (0..digits).map(|_| char::from(b'0' + (next() % 10) as u8)).collect();
+            if next() % 3 == 0 { for _ in 0..next() % 6 { text.push('0'); } }
+            if next() % 4 != 0 { text.insert((next() as usize) % (text.len() + 1), '.'); }
+            if next() % 5 == 0 { text.insert(0, '-'); }
+            all.push(text);
+        }
+        (fixed, all)
+    }
+
+    // The arbitrary-precision originals each fast path must agree with.
+    fn add_big(a: &str, b: &str) -> Option<String> { let (ai, bi, dec) = big_align(precise_parse_big(a)?, precise_parse_big(b)?); Some(bigint_to_precise_string(&(ai + bi), dec)) }
+    fn sub_big(a: &str, b: &str) -> Option<String> { let (ai, bi, dec) = big_align(precise_parse_big(a)?, precise_parse_big(b)?); Some(bigint_to_precise_string(&(ai - bi), dec)) }
+    fn cmp_big(a: &str, b: &str) -> Option<std::cmp::Ordering> { let (ai, bi, _) = big_align(precise_parse_big(a)?, precise_parse_big(b)?); Some(ai.cmp(&bi)) }
+    fn abs_big(a: &str) -> Option<String> { let (i, d) = precise_parse_big(a)?; Some(bigint_to_precise_string(&i.abs(), d)) }
+    fn neg_big(a: &str) -> Option<String> { let (i, d) = precise_parse_big(a)?; Some(bigint_to_precise_string(&(-i), d)) }
+    fn eq_legacy(a: &str, b: &str) -> Option<bool> {
+        let ((ia, da), (ib, db)) = (precise_parse_slow(a)?, precise_parse_slow(b)?);
+        Some(precise_reduce_legacy(ia, da) == precise_reduce_legacy(ib, db))
+    }
+
+    fn check(a: &str, b: &str) {
+        assert_eq!(string_mul(a, b), string_mul_big(a, b), "{a} * {b}");
+        assert_eq!(string_add(a, b), add_big(a, b), "{a} + {b}");
+        assert_eq!(string_sub(a, b), sub_big(a, b), "{a} - {b}");
+        assert_eq!(big_compare(a, b), cmp_big(a, b), "{a} <=> {b}");
+        assert_eq!(string_eq(a, b), eq_legacy(a, b), "{a} == {b}");
+        assert_eq!(string_abs(a), abs_big(a), "abs {a}");
+        assert_eq!(string_neg(a), neg_big(a), "neg {a}");
+        assert_eq!(precise_parse(a), precise_parse_slow(a), "parse {a}");
+    }
+
+    #[test]
+    fn small_paths_match_the_originals() {
+        let (fixed, all) = inputs();
+        for (i, a) in all.iter().enumerate() {
+            check(a, &all[(i * 7 + 3) % all.len()]);
+            check(a, a);
+        }
+        for a in &fixed { for b in &fixed { check(a, b); } }
+    }
+
+    #[test]
+    fn arithmetic_formatting_matches_the_string_version() {
+        let mut seed = 0x2545f4914f6cdd1du64;
+        let mut next = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        let mut cases = vec![(0i128, 0i32), (0, 5), (0, -3), (5, 0), (-5, 3), (10, 1), (-100, -2), (i128::MAX, 10), (i128::MIN + 1, 40), (1, 45)];
+        for _ in 0..5000 {
+            let mut integer = (next() as i128) * [1i128, 1000, 1_000_000_000_000][(next() % 3) as usize];
+            if next() % 4 == 0 { integer /= 10i128.pow((next() % 20) as u32); }
+            if next() % 2 == 0 { integer = -integer; }
+            cases.push((integer, (next() % 50) as i32 - 12));
+        }
+        for (integer, decimals) in cases {
+            assert_eq!(precise_reduce(integer, decimals), precise_reduce_legacy(integer, decimals), "reduce {integer} {decimals}");
+            assert_eq!(precise_to_string(integer, decimals), precise_to_string_legacy(integer, decimals), "format {integer} {decimals}");
+        }
     }
 }
 

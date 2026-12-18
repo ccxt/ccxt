@@ -5,19 +5,17 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.extended import ImplicitAPI
-import math
 import json
-from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LedgerEntry, Leverage, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, OpenInterest, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
+import math
+from typing import Optional
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRateHistory, Int, LedgerEntry, Leverage, Market, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
-from ccxt.base.decimal_to_precision import TICK_SIZE
-from ccxt.base.decimal_to_precision import NO_PADDING
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, NO_PADDING, TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -29,14 +27,14 @@ class extended(Exchange, ImplicitAPI):
             'name': 'Extended',
             'countries': ['SG'],
             'version': 'v2',
-            'rateLimit': 600,  # Default Tier 1,000 requests/minute ≈ 1.67 request per second
+            'rateLimit': 600,
             'precisionMode': TICK_SIZE,
             'certified': False,
             'pro': True,
             'dex': True,
             'has': {
                 'CORS': None,
-                'spot': False,  # venue retired spot trading; SPOT rows are still parsed, see parseMarket
+                'spot': False,
                 'margin': False,
                 'swap': True,
                 'future': False,
@@ -188,87 +186,225 @@ class extended(Exchange, ImplicitAPI):
                 'v1': {
                     'public': {
                         'get': {
-                            'info/markets': {'cost': 1},
-                            'info/assets': {'cost': 1},
-                            'info/assets/{asset}/price': {'cost': 1},
-                            'info/markets/{market}/stats': {'cost': 1},
-                            'info/markets/{market}/orderbook': {'cost': 1},
-                            'info/markets/{market}/trades': {'cost': 1},
-                            'info/candles/{market}/{candleType}': {'cost': 1},
-                            'info/{market}/funding': {'cost': 1},
-                            'info/{market}/open-interests': {'cost': 1},
-                            'info/builder/dashboard': {'cost': 1},
-                            'interest/info/rate-curves': {'cost': 1},
-                            'interest/info/latest-rate-curves': {'cost': 1},
+                            'info/markets': {
+                                'cost': 1,
+                            },
+                            'info/assets': {
+                                'cost': 1,
+                            },
+                            'info/assets/{asset}/price': {
+                                'cost': 1,
+                            },
+                            'info/markets/{market}/stats': {
+                                'cost': 1,
+                            },
+                            'info/markets/{market}/orderbook': {
+                                'cost': 1,
+                            },
+                            'info/markets/{market}/trades': {
+                                'cost': 1,
+                            },
+                            'info/candles/{market}/{candleType}': {
+                                'cost': 1,
+                            },
+                            'info/{market}/funding': {
+                                'cost': 1,
+                            },
+                            'info/{market}/open-interests': {
+                                'cost': 1,
+                            },
+                            'info/builder/dashboard': {
+                                'cost': 1,
+                            },
+                            'interest/info/rate-curves': {
+                                'cost': 1,
+                            },
+                            'interest/info/latest-rate-curves': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'user/accounts': {'cost': 1},
-                            'user/account/info': {'cost': 1},
-                            'user/balance': {'cost': 1},
-                            'user/spot/balances': {'cost': 1},
-                            'user/assetOperations': {'cost': 1},
-                            'user/positions': {'cost': 1},
-                            'user/positions/history': {'cost': 1},
-                            'user/orders': {'cost': 1},
-                            'user/orders/history': {'cost': 1},
-                            'user/orders/{id}': {'cost': 1},
-                            'user/orders/external/{externalId}': {'cost': 1},
-                            'user/trades': {'cost': 1},
-                            'user/funding/history': {'cost': 1},
-                            'user/rebates/stats': {'cost': 1},
-                            'user/leverage': {'cost': 1},
-                            'user/fees': {'cost': 1},
-                            'user/bridge/config': {'cost': 1},
-                            'user/bridge/quote': {'cost': 1},
-                            'user/affiliate': {'cost': 1},
-                            'user/referrals/status': {'cost': 1},
-                            'user/referrals/links': {'cost': 1},
-                            'user/referrals/dashboard': {'cost': 1},
-                            'user/rewards/earned': {'cost': 1},
-                            'user/rewards/leaderboard/stats': {'cost': 1},
-                            'portfolio/charts/equities': {'cost': 1},
-                            'portfolio/charts/pnl': {'cost': 1},
-                            'portfolio/charts/pnl/percentage': {'cost': 1},
-                            'portfolio/charts/pnl/cumulative': {'cost': 1},
-                            'portfolio/charts/pnl/cumulative/percentage': {'cost': 1},
-                            'portfolio/charts/vault-equities': {'cost': 1},
-                            'portfolio/charts/max-drawdown': {'cost': 1},
-                            'portfolio/charts/funding': {'cost': 1},
-                            'portfolio/accounts/summary': {'cost': 1},
-                            'portfolio/accounts/health': {'cost': 1},
-                            'portfolio/accounts/performance': {'cost': 1},
-                            'portfolio/funding/stats': {'cost': 1},
-                            'portfolio/funding/history': {'cost': 1},
-                            'vault/public/performance': {'cost': 1},
-                            'vault/public/summary': {'cost': 1},
-                            'builder/trades': {'cost': 1},
-                            'interest/key-metrics': {'cost': 1},
-                            'interest/daily-metrics': {'cost': 1},
-                            'interest/payment-chart': {'cost': 1},
-                            'interest/payments': {'cost': 1},
+                            'user/accounts': {
+                                'cost': 1,
+                            },
+                            'user/account/info': {
+                                'cost': 1,
+                            },
+                            'user/balance': {
+                                'cost': 1,
+                            },
+                            'user/spot/balances': {
+                                'cost': 1,
+                            },
+                            'user/assetOperations': {
+                                'cost': 1,
+                            },
+                            'user/positions': {
+                                'cost': 1,
+                            },
+                            'user/positions/history': {
+                                'cost': 1,
+                            },
+                            'user/orders': {
+                                'cost': 1,
+                            },
+                            'user/orders/history': {
+                                'cost': 1,
+                            },
+                            'user/orders/{id}': {
+                                'cost': 1,
+                            },
+                            'user/orders/external/{externalId}': {
+                                'cost': 1,
+                            },
+                            'user/trades': {
+                                'cost': 1,
+                            },
+                            'user/funding/history': {
+                                'cost': 1,
+                            },
+                            'user/rebates/stats': {
+                                'cost': 1,
+                            },
+                            'user/leverage': {
+                                'cost': 1,
+                            },
+                            'user/fees': {
+                                'cost': 1,
+                            },
+                            'user/bridge/config': {
+                                'cost': 1,
+                            },
+                            'user/bridge/quote': {
+                                'cost': 1,
+                            },
+                            'user/affiliate': {
+                                'cost': 1,
+                            },
+                            'user/referrals/status': {
+                                'cost': 1,
+                            },
+                            'user/referrals/links': {
+                                'cost': 1,
+                            },
+                            'user/referrals/dashboard': {
+                                'cost': 1,
+                            },
+                            'user/rewards/earned': {
+                                'cost': 1,
+                            },
+                            'user/rewards/leaderboard/stats': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/equities': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/pnl': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/pnl/percentage': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/pnl/cumulative': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/pnl/cumulative/percentage': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/vault-equities': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/max-drawdown': {
+                                'cost': 1,
+                            },
+                            'portfolio/charts/funding': {
+                                'cost': 1,
+                            },
+                            'portfolio/accounts/summary': {
+                                'cost': 1,
+                            },
+                            'portfolio/accounts/health': {
+                                'cost': 1,
+                            },
+                            'portfolio/accounts/performance': {
+                                'cost': 1,
+                            },
+                            'portfolio/funding/stats': {
+                                'cost': 1,
+                            },
+                            'portfolio/funding/history': {
+                                'cost': 1,
+                            },
+                            'vault/public/performance': {
+                                'cost': 1,
+                            },
+                            'vault/public/summary': {
+                                'cost': 1,
+                            },
+                            'builder/trades': {
+                                'cost': 1,
+                            },
+                            'interest/key-metrics': {
+                                'cost': 1,
+                            },
+                            'interest/daily-metrics': {
+                                'cost': 1,
+                            },
+                            'interest/payment-chart': {
+                                'cost': 1,
+                            },
+                            'interest/payments': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'user/order': {'cost': 1},
-                            'user/order/rfq': {'cost': 1},
-                            'user/order/massCancel': {'cost': 1},
-                            'user/deadmanswitch': {'cost': 1},
-                            'user/bridge/quote': {'cost': 1},
-                            'user/withdrawal': {'cost': 1},
-                            'user/transfer': {'cost': 1},
-                            'user/referrals/use': {'cost': 1},
-                            'user/referrals': {'cost': 1},
+                            'user/order': {
+                                'cost': 1,
+                            },
+                            'user/order/rfq': {
+                                'cost': 1,
+                            },
+                            'user/order/massCancel': {
+                                'cost': 1,
+                            },
+                            'user/deadmanswitch': {
+                                'cost': 1,
+                            },
+                            'user/bridge/quote': {
+                                'cost': 1,
+                            },
+                            'user/withdrawal': {
+                                'cost': 1,
+                            },
+                            'user/transfer': {
+                                'cost': 1,
+                            },
+                            'user/referrals/use': {
+                                'cost': 1,
+                            },
+                            'user/referrals': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'user/referrals': {'cost': 1},
+                            'user/referrals': {
+                                'cost': 1,
+                            },
                         },
                         'patch': {
-                            'user/leverage': {'cost': 1},
+                            'user/leverage': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'user/order/{id}': {'cost': 1},
-                            'user/order': {'cost': 1},
+                            'user/order/{id}': {
+                                'cost': 1,
+                            },
+                            'user/order': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -287,73 +423,72 @@ class extended(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '1000': InvalidOrder,  # Asset not found.
-                    '1001': InvalidOrder,  # Market not found.
-                    '1002': InvalidOrder,  # Market is disabled.
-                    '1003': InvalidOrder,  # Market group not found.
-                    '1004': InvalidOrder,  # Account not found.
-                    '1005': InvalidOrder,  # Not supported interval.
-                    '1006': ExchangeError,  # Application error.
-                    '1008': InvalidOrder,  # Client not found.
-                    '1009': InvalidOrder,  # Action is not allowed.
-                    '1010': ExchangeError,  # Maintenance mode.
-                    '1011': InvalidOrder,  # Post only mode.
-                    '1012': InvalidOrder,  # Reduce only mode.
-                    '1013': InvalidOrder,  # Percentage should be between 0 and 1.
-                    '1014': InvalidOrder,  # Market is in reduce only mode, non-reduce only orders are not allowed.
-                    '1049': InvalidOrder,  # Leverage below min leverage.
-                    '1050': InvalidOrder,  # Leverage exceeds max leverage.
-                    '10501': InvalidOrder,  # Max position value exceeded for new leverage.
-                    '1052': InvalidOrder,  # Insufficient margin for new leverage.
-                    '1053': InvalidOrder,  # Leverage has invalid precision.
-                    '1100': InvalidOrder,  # Invalid Starknet public key.
-                    '1101': InvalidOrder,  # Invalid Starknet signature.
-                    '1102': InvalidOrder,  # Invalid Starknet vault.
-                    '1120': InvalidOrder,  # Order quantity less than min trade size, based on market-specific trading rules.
-                    '1121': InvalidOrder,  # Invalid quantity due to the wrong size increment, based on market-specific Minimum Change in Trade Size trading rule.
-                    '1122': InvalidOrder,  # Order value exceeds max order value, based on market-specific trading rules.
-                    '1123': InvalidOrder,  # Invalid quantity precision, currently equals to market-specific Minimum Change in Trade Size.
-                    '1124': InvalidOrder,  # Invalid price due to wrong price movement, based on market-specific Minimum Price Change trading rule.
-                    '1125': InvalidOrder,  # Invalid price precision, currently equals to market-specific Minimum Price Change.
-                    '1126': InvalidOrder,  # Max open orders number exceeded, currently 200 orders per market.
-                    '1127': InvalidOrder,  # Max position value exceeded, based on the Margin schedule.
-                    '1128': InvalidOrder,  # Trading fees are invalid. Refer to Order management section for details.
-                    '1129': InvalidOrder,  # Invalid quantity for position TP/SL.
-                    '1130': InvalidOrder,  # Order price is missing.
-                    '1131': InvalidOrder,  # TP/SL order trigger is missing.
-                    '1132': InvalidOrder,  # Order type is not allowed.
-                    '1133': InvalidOrder,  # Invalid order parameters.
-                    '1134': InvalidOrder,  # Duplicate Order.
-                    '1135': InvalidOrder,  # Order expiration date must be within 90 days for the Mainnet, 28 days for the Testnet.
-                    '1136': InvalidOrder,  # Reduce-only order size exceeds open position size.
-                    '1137': InvalidOrder,  # Position is missing for a reduce-only order.
-                    '1138': InvalidOrder,  # Position is the same side as a reduce-only order.
-                    '1139': InvalidOrder,  # Market order must have time in force IOC.
-                    '1140': InsufficientFunds,  # New order cost exceeds available balance.
-                    '1141': InvalidOrder,  # Invalid price value.
-                    '1142': InvalidOrder,  # Edit order not found.
-                    '1143': InvalidOrder,  # Conditional order trigger is missing.
-                    '1144': InvalidOrder,  # Conditional market order can't be Post-only.
-                    '1145': InvalidOrder,  # Non reduce-only orders are not allowed.
-                    '1146': InvalidOrder,  # Twap order must have time in force GTT.
-                    '1147': InvalidOrder,  # Open loss exceeds equity.
-                    '1148': InvalidOrder,  # TP/SL open loss exceeds equity.
-                    '1500': InvalidOrder,  # Account not selected.
-                    '1600': BadRequest,  # Withdrawal amount must be positive.
-                    '1601': BadRequest,  # Withdrawal description is too long.
-                    '1602': BadRequest,  # Withdrawal request does not match settlement.
-                    '1604': BadRequest,  # Withdrawal expiration time is below the 14 days minimum.
-                    '1605': BadRequest,  # Withdrawal asset is not valid.
-                    '1607': BadRequest,  # Withdrawals blocked for the account. Please contact the team on Discord to unblock the withdrawals.
-                    '1608': BadRequest,  # The withdrawal address does not match the account address.
-                    '1650': BadRequest,  # Vault transfer amount is incorrect.
-                    '1700': BadRequest,  # Referral code already exist.
-                    '1701': BadRequest,  # Referral code is not valid.
-                    '1703': BadRequest,  # Referral program is not enabled.
-                    '1704': BadRequest,  # Referral code already applied.
+                    '1000': InvalidOrder,
+                    '1001': InvalidOrder,
+                    '1002': InvalidOrder,
+                    '1003': InvalidOrder,
+                    '1004': InvalidOrder,
+                    '1005': InvalidOrder,
+                    '1006': ExchangeError,
+                    '1008': InvalidOrder,
+                    '1009': InvalidOrder,
+                    '1010': ExchangeError,
+                    '1011': InvalidOrder,
+                    '1012': InvalidOrder,
+                    '1013': InvalidOrder,
+                    '1014': InvalidOrder,
+                    '1049': InvalidOrder,
+                    '1050': InvalidOrder,
+                    '10501': InvalidOrder,
+                    '1052': InvalidOrder,
+                    '1053': InvalidOrder,
+                    '1100': InvalidOrder,
+                    '1101': InvalidOrder,
+                    '1102': InvalidOrder,
+                    '1120': InvalidOrder,
+                    '1121': InvalidOrder,
+                    '1122': InvalidOrder,
+                    '1123': InvalidOrder,
+                    '1124': InvalidOrder,
+                    '1125': InvalidOrder,
+                    '1126': InvalidOrder,
+                    '1127': InvalidOrder,
+                    '1128': InvalidOrder,
+                    '1129': InvalidOrder,
+                    '1130': InvalidOrder,
+                    '1131': InvalidOrder,
+                    '1132': InvalidOrder,
+                    '1133': InvalidOrder,
+                    '1134': InvalidOrder,
+                    '1135': InvalidOrder,
+                    '1136': InvalidOrder,
+                    '1137': InvalidOrder,
+                    '1138': InvalidOrder,
+                    '1139': InvalidOrder,
+                    '1140': InsufficientFunds,
+                    '1141': InvalidOrder,
+                    '1142': InvalidOrder,
+                    '1143': InvalidOrder,
+                    '1144': InvalidOrder,
+                    '1145': InvalidOrder,
+                    '1146': InvalidOrder,
+                    '1147': InvalidOrder,
+                    '1148': InvalidOrder,
+                    '1500': InvalidOrder,
+                    '1600': BadRequest,
+                    '1601': BadRequest,
+                    '1602': BadRequest,
+                    '1604': BadRequest,
+                    '1605': BadRequest,
+                    '1607': BadRequest,
+                    '1608': BadRequest,
+                    '1650': BadRequest,
+                    '1700': BadRequest,
+                    '1701': BadRequest,
+                    '1703': BadRequest,
+                    '1704': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'options': {
                 'builderFee': True,
@@ -362,14 +497,14 @@ class extended(Exchange, ImplicitAPI):
             },
         })
 
-    async def load_markets(self, reload=False, params: dict = {}):
+    async def load_markets(self, reload=False, params: dict = {}) -> dict:
         markets = await super(extended, self).load_markets(reload, params)
         currenciesByNumericId = self.safe_dict(self.options, 'currenciesByNumericId')
         if (currenciesByNumericId is None) or reload:
             self.options['currenciesByNumericId'] = self.index_by_stringified_numeric_id(self.currencies)
         return markets
 
-    def index_by_stringified_numeric_id(self, input: dict) -> dict:
+    def index_by_stringified_numeric_id(self, input: dict) -> Optional[dict]:
         result = {}
         if input is None:
             return None
@@ -564,7 +699,7 @@ class extended(Exchange, ImplicitAPI):
         category = self.safe_string_lower(market, 'category')
         takerFees = self.fees
         if category == 'rwa':
-            takerFees = self.safe_dict(self.fees, 'rwa', {})
+            takerFees = self.fees['rwa']
         settleId = None
         settle = None
         symbol = base + '/' + quote
@@ -822,7 +957,7 @@ class extended(Exchange, ImplicitAPI):
             market = self.safe_market(marketId)
             stats = self.safe_dict(marketData, 'marketStats', {})
             ticker = self.parse_ticker(stats, market)
-            symbol = self.safe_string(ticker, 'symbol')
+            symbol = ticker['symbol']
             if symbol is not None:
                 tickers[symbol] = ticker
         return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
@@ -892,7 +1027,7 @@ class extended(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.docs.extended.exchange/#get-market-order-book
 
@@ -931,8 +1066,8 @@ class extended(Exchange, ImplicitAPI):
         timestamp = self.milliseconds()
         orderbook = self.parse_order_book(data, market['symbol'], timestamp, 'bid', 'ask', 'price', 'qty')
         if limit is not None:
-            orderbook['bids'] = self.array_slice(orderbook['bids'], 0, limit)
-            orderbook['asks'] = self.array_slice(orderbook['asks'], 0, limit)
+            orderbook['bids'] = orderbook['bids'][0:limit]
+            orderbook['asks'] = orderbook['asks'][0:limit]
         return orderbook
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -982,7 +1117,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trade structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         await self.load_markets()
@@ -1031,7 +1166,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         return self.parse_trades(result, market, since, limit)
 
@@ -1045,7 +1182,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns FundingHistory[]: a list of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         await self.load_markets()
@@ -1094,7 +1231,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         return self.parse_funding_histories(result, market, since, limit)
 
@@ -1215,7 +1354,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch, default 100
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.candleType]: candle type: 'trades'(default), 'mark-prices', or 'index-prices'
+        :param str [params.candleType]: candle type: 'trades' (default), 'mark-prices', or 'index-prices'
         :param str [params.price]: *ignored if params.candleType is set* 'mark' or 'index' for mark price and index price candles
         :param int [params.until]: end timestamp in ms for the requested period
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
@@ -1233,11 +1372,12 @@ class extended(Exchange, ImplicitAPI):
                 candleType = 'trades'
         until = self.safe_integer(params, 'until')
         paramsOmitted = self.omit(params, ['candleType', 'price', 'until'])
+        limitValue = limit if (limit is not None) else 100
         request = {
             'market': market['id'],
             'candleType': candleType,
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
-            'limit': limit if (limit is not None) else 100,
+            'limit': limitValue,
         }
         if until is not None:
             request['endTime'] = until
@@ -1260,7 +1400,7 @@ class extended(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #       "o": "75657.5",
@@ -1293,7 +1433,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [params.until]: timestamp in ms of the latest funding rate to fetch
         :param int [params.endTime]: exchange-specific end timestamp in ms of the latest funding rate to fetch
         :param int [params.cursor]: offset of the result set
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -1303,7 +1443,7 @@ class extended(Exchange, ImplicitAPI):
         if paginate:
             return await self.fetch_paginated_call_cursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'cursor', 'cursor', None, 10000)
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         limitResolved = 100 if (limit is None) else limit
         until = self.safe_integer(paramsPaginate, 'until', self.milliseconds())
         endTime = self.safe_integer(paramsPaginate, 'endTime', until)
@@ -1342,7 +1482,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(self.parse_funding_rate_history(entry, market))
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbolValue, sinceResolved, limitResolved)
@@ -1366,7 +1508,7 @@ class extended(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    async def fetch_open_interest_history(self, symbol: str, timeframe: str = '1h', since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_open_interest_history(self, symbol: str, timeframe: str = '1h', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
         """
         Retrieves the open interest history of a currency
 
@@ -1383,7 +1525,7 @@ class extended(Exchange, ImplicitAPI):
         await self.load_markets()
         market = self.market(symbol)
         interval = self.safe_string(self.timeframes, timeframe)
-        if not self.in_array(interval, ['PT1H', 'P1D']):
+        if (interval not in ['PT1H', 'P1D']):
             raise BadRequest(self.id + ' fetchOpenInterestHistory() supports 1h and 1d timeframes only')
         limitResolved = 100 if (limit is None) else limit
         until = self.safe_integer(params, 'until', self.milliseconds())
@@ -1479,7 +1621,9 @@ class extended(Exchange, ImplicitAPI):
         return self.parse_balance_list(data)
 
     def parse_balance_list(self, response: list[dict]) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(response)):
             balance = self.safe_dict(response, i, {})
             currencyId = self.safe_string(balance, 'asset')
@@ -1581,7 +1725,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest ledger entry
         :param int [limit]: max number of ledger entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `ledger structures <https://docs.ccxt.com/?id=ledger>`
         """
         await self.load_markets()
@@ -1603,7 +1747,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         return self.parse_ledger(result, currency, since, limit)
 
@@ -1636,18 +1782,25 @@ class extended(Exchange, ImplicitAPI):
                 'currency': code,
                 'cost': self.parse_number(Precise.string_abs(feeCost)),
             }
+        entryId = self.safe_string(item, 'id')
+        datetime = self.iso8601(timestamp)
+        account = self.safe_string(item, 'accountId')
+        referenceId = self.safe_string(item, 'transactionHash')
+        referenceAccount = self.safe_string(item, 'counterpartyAccountId')
+        transactionType = self.parse_transaction_type(self.safe_string(item, 'type'))
+        amount = None if (amountString is None) else self.parse_number(Precise.string_abs(amountString))
         return self.safe_ledger_entry({
             'info': item,
-            'id': self.safe_string(item, 'id'),
+            'id': entryId,
             'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
+            'datetime': datetime,
             'direction': direction,
-            'account': self.safe_string(item, 'accountId'),
-            'referenceId': self.safe_string(item, 'transactionHash'),
-            'referenceAccount': self.safe_string(item, 'counterpartyAccountId'),
-            'type': self.parse_transaction_type(self.safe_string(item, 'type')),
+            'account': account,
+            'referenceId': referenceId,
+            'referenceAccount': referenceAccount,
+            'type': transactionType,
             'currency': code,
-            'amount': None if (amountString is None) else self.parse_number(Precise.string_abs(amountString)),
+            'amount': amount,
             'before': None,
             'after': None,
             'status': self.parse_transaction_status(self.safe_string(item, 'status')),
@@ -1664,7 +1817,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch transactions for
         :param int [limit]: the maximum number of transaction structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Transaction[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         await self.load_markets()
@@ -1708,7 +1861,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         return self.parse_transactions(result, currency, since, limit)
 
@@ -1722,10 +1877,12 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch deposits for
         :param int [limit]: the maximum number of deposit structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Transaction[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        return await self.fetch_transactions(code, since, limit, self.extend({'type': 'DEPOSIT'}, params))
+        return await self.fetch_transactions(code, since, limit, self.extend({
+            'type': 'DEPOSIT',
+        }, params))
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1737,10 +1894,12 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch withdrawals for
         :param int [limit]: the maximum number of withdrawal structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Transaction[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        return await self.fetch_transactions(code, since, limit, self.extend({'type': 'WITHDRAWAL'}, params))
+        return await self.fetch_transactions(code, since, limit, self.extend({
+            'type': 'WITHDRAWAL',
+        }, params))
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
@@ -1777,7 +1936,17 @@ class extended(Exchange, ImplicitAPI):
             'asset': currency['id'],
             'settlement': settlement,
         }
-        paramsOmitted = self.omit(paramsWithdrawTag, ['chainId', 'network', 'settlementExpiration', 'nonce', 'recipient', 'positionId', 'l2Vault', 'collateralId', 'resolution'])
+        paramsOmitted = self.omit(paramsWithdrawTag, [
+            'chainId',
+            'network',
+            'settlementExpiration',
+            'nonce',
+            'recipient',
+            'positionId',
+            'l2Vault',
+            'collateralId',
+            'resolution',
+        ])
         response = await self.v1PrivatePostUserWithdrawal(self.extend(request, paramsOmitted))
         #
         #     {
@@ -1819,7 +1988,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch transfers for
         :param int [limit]: the maximum number of transfer structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns TransferEntry[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         await self.load_markets()
@@ -1843,7 +2012,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         return self.parse_transfers(result, currency, since, limit)
 
@@ -1883,7 +2054,21 @@ class extended(Exchange, ImplicitAPI):
             'transferredAsset': currency['id'],
             'settlement': settlement,
         }
-        paramsOmitted = self.omit(params, ['fromVault', 'senderPositionId', 'fromL2Key', 'senderPublicKey', 'toVault', 'receiverPositionId', 'toL2Key', 'receiverPublicKey', 'settlementExpiration', 'nonce', 'assetId', 'collateralId', 'resolution'])
+        paramsOmitted = self.omit(params, [
+            'fromVault',
+            'senderPositionId',
+            'fromL2Key',
+            'senderPublicKey',
+            'toVault',
+            'receiverPositionId',
+            'toL2Key',
+            'receiverPublicKey',
+            'settlementExpiration',
+            'nonce',
+            'assetId',
+            'collateralId',
+            'resolution',
+        ])
         response = await self.v1PrivatePostUserTransfer(self.extend(request, paramsOmitted))
         #
         #     {
@@ -1973,7 +2158,7 @@ class extended(Exchange, ImplicitAPI):
             'TRANSFER': 'transfer',
             'CLAIM': 'claim',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2265,7 +2450,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch positions for
         :param int [limit]: the maximum number of position structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Position[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         await self.load_markets()
@@ -2311,7 +2496,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         positions = self.parse_positions(result, symbols)
         return self.filter_by_since_limit(positions, since, limit, 'timestamp')
@@ -2503,10 +2690,10 @@ class extended(Exchange, ImplicitAPI):
         await self.load_markets()
         market = self.market(symbol)
         uppercaseType = type.upper()
-        uppercaseSide = side.upper()
-        if (self.safe_bool(market, 'spot', False)) and uppercaseType != 'LIMIT':
+        uppercaseSide = (side).upper()
+        if (market['spot']) and uppercaseType != 'LIMIT':
             raise BadRequest(self.id + ' createOrder() supports limit orders for spot markets only')
-        if not self.in_array(uppercaseType, ['LIMIT', 'MARKET', 'CONDITIONAL', 'TPSL']):
+        if (uppercaseType not in ['LIMIT', 'MARKET', 'CONDITIONAL', 'TPSL']):
             raise BadRequest(self.id + ' createOrder() supports limit, market, conditional and tpsl orders only')
         if price is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a price argument')
@@ -2587,7 +2774,10 @@ class extended(Exchange, ImplicitAPI):
             request['cancelId'] = cancelId
         settlement = self.create_order_settlement_data(isBuy, amountString, priceString, settlementParams)
         request['settlement'] = {
-            'signature': {'r': settlement['r'], 's': settlement['s']},
+            'signature': {
+                'r': settlement['r'],
+                's': settlement['s'],
+            },
             'starkKey': starkKey,
             'collateralPosition': collateralPosition,
         }
@@ -2612,7 +2802,10 @@ class extended(Exchange, ImplicitAPI):
                     'triggerPrice': self.price_to_precision(symbol, stopLossTrigger),
                     'price': self.price_to_precision(symbol, stopLossExecutionPrice),
                     'settlement': {
-                        'signature': {'r': stopLossSettlement['r'], 's': stopLossSettlement['s']},
+                        'signature': {
+                            'r': stopLossSettlement['r'],
+                            's': stopLossSettlement['s'],
+                        },
                         'starkKey': starkKey,
                         'collateralPosition': collateralPosition,
                     },
@@ -2632,7 +2825,10 @@ class extended(Exchange, ImplicitAPI):
                     'triggerPrice': self.price_to_precision(symbol, takeProfitTrigger),
                     'price': self.price_to_precision(symbol, takeProfitExecutionPrice),
                     'settlement': {
-                        'signature': {'r': takeProfitSettlement['r'], 's': takeProfitSettlement['s']},
+                        'signature': {
+                            'r': takeProfitSettlement['r'],
+                            's': takeProfitSettlement['s'],
+                        },
                         'starkKey': starkKey,
                         'collateralPosition': collateralPosition,
                     },
@@ -2642,32 +2838,53 @@ class extended(Exchange, ImplicitAPI):
                 if takeProfitType is not None:
                     requestTakeProfit['priceType'] = takeProfitType
                 request['takeProfit'] = requestTakeProfit
-        else:
-            if triggerPriceStr is not None:
-                triggerDirection = self.safe_string_upper(paramsBuilder, 'triggerDirection')
-                if triggerDirection is None:
-                    raise ArgumentsRequired(self.id + ' createOrder() requires triggerDirection for trigger order')
-                trigger = {
-                    'triggerPrice': self.price_to_precision(symbol, triggerPriceStr),
-                }
-                trigger['direction'] = triggerDirection
-                request['type'] = 'CONDITIONAL'
-                request['trigger'] = trigger
-            elif isStopLossOrder or isTakeProfitOrder:
-                if isStopLossOrder:
-                    triggerPriceStr = stopLossTriggerPrice
-                else:
-                    triggerPriceStr = takeProfitTriggerPrice
-                trigger = {
-                    'triggerPrice': self.price_to_precision(symbol, triggerPriceStr),
-                }
-                if isBuy:
-                    trigger['direction'] = 'UP' if isStopLossOrder else 'DOWN'
-                else:
-                    trigger['direction'] = 'DOWN' if isStopLossOrder else 'UP'
-                request['type'] = 'CONDITIONAL'
-                request['trigger'] = trigger
-        paramsOmitted = self.omit(paramsBuilder, ['clientOrderId', 'client_id', 'timeInForce', 'postOnly', 'reduceOnly', 'reduce_only', 'fee', 'nonce', 'expiryEpochMillis', 'settlementExpiration', 'cancelId', 'previousOrderId', 'brokerId', 'referralCode', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit'])
+        elif triggerPriceStr is not None:
+            triggerDirection = self.safe_string_upper(paramsBuilder, 'triggerDirection')
+            if triggerDirection is None:
+                raise ArgumentsRequired(self.id + ' createOrder() requires triggerDirection for trigger order')
+            trigger = {
+                'triggerPrice': self.price_to_precision(symbol, triggerPriceStr),
+            }
+            trigger['direction'] = triggerDirection
+            request['type'] = 'CONDITIONAL'
+            request['trigger'] = trigger
+        elif isStopLossOrder or isTakeProfitOrder:
+            if isStopLossOrder:
+                triggerPriceStr = stopLossTriggerPrice
+            else:
+                triggerPriceStr = takeProfitTriggerPrice
+            trigger = {
+                'triggerPrice': self.price_to_precision(symbol, triggerPriceStr),
+            }
+            if isBuy:
+                trigger['direction'] = 'UP' if isStopLossOrder else 'DOWN'
+            else:
+                trigger['direction'] = 'DOWN' if isStopLossOrder else 'UP'
+            request['type'] = 'CONDITIONAL'
+            request['trigger'] = trigger
+        paramsOmitted = self.omit(paramsBuilder, [
+            'clientOrderId',
+            'client_id',
+            'timeInForce',
+            'postOnly',
+            'reduceOnly',
+            'reduce_only',
+            'fee',
+            'nonce',
+            'expiryEpochMillis',
+            'settlementExpiration',
+            'cancelId',
+            'previousOrderId',
+            'brokerId',
+            'referralCode',
+            'triggerPrice',
+            'stopPrice',
+            'triggerDirection',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+        ])
         return {
             'request': self.extend(request, paramsOmitted),
             'market': market,
@@ -2699,11 +2916,11 @@ class extended(Exchange, ImplicitAPI):
         :param float [params.triggerPrice]: *swap only* The price at which a trigger order is triggered at
         :param float [params.stopLossPrice]: *swap only* The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: *swap only* The price at which a take profit order is triggered at
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: *swap only* take profit trigger price
         :param float [params.takeProfit.price]: *swap only* the execution price for a take profit attached to a trigger order
         :param str [params.takeProfit.type]: *swap only* the type for a take profit attached to a trigger order, 'LAST', 'MARK' or 'INDEX', default is ''
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: *swap only* stop loss trigger price
         :param float [params.stopLoss.price]: *swap only* the execution price for a stop loss attached to a trigger order
         :param str [params.stopLoss.type]: *swap only* the type for a stop loss attached to a trigger order, 'LAST', 'MARK' or 'INDEX', default is ''
@@ -2753,7 +2970,9 @@ class extended(Exchange, ImplicitAPI):
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
         cancelId = self.safe_string_2(params, 'cancelId', 'previousOrderId')
         if (amountValue is None) or (priceValue is None) or (expiryEpochMillis is None) or (postOnly is None) or (reduceOnly is None) or (cancelId is None):
-            response = await self.v1PrivateGetUserOrdersId({'id': id})
+            response = await self.v1PrivateGetUserOrdersId({
+                'id': id,
+            })
             order = self.safe_dict(response, 'data', {})
             if amountValue is None:
                 amountValue = self.safe_number(order, 'qty')
@@ -2818,21 +3037,17 @@ class extended(Exchange, ImplicitAPI):
             symbolMarket = self.market(symbol)
             market = symbolMarket
             orderSymbol = symbolMarket['symbol']
-        response = None
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'client_id')
         paramsOmitted = self.omit(params, ['clientOrderId', 'client_id'])
+        request = {}
         if clientOrderId is not None:
-            request = {
-                'externalId': clientOrderId,
-            }
-            response = await self.v1PrivateDeleteUserOrder(self.extend(request, paramsOmitted))
+            request['externalId'] = clientOrderId
         else:
             if id is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires an id argument')
-            request = {
-                'id': id,
-            }
-            response = await self.v1PrivateDeleteUserOrderId(self.extend(request, paramsOmitted))
+            request['id'] = id
+        requestParams = self.extend(request, paramsOmitted)
+        response = await self.v1PrivateDeleteUserOrder(requestParams) if (clientOrderId is not None) else await self.v1PrivateDeleteUserOrderId(requestParams)
         #
         #     {
         #         "status": "OK"
@@ -2863,8 +3078,27 @@ class extended(Exchange, ImplicitAPI):
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         await self.load_markets()
-        clientOrderIds = self.safe_string_list(params, ['clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids', 'clientOrderId', 'client_id'])
-        paramsOmitted = self.omit(params, ['clientOrderIds', 'client_order_ids', 'clientOrderId', 'client_id', 'externalOrderIds', 'external_order_ids', 'orderIds', 'order_ids', 'markets', 'cancelAll', 'cancel_all'])
+        clientOrderIds = self.safe_string_list(params, [
+            'clientOrderIds',
+            'client_order_ids',
+            'externalOrderIds',
+            'external_order_ids',
+            'clientOrderId',
+            'client_id',
+        ])
+        paramsOmitted = self.omit(params, [
+            'clientOrderIds',
+            'client_order_ids',
+            'clientOrderId',
+            'client_id',
+            'externalOrderIds',
+            'external_order_ids',
+            'orderIds',
+            'order_ids',
+            'markets',
+            'cancelAll',
+            'cancel_all',
+        ])
         request = {}
         hasOrderIds = ids is not None
         if hasOrderIds:
@@ -2925,14 +3159,17 @@ class extended(Exchange, ImplicitAPI):
         :returns dict: the api result
         """
         await self.load_markets()
+        countdownTime = self.parse_to_int((timeout) / 1000) if ((timeout) > 0) else 0
         request = {
-            'countdownTime': self.parse_to_int(timeout / 1000) if (timeout > 0) else 0,
+            'countdownTime': countdownTime,
         }
         response = await self.v1PrivatePostUserDeadmanswitch(self.extend(request, params))
         #
         # the endpoint answers with an empty string body
         #
-        return {'info': response}
+        return {
+            'info': response,
+        }
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -3030,7 +3267,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         await self.load_markets()
@@ -3084,7 +3321,9 @@ class extended(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             if (cursor is not None) and (i == dataLength - 1):
-                entry = self.extend(entry, {'cursor': cursor})
+                entry = self.extend(entry, {
+                    'cursor': cursor,
+                })
             result.append(entry)
         orders = self.parse_orders(result, market, since, limit)
         return self.filter_by_symbol_since_limit(orders, symbol, since, limit)
@@ -3099,7 +3338,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         orders = await self.fetch_orders(symbol, since, None, params)
@@ -3116,7 +3355,7 @@ class extended(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         orders = await self.fetch_orders(symbol, since, None, params)
@@ -3190,9 +3429,10 @@ class extended(Exchange, ImplicitAPI):
         trigger = self.safe_dict(order, 'trigger', {})
         takeProfit = self.safe_dict(order, 'takeProfit', {})
         stopLoss = self.safe_dict(order, 'stopLoss', {})
+        currency = None if (marketResolved is None) else marketResolved['settle']
         fee = {
             'cost': feeCost,
-            'currency': None if (marketResolved is None) else marketResolved['settle'],
+            'currency': currency,
         }
         return self.safe_order({
             'info': order,
@@ -3222,10 +3462,11 @@ class extended(Exchange, ImplicitAPI):
             'trades': None,
         }, marketResolved)
 
-    def get_extended_string_to_felt(self, value: str):
+    # Some ports represent these field elements as strings to preserve arbitrary precision.
+    def get_extended_string_to_felt(self, value: str) -> object:
         return self.convert_to_big_int(self.string_to_base16(value))
 
-    def get_extended_encode_i64(self, value: object):
+    def get_extended_encode_i64(self, value: object) -> object:
         # Cairo prime offset for i64 negative encoding.
         prime = '3618502788666131213697322783095070105623107215331596699973092056135872020481'
         valueString = self.number_to_string(value)
@@ -3235,9 +3476,26 @@ class extended(Exchange, ImplicitAPI):
 
     def get_extended_decimal_to_base16(self, value: str) -> str:
         decimalString = value
-        hexChars = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f']
+        hexChars = [
+            '0',
+            '1',
+            '2',
+            '3',
+            '4',
+            '5',
+            '6',
+            '7',
+            '8',
+            '9',
+            'a',
+            'b',
+            'c',
+            'd',
+            'e',
+            'f',
+        ]
         result = ''
-        while(Precise.string_gt(decimalString, '0')):
+        while Precise.string_gt(decimalString, '0'):
             remainder = self.parse_to_int(Precise.string_mod(decimalString, '16'))
             hexChar = self.safe_string(hexChars, remainder, '')
             result = hexChar + result
@@ -3251,11 +3509,9 @@ class extended(Exchange, ImplicitAPI):
             return signature
         return '0x' + self.get_extended_decimal_to_base16(signature)
 
-    def get_extended_domain_hash(self):
-        domainTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name(
-            '"StarknetDomain"("name":"shortstring","version":"shortstring","chainId":"shortstring","revision":"shortstring")'
-        ))
-        restUrl = self.safe_string(self.urls['api'], 'rest', '')
+    def get_extended_domain_hash(self) -> object:
+        domainTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name('"StarknetDomain"("name":"shortstring","version":"shortstring","chainId":"shortstring","revision":"shortstring")'))
+        restUrl = self.urls['api']['rest']
         isTestnet = restUrl.find('sepolia') >= 0
         defaultChainId = 'SN_MAIN'
         if isTestnet:
@@ -3270,9 +3526,7 @@ class extended(Exchange, ImplicitAPI):
         ]))
 
     def get_extended_order_msg_hash(self, settlement: dict) -> str:
-        orderTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name(
-            '"Order"("position_id":"felt","base_asset_id":"AssetId","base_amount":"i64","quote_asset_id":"AssetId","quote_amount":"i64","fee_asset_id":"AssetId","fee_amount":"u64","expiration":"Timestamp","salt":"felt")"PositionId"("value":"u32")"AssetId"("value":"felt")"Timestamp"("seconds":"u64")'
-        ))
+        orderTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name('"Order"("position_id":"felt","base_asset_id":"AssetId","base_amount":"i64","quote_asset_id":"AssetId","quote_amount":"i64","fee_asset_id":"AssetId","fee_amount":"u64","expiration":"Timestamp","salt":"felt")"PositionId"("value":"u32")"AssetId"("value":"felt")"Timestamp"("seconds":"u64")'))
         domainHash = self.get_extended_domain_hash()
         # Order fields
         positionId = self.convert_to_big_int(self.safe_string(settlement, 'collateralPosition', '0'))
@@ -3299,17 +3553,10 @@ class extended(Exchange, ImplicitAPI):
             salt,
         ]))
         # SNIP-12 final message hash: poseidon('StarkNet Message', domainHash, starkKey, orderHash)
-        return self.extended_starknet_compute_poseidon_hash_on_elements([
-            self.get_extended_string_to_felt('StarkNet Message'),
-            domainHash,
-            starkKey,
-            orderHash,
-        ])
+        return self.extended_starknet_compute_poseidon_hash_on_elements([self.get_extended_string_to_felt('StarkNet Message'), domainHash, starkKey, orderHash])
 
     def get_extended_withdrawal_msg_hash(self, settlement: dict, starkKey: str) -> str:
-        withdrawalTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name(
-            '"Withdrawal"("recipient":"felt","position_id":"PositionId","collateral_id":"AssetId","amount":"u64","expiration":"Timestamp","salt":"felt")"PositionId"("value":"u32")"AssetId"("value":"felt")"Timestamp"("seconds":"u64")'
-        ))
+        withdrawalTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name('"Withdrawal"("recipient":"felt","position_id":"PositionId","collateral_id":"AssetId","amount":"u64","expiration":"Timestamp","salt":"felt")"PositionId"("value":"u32")"AssetId"("value":"felt")"Timestamp"("seconds":"u64")'))
         domainHash = self.get_extended_domain_hash()
         expiration = self.safe_dict(settlement, 'expiration', {})
         withdrawalHash = self.convert_to_big_int(self.extended_starknet_compute_poseidon_hash_on_elements([
@@ -3329,9 +3576,7 @@ class extended(Exchange, ImplicitAPI):
         ])
 
     def get_extended_transfer_msg_hash(self, settlement: dict) -> str:
-        transferTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name(
-            '"Transfer"("sender_position_id":"PositionId","receiver_position_id":"PositionId","asset_id":"AssetId","amount":"u64","expiration":"Timestamp","salt":"felt")"PositionId"("value":"u32")"AssetId"("value":"felt")"Timestamp"("seconds":"u64")'
-        ))
+        transferTypeHash = self.convert_to_big_int(self.extended_starknet_get_selector_from_name('"Transfer"("sender_position_id":"PositionId","receiver_position_id":"PositionId","asset_id":"AssetId","amount":"u64","expiration":"Timestamp","salt":"felt")"PositionId"("value":"u32")"AssetId"("value":"felt")"Timestamp"("seconds":"u64")'))
         domainHash = self.get_extended_domain_hash()
         senderPublicKey = self.convert_to_big_int(self.safe_string(settlement, 'senderPublicKey', '0'))
         transferHash = self.convert_to_big_int(self.extended_starknet_compute_poseidon_hash_on_elements([
@@ -3343,14 +3588,9 @@ class extended(Exchange, ImplicitAPI):
             self.convert_to_big_int(self.safe_string(settlement, 'expirationTimestamp', '0')),
             self.convert_to_big_int(self.safe_string(settlement, 'nonce', '0')),
         ]))
-        return self.extended_starknet_compute_poseidon_hash_on_elements([
-            self.get_extended_string_to_felt('StarkNet Message'),
-            domainHash,
-            senderPublicKey,
-            transferHash,
-        ])
+        return self.extended_starknet_compute_poseidon_hash_on_elements([self.get_extended_string_to_felt('StarkNet Message'), domainHash, senderPublicKey, transferHash])
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -3373,9 +3613,9 @@ class extended(Exchange, ImplicitAPI):
         endpoint = '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         queryPost = (path == 'user/deadmanswitch')
-        baseApiUrl = self.safe_string(self.urls['api'], 'rest')
+        baseApiUrl = self.urls['api']['rest']
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         if accessibility == 'private':
             # this.checkRequiredCredentials ();
             if self.apiKey is None:
@@ -3389,4 +3629,9 @@ class extended(Exchange, ImplicitAPI):
         url = self.implode_hostname(baseApiUrl) + '/api/' + api[0] + endpoint
         if (method == 'GET' or method == 'DELETE' or queryPost) and (len(query) > 0):
             url += '?' + self.urlencode_with_array_repeat(query)
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }

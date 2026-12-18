@@ -8,15 +8,13 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestParsePrecision() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	argStr := "15"
-	Assert(IsEqual(exchange.ParsePrecision(&argStr), "0.000000000000001"))
-	argStr2 := "1"
-	Assert(IsEqual(exchange.ParsePrecision(&argStr2), "0.1"))
-	argStr3 := "0"
-	Assert(IsEqual(exchange.ParsePrecision(&argStr3), "1"))
-	argStr4 := "-5"
-	Assert(IsEqual(exchange.ParsePrecision(&argStr4), "100000"))
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	var arg1 string = "15"
+	Assert(IsEqual(exchange.ParsePrecision(&arg1), "0.000000000000001"))
+	var arg2 string = "1"
+	Assert(IsEqual(exchange.ParsePrecision(&arg2), "0.1"))
+	var arg3 string = "0"
+	Assert(IsEqual(exchange.ParsePrecision(&arg3), "1"))
+	var arg4 string = "-5"
+	Assert(IsEqual(exchange.ParsePrecision(&arg4), "100000"))
 }

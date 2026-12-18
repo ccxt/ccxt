@@ -386,8 +386,9 @@ export default class polymarket extends Exchange {
         //     }
         //
         const cancelOnly = this.safeBool(response, 'cancel_only', false);
+        const status = (cancelOnly) ? 'maintenance' : 'ok';
         return {
-            'status': (cancelOnly) ? 'maintenance' : 'ok',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -524,6 +525,9 @@ export default class polymarket extends Exchange {
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         const settle = this.safeCurrencyCode(settleId);
+        if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
+            return undefined;
+        }
         const crossAllowed = !(this.safeBool(market, 'isolated_only', false));
         return this.safeMarketStructure({
             'id': numericId,
@@ -1116,7 +1120,7 @@ export default class polymarket extends Exchange {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
     }
     /**
      * @method
@@ -1248,8 +1252,8 @@ export default class polymarket extends Exchange {
      */
     createOrderRequest(market, type, side, amount, price = undefined, params = {}) {
         const triggerPrice = this.safeStringN(params, ['triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount']);
-        const attached = this.safeValueN(params, ['stopLoss', 'takeProfit']);
-        if ((triggerPrice !== undefined) || (attached !== undefined)) {
+        const attached = this.safeDict2(params, 'stopLoss', 'takeProfit');
+        if ((triggerPrice !== undefined) || (attached !== undefined) || (this.safeString2(params, 'stopLoss', 'takeProfit') !== undefined)) {
             throw new NotSupported(this.id + ' createOrder() does not support trigger or attached stop orders yet');
         }
         const symbol = this.safeSymbol(undefined, market);
@@ -1384,8 +1388,7 @@ export default class polymarket extends Exchange {
         const ordersEntries = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = orders[i];
-            const symbol = this.safeString(rawOrder, 'symbol');
-            const market = this.market(symbol);
+            const market = this.market(this.safeString(rawOrder, 'symbol'));
             const type = this.safeStringLower(rawOrder, 'type');
             const side = this.safeStringLower(rawOrder, 'side');
             const amount = this.safeString(rawOrder, 'amount');
@@ -1412,7 +1415,7 @@ export default class polymarket extends Exchange {
         const results = [];
         for (let i = 0; i < response.length; i++) {
             const ack = this.safeDict(response, i, {});
-            const marketInner = ordersMarkets[i];
+            const marketInner = this.safeDict(ordersMarkets, i);
             const echo = this.safeDict(ordersEntries, i, {});
             const status = this.safeString(ack, 'status');
             const merged = this.extend(echo, {
@@ -1470,15 +1473,12 @@ export default class polymarket extends Exchange {
         const paramsOmitted = this.omit(params, ['clientOrderIds', 'clientOrderId']);
         let signable = undefined;
         let bodyOp = undefined;
-        let response = undefined;
         if (clientOrderIds !== undefined) {
             signable = ['cancelOrdersCOID', clientOrderIds];
             bodyOp = {
                 'type': 'cancelOrdersCOID',
                 'args': clientOrderIds,
             };
-            const signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrdersCoid(signed);
         }
         else {
             const numericIds = [];
@@ -1490,9 +1490,9 @@ export default class polymarket extends Exchange {
                 'type': 'cancelOrders',
                 'args': numericIds,
             };
-            const signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrders(signed);
         }
+        const signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
+        const response = (clientOrderIds !== undefined) ? await this.tradeDeleteTradeOrdersCoid(signed) : await this.tradeDeleteTradeOrders(signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "ts": 1788546565789 }
@@ -1592,7 +1592,7 @@ export default class polymarket extends Exchange {
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        const precisionSymbol = this.safeString(market, 'symbol', '');
+        const precisionSymbol = market['symbol'];
         if ((amount === undefined) || (price === undefined)) {
             throw new ArgumentsRequired(this.id + ' editOrder() requires both the amount and the price arguments');
         }
@@ -2380,7 +2380,7 @@ export default class polymarket extends Exchange {
         for (let i = 0; i < response.length; i++) {
             const row = this.safeDict(response, i, {});
             const rowId = this.safeString(row, 'instrument_id');
-            if (rowId === this.safeString(market, 'id')) {
+            if (rowId === market['id']) {
                 return this.parseLeverage(row, market);
             }
         }
@@ -2780,7 +2780,7 @@ export default class polymarket extends Exchange {
             }
             return 20;
         }
-        return this.safeValue(config, 'cost', 1);
+        return this.safeNumber(config, 'cost', 1);
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiType = api[0];

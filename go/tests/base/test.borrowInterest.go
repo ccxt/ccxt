@@ -6,8 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestBorrowInterest(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, requestedCode any, requestedSymbol any) {
-	entryMap, _ := entry.(map[string]any)
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info":           map[string]any{},
 		"account":        "BTC/USDT",
 		"currency":       "USDT",
@@ -17,11 +16,13 @@ func TestBorrowInterest(exchange ccxt.ICoreExchange, skippedProperties map[strin
 		"timestamp":      1638230400000,
 		"datetime":       "2021-11-30T00:00:00.000Z",
 	}
-	var emptyAllowedFor []any = []any{"account"}
+	emptyAllowedFor := []string{"account"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, nil, "timestamp", true)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["currency"], requestedCode, true)
-	AssertSymbol(exchange, skippedProperties, method, entry, entryMap["account"], requestedSymbol, true)
+	typed1, _ := entry.(map[string]any)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, typed1["currency"], requestedCode, true)
+	typed2, _ := entry.(map[string]any)
+	AssertSymbol(exchange, skippedProperties, method, entry, typed2["account"], requestedSymbol, true)
 	AssertGreater(exchange, skippedProperties, method, entry, "interest", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "interestRate", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "amountBorrowed", "0", true)

@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+func TestFindNearestCeilingDepth(t *testing.T) {
+	ex := &BaseExchange{}
+	depths := []int64{10, 50, 100, 500}
+	for limit, want := range map[int64]int64{1: 10, 23: 50, 100: 100, 501: 500} {
+		if got := ex.FindNearestCeiling(depths, limit); got != want {
+			t.Errorf("depth %d: got %T(%v), want int64(%d)", limit, got, got, want)
+		}
+	}
+	if got := ex.FindNearestCeiling(nil, 10); got != nil {
+		t.Errorf("empty depths: got %v, want nil", got)
+	}
+}
+
 // fetchOHLCV divides a bar-timestamp difference by the duration; every operand
 // kind the generated test can pass must report a round quotient
 func TestIsRoundNumberOfTimestampQuotient(t *testing.T) {

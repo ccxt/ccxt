@@ -1,5 +1,5 @@
 import p2bRest from '../p2b.js';
-import type { Int, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers } from '../base/types.js';
+import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class p2b extends p2bRest {
     describe(): Dict;
@@ -13,7 +13,7 @@ export default class p2b extends p2bRest {
      * @param {object} [params] extra parameters specific to the p2b api
      * @returns {object} data from the websocket stream
      */
-    subscribe(name: string, messageHash: string, request: any[], params?: Dict): Promise<any>;
+    subscribe(name: string, messageHash: string, request: List, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name p2b#watchOHLCV
@@ -95,6 +95,7 @@ export default class p2b extends p2bRest {
     handleErrorMessage(client: Client, message: Dict): boolean;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    resetTickerSubscriptions(): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
 }

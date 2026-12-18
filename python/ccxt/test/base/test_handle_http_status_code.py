@@ -29,7 +29,7 @@ def test_handle_http_status_code():
     #     `error instanceof <Class>` inside a transpiled catch does not survive
     #     the Go port (the recover handler compares the panic payload's type
     #     against the constructor). The status → class mapping is pinned by
-    #     ts/src/test/base/errors""" instead — do not weaken this list by adding
+    #     ts/src/test/base/errors/** instead — do not weaken this list by adding
     #     statuses that are absent from httpExceptions.
     caught = False
     try:

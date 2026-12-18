@@ -92,7 +92,7 @@ export default class grvt extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name grvt#fetchFundingRateHistory
@@ -174,6 +174,7 @@ export default class grvt extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
+    submitTransfer(request: Dict, currency: Currency, isFromFundingAccount: boolean, params?: Dict): Promise<Dict>;
     parseTransfer(transfer: Dict, currency?: Currency): TransferEntry;
     loadAccountInfos(): Promise<boolean>;
     /**
@@ -211,7 +212,7 @@ export default class grvt extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
-    convertToBigIntCustom(x: any): int;
+    convertToBigIntCustom(x: string | int): int;
     eipMessageForOrder(order: Dict, structureType: Str): Dict;
     /**
      * @method
@@ -285,15 +286,7 @@ export default class grvt extends Exchange {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     fetchFundingHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingHistory[]>;
-    parseIncome(income: Dict, market?: Market): {
-        info: Dict;
-        symbol: string;
-        code: Str;
-        timestamp: Int;
-        datetime: string | undefined;
-        id: Str;
-        amount: Num;
-    };
+    parseIncome(income: Dict, market?: Market): FundingHistory;
     /**
      * @method
      * @name grvt#fetchOrders
@@ -365,5 +358,5 @@ export default class grvt extends Exchange {
     handleUntilOptionString(key: string, request: Dict, params?: Dict, multiplier?: int): [Dict, Dict];
     requestId(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

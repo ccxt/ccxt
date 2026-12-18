@@ -427,8 +427,11 @@ class bit2me extends bit2me$1["default"] {
         const quoteId = this.safeString(parts, 1);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const status = this.safeString(market, 'marketEnabled');
-        const tradingFees = this.safeValue(this.fees, 'trading');
+        const tradingFees = this.fees['trading'];
         return this.safeMarketStructure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -493,8 +496,9 @@ class bit2me extends bit2me$1["default"] {
      */
     async fetchCurrencies(params = {}) {
         const [includeTestnet, query] = this.handleOptionBoolAndParams(params, 'fetchCurrencies', 'includeTestnet', false);
+        const includeTestnetValue = (includeTestnet) ? 'true' : 'false';
         const request = {
-            'includeTestnet': (includeTestnet) ? 'true' : 'false',
+            'includeTestnet': includeTestnetValue,
         };
         const promises = [
             this.publicGetV2CurrencyAssets(this.extend(request, query)),
@@ -596,6 +600,7 @@ class bit2me extends bit2me$1["default"] {
                 },
             };
         }
+        const currencyType = (assetType === 'fiat') ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'info': rawCurrency,
             'id': id,
@@ -607,7 +612,7 @@ class bit2me extends bit2me$1["default"] {
             'networks': networks,
             'fee': undefined,
             'precision': precision,
-            'type': (assetType === 'fiat') ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -794,7 +799,7 @@ class bit2me extends bit2me$1["default"] {
         const reversed = [];
         const length = response.length;
         for (let i = 0; i < length; i++) {
-            reversed.push(response[length - 1 - i]);
+            reversed.push(this.safeList(response, length - 1 - i, []));
         }
         return this.parseTrades(reversed, market, since, limit);
     }
@@ -1027,6 +1032,9 @@ class bit2me extends bit2me$1["default"] {
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
         const response = await this.privatePostV1TradingOrder(request);
+        return this.parseCreateOrderResponse(response, market);
+    }
+    parseCreateOrderResponse(response, market) {
         //
         // oco, the take profit limit leg first and the stop loss stop-limit leg second, linked by orderGroupId
         //
@@ -1660,23 +1668,20 @@ class bit2me extends bit2me$1["default"] {
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
         await this.loadMarkets();
         const currency = this.currency(code);
-        const accountsByType = this.safeDict(this.options, 'accountsByType', {});
+        const accountsByType = this.options['accountsByType'];
         const fromId = this.safeString(accountsByType, fromAccount, fromAccount);
         const toId = this.safeString(accountsByType, toAccount, toAccount);
         const request = {
             'currency': currency['id'],
             'amount': this.currencyToPrecision(code, amount),
         };
-        let response = undefined;
-        if ((fromId === 'wallet') && (toId === 'trading')) {
-            response = await this.privatePostV1TradingWalletDeposit(this.extend(request, params));
-        }
-        else if ((fromId === 'trading') && (toId === 'wallet')) {
-            response = await this.privatePostV1TradingWalletWithdraw(this.extend(request, params));
-        }
-        else {
+        const deposit = (fromId === 'wallet') && (toId === 'trading');
+        const withdraw = (fromId === 'trading') && (toId === 'wallet');
+        if (!deposit && !withdraw) {
             throw new errors.BadRequest(this.id + ' transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)');
         }
+        const query = this.extend(request, params);
+        const response = deposit ? await this.privatePostV1TradingWalletDeposit(query) : await this.privatePostV1TradingWalletWithdraw(query);
         //
         //     {
         //         "balance": 1350.5,
@@ -1773,7 +1778,7 @@ class bit2me extends bit2me$1["default"] {
         //
         const currencyId = this.safeString(transfer, 'currency');
         const movementType = this.safeString(transfer, 'movementType');
-        const accountsById = this.safeDict(this.options, 'accountsById', {});
+        const accountsById = this.options['accountsById'];
         let fromAccount = undefined;
         let toAccount = undefined;
         let id = undefined;

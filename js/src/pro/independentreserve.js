@@ -54,13 +54,13 @@ export default class independentreserve extends independentreserveRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const symbolValue = market['symbol'];
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' watchTrades() has no websocket url');
         }
-        const baseId = this.safeString(market, 'base', '');
-        const quoteId = this.safeString(market, 'quote', '');
+        const baseId = market['base'];
+        const quoteId = market['quote'];
         const url = wsUrl + '?subscribe=ticker-' + baseId + '-' + quoteId;
         const messageHash = 'trades:' + symbolValue;
         const trades = await this.watch(url, messageHash, undefined, messageHash);
@@ -89,15 +89,13 @@ export default class independentreserve extends independentreserveRest {
         const marketId = this.safeString(data, 'Pair');
         const symbol = this.safeSymbol(marketId, undefined, '-');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const trade = this.parseWsTrade(data);
         stored.append(trade);
-        this.trades[symbol] = stored;
         client.resolve(stored, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
@@ -145,15 +143,15 @@ export default class independentreserve extends independentreserveRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const limitResolved = (limit === undefined) ? 100 : limit;
         const limitString = this.numberToString(limitResolved);
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' watchOrderBook() has no websocket url');
         }
-        const baseId = this.safeString(market, 'base', '');
-        const quoteId = this.safeString(market, 'quote', '');
+        const baseId = market['base'];
+        const quoteId = market['quote'];
         const url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + baseId + '-' + quoteId;
         const messageHash = 'orderbook:' + symbolValue + ':' + limitString;
         const subscription = {
@@ -205,7 +203,6 @@ export default class independentreserve extends independentreserveRest {
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
         const receivedSnapshot = this.safeBool(subscription, 'receivedSnapshot', false);
         const timestamp = this.safeInteger(message, 'Time');
-        // let orderbook = this.safeValue (this.orderbooks, symbol);
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook({});
         }
@@ -234,15 +231,17 @@ export default class independentreserve extends independentreserveRest {
             const asksLength = storedAsks.length;
             const bidsLength = storedBids.length;
             let payload = '';
-            for (let i = 0; i < 10; i++) {
-                if (i < bidsLength) {
-                    payload = payload + this.valueToChecksum(this.safeNumber(storedBids[i], 0)) + this.valueToChecksum(this.safeNumber(storedBids[i], 1));
+            for (let i = 0; i < bidsLength; i++) {
+                if (i >= 10) {
+                    break;
                 }
+                payload = payload + this.valueToChecksum(this.safeNumber(storedBids[i], 0)) + this.valueToChecksum(this.safeNumber(storedBids[i], 1));
             }
-            for (let i = 0; i < 10; i++) {
-                if (i < asksLength) {
-                    payload = payload + this.valueToChecksum(this.safeNumber(storedAsks[i], 0)) + this.valueToChecksum(this.safeNumber(storedAsks[i], 1));
+            for (let i = 0; i < asksLength; i++) {
+                if (i >= 10) {
+                    break;
                 }
+                payload = payload + this.valueToChecksum(this.safeNumber(storedAsks[i], 0)) + this.valueToChecksum(this.safeNumber(storedAsks[i], 1));
             }
             const calculatedChecksum = this.crc32(payload, false);
             const responseChecksum = this.safeInteger(orderBook, 'Crc32');
@@ -301,18 +300,20 @@ export default class independentreserve extends independentreserveRest {
     }
     handleMessage(client, message) {
         const event = this.safeString(message, 'Event');
-        const handlers = {
-            'Subscriptions': this.handleSubscriptions,
-            'Heartbeat': this.handleHeartbeat,
-            'Trade': this.handleTrades,
-            'OrderBookSnapshot': this.handleOrderBook,
-            'OrderBookChange': this.handleOrderBook,
-        };
-        const handler = this.safeValue(handlers, event);
-        if (handler !== undefined) {
-            handler.call(this, client, message);
-            return;
+        if (event === 'Subscriptions') {
+            this.handleSubscriptions(client, message);
         }
-        throw new NotSupported(this.id + ' received an unsupported message: ' + this.json(message));
+        else if (event === 'Heartbeat') {
+            this.handleHeartbeat(client, message);
+        }
+        else if (event === 'Trade') {
+            this.handleTrades(client, message);
+        }
+        else if ((event === 'OrderBookSnapshot') || (event === 'OrderBookChange')) {
+            this.handleOrderBook(client, message);
+        }
+        else {
+            throw new NotSupported(this.id + ' received an unsupported message: ' + this.json(message));
+        }
     }
 }

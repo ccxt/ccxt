@@ -7,28 +7,22 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchTransfersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchTransfersBody(ch, exchange, skippedProperties, code)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchTransfers"
+		outcome1 := <-exchange.FetchTransfersAsync(code)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		transfers := ccxt.TransferEntriesToList(outcome1.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, transfers, code)
+		for i := 0; i < len(transfers); i++ {
+			TestTransfer(exchange, skippedProperties, method, transfers[i], code)
+		}
+		AssertTimestampOrder(exchange, method, code, transfers, true)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchTransfersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, code string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchTransfers"
-
-	r := <-exchange.FetchTransfersAsync(code)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var transfers []any = nil
-	if r.Value != nil {
-		transfers = ccxt.TransferEntriesToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, transfers, code)
-	for i := 0; i < len(transfers); i++ {
-		TestTransfer(exchange, skippedProperties, method, transfers[i], code)
-	}
-	AssertTimestampOrder(exchange, method, code, transfers, true)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

@@ -1,5 +1,5 @@
 import Exchange from './abstract/polymarket.js';
-import type { NullableDict, Dict, Int, Str, Strings, Num, Market, Currencies, Currency, Ticker, Tickers, OrderBook, Trade, OHLCV, FundingRate, FundingRates, FundingRateHistory, OpenInterest, OpenInterests, TradingFees, Status, List, int, Order, OrderType, OrderSide, OrderRequest, Balances, Position, Transaction, FundingHistory, Leverage, MarginMode, MarginModification, Bool } from './base/types.js';
+import type { NullableDict, Dict, Int, Str, Strings, Num, Market, MarketInterface, Currencies, Currency, Ticker, Tickers, OrderBook, Trade, OHLCV, FundingRate, FundingRates, FundingRateHistory, OpenInterest, OpenInterests, TradingFees, Status, List, int, Order, OrderType, OrderSide, OrderRequest, Balances, Position, Transaction, FundingHistory, Leverage, MarginMode, MarginModification, Bool } from './base/types.js';
 /**
  * @class polymarket
  * @description Polymarket perpetual futures - a hybrid dex with an off-chain order book and on-chain settlement of collateral. The venue trades linear perpetual contracts on crypto, indices, equities and commodities, quoted using USD and collateralized exclusively with pUSD. The prediction-market CLOB is a separate product, integrated separately under ccxt.prediction.polymarket
@@ -115,7 +115,7 @@ export default class polymarket extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name polymarket#fetchFundingRate
@@ -194,7 +194,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dict with the signable row and the body entry
      */
-    createOrderRequest(market: Market, type: OrderType, side: OrderSide, amount: Str, price?: any, params?: Dict): Dict;
+    createOrderRequest(market: MarketInterface, type: OrderType, side: OrderSide, amount: Str, price?: Str, params?: Dict): Dict;
     /**
      * @method
      * @name polymarket#createOrder
@@ -268,7 +268,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw acknowledgement of the venue
      */
-    cancelAllOrdersAfter(timeout: Int, params?: Dict): Promise<any>;
+    cancelAllOrdersAfter(timeout: Int, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name polymarket#editOrder
@@ -452,7 +452,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.marginMode] 'cross' or 'isolated', the venue keeps the current mode when omitted is not supported - the default is cross
      * @returns {object} the raw acknowledgement of the venue
      */
-    setLeverage(leverage: int, symbol?: Str, params?: Dict): Promise<any>;
+    setLeverage(leverage: int, symbol?: Str, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name polymarket#setMarginMode
@@ -464,7 +464,7 @@ export default class polymarket extends Exchange {
      * @param {float} params.leverage the rate of leverage to set together with the mode
      * @returns {object} the raw acknowledgement of the venue
      */
-    setMarginMode(marginMode: string, symbol?: Str, params?: Dict): Promise<any>;
+    setMarginMode(marginMode: string, symbol?: Str, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @ignore
@@ -499,9 +499,9 @@ export default class polymarket extends Exchange {
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=reduce-margin-structure}
      */
     reduceMargin(symbol: string, amount: number, params?: Dict): Promise<MarginModification>;
-    hashMessage(message: any): string;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): string;
-    signMessage(message: any, privateKey: string): string;
+    signMessage(message: string | Uint8Array, privateKey: string): string;
     /**
      * @method
      * @name polymarket#createProxyCredentials
@@ -530,9 +530,9 @@ export default class polymarket extends Exchange {
      * @returns {object} the signed request body with the op, sig, salt and ts fields
      */
     signPerpsOp(signable: List, bodyOp: Dict, params?: Dict): Promise<Dict>;
-    priceToPrecision(symbol: Str, price: any): Str;
-    amountToPrecision(symbol: Str, amount: any): Str;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: {}): any;
+    priceToPrecision(symbol: Str, price: Num | Str): Str;
+    amountToPrecision(symbol: Str, amount: Num | Str): Str;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

@@ -15,8 +15,8 @@ class pacifica extends Exchange {
             'name' => 'Pacifica',
             'countries' => array(),
             'version' => 'v1',
-            'isSandboxModeEnabled' => false, // is testnet api
-            'rateLimit' => 600, // 100 credits per minute without an API Config Key (300 with a key)
+            'isSandboxModeEnabled' => false,
+            'rateLimit' => 600,
             'certified' => false,
             'pro' => true,
             'dex' => true,
@@ -150,94 +150,262 @@ class pacifica extends Exchange {
                 'public' => array(
                     'get' => array(
                         // ~12 weight depends on the limit 3 max for api-key, but min without api-key
-                        'info' => array( 'cost' => 1 ),
-                        'info/fees' => array( 'cost' => 1 ),
-                        'info/prices' => array( 'cost' => 1 ),
-                        'kline' => array( 'cost' => 12 ),
-                        'kline/mark' => array( 'cost' => 12 ),
-                        'book' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ), // Recent
-                        'funding_rate/history' => array( 'cost' => 1 ),
-                        'loan_pool' => array( 'cost' => 1 ),
-                        'account' => array( 'cost' => 1 ),
-                        'account/loan' => array( 'cost' => 1 ),
-                        'account/settings' => array( 'cost' => 1 ),
-                        'positions' => array( 'cost' => 1 ),
-                        'trades/history' => array( 'cost' => 12 ),
-                        'funding/history' => array( 'cost' => 1 ),
-                        'portfolio' => array( 'cost' => 1 ),
-                        'account/balance/history' => array( 'cost' => 12 ),
-                        'account/spot_balance/history' => array( 'cost' => 1 ),
-                        'account/spot_asset/deposit/history' => array( 'cost' => 1 ),
-                        'account/spot_asset/withdraw/history' => array( 'cost' => 1 ),
-                        'account/spot_asset/withdraw/pending' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/history' => array( 'cost' => 12 ),
-                        'orders/history_by_id' => array( 'cost' => 1 ),
-                        'orders/twap' => array( 'cost' => 1 ),
-                        'orders/twap/history' => array( 'cost' => 12 ),
-                        'orders/twap/history_by_id' => array( 'cost' => 1 ),
-                        'spot_assets' => array( 'cost' => 1 ),
-                        'spot_assets/bridge/info' => array( 'cost' => 1 ),
-                        'spot_assets/bridge/parameters/{symbol}' => array( 'cost' => 1 ),
-                        'lake/list' => array( 'cost' => 1 ),
-                        'account/builder_codes/approvals' => array( 'cost' => 1 ),
-                        'builder/overview' => array( 'cost' => 1 ),
-                        'builder/trades' => array( 'cost' => 1 ),
-                        'leaderboard/builder_code' => array( 'cost' => 1 ),
+                        'info' => array(
+                            'cost' => 1,
+                        ),
+                        'info/fees' => array(
+                            'cost' => 1,
+                        ),
+                        'info/prices' => array(
+                            'cost' => 1,
+                        ),
+                        'kline' => array(
+                            'cost' => 12,
+                        ),
+                        'kline/mark' => array(
+                            'cost' => 12,
+                        ),
+                        'book' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'funding_rate/history' => array(
+                            'cost' => 1,
+                        ),
+                        'loan_pool' => array(
+                            'cost' => 1,
+                        ),
+                        'account' => array(
+                            'cost' => 1,
+                        ),
+                        'account/loan' => array(
+                            'cost' => 1,
+                        ),
+                        'account/settings' => array(
+                            'cost' => 1,
+                        ),
+                        'positions' => array(
+                            'cost' => 1,
+                        ),
+                        'trades/history' => array(
+                            'cost' => 12,
+                        ),
+                        'funding/history' => array(
+                            'cost' => 1,
+                        ),
+                        'portfolio' => array(
+                            'cost' => 1,
+                        ),
+                        'account/balance/history' => array(
+                            'cost' => 12,
+                        ),
+                        'account/spot_balance/history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/spot_asset/deposit/history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/spot_asset/withdraw/history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/spot_asset/withdraw/pending' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/history' => array(
+                            'cost' => 12,
+                        ),
+                        'orders/history_by_id' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/twap' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/twap/history' => array(
+                            'cost' => 12,
+                        ),
+                        'orders/twap/history_by_id' => array(
+                            'cost' => 1,
+                        ),
+                        'spot_assets' => array(
+                            'cost' => 1,
+                        ),
+                        'spot_assets/bridge/info' => array(
+                            'cost' => 1,
+                        ),
+                        'spot_assets/bridge/parameters/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/list' => array(
+                            'cost' => 1,
+                        ),
+                        'account/builder_codes/approvals' => array(
+                            'cost' => 1,
+                        ),
+                        'builder/overview' => array(
+                            'cost' => 1,
+                        ),
+                        'builder/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'leaderboard/builder_code' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'account/leverage' => array( 'cost' => 1 ),
-                        'account/margin' => array( 'cost' => 1 ),
-                        'account/withdraw' => array( 'cost' => 1 ),
-                        'account/settings/auto_lend_disabled' => array( 'cost' => 1 ),
-                        'account/settings/spot' => array( 'cost' => 1 ),
-                        'account/spot_asset/withdraw' => array( 'cost' => 1 ),
-                        'account/subaccount/create' => array( 'cost' => 1 ),
-                        'account/subaccount/list' => array( 'cost' => 1 ),
-                        'account/subaccount/transfer' => array( 'cost' => 1 ),
-                        'account/subaccount/spot_asset/transfer' => array( 'cost' => 1 ),
-                        'positions/add_isolated_margin' => array( 'cost' => 1 ),
-                        'orders/create' => array( 'cost' => 1 ),
-                        'orders/create_market' => array( 'cost' => 1 ),
-                        'orders/stop/create' => array( 'cost' => 1 ),
-                        'positions/tpsl' => array( 'cost' => 1 ),
-                        'orders/cancel' => array( 'cost' => 0.5 ),
-                        'orders/cancel_all' => array( 'cost' => 0.5 ),
-                        'orders/stop/cancel' => array( 'cost' => 0.5 ),
-                        'orders/edit' => array( 'cost' => 1 ),
-                        'orders/batch' => array( 'cost' => 1 ),
-                        'orders/twap/create' => array( 'cost' => 1 ),
-                        'orders/twap/cancel' => array( 'cost' => 0.5 ),
-                        'account/builder_codes/approve' => array( 'cost' => 1 ),
-                        'account/builder_codes/revoke' => array( 'cost' => 1 ),
-                        'builder/update_fee_rate' => array( 'cost' => 1 ),
-                        'referral/user/code/claim' => array( 'cost' => 1 ),
-                        'agent/bind' => array( 'cost' => 1 ),
-                        'agent/list' => array( 'cost' => 1 ),
-                        'agent/revoke' => array( 'cost' => 1 ),
-                        'agent/revoke_all' => array( 'cost' => 1 ),
-                        'agent/ip_whitelist/list' => array( 'cost' => 1 ),
-                        'agent/ip_whitelist/add' => array( 'cost' => 1 ),
-                        'agent/ip_whitelist/remove' => array( 'cost' => 1 ),
-                        'agent/ip_whitelist/toggle' => array( 'cost' => 1 ),
-                        'account/api_keys/create' => array( 'cost' => 1 ),
-                        'account/api_keys/revoke' => array( 'cost' => 1 ),
-                        'account/api_keys' => array( 'cost' => 1 ),
-                        'lake/add_blacklist' => array( 'cost' => 1 ),
-                        'lake/add_max_leverage' => array( 'cost' => 1 ),
-                        'lake/add_whitelist' => array( 'cost' => 1 ),
-                        'lake/claim_manager' => array( 'cost' => 1 ),
-                        'lake/claim_referral_code' => array( 'cost' => 1 ),
-                        'lake/create' => array( 'cost' => 1 ),
-                        'lake/deposit' => array( 'cost' => 1 ),
-                        'lake/remove_blacklist' => array( 'cost' => 1 ),
-                        'lake/remove_max_leverage' => array( 'cost' => 1 ),
-                        'lake/remove_whitelist' => array( 'cost' => 1 ),
-                        'lake/update_deposit_cap' => array( 'cost' => 1 ),
-                        'lake/withdraw' => array( 'cost' => 1 ),
+                        'account/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'account/margin' => array(
+                            'cost' => 1,
+                        ),
+                        'account/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'account/settings/auto_lend_disabled' => array(
+                            'cost' => 1,
+                        ),
+                        'account/settings/spot' => array(
+                            'cost' => 1,
+                        ),
+                        'account/spot_asset/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'account/subaccount/create' => array(
+                            'cost' => 1,
+                        ),
+                        'account/subaccount/list' => array(
+                            'cost' => 1,
+                        ),
+                        'account/subaccount/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'account/subaccount/spot_asset/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/add_isolated_margin' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/create' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/create_market' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/stop/create' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/tpsl' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/cancel' => array(
+                            'cost' => 0.5,
+                        ),
+                        'orders/cancel_all' => array(
+                            'cost' => 0.5,
+                        ),
+                        'orders/stop/cancel' => array(
+                            'cost' => 0.5,
+                        ),
+                        'orders/edit' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/batch' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/twap/create' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/twap/cancel' => array(
+                            'cost' => 0.5,
+                        ),
+                        'account/builder_codes/approve' => array(
+                            'cost' => 1,
+                        ),
+                        'account/builder_codes/revoke' => array(
+                            'cost' => 1,
+                        ),
+                        'builder/update_fee_rate' => array(
+                            'cost' => 1,
+                        ),
+                        'referral/user/code/claim' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/bind' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/list' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/revoke' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/revoke_all' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/ip_whitelist/list' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/ip_whitelist/add' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/ip_whitelist/remove' => array(
+                            'cost' => 1,
+                        ),
+                        'agent/ip_whitelist/toggle' => array(
+                            'cost' => 1,
+                        ),
+                        'account/api_keys/create' => array(
+                            'cost' => 1,
+                        ),
+                        'account/api_keys/revoke' => array(
+                            'cost' => 1,
+                        ),
+                        'account/api_keys' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/add_blacklist' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/add_max_leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/add_whitelist' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/claim_manager' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/claim_referral_code' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/create' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/deposit' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/remove_blacklist' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/remove_max_leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/remove_whitelist' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/update_deposit_cap' => array(
+                            'cost' => 1,
+                        ),
+                        'lake/withdraw' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -261,141 +429,141 @@ class pacifica extends Exchange {
             'requiredCredentials' => array(
                 'apiKey' => false,
                 'secret' => false,
-                'walletAddress' => false, // agentAddress, apiKey only in options.
-                'privateKey' => true, // base58 solana private key
+                'walletAddress' => false,
+                'privateKey' => true,
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '0' => '\\ccxt\\ExchangeError', // INTERNAL
-                    '1' => '\\ccxt\\ExchangeError', // ACCOUNT_NOT_FOUND
-                    '2' => '\\ccxt\\ExchangeError', // ACCOUNT_ALREADY_EXISTS
-                    '3' => '\\ccxt\\ExchangeError', // BOOK_NOT_FOUND
-                    '4' => '\\ccxt\\InvalidOrder', // INVALID_TICK_LEVEL
-                    '5' => '\\ccxt\\InsufficientFunds', // INSUFFICIENT_BALANCE
-                    '6' => '\\ccxt\\OrderNotFound', // ORDER_NOT_FOUND
-                    '7' => '\\ccxt\\InvalidOrder', // ORDER_AMOUNT_TOO_LOW
-                    '8' => '\\ccxt\\InvalidOrder', // ORDER_AMOUNT_TOO_HIGH
-                    '9' => '\\ccxt\\InsufficientFunds', // OVER_WITHDRAWAL
-                    '10' => '\\ccxt\\InvalidOrder', // OPEN_ORDER_LIMIT_REACHED
-                    '11' => '\\ccxt\\ExchangeError', // INVALID_LEVERAGE
-                    '12' => '\\ccxt\\ExchangeError', // CANNOT_UPDATE_MARGIN
-                    '13' => '\\ccxt\\ExchangeError', // POSITION_NOT_FOUND
-                    '14' => '\\ccxt\\ExchangeError', // DATABASE_ERROR
-                    '15' => '\\ccxt\\BadRequest', // INVALID_DEPOSIT_NONCE
-                    '16' => '\\ccxt\\InvalidOrder', // INVALID_STOP_TICK
-                    '17' => '\\ccxt\\InvalidOrder', // INVALID_STOP_ORDER_SIDE
-                    '18' => '\\ccxt\\InvalidOrder', // INVALID_STOP_ORDER_AMOUNT
-                    '19' => '\\ccxt\\InvalidOrder', // INVALID_STOP_ORDER_REDUCE_ONLY
-                    '20' => '\\ccxt\\InvalidOrder', // INVALID_ORDER_TYPE
-                    '21' => '\\ccxt\\InvalidOrder', // INVALID_REDUCE_ONLY_ORDER_SIDE
-                    '22' => '\\ccxt\\InvalidOrder', // INVALID_REDUCE_ONLY_ORDER_AMOUNT
-                    '23' => '\\ccxt\\InvalidOrder', // NO_POSITION_FOR_REDUCE_ONLY_ORDER
-                    '24' => '\\ccxt\\ExchangeError', // INVALID_LIQUIDATION_SIDE
-                    '25' => '\\ccxt\\InvalidOrder', // NO_REASONABLE_PRICE
-                    '26' => '\\ccxt\\ExchangeError', // CHANNEL_CLOSED
-                    '27' => '\\ccxt\\ExchangeError', // RESPONSE_DROPPED
-                    '28' => '\\ccxt\\InvalidOrder', // IMMEDIATE_LIQUIDATION
-                    '29' => '\\ccxt\\InvalidOrder', // WITHDRAW_AMOUNT_TOO_LOW
-                    '30' => '\\ccxt\\InvalidOrder', // PRICE_TOO_FAR_FROM_MARK
-                    '31' => '\\ccxt\\PermissionDenied', // DAILY_WITHDRAW_LIMIT_EXCEEDED
-                    '32' => '\\ccxt\\PermissionDenied', // WITHDRAWAL_BLOCKED
-                    '33' => '\\ccxt\\BadRequest', // INVALID_TRANSFER_RELATIONSHIP
-                    '34' => '\\ccxt\\PermissionDenied', // SUBACCOUNT_WITHDRAWAL_NOT_ALLOWED
-                    '35' => '\\ccxt\\PermissionDenied', // SUBACCOUNT_CANNOT_CREATE_SUBACCOUNT
-                    '36' => '\\ccxt\\InvalidOrder', // DUPLICATE_CLIENT_ORDER_ID
-                    '37' => '\\ccxt\\InvalidOrder', // UNUSED_CLIENT_ORDER_ID
-                    '38' => '\\ccxt\\PermissionDenied', // TRADING_DISABLED
-                    '39' => '\\ccxt\\BadRequest', // INVALID_FEE_MODE
-                    '40' => '\\ccxt\\PermissionDenied', // NOT_MAIN_ACCOUNT
-                    '41' => '\\ccxt\\InvalidOrder', // OPEN_INTEREST_LIMIT_EXCEEDED
-                    '42' => '\\ccxt\\ExchangeError', // EXCHANGE_WITHDRAW_LIMIT_REACHED
-                    '43' => '\\ccxt\\InvalidOrder', // TWAP_DUPLICATE_CLIENT_ORDER_ID
-                    '44' => '\\ccxt\\InvalidOrder', // TWAP_UNUSED_CLIENT_ORDER_ID
-                    '45' => '\\ccxt\\InvalidOrder', // TWAP_ORDER_FAIL_TO_GET_SUB_ORDER_AMOUNT
-                    '46' => '\\ccxt\\InvalidOrder', // TWAP_ORDER_DURATION_TOO_SHORT
-                    '47' => '\\ccxt\\OrderNotFound', // TWAP_ORDER_NOT_FOUND
-                    '48' => '\\ccxt\\InvalidOrder', // TWAP_ORDER_COUNT_PER_SYMBOL_LIMIT_EXCEEDED
-                    '49' => '\\ccxt\\InvalidOrder', // POSITION_TPSL_LIMIT_EXCEEDED
-                    '50' => '\\ccxt\\BadRequest', // INVALID_BUILDER_CODE
-                    '51' => '\\ccxt\\NotSupported', // UNSUPPORTED_OPERATION
-                    '52' => '\\ccxt\\InvalidOrder', // INVALID_TICK_SIZE
-                    '53' => '\\ccxt\\InvalidOrder', // ORDER_BLOCKED_BY_LOAN_POOL_STRESS
-                    '54' => '\\ccxt\\ExchangeError', // ASSET_ALREADY_EXISTS
-                    '55' => '\\ccxt\\ExchangeError', // ASSET_NOT_FOUND
-                    '56' => '\\ccxt\\ExchangeError', // ASSET_NOT_ACTIVE
-                    '59' => '\\ccxt\\InvalidOrder', // INVALID_AMOUNT
-                    '61' => '\\ccxt\\InsufficientFunds', // SPOT_WITHDRAWAL_EXCEEDS_COLLATERAL
-                    '62' => '\\ccxt\\InsufficientFunds', // INSUFFICIENT_SPOT_BALANCE
-                    '63' => '\\ccxt\\ExchangeError', // MISSING_MARK_PRICE
-                    '64' => '\\ccxt\\BadRequest', // INVALID_FLOOR_PRICE_PCT
-                    '65' => '\\ccxt\\InsufficientFunds', // SPOT_EXCLUSION_BREACHES_COLLATERAL
-                    '66' => '\\ccxt\\ExchangeError', // LAKE_NOT_FOUND
-                    '67' => '\\ccxt\\ExchangeError', // LAKE_ADDRESS_COLLISION
-                    '68' => '\\ccxt\\InvalidOrder', // LAKE_MIN_DEPOSIT_AMOUNT
-                    '69' => '\\ccxt\\InvalidOrder', // LAKE_INVALID_SHARES
-                    '70' => '\\ccxt\\InsufficientFunds', // LAKE_OVER_WITHDRAWAL
-                    '71' => '\\ccxt\\ExchangeError', // LAKE_NICKNAME_ALREADY_EXISTS
-                    '72' => '\\ccxt\\PermissionDenied', // LAKE_WITHDRAWAL_NOT_ALLOWED
-                    '73' => '\\ccxt\\PermissionDenied', // LAKE_MANAGER_IS_SUBLAKE
-                    '74' => '\\ccxt\\PermissionDenied', // LAKE_NOT_CREATOR
-                    '75' => '\\ccxt\\InvalidOrder', // LAKE_DEPOSIT_CAP_EXCEEDED
-                    '76' => '\\ccxt\\PermissionDenied', // LAKE_WITHDRAW_TOO_EARLY
-                    '77' => '\\ccxt\\BadRequest', // LAKE_INVALID_REV_SHARE_CONFIG
-                    '78' => '\\ccxt\\InsufficientFunds', // LAKE_DEPOSITOR_OVER_WITHDRAWAL
-                    '79' => '\\ccxt\\ExchangeError', // LAKE_ALREADY_HAS_MANAGER
-                    '80' => '\\ccxt\\InvalidOrder', // LAKE_MANAGER_BALANCE_PORTION_TOO_LOW
-                    '81' => '\\ccxt\\BadRequest', // LAKE_INVALID_BALANCE_PORTION_CONFIG
-                    '82' => '\\ccxt\\InvalidOrder', // LAKE_LIQUIDATION_PORTION_ABOVE_MIN_PORTION
-                    '83' => '\\ccxt\\ExchangeNotAvailable', // LAKE_TRADING_HALTED
-                    '84' => '\\ccxt\\BadRequest', // INVALID_WITHDRAW_NONCE
-                    '85' => '\\ccxt\\BadRequest', // LAKE_INVALID_WITHDRAW_WINDOW_CONFIG
-                    '86' => '\\ccxt\\BadRequest', // LAKE_WITHDRAW_DURATION_ABOVE_WINDOW
-                    '87' => '\\ccxt\\PermissionDenied', // LAKE_WITHDRAW_WINDOW_CLOSED
-                    '88' => '\\ccxt\\BadRequest', // INVALID_SPOT_DEPOSIT_NONCE
-                    '89' => '\\ccxt\\BadRequest', // SPOT_DEPOSIT_NONCE_GAP
-                    '90' => '\\ccxt\\BadRequest', // INVALID_SPOT_WITHDRAW_NONCE
-                    '91' => '\\ccxt\\ExchangeError', // SPOT_BRIDGE_NOT_FOUND
-                    '92' => '\\ccxt\\ExchangeNotAvailable', // SPOT_BRIDGE_INACTIVE
-                    '93' => '\\ccxt\\BadRequest', // LAKE_SYMBOL_NOT_ALLOWED
-                    '94' => '\\ccxt\\InvalidOrder', // LAKE_MAX_LEVERAGE_EXCEEDED
-                    '95' => '\\ccxt\\ExchangeError', // GAME_CONFIG_NOT_FOUND
-                    '96' => '\\ccxt\\ExchangeError', // GAME_ACCOUNT_NOT_FOUND
-                    '97' => '\\ccxt\\ExchangeError', // GAME_ACCOUNT_ADDRESS_COLLISION
-                    '99' => '\\ccxt\\InvalidOrder', // GAME_DEPOSIT_CAP_EXCEEDED
-                    '100' => '\\ccxt\\PermissionDenied', // GAME_OPERATION_NOT_ALLOWED
-                    '101' => '\\ccxt\\ExchangeNotAvailable', // GAME_ALREADY_ENDED
-                    '102' => '\\ccxt\\BadRequest', // GAME_INVALID_CONFIG
-                    '103' => '\\ccxt\\PermissionDenied', // GAME_ACCOUNT_WITHDRAWAL_NOT_ALLOWED
-                    '104' => '\\ccxt\\InvalidOrder', // GAME_LEVERAGE_EXCEEDED
-                    '105' => '\\ccxt\\InvalidOrder', // GAME_DEPOSIT_BELOW_MINIMUM
-                    '106' => '\\ccxt\\NotSupported', // REDUCE_ONLY_NOT_SUPPORTED_FOR_SPOT
-                    '107' => '\\ccxt\\NotSupported', // TP_SL_NOT_SUPPORTED_FOR_SPOT
-                    '108' => '\\ccxt\\NotSupported', // BUILDER_CODE_NOT_SUPPORTED_FOR_SPOT
-                    '109' => '\\ccxt\\NotSupported', // MARGIN_SETTINGS_NOT_APPLICABLE_FOR_SPOT
-                    '110' => '\\ccxt\\BadRequest', // INVALID_BOOK_CONFIG
-                    '111' => '\\ccxt\\ExchangeNotAvailable', // TAP_GAME_NOT_ACTIVE
-                    '112' => '\\ccxt\\InvalidOrder', // TAP_GAME_INVALID_AMOUNT
-                    '113' => '\\ccxt\\ExchangeError', // TAP_GAME_ERROR
-                    '114' => '\\ccxt\\ExchangeError', // INVALID_COLLATERAL_LIMIT / LAKE_SELF_DEPOSIT_NOT_ALLOWED
-                    '115' => '\\ccxt\\ExchangeError', // SPOT_COLLATERAL_LIMIT_BREACHES_COLLATERAL / LAKE_DEPOSITOR_NOT_WHITELISTED
-                    '116' => '\\ccxt\\ExchangeError', // DAILY_SPOT_WITHDRAW_LIMIT_EXCEEDED / RFQ_SELF_QUOTE_NOT_ALLOWED
-                    '117' => '\\ccxt\\ExchangeError', // EXCHANGE_SPOT_WITHDRAW_LIMIT_REACHED / RFQ_NOT_SUPPORTED_FOR_SPOT
-                    '118' => '\\ccxt\\ExchangeError', // INVALID_SPOT_LIMIT / RFQ_MISSING_CLIENT_ORDER_ID
-                    '119' => '\\ccxt\\ExchangeNotAvailable', // ORACLE_NOT_AVAILABLE
-                    '120' => '\\ccxt\\PermissionDenied', // VAULT_WITHDRAWAL_NOT_ALLOWED
-                    '121' => '\\ccxt\\InvalidOrder', // RFQ_QUOTE_WORSE_THAN_BOOK
-                    '400' => '\\ccxt\\BadRequest', // Bad Request; INVALID_REQUEST_CODE
-                    '401' => '\\ccxt\\AuthenticationError', // INVALID_SIGNATURE_CODE
-                    '402' => '\\ccxt\\AuthenticationError', // INVALID_SIGNER_CODE
-                    '403' => '\\ccxt\\PermissionDenied', // Forbidden: restricted region; UNAUTHORIZED_REQUEST_CODE
-                    '404' => '\\ccxt\\BadRequest', // Not Found
-                    '409' => '\\ccxt\\ExchangeError', // Conflict
-                    '420' => '\\ccxt\\ExchangeError', // ENGINE_ERROR_CODE
-                    '422' => '\\ccxt\\ExchangeError', // Business Logic Error - See below
-                    '429' => '\\ccxt\\RateLimitExceeded', // Too Many Requests - Rate limit exceeded; RATE_LIMIT_EXCEEDED_CODE
-                    '500' => '\\ccxt\\ExchangeNotAvailable', // Internal Server Error; UNKNOWN_ERROR_CODE
-                    '503' => '\\ccxt\\ExchangeNotAvailable', // Service Unavailable
-                    '504' => '\\ccxt\\RequestTimeout', // Gateway Timeout
+                    '0' => '\\ccxt\\ExchangeError',
+                    '1' => '\\ccxt\\ExchangeError',
+                    '2' => '\\ccxt\\ExchangeError',
+                    '3' => '\\ccxt\\ExchangeError',
+                    '4' => '\\ccxt\\InvalidOrder',
+                    '5' => '\\ccxt\\InsufficientFunds',
+                    '6' => '\\ccxt\\OrderNotFound',
+                    '7' => '\\ccxt\\InvalidOrder',
+                    '8' => '\\ccxt\\InvalidOrder',
+                    '9' => '\\ccxt\\InsufficientFunds',
+                    '10' => '\\ccxt\\InvalidOrder',
+                    '11' => '\\ccxt\\ExchangeError',
+                    '12' => '\\ccxt\\ExchangeError',
+                    '13' => '\\ccxt\\ExchangeError',
+                    '14' => '\\ccxt\\ExchangeError',
+                    '15' => '\\ccxt\\BadRequest',
+                    '16' => '\\ccxt\\InvalidOrder',
+                    '17' => '\\ccxt\\InvalidOrder',
+                    '18' => '\\ccxt\\InvalidOrder',
+                    '19' => '\\ccxt\\InvalidOrder',
+                    '20' => '\\ccxt\\InvalidOrder',
+                    '21' => '\\ccxt\\InvalidOrder',
+                    '22' => '\\ccxt\\InvalidOrder',
+                    '23' => '\\ccxt\\InvalidOrder',
+                    '24' => '\\ccxt\\ExchangeError',
+                    '25' => '\\ccxt\\InvalidOrder',
+                    '26' => '\\ccxt\\ExchangeError',
+                    '27' => '\\ccxt\\ExchangeError',
+                    '28' => '\\ccxt\\InvalidOrder',
+                    '29' => '\\ccxt\\InvalidOrder',
+                    '30' => '\\ccxt\\InvalidOrder',
+                    '31' => '\\ccxt\\PermissionDenied',
+                    '32' => '\\ccxt\\PermissionDenied',
+                    '33' => '\\ccxt\\BadRequest',
+                    '34' => '\\ccxt\\PermissionDenied',
+                    '35' => '\\ccxt\\PermissionDenied',
+                    '36' => '\\ccxt\\InvalidOrder',
+                    '37' => '\\ccxt\\InvalidOrder',
+                    '38' => '\\ccxt\\PermissionDenied',
+                    '39' => '\\ccxt\\BadRequest',
+                    '40' => '\\ccxt\\PermissionDenied',
+                    '41' => '\\ccxt\\InvalidOrder',
+                    '42' => '\\ccxt\\ExchangeError',
+                    '43' => '\\ccxt\\InvalidOrder',
+                    '44' => '\\ccxt\\InvalidOrder',
+                    '45' => '\\ccxt\\InvalidOrder',
+                    '46' => '\\ccxt\\InvalidOrder',
+                    '47' => '\\ccxt\\OrderNotFound',
+                    '48' => '\\ccxt\\InvalidOrder',
+                    '49' => '\\ccxt\\InvalidOrder',
+                    '50' => '\\ccxt\\BadRequest',
+                    '51' => '\\ccxt\\NotSupported',
+                    '52' => '\\ccxt\\InvalidOrder',
+                    '53' => '\\ccxt\\InvalidOrder',
+                    '54' => '\\ccxt\\ExchangeError',
+                    '55' => '\\ccxt\\ExchangeError',
+                    '56' => '\\ccxt\\ExchangeError',
+                    '59' => '\\ccxt\\InvalidOrder',
+                    '61' => '\\ccxt\\InsufficientFunds',
+                    '62' => '\\ccxt\\InsufficientFunds',
+                    '63' => '\\ccxt\\ExchangeError',
+                    '64' => '\\ccxt\\BadRequest',
+                    '65' => '\\ccxt\\InsufficientFunds',
+                    '66' => '\\ccxt\\ExchangeError',
+                    '67' => '\\ccxt\\ExchangeError',
+                    '68' => '\\ccxt\\InvalidOrder',
+                    '69' => '\\ccxt\\InvalidOrder',
+                    '70' => '\\ccxt\\InsufficientFunds',
+                    '71' => '\\ccxt\\ExchangeError',
+                    '72' => '\\ccxt\\PermissionDenied',
+                    '73' => '\\ccxt\\PermissionDenied',
+                    '74' => '\\ccxt\\PermissionDenied',
+                    '75' => '\\ccxt\\InvalidOrder',
+                    '76' => '\\ccxt\\PermissionDenied',
+                    '77' => '\\ccxt\\BadRequest',
+                    '78' => '\\ccxt\\InsufficientFunds',
+                    '79' => '\\ccxt\\ExchangeError',
+                    '80' => '\\ccxt\\InvalidOrder',
+                    '81' => '\\ccxt\\BadRequest',
+                    '82' => '\\ccxt\\InvalidOrder',
+                    '83' => '\\ccxt\\ExchangeNotAvailable',
+                    '84' => '\\ccxt\\BadRequest',
+                    '85' => '\\ccxt\\BadRequest',
+                    '86' => '\\ccxt\\BadRequest',
+                    '87' => '\\ccxt\\PermissionDenied',
+                    '88' => '\\ccxt\\BadRequest',
+                    '89' => '\\ccxt\\BadRequest',
+                    '90' => '\\ccxt\\BadRequest',
+                    '91' => '\\ccxt\\ExchangeError',
+                    '92' => '\\ccxt\\ExchangeNotAvailable',
+                    '93' => '\\ccxt\\BadRequest',
+                    '94' => '\\ccxt\\InvalidOrder',
+                    '95' => '\\ccxt\\ExchangeError',
+                    '96' => '\\ccxt\\ExchangeError',
+                    '97' => '\\ccxt\\ExchangeError',
+                    '99' => '\\ccxt\\InvalidOrder',
+                    '100' => '\\ccxt\\PermissionDenied',
+                    '101' => '\\ccxt\\ExchangeNotAvailable',
+                    '102' => '\\ccxt\\BadRequest',
+                    '103' => '\\ccxt\\PermissionDenied',
+                    '104' => '\\ccxt\\InvalidOrder',
+                    '105' => '\\ccxt\\InvalidOrder',
+                    '106' => '\\ccxt\\NotSupported',
+                    '107' => '\\ccxt\\NotSupported',
+                    '108' => '\\ccxt\\NotSupported',
+                    '109' => '\\ccxt\\NotSupported',
+                    '110' => '\\ccxt\\BadRequest',
+                    '111' => '\\ccxt\\ExchangeNotAvailable',
+                    '112' => '\\ccxt\\InvalidOrder',
+                    '113' => '\\ccxt\\ExchangeError',
+                    '114' => '\\ccxt\\ExchangeError',
+                    '115' => '\\ccxt\\ExchangeError',
+                    '116' => '\\ccxt\\ExchangeError',
+                    '117' => '\\ccxt\\ExchangeError',
+                    '118' => '\\ccxt\\ExchangeError',
+                    '119' => '\\ccxt\\ExchangeNotAvailable',
+                    '120' => '\\ccxt\\PermissionDenied',
+                    '121' => '\\ccxt\\InvalidOrder',
+                    '400' => '\\ccxt\\BadRequest',
+                    '401' => '\\ccxt\\AuthenticationError',
+                    '402' => '\\ccxt\\AuthenticationError',
+                    '403' => '\\ccxt\\PermissionDenied',
+                    '404' => '\\ccxt\\BadRequest',
+                    '409' => '\\ccxt\\ExchangeError',
+                    '420' => '\\ccxt\\ExchangeError',
+                    '422' => '\\ccxt\\ExchangeError',
+                    '429' => '\\ccxt\\RateLimitExceeded',
+                    '500' => '\\ccxt\\ExchangeNotAvailable',
+                    '503' => '\\ccxt\\ExchangeNotAvailable',
+                    '504' => '\\ccxt\\RequestTimeout',
                     // error_id values, undocumented but present on live error responses
                     'signature_verification_failed' => '\\ccxt\\AuthenticationError',
                     'invalid_amount' => '\\ccxt\\InvalidOrder',
@@ -404,7 +572,7 @@ class pacifica extends Exchange {
                     'Invalid signature' => '\\ccxt\\AuthenticationError',
                     'Invalid public key' => '\\ccxt\\AuthenticationError',
                     'Verification failed' => '\\ccxt\\AuthenticationError',
-                    'Invalid message' => '\\ccxt\\BadRequest', // expired or malformed signed message
+                    'Invalid message' => '\\ccxt\\BadRequest',
                     'UNKNOWN' => '\\ccxt\\ExchangeError',
                     'ACCOUNT_NOT_FOUND' => '\\ccxt\\ExchangeError',
                     'BOOK_NOT_FOUND' => '\\ccxt\\ExchangeError',
@@ -419,12 +587,12 @@ class pacifica extends Exchange {
                 ),
             ),
             'precisionMode' => TICK_SIZE,
-            'commonCurrencies' => array( ),
+            'commonCurrencies' => array(),
             'options' => array(
                 'agentAddress' => null,
                 'apiKey' => null,
-                'builderCode' => 'CCXT', // case sensitive
-                'feeRate' => '0.01', // default rate for builder fee approval 0.01%
+                'builderCode' => 'CCXT',
+                'feeRate' => '0.01',
                 'builderFee' => true,
                 'batchOrdersMax' => 10,
                 'defaultType' => 'swap',
@@ -566,7 +734,7 @@ class pacifica extends Exchange {
     }
 
     public function handle_builder_fee_approval(): bool {
-        if ($this->isSandboxModeEnabled) { // At this stage, building codes are mostly only on the mainnet.
+        if ($this->isSandboxModeEnabled) {
             return false;
         }
         $buildFee = $this->safe_bool($this->options, 'builderFee', true);
@@ -590,7 +758,7 @@ class pacifica extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for pacifica
+         * retrieves data on all markets for pacifica
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-market-info
          *
@@ -643,7 +811,7 @@ class pacifica extends Exchange {
 
     public function fetch_swap_markets($params = array()): array {
         /**
-         * retrieves data on all swap $markets for pacifica
+         * retrieves data on all swap markets for pacifica
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-market-info
          *
@@ -654,7 +822,7 @@ class pacifica extends Exchange {
         return $this->filter_by($markets, 'type', 'swap');
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //     {
         //       "symbol": "BTC",
         //       "tick_size": "1",
@@ -796,13 +964,13 @@ class pacifica extends Exchange {
 
     public function fetch_balance($params = array()): array {
         /**
-         * query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-$account-info
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         list($userAccount, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchBalance', $params);
         $request = array(
@@ -874,14 +1042,14 @@ class pacifica extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-$settings
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
          *
-         * @param {string} $symbol  unified $symbol of the $market
+         * @param {string} $symbol  unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         $this->load_account_settings();
         if ($this->markets === null) {
@@ -889,15 +1057,10 @@ class pacifica extends Exchange {
         }
         $market = $this->market($symbol);
         list($userAccount, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchLeverage', $params);
-        $settings = null;
-        if ($userAccount === $this->walletAddress) {
-            $settings = $this->handle_option('fetchLeverage', 'settings');
-        } else {
-            $request = array(
-                'account' => $userAccount,
-            );
-            $settings = $this->fetch_account_settings($this->extend($request, $paramsOriginAndSingleAddress));
-        }
+        $request = array(
+            'account' => $userAccount,
+        );
+        $settings = ($userAccount === $this->walletAddress) ? $this->handle_option('fetchLeverage', 'settings') : $this->fetch_account_settings($this->extend($request, $paramsOriginAndSingleAddress));
         $setting = $this->safe_dict($settings, $symbol);
         if ($setting === null) {
             // NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
@@ -933,7 +1096,7 @@ class pacifica extends Exchange {
         );
     }
 
-    public function parse_leverage_from_market(array $market): array {
+    public function parse_leverage_from_market(?array $market): array {
         $marketLimits = $this->safe_dict($market, 'limits', array());
         $leverageLimits = $this->safe_dict($marketLimits, 'leverage', array());
         return array(
@@ -947,12 +1110,12 @@ class pacifica extends Exchange {
 
     public function fetch_account_settings($params = array()): array {
         /**
-         * fetch account's market $settings-> Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
+         * fetch account's market settings. Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-$settings
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
+         * @param {string} [$params.account] will default to walletAddress if not provided
          * @return {array} Dict repacked from list by symbol key
          */
         list($userAccount, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchAccountSettings', $params);
@@ -1007,24 +1170,19 @@ class pacifica extends Exchange {
         /**
          * fetches the margin mode of the trading pair
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-$settings
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the margin mode for
+         * @param {string} $symbol unified symbol of the market to fetch the margin mode for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         $this->load_account_settings();
         list($userAccount, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchMarginMode', $params);
-        $settings = null;
-        if ($userAccount === $this->walletAddress) {
-            $settings = $this->handle_option('fetchMarginMode', 'settings');
-        } else {
-            $request = array(
-                'account' => $userAccount,
-            );
-            $settings = $this->fetch_account_settings($this->extend($request, $paramsOriginAndSingleAddress));
-        }
+        $request = array(
+            'account' => $userAccount,
+        );
+        $settings = ($userAccount === $this->walletAddress) ? $this->handle_option('fetchMarginMode', 'settings') : $this->fetch_account_settings($this->extend($request, $paramsOriginAndSingleAddress));
         // {
         //   "WLFI/USDC:USDC": {
         //       "symbol": "WLFI",
@@ -1070,15 +1228,15 @@ class pacifica extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {int} [$params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1141,7 +1299,7 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-prices
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
@@ -1220,18 +1378,18 @@ class pacifica extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-candle-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents, support '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '8h', '12h', '1d', '1w', '1M'
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch. 'limit' is priority
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch. 'limit' is priority
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $defaultMaxLimit = 3950; // 4000 by docs, but in fact >~3960 returns error
         if ($this->markets === null) {
@@ -1260,7 +1418,7 @@ class pacifica extends Exchange {
             $startTime = $this->parse_to_int($since);
         }
         if ($untilEnd === null) {
-            $windowEnd = $this->parse_to_int($this->sum($startTime - 1, $limitValue * $duration));
+            $windowEnd = $this->parse_to_int((($startTime - 1) + ($limitValue * $duration)));
             $until = ($windowEnd > $nowMs) ? $nowMs : $windowEnd;
             $requestUntil['end_time'] = $until;
         }
@@ -1318,15 +1476,15 @@ class pacifica extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-recent-trades
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1364,15 +1522,15 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-trade-history
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @param {string} [$params->cursor] pagination cursor from prev $request (manual use)
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @param {string} [$params.cursor] pagination cursor from prev request (manual use)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1383,7 +1541,7 @@ class pacifica extends Exchange {
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         list($userAddress, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchMyTrades', $paramsPaginate);
-        $defaultLimit = 100;  // Default max limit
+        $defaultLimit = 100; // Default max limit
         if ($paginate) {
             return $this->fetch_paginated_call_cursor('fetchMyTrades', $symbol, $since, $limit, $paramsOriginAndSingleAddress, 'next_cursor', 'cursor', null, $defaultLimit);
         }
@@ -1508,28 +1666,28 @@ class pacifica extends Exchange {
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-limit-$order
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-market-$order
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-stop-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-limit-order
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-market-order
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-stop-order
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-position-tp-sl
          *
-         * @param {string} $symbol unified $symbol of the market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much of currency you want to trade in units of base currency. Not used for set tpsl $order!
-         * @param {float} [$price] the $price at which the $order is to be fullfilled, in units of the quote currency, ignored in market orders
+         * @param {float} $amount how much of currency you want to trade in units of base currency. Not used for set tpsl order!
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss $order is triggered at (optional provide stopLossCloid)
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit $order is triggered at (optional provide takeProfitCloid)
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
-         * @param {boolean} [$params->reduceOnly] Ensures that the executed $order does not flip the opened position.
-         * @param {string} [$params->slippage] the slippage for market orders in percent, defaults to options.defaultSlippage (0.5)
-         * @param {string} [$params->clientOrderId] client $order id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at (optional provide stopLossCloid)
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at (optional provide takeProfitCloid)
+         * @param {string} [$params.timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
+         * @param {boolean} [$params.reduceOnly] Ensures that the executed order does not flip the opened position.
+         * @param {string} [$params.slippage] the slippage for market orders in percent, defaults to options.defaultSlippage (0.5)
+         * @param {string} [$params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1537,20 +1695,23 @@ class pacifica extends Exchange {
         $this->initialize_client();
         list($request, $operationType) = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
         $paramsOmitted = $this->omit($params, array(
-            'reduceOnly', 'reduce_only', 'clientOrderId', 'stopLimitPrice', 'timeInForce', 'triggerPrice', 'stopLossCloid',
-            'stopLossPrice', 'stopLossLimitPrice', 'takeProfitCloid', 'takeProfitPrice', 'takeProfitLimitPrice', 'expiryWindow',
-            'slippage', 'slippage_percent',
+            'reduceOnly',
+            'reduce_only',
+            'clientOrderId',
+            'stopLimitPrice',
+            'timeInForce',
+            'triggerPrice',
+            'stopLossCloid',
+            'stopLossPrice',
+            'stopLossLimitPrice',
+            'takeProfitCloid',
+            'takeProfitPrice',
+            'takeProfitLimitPrice',
+            'expiryWindow',
+            'slippage',
+            'slippage_percent',
         ));
-        $response = null;
-        if ($operationType === 'create_market_order') {
-            $response = $this->privatePostOrdersCreateMarket($this->extend($request, $paramsOmitted));
-        } elseif ($operationType === 'create_stop_order') {
-            $response = $this->privatePostOrdersStopCreate($this->extend($request, $paramsOmitted));
-        } elseif ($operationType === 'set_position_tpsl') {
-            $response = $this->privatePostPositionsTpsl($this->extend($request, $paramsOmitted));
-        } else { // create_order
-            $response = $this->privatePostOrdersCreate($this->extend($request, $paramsOmitted));
-        }
+        $response = $this->submit_order($operationType, $this->extend($request, $paramsOmitted));
         //
         // {
         //   'success': true,
@@ -1568,7 +1729,24 @@ class pacifica extends Exchange {
         }
         $order = $this->safe_dict($response, 'data', array());
         $orderId = $this->safe_string($order, 'order_id');
-        return $this->safe_order(array( 'id' => $orderId, 'status' => $status, 'info' => $response, 'symbol' => $symbol ));
+        return $this->safe_order(array(
+            'id' => $orderId,
+            'status' => $status,
+            'info' => $response,
+            'symbol' => $symbol,
+        ));
+    }
+
+    public function submit_order(string $operationType, array $request): array {
+        if ($operationType === 'create_market_order') {
+            return $this->privatePostOrdersCreateMarket($request);
+        } elseif ($operationType === 'create_stop_order') {
+            return $this->privatePostOrdersStopCreate($request);
+        } elseif ($operationType === 'set_position_tpsl') {
+            return $this->privatePostPositionsTpsl($request);
+        } else {
+            return $this->privatePostOrdersCreate($request);
+        }
     }
 
     public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -1579,27 +1757,29 @@ class pacifica extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * create a trade order
+         * @name pacifica#createOrderRequest
+         * @description create a trade order
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-limit-order
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-$market-order
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-market-order
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-stop-order
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/create-position-tp-sl
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fullfilled, in units of the quote currency, ignored in $market orders, but can be used as limit_price of Trigger Order.
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss order is triggered at (optional provide stopLossCloid)
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit order is triggered at (optional provide takeProfitCloid)
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
-         * @param {boolean} [$params->reduceOnly] Ensures that the executed order does not flip the opened position.
-         * @param {string} [$params->slippage] the $slippage for $market orders in percent, defaults to options.defaultSlippage (0.5)
-         * @param {string} [$params->clientOrderId] client order id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} an [order structure]
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much of currency you want to trade in units of base currency
+         * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders, but can be used as limit_price of Trigger Order.
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {float} [params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at (optional provide stopLossCloid)
+         * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at (optional provide takeProfitCloid)
+         * @param {string} [params.timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
+         * @param {boolean} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
+         * @param {string} [params.slippage] the slippage for market orders in percent, defaults to options.defaultSlippage (0.5)
+         * @param {string} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int} [params.expiryWindow] time to live in milliseconds
+         * @returns {object} an [order structure]
          */
         $market = $this->market($symbol);
         $sigPayload = array(
@@ -1624,7 +1804,7 @@ class pacifica extends Exchange {
             $defaultSlippage = $this->handle_option('createOrder', 'defaultSlippage', '0.5');
             $slippage = $this->safe_string_2($params, 'slippage', 'slippage_percent', $defaultSlippage);
             $sigPayload['slippage_percent'] = $slippage;
-        } elseif (($isTakeProfitOrder || $isStopLossOrder) && ($price === null)) { // the tpsl endpoint does not accept a 'price' parameter
+        } elseif (($isTakeProfitOrder || $isStopLossOrder) && ($price === null)) {
             $operationType = 'set_position_tpsl';
         } elseif ($isStopOrder) {
             $operationType = 'create_stop_order';
@@ -1670,13 +1850,13 @@ class pacifica extends Exchange {
         if ($amount !== null && ($operationType !== 'create_stop_order' && $operationType !== 'set_position_tpsl')) {
             $sigPayload['amount'] = $this->amount_to_precision($symbol, $amount);
         }
-        $paramsClientOrderId = ($operationType === 'create_stop_order') ? $this->omit($params, array( 'clientOrderId' )) : $params;
+        $paramsClientOrderId = ($operationType === 'create_stop_order') ? $this->omit($params, array('clientOrderId')) : $params;
         $clientOrderId = $this->safe_string($paramsClientOrderId, 'clientOrderId');
         if ($clientOrderId !== null) {
             $sigPayload['client_order_id'] = $clientOrderId;
         }
         $request = $this->post_action_request($operationType, $sigPayload, $paramsClientOrderId);
-        return array( $request, $operationType );
+        return array($request, $operationType);
     }
 
     public function batch_orders_request(array $actions): array {
@@ -1736,7 +1916,9 @@ class pacifica extends Exchange {
             $side = $this->safe_string($order, 'side');
             $price = $this->safe_string($order, 'price');
             $type = $this->safe_string($order, 'type', 'limit');
-            $orderParams = $this->extend($this->safe_dict($order, 'params', array()), array( 'timestamp' => $timestamp ));
+            $orderParams = $this->extend($this->safe_dict($order, 'params', array()), array(
+                'timestamp' => $timestamp,
+            ));
             $amount = $this->safe_string($order, 'amount');
             $amountNumber = $this->parse_number($amount);
             $priceNumber = $this->parse_number($price);
@@ -1755,13 +1937,13 @@ class pacifica extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders-> It is supports only limit $orders and have a random jitter ~100-300ms!
+         * create a list of trade orders. It is supports only limit orders and have a random jitter ~100-300ms!
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/batch-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/batch-order
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, type (optional or 'limit'), side, amount, price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type (optional or 'limit'), side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1801,7 +1983,11 @@ class pacifica extends Exchange {
                 $status = 'open';
             }
             $orderId = $this->safe_string($order, 'order_id');
-            $ordersToReturn[] = $this->safe_order(array( 'info' => $order, 'id' => $orderId, 'status' => $status ));
+            $ordersToReturn[] = $this->safe_order(array(
+                'info' => $order,
+                'id' => $orderId,
+                'status' => $status,
+            ));
         }
         return $ordersToReturn;
     }
@@ -1810,14 +1996,14 @@ class pacifica extends Exchange {
         /**
          * cancel multiple orders
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/batch-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/batch-order
          *
-         * @param {string[]} $ids $order $ids-> An $ids list is always required (can be empty). Both $ids and clientOrderIds can be passed simultaneously.
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string[]} $ids order ids. An ids list is always required (can be empty). Both ids and clientOrderIds can be passed simultaneously.
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|string[]} [$params->clientOrderIds] client $order $ids, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {string|string[]} [$params.clientOrderIds] client order ids, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1827,7 +2013,7 @@ class pacifica extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a "symbol" argument!');
         }
         $request = $this->cancel_orders_request($ids, $symbol, $params);
-        $paramsOmitted = $this->omit($params, array( 'expiryWindow', 'clientOrderIds' ));
+        $paramsOmitted = $this->omit($params, array('expiryWindow', 'clientOrderIds'));
         $response = $this->privatePostOrdersBatch($this->extend($request, $paramsOmitted));
         //
         // {
@@ -1861,7 +2047,11 @@ class pacifica extends Exchange {
             } else {
                 $status = 'canceled';
             }
-            $ordersToReturn[] = $this->safe_order(array( 'info' => $order, 'status' => $status, 'symbol' => $symbol ));
+            $ordersToReturn[] = $this->safe_order(array(
+                'info' => $order,
+                'status' => $status,
+                'symbol' => $symbol,
+            ));
         }
         return $ordersToReturn;
     }
@@ -1900,18 +2090,18 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/cancel-all-orders
          *
-         * @param {string} [$symbol] (optional) unified market $symbol of the market to cancel orders in.
+         * @param {string} [$symbol] (optional) unified market symbol of the market to cancel orders in.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->excludeReduceOnly] whether to exclude reduce-only orders
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.excludeReduceOnly] whether to exclude reduce-only orders
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->initialize_client();
         $request = $this->cancel_all_orders_request($symbol, $params);
-        $paramsOmitted = $this->omit($params, array( 'excludeReduceOnly', 'expiryWindow' ));
+        $paramsOmitted = $this->omit($params, array('excludeReduceOnly', 'expiryWindow'));
         $response = $this->privatePostOrdersCancelAll($this->extend($request, $paramsOmitted));
         //
         // {
@@ -1932,7 +2122,7 @@ class pacifica extends Exchange {
 
     public function cancel_all_orders_request(?string $symbol, $params = array()): array {
         $operationType = 'cancel_all_orders';
-        $sigPayload = array( );
+        $sigPayload = array();
         $excludeReduceOnly = $this->safe_bool($params, 'excludeReduceOnly', false);
         $sigPayload['exclude_reduce_only'] = $excludeReduceOnly;
         if ($symbol !== null) {
@@ -1950,16 +2140,16 @@ class pacifica extends Exchange {
         /**
          * cancels an open order
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/cancel-stop-order#$response
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/cancel-stop-order#response
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->stop] necessary if this is to cancel a stop order.
-         * @param {string} [$params->clientOrderId] client order $id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.stop] necessary if this is to cancel a stop order.
+         * @param {string} [$params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1970,13 +2160,9 @@ class pacifica extends Exchange {
         }
         $request = $this->cancel_order_request($id, $symbol, $params);
         $isStopOrder = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($params, array( 'expiryWindow', 'trigger', 'stop', 'clientOrderId' ));
-        $response = null;
-        if ($isStopOrder) {
-            $response = $this->privatePostOrdersStopCancel($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->privatePostOrdersCancel($this->extend($request, $paramsOmitted));
-        }
+        $paramsOmitted = $this->omit($params, array('expiryWindow', 'trigger', 'stop', 'clientOrderId'));
+        $query = $this->extend($request, $paramsOmitted);
+        $response = $isStopOrder ? $this->privatePostOrdersStopCancel($query) : $this->privatePostOrdersCancel($query);
         //
         // response:
         // {
@@ -1989,10 +2175,15 @@ class pacifica extends Exchange {
         if ($success) {
             $status = 'canceled';
         }
-        return $this->safe_order(array( 'id' => $id, 'status' => $status, 'info' => $response, 'symbol' => $symbol ));
+        return $this->safe_order(array(
+            'id' => $id,
+            'status' => $status,
+            'info' => $response,
+            'symbol' => $symbol,
+        ));
     }
 
-    public function cancel_order_request(mixed $id, ?string $symbol = null, $params = array()): array {
+    public function cancel_order_request(?string $id, ?string $symbol = null, $params = array()): array {
         $market = $this->market($symbol);
         $isStopOrder = $this->safe_bool_2($params, 'trigger', 'stop', false);
         $operationType = 'cancel_order';
@@ -2018,16 +2209,16 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/edit-order
          *
-         * @param {string} $id edit order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an order in
+         * @param {string} $id edit order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type 'market' or 'limit' WARN is not usable!
          * @param {string} $side 'buy' or 'sell' WARN is not usable!
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2035,7 +2226,7 @@ class pacifica extends Exchange {
         $this->initialize_client();
         $market = $this->market($symbol);
         $request = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $market, $params);
-        $paramsOmitted = $this->omit($params, array( 'expiryWindow', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('expiryWindow', 'clientOrderId'));
         $response = $this->privatePostOrdersEdit($this->extend($request, $paramsOmitted));
         //
         // {
@@ -2046,10 +2237,14 @@ class pacifica extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $orderId = $this->safe_string($data, 'order_id');
-        return $this->safe_order(array( 'id' => $orderId, 'info' => $response, 'symbol' => $symbol ));
+        return $this->safe_order(array(
+            'id' => $orderId,
+            'info' => $response,
+            'symbol' => $symbol,
+        ));
     }
 
-    public function edit_order_request(string $id, ?string $symbol, string $type, ?string $side, ?float $amount, ?float $price, array $market, $params = array()): array {
+    public function edit_order_request(string $id, ?string $symbol, string $type, ?string $side, ?float $amount, ?float $price, ?array $market, $params = array()): array {
         if ($side === null) {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
@@ -2069,7 +2264,7 @@ class pacifica extends Exchange {
             'amount' => $amountNormalized,
         );
         if (($clientOrderId === null) && ($id === null)) {
-            throw new ArgumentsRequired('$this->id' . 'editOrder() requires either "id" or "clientOrderId"');
+            throw new ArgumentsRequired('this.id' . 'editOrder() requires either "id" or "clientOrderId"');
         }
         if ($clientOrderId !== null) {
             $sigPayload['client_order_id'] = $clientOrderId;
@@ -2086,13 +2281,13 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-historical-funding
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->cursor] pagination cursor from prev $request (manual use)
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {string} [$params.cursor] pagination cursor from prev request (manual use)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2102,7 +2297,7 @@ class pacifica extends Exchange {
         }
         $market = $this->market($symbol);
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
-        $defaultLimit = 100;  // Default max limit
+        $defaultLimit = 100; // Default max limit
         if ($paginate) {
             return $this->fetch_paginated_call_cursor('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 'next_cursor', 'cursor', null, $defaultLimit);
         }
@@ -2154,9 +2349,9 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-prices
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2189,7 +2384,7 @@ class pacifica extends Exchange {
         for ($i = 0; $i < count($data); $i++) {
             $info = $data[$i];
             $ticker = $this->parse_ticker($info);
-            $symbol = $this->safe_string($ticker, 'symbol');
+            $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $result[$symbol] = $ticker;
             }
@@ -2231,64 +2426,64 @@ class pacifica extends Exchange {
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently closed $orders
+         * fetch all unfilled currently closed orders
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $orders = $this->fetch_orders($symbol, null, null, $params); // don't filter here because we don't want to catch open orders
-        $closedOrders = $this->filter_by_array($orders, 'status', array( 'closed' ), false);
+        $closedOrders = $this->filter_by_array($orders, 'status', array('closed'), false);
         return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
     public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all canceled $orders
+         * fetch all canceled orders
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $orders = $this->fetch_orders($symbol, null, null, $params); // don't filter here because we don't want to catch open orders
-        $closedOrders = $this->filter_by_array($orders, 'status', array( 'canceled' ), false);
+        $closedOrders = $this->filter_by_array($orders, 'status', array('canceled'), false);
         return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
     public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all closed and canceled $orders
+         * fetch all closed and canceled orders
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $orders = $this->fetch_orders($symbol, null, null, $params); // don't filter here because we don't want to catch open orders
-        $closedOrders = $this->filter_by_array($orders, 'status', array( 'canceled', 'closed', 'rejected' ), false);
+        $closedOrders = $this->filter_by_array($orders, 'status', array('canceled', 'closed', 'rejected'), false);
         return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
@@ -2298,12 +2493,12 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-open-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2353,14 +2548,14 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @param {string} [$params->cursor] pagination cursor from prev $request (manual use)
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @param {string} [$params.cursor] pagination cursor from prev request (manual use)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2421,7 +2616,10 @@ class pacifica extends Exchange {
         $dataLength = count($data);
         if ($hasMore) {
             if (($paginationCursor !== null) && ($dataLength > 0)) {
-                $data[0] = $this->extend($data[0], array( 'next_cursor' => $paginationCursor, 'has_more' => $hasMore ));
+                $data[0] = $this->extend($data[0], array(
+                    'next_cursor' => $paginationCursor,
+                    'has_more' => $hasMore,
+                ));
             }
         }
         return $data;
@@ -2431,12 +2629,12 @@ class pacifica extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history-by-$id
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/orders/get-order-history-by-id
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol (optional) unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol (optional) unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2653,7 +2851,7 @@ class pacifica extends Exchange {
         $remaining = Precise::string_sub($totalAmount, $filledAmount);
         $average = $this->safe_string_2($order, 'average_filled_price', 'p');
         $eventType = $this->safe_string($order, 'event_type');
-        $isFillEvent = $this->in_array($eventType, array( 'fulfill_market', 'fulfill_limit' ));
+        $isFillEvent = in_array($eventType, array('fulfill_market', 'fulfill_limit'), true);
         if (($average === null) && $isFillEvent) {
             $average = $this->safe_string($order, 'price'); // on a matching event price is the fill price
         }
@@ -2688,14 +2886,14 @@ class pacifica extends Exchange {
         /**
          * fetch data on an open position
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-$positions
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-positions
          *
-         * @param {string} $symbol unified market $symbol of the market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
-        $positions = $this->fetch_positions(array( $symbol ), $params);
+        $positions = $this->fetch_positions(array($symbol), $params);
         return $this->safe_dict($positions, 0, array());
     }
 
@@ -2705,10 +2903,10 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2803,17 +3001,17 @@ class pacifica extends Exchange {
         ));
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
-         * set margin mode ($symbol)
+         * set margin mode (symbol)
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/update-margin-mode
          *
          * @param {string} $marginMode margin mode must be either [isolated, cross]
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} $response from the exchange
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} response from the exchange
          */
         $operationType = 'update_margin_mode';
         if ($symbol === null) {
@@ -2836,17 +3034,17 @@ class pacifica extends Exchange {
         return $response;
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/update-$leverage
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/update-leverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} $response from the exchange
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} response from the exchange
          */
         $operationType = 'update_leverage';
         if ($symbol === null) {
@@ -2874,13 +3072,13 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/request-withdrawal
          *
-         * @param {string} $code unified currency $code
-         * @param {float} $amount the $amount to withdraw
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
          * @param {string} $address validated but not sent, funds go to the account wallet
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $operationType = 'withdraw';
         if ($this->markets === null) {
@@ -2891,21 +3089,23 @@ class pacifica extends Exchange {
             'amount' => $this->number_to_string($amount),
         );
         $request = $this->post_action_request($operationType, $sigPayload, $params);
-        $paramsOmitted = $this->omit($params, array( 'expiryWindow' ));
+        $paramsOmitted = $this->omit($params, array('expiryWindow'));
         $response = $this->privatePostAccountWithdraw($this->extend($request, $paramsOmitted));
-        return array( 'info' => $response );
+        return array(
+            'info' => $response,
+        );
     }
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-info
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2949,8 +3149,8 @@ class pacifica extends Exchange {
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3004,13 +3204,13 @@ class pacifica extends Exchange {
 
     public function fetch_open_interests(?array $symbols = null, $params = array()): array {
         /**
-         * Retrieves the open interest for a list of $symbols
+         * Retrieves the open interest for a list of symbols
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-prices
          *
          * @param {string[]} [$symbols] Unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3027,15 +3227,15 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/markets/get-prices
          *
-         * @param {string} $symbol unified CCXT market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=open-interest-structure open interest structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolValue = $this->symbol($symbol);
-        $ois = $this->fetch_open_interests(array( $symbolValue ), $params);
+        $ois = $this->fetch_open_interests(array($symbolValue), $params);
         $oi = $this->safe_dict($ois, $symbolValue);
         if ($oi === null) {
             throw new BadSymbol($this->id . ' fetchOpenInterest() could not find open interest for ' . $symbolValue);
@@ -3087,14 +3287,14 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-balance-history
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @param {string} [$params->cursor] pagination cursor from prev $request (manual use)
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @param {string} [$params.cursor] pagination cursor from prev request (manual use)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3191,21 +3391,21 @@ class pacifica extends Exchange {
             'airdrop' => 'airdrop',
             'payout' => 'payout',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all USDC $deposits made to an account, spot asset $deposits are not included
+         * fetch all USDC deposits made to an account, spot asset deposits are not included
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-balance-history
          *
-         * @param {string} [$code] unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * @param {string} [$code] unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3223,16 +3423,16 @@ class pacifica extends Exchange {
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all USDC $withdrawals made from an account, spot asset $withdrawals are not included
+         * fetch all USDC withdrawals made from an account, spot asset withdrawals are not included
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-balance-history
          *
-         * @param {string} [$code] unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $withdrawals for
-         * @param {int} [$limit] the maximum number of $withdrawals structures to retrieve
+         * @param {string} [$code] unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch withdrawals for
+         * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3296,14 +3496,14 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-funding-history
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->account] will default to walletAddress if not provided
-         * @param {string} [$params->cursor] pagination cursor from prev $request
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {string} [$params.account] will default to walletAddress if not provided
+         * @param {string} [$params.cursor] pagination cursor from prev request
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3380,17 +3580,17 @@ class pacifica extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://docs.pacifica.fi/api-documentation/api/rest-api/subaccounts/subaccount-fund-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount not used, funds are always sent from the account wallet, the origin address
          * @param {string} $toAccount the address of the subaccount or main account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3402,7 +3602,7 @@ class pacifica extends Exchange {
             'amount' => $this->number_to_string($amount),
         );
         $request = $this->post_action_request($operationType, $sigPayload, $params);
-        $paramsOmitted = $this->omit($params, array( 'expiryWindow' ));
+        $paramsOmitted = $this->omit($params, array('expiryWindow'));
         $response = $this->privatePostAccountSubaccountTransfer($this->extend($request, $paramsOmitted));
         //
         // {
@@ -3453,7 +3653,7 @@ class pacifica extends Exchange {
         );
     }
 
-    public function create_sub_account(string $name, $params = array()) {
+    public function create_sub_account(string $name, $params = array()): array {
         /**
          * creates a sub-account under the main account, privateKey must be the main account key, the exchange rejects agent-signed requests (an agent_wallet header with a main-key signature is accepted)
          *
@@ -3461,12 +3661,12 @@ class pacifica extends Exchange {
          *
          * @param {string} $name unused argument
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiryWindow] time to live in milliseconds
-         * @param {string} [$params->subAccountAddress] - The public key (address) of the sub-account to use for creation
-         * @param {string} [$params->subAccountPrivateKey] - The private key of the sub-account to use for creation
-         * @return {array} a $response object
+         * @param {int} [$params.expiryWindow] time to live in milliseconds
+         * @param {string} [$params.subAccountAddress] - The public key (address) of the sub-account to use for creation
+         * @param {string} [$params.subAccountPrivateKey] - The private key of the sub-account to use for creation
+         * @return {array} a response object
          */
-        $finalHeaders = array( );
+        $finalHeaders = array();
         list($agentAddress, $paramsAgentAddress) = $this->handle_option_string_and_params($params, 'createSubAccount', 'agentAddress');
         list($originAddress, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('createSubAccount', $paramsAgentAddress);
         if ($originAddress === null) {
@@ -3606,7 +3806,7 @@ class pacifica extends Exchange {
          *
          * @see https://docs.pacifica.fi/programs/builder-program
          *
-         * @param {string} $address the account $address
+         * @param {string} $address the account address
          * @return {array[]} the api result
          */
         $request = array(
@@ -3636,11 +3836,11 @@ class pacifica extends Exchange {
     public function handle_origin_and_single_address(string $methodName, array $params): array {
         list($address, $paramsAccount) = $this->handle_param_string_2($params, 'account', 'address', null); // this is for get endpoints that accept account or address
         if ($address !== null) {
-            return array( $address, $paramsAccount );
+            return array($address, $paramsAccount);
         }
         $address1 = $this->walletAddress;
         if ($address1 !== null) {
-            return array( $address1, $paramsAccount );
+            return array($address1, $paramsAccount);
         }
         throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires address either as "exchange.walletAddress = ..." or as parameter or "address" in params');
     }
@@ -3675,7 +3875,7 @@ class pacifica extends Exchange {
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback); // documented message prefixes are more specific than the http-status echo
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
             $statusCode = $this->parse_to_int($code);
-            $codeAsString = (string) $code;
+            $codeAsString = ((string) $code);
             if (($statusCode < 400) || !(is_array($this->httpExceptions) && array_key_exists($codeAsString ?? '', $this->httpExceptions))) {
                 throw new ExchangeError($feedback); // unknown message
             }
@@ -3711,20 +3911,21 @@ class pacifica extends Exchange {
         if ($this->handle_option('sign', 'apiKey') !== null) {
             $headersValue['PF-API-KEY'] = $this->options['apiKey'];
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $headersValue,
+        );
     }
 
-    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): float {
         $cost = $this->safe_string($config, 'cost', '1');
         $costNumber = $this->parse_number($cost);
         // 1 is normal POST/GET, 0.5 is cancels, 3-12 is heavy GET
         if ($costNumber > 1) {
             if ($this->handle_option($method, 'apiKey') !== null) {
-                $costWithKey = $this->handle_option(
-                    $method,
-                    'maxCostHugeWithApiKey',
-                    3
-                );
+                $costWithKey = $this->handle_option($method, 'maxCostHugeWithApiKey', 3);
                 return $costWithKey;
             }
         }
@@ -3735,17 +3936,18 @@ class pacifica extends Exchange {
         if ($this->is_dictionary($value)) {
             $result = array();
             $valueCopy = $this->extend(array(), $value);
-            $keys = is_array($valueCopy) ? array_keys($valueCopy) : array();
+            $keys = (is_array($valueCopy) ? array_keys($valueCopy) : array());
             $sortedKeys = $this->sort($keys);
             for ($i = 0; $i < count($sortedKeys); $i++) {
                 $key = $this->safe_string($sortedKeys, $i, '');
                 $result[$key] = $this->sort_json_keys($valueCopy[$key]);
             }
             return $result;
-        } elseif ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
+        } elseif (gettype($value) === 'array' && array_is_list($value)) {
+            $items = $value;
             $sortedList = array();
-            for ($i = 0; $i < count($value); $i++) {
-                $sortedList[] = $this->sort_json_keys($value[$i]);
+            for ($i = 0; $i < count($items); $i++) {
+                $sortedList[] = $this->sort_json_keys($items[$i]);
             }
             return $sortedList;
         } else {
@@ -3760,7 +3962,9 @@ class pacifica extends Exchange {
         if ($headerType === null || $headerTimestamp === null || $headerExpiryWindow === null) {
             throw new ArgumentsRequired($this->id . ' prepareMessage() requires type, timestamp, expiry_window in header');
         }
-        $data = $this->extend($header, array( 'data' => $payload ));
+        $data = $this->extend($header, array(
+            'data' => $payload,
+        ));
         $sorted = $this->sort_json_keys($data);
         return $this->json($sorted);
     }
@@ -3769,7 +3973,7 @@ class pacifica extends Exchange {
         $message = $this->prepare_message($header, $payload);
         $messageBytes = $this->encode($message);
         $secretBytes = $this->base58_to_binary($privateKey);
-        $seed = $this->array_slice($secretBytes, 0, 32);
+        $seed = substr($secretBytes, 0, 32);
         $signatureBase64 = $this->eddsa($messageBytes, $seed, 'ed25519');
         $signatureBinary = base64_decode($signatureBase64);
         $signatureBase58 = $this->binary_to_base58($signatureBinary);
@@ -3778,10 +3982,10 @@ class pacifica extends Exchange {
 
     public function post_action_request(string $operationType, array $sigPayload, array $params): array {
         $this->check_required_credentials(); // check credentials every post action
-        if ($operationType === 'null') {
-            throw new ArgumentsRequired($this->id . ' action => ' . $operationType . ' postActionRequest() requires "operationType"');
+        if ($operationType === 'undefined') {
+            throw new ArgumentsRequired($this->id . ' action: ' . $operationType . ' postActionRequest() requires "operationType"');
         }
-        if (!$this->isSandboxModeEnabled) { // At this stage, building codes are mostly only on the mainnet.
+        if (!$this->isSandboxModeEnabled) {
             $useBuilder = $this->handle_option('postActionRequest', 'builderFee', true);
             $builderCode = null;
             if ($useBuilder === true) {
@@ -3802,11 +4006,11 @@ class pacifica extends Exchange {
             'type' => $operationType,
         );
         $signature = $this->sign_message($signatureHeader, $sigPayload, $this->privateKey);
-        $finalHeaders = array( );
+        $finalHeaders = array();
         list($agentAddress, $paramsAgentAddress) = $this->handle_option_string_and_params($paramsExpiryWindow, 'postActionRequest', 'agentAddress');
         list($originAddress) = $this->handle_origin_and_single_address('postActionRequest', $paramsAgentAddress);
         if ($originAddress === null) {
-            throw new ArgumentsRequired($this->id . ' action => ' . $operationType . ' postActionRequest() requires "originAddress" in params or "walletAddress" in requiredCredentials');
+            throw new ArgumentsRequired($this->id . ' action: ' . $operationType . ' postActionRequest() requires "originAddress" in params or "walletAddress" in requiredCredentials');
         }
         $finalHeaders['account'] = $originAddress;
         if ($agentAddress !== null) {

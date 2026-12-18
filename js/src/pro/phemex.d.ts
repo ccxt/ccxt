@@ -1,12 +1,13 @@
 import phemexRest from '../phemex.js';
 import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Strings, Tickers, Market, List, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class phemex extends phemexRest {
     describe(): Dict;
     fromEn(en: Str, scale: Int): Str;
     requestId(): int;
     parseSwapTicker(ticker: Dict, market?: Market): Ticker;
-    parsePerpetualTicker(ticker: any[], market?: Market): Ticker;
+    parsePerpetualTicker(ticker: List, market?: Market): Ticker;
     handleTicker(client: Client, message: Dict): void;
     /**
      * @method
@@ -20,7 +21,7 @@ export default class phemex extends phemexRest {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     watchBalance(params?: Dict): Promise<Balances>;
-    handleBalance(client: Client, message: any[], type: string): void;
+    handleBalance(client: Client, message: List, type: string): void;
     handleTrades(client: Client, message: Dict): void;
     handleOHLCV(client: Client, message: Dict): void;
     /**
@@ -91,7 +92,7 @@ export default class phemex extends phemexRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    unSubscribePublic(method: string, subMessageHash: string, marketParams: List, subscription: Dict, params?: Dict): Promise<any>;
+    unSubscribePublic(method: string, subMessageHash: string, marketParams: List, subscription: Dict, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name phemex#unWatchTrades
@@ -103,7 +104,7 @@ export default class phemex extends phemexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name phemex#unWatchOHLCV
@@ -116,10 +117,10 @@ export default class phemex extends phemexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleUnSubscription(client: Client, message: Dict): void;
-    customHandleDelta(bookside: any, delta: any[], market?: Market): void;
-    customHandleDeltas(bookside: any, deltas: any[], market?: Market): void;
+    customHandleDelta(bookside: OrderBookSide, delta: List, market?: Market): void;
+    customHandleDeltas(bookside: OrderBookSide, deltas: List, market?: Market): void;
     handleOrderBook(client: Client, message: Dict): void;
     /**
      * @method
@@ -132,7 +133,7 @@ export default class phemex extends phemexRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    handleMyTrades(client: Client, message: any[]): void;
+    handleMyTrades(client: Client, message: List): void;
     /**
      * @method
      * @name phemex#watchOrders
@@ -148,6 +149,6 @@ export default class phemex extends phemexRest {
     parseWSSwapOrder(order: Dict, market?: Market): Order;
     handleMessage(client: Client, message: Dict): void;
     handleAuthenticate(client: Client, message: Dict): void;
-    subscribePrivate(type: Str, messageHash: string, params?: Dict): Promise<any>;
-    authenticate(params?: Dict): Promise<any>;
+    subscribePrivate(type: Str, messageHash: string, params?: Dict): Promise<unknown>;
+    authenticate(params?: Dict): Promise<unknown>;
 }

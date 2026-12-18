@@ -8,33 +8,24 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func HelperStrToBinary5(exchange *ccxt.Exchange, str any) any {
 	return exchange.Base64ToBinary(exchange.StringToBase64(str))
 }
+
 func TestBinaryToBase58() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	assert((exchange.ParseNumber(nil) == nil), "GO skip trick")
-	// @SKIP_START_GO
-	// Test 1: Simple string
-	var binary1 any = HelperStrToBinary5(exchange, "hello")
-	Assert((IsEqual(exchange.BinaryToBase58(binary1), "Cn8eVZg")))
-	// Test 2: String with space
-	var binary2 any = HelperStrToBinary5(exchange, "hello world")
-	Assert((IsEqual(exchange.BinaryToBase58(binary2), "StV1DL6CwTryKyV")))
-	// Test 3: Short string
-	var binary3 any = HelperStrToBinary5(exchange, "test")
-	Assert((IsEqual(exchange.BinaryToBase58(binary3), "3yZe7d")))
-	// Test 4: Single byte
-	var binary4 any = HelperStrToBinary5(exchange, "a")
-	Assert((IsEqual(exchange.BinaryToBase58(binary4), "2g")))
-	// Test 5: Two bytes
-	var binary5 any = HelperStrToBinary5(exchange, "ab")
-	Assert((IsEqual(exchange.BinaryToBase58(binary5), "8Qq")))
-	// Test 6: Three bytes
-	var binary6 any = HelperStrToBinary5(exchange, "abc")
-	Assert((IsEqual(exchange.BinaryToBase58(binary6), "ZiCa")))
-	// Test 7: JSON-like binary
-	var binary7 any = HelperStrToBinary5(exchange, "{\"key\":\"value\"}")
-	Assert((IsEqual(exchange.BinaryToBase58(binary7), "4SoiMiEYtTt5tPdi81Fik")))
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.ParseNumber(nil) == nil, "GO skip trick")
+	binary1 := HelperStrToBinary5(exchange, "hello")
+	Assert(exchange.BinaryToBase58(binary1) == "Cn8eVZg")
+	binary2 := HelperStrToBinary5(exchange, "hello world")
+	Assert(exchange.BinaryToBase58(binary2) == "StV1DL6CwTryKyV")
+	binary3 := HelperStrToBinary5(exchange, "test")
+	Assert(exchange.BinaryToBase58(binary3) == "3yZe7d")
+	binary4 := HelperStrToBinary5(exchange, "a")
+	Assert(exchange.BinaryToBase58(binary4) == "2g")
+	binary5 := HelperStrToBinary5(exchange, "ab")
+	Assert(exchange.BinaryToBase58(binary5) == "8Qq")
+	binary6 := HelperStrToBinary5(exchange, "abc")
+	Assert(exchange.BinaryToBase58(binary6) == "ZiCa")
+	binary7 := HelperStrToBinary5(exchange, "{\"key\":\"value\"}")
+	Assert(exchange.BinaryToBase58(binary7) == "4SoiMiEYtTt5tPdi81Fik")
 }

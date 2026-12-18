@@ -1,6 +1,8 @@
 import nadoRest from '../nado.js';
-import type { Dict, Int, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import { ArrayCache } from '../base/ws/Cache.js';
+import type { Dict, Dictionary, Int, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class nado extends nadoRest {
     describe(): Dict;
     requestId(): int;
@@ -25,7 +27,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchTradesForSymbols
@@ -47,7 +49,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchOrderBook
@@ -68,7 +70,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchOrderBookForSymbols
@@ -89,7 +91,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchOHLCV
@@ -114,7 +116,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of {@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV} structures indexed by market symbols
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     /**
      * @method
      * @name nado#unWatchOHLCV
@@ -125,7 +127,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#unWatchOHLCVForSymbols
@@ -135,7 +137,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<any>;
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchTicker
@@ -155,7 +157,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchTickers
@@ -175,7 +177,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchBidsAsks
@@ -195,7 +197,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchOrders
@@ -220,7 +222,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchMyTrades
@@ -245,7 +247,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#watchPositions
@@ -270,7 +272,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    unWatchPositions(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchPositions(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name nado#createOrderWs
@@ -364,14 +366,14 @@ export default class nado extends nadoRest {
      */
     cancelAllOrdersWs(symbol?: Str, params?: Dict): Promise<Order[]>;
     watchExecuteRequest(requestIdString: string, request: Dict): Promise<NullableDict>;
-    watchPublic(streamType: Str, market: Market | undefined, messageHash: string, params?: Dict): Promise<any>;
-    watchPrivate(streamType: Str, stream: Dict, messageHash: string, params?: Dict): Promise<any>;
-    unWatchPrivate(stream: Dict, messageHash: string, params?: Dict): Promise<any>;
-    authenticate(params?: Dict): Promise<any>;
+    watchPublic(streamType: Str, market: Market, messageHash: string, params?: Dict): Promise<unknown>;
+    watchPrivate(streamType: Str, stream: Dict, messageHash: string, params?: Dict): Promise<ArrayCache>;
+    unWatchPrivate(stream: Dict, messageHash: string, params?: Dict): Promise<boolean>;
+    authenticate(params?: Dict): Promise<unknown>;
     signStreamAuthentication(tx: Dict, chainId: Str, endpointAddress: Str): string;
     createPublicSubscriptionRequest(method: string, streamType: Str, market?: Market, id?: Int, params?: Dict): Dict;
-    watchPublicMultiple(streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params?: Dict): Promise<any>;
-    unWatchPublic(streamType: Str, market: Market, messageHash: string, params?: Dict): Promise<any>;
+    watchPublicMultiple(streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params?: Dict): Promise<unknown>;
+    unWatchPublic(streamType: Str, market: Market, messageHash: string, params?: Dict): Promise<boolean>;
     unWatchPublicMultiple(streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params?: Dict): Promise<boolean>;
     parseWsTimestamp(message: Dict, key: string): Int;
     parseWsTrade(trade: Dict, market?: Market): Trade;
@@ -387,18 +389,14 @@ export default class nado extends nadoRest {
     handleBidAsk(client: Client, message: Dict): void;
     parseWsAllBidsAsks(message: Dict): Dict;
     handleAllBidsAsks(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
     handleOrderBook(client: Client, message: Dict): void;
     handleExecuteResponse(client: Client, message: Dict): void;
     handleSubscription(client: Client, message: Dict): void;
     handleAuthentication(client: Client, message: Dict): void;
     handleUnsubscription(client: Client, message: Dict): void;
     handleUnsubscriptionCache(messageHash: string): void;
-    ping(client: Client): {
-        method: string;
-        id: number;
-        client_time: string;
-    } | undefined;
+    ping(client: Client): NullableDict;
     handlePong(client: Client, message: Dict): Dict;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;

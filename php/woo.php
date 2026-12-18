@@ -13,7 +13,7 @@ class woo extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'woo',
             'name' => 'WOO X',
-            'countries' => array( 'KY' ), // Cayman Islands
+            'countries' => array('KY'),
             'rateLimit' => 100,
             'version' => 'v1',
             'certified' => false,
@@ -30,7 +30,7 @@ class woo extends Exchange {
                 'cancelAllOrders' => true,
                 'cancelAllOrdersAfter' => true,
                 'cancelOrder' => true,
-                'cancelWithdraw' => false, // exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://docx.woo.io/wootrade-documents/#cancel-withdraw-request
+                'cancelWithdraw' => false,
                 'closeAllPositions' => false,
                 'closePosition' => false,
                 'createConvertTrade' => true,
@@ -112,7 +112,7 @@ class woo extends Exchange {
                 'setMargin' => false,
                 'setPositionMode' => true,
                 'transfer' => true,
-                'withdraw' => true, // exchange have that endpoint disabled atm, but was once implemented in ccxt per old docs: https://docx.woo.io/wootrade-documents/#token-withdraw
+                'withdraw' => true,
             ),
             'timeframes' => array(
                 '1m' => '1m',
@@ -140,13 +140,8 @@ class woo extends Exchange {
                     'private' => 'https://api.staging.woox.io',
                 ),
                 'www' => 'https://woox.io/',
-                'doc' => array(
-                    'https://developer.woox.io/',
-                    'https://docs.woox.io/', // legacy v1 api reference
-                ),
-                'fees' => array(
-                    'https://support.woox.io/hc/en-001/articles/4404611795353--Trading-Fees',
-                ),
+                'doc' => array('https://developer.woox.io/', 'https://docs.woox.io/'),
+                'fees' => array('https://support.woox.io/hc/en-001/articles/4404611795353--Trading-Fees'),
                 'referral' => array(
                     'url' => 'https://woox.io/register?ref=DIJT0CNL',
                     'discount' => 0.35,
@@ -156,172 +151,448 @@ class woo extends Exchange {
                 'v1' => array(
                     'pub' => array(
                         'get' => array(
-                            'hist/kline' => array( 'cost' => 10 ),
-                            'hist/trades' => array( 'cost' => 10 ),
+                            'hist/kline' => array(
+                                'cost' => 10,
+                            ),
+                            'hist/trades' => array(
+                                'cost' => 10,
+                            ),
                         ),
                     ),
                     'public' => array(
                         'get' => array(
-                            'info' => array( 'cost' => 1 ),
-                            'info/{symbol}' => array( 'cost' => 1 ),
-                            'system_info' => array( 'cost' => 1 ),
-                            'market_trades' => array( 'cost' => 1 ),
-                            'token' => array( 'cost' => 1 ),
-                            'token_network' => array( 'cost' => 1 ),
-                            'funding_rates' => array( 'cost' => 1 ),
-                            'funding_rate/{symbol}' => array( 'cost' => 1 ),
-                            'funding_rate_history' => array( 'cost' => 1 ),
-                            'futures' => array( 'cost' => 1 ),
-                            'futures/{symbol}' => array( 'cost' => 1 ),
-                            'orderbook/{symbol}' => array( 'cost' => 1 ),
-                            'kline' => array( 'cost' => 1 ),
+                            'info' => array(
+                                'cost' => 1,
+                            ),
+                            'info/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'system_info' => array(
+                                'cost' => 1,
+                            ),
+                            'market_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'token' => array(
+                                'cost' => 1,
+                            ),
+                            'token_network' => array(
+                                'cost' => 1,
+                            ),
+                            'funding_rates' => array(
+                                'cost' => 1,
+                            ),
+                            'funding_rate/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'funding_rate_history' => array(
+                                'cost' => 1,
+                            ),
+                            'futures' => array(
+                                'cost' => 1,
+                            ),
+                            'futures/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'orderbook/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'kline' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'client/token' => array( 'cost' => 1 ),
-                            'order/{oid}' => array( 'cost' => 1 ),
-                            'client/order/{client_order_id}' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'client/trade/{tid}' => array( 'cost' => 1 ),
-                            'order/{oid}/trades' => array( 'cost' => 1 ),
-                            'client/trades' => array( 'cost' => 1 ),
-                            'client/hist_trades' => array( 'cost' => 1 ),
-                            'staking/yield_history' => array( 'cost' => 1 ),
-                            'client/holding' => array( 'cost' => 1 ),
-                            'asset/deposit' => array( 'cost' => 10 ),
-                            'asset/history' => array( 'cost' => 60 ),
-                            'sub_account/all' => array( 'cost' => 60 ),
-                            'sub_account/assets' => array( 'cost' => 60 ),
-                            'sub_account/asset_detail' => array( 'cost' => 60 ),
-                            'sub_account/ip_restriction' => array( 'cost' => 10 ),
-                            'asset/main_sub_transfer_history' => array( 'cost' => 30 ),
-                            'token_interest' => array( 'cost' => 60 ),
-                            'token_interest/{token}' => array( 'cost' => 60 ),
-                            'interest/history' => array( 'cost' => 60 ),
-                            'interest/repay' => array( 'cost' => 60 ),
-                            'funding_fee/history' => array( 'cost' => 30 ),
-                            'positions' => array( 'cost' => 3.33 ), // 30 requests per 10 seconds
-                            'position/{symbol}' => array( 'cost' => 3.33 ),
-                            'client/transaction_history' => array( 'cost' => 60 ),
-                            'client/futures_leverage' => array( 'cost' => 60 ),
+                            'client/token' => array(
+                                'cost' => 1,
+                            ),
+                            'order/{oid}' => array(
+                                'cost' => 1,
+                            ),
+                            'client/order/{client_order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'client/trade/{tid}' => array(
+                                'cost' => 1,
+                            ),
+                            'order/{oid}/trades' => array(
+                                'cost' => 1,
+                            ),
+                            'client/trades' => array(
+                                'cost' => 1,
+                            ),
+                            'client/hist_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'staking/yield_history' => array(
+                                'cost' => 1,
+                            ),
+                            'client/holding' => array(
+                                'cost' => 1,
+                            ),
+                            'asset/deposit' => array(
+                                'cost' => 10,
+                            ),
+                            'asset/history' => array(
+                                'cost' => 60,
+                            ),
+                            'sub_account/all' => array(
+                                'cost' => 60,
+                            ),
+                            'sub_account/assets' => array(
+                                'cost' => 60,
+                            ),
+                            'sub_account/asset_detail' => array(
+                                'cost' => 60,
+                            ),
+                            'sub_account/ip_restriction' => array(
+                                'cost' => 10,
+                            ),
+                            'asset/main_sub_transfer_history' => array(
+                                'cost' => 30,
+                            ),
+                            'token_interest' => array(
+                                'cost' => 60,
+                            ),
+                            'token_interest/{token}' => array(
+                                'cost' => 60,
+                            ),
+                            'interest/history' => array(
+                                'cost' => 60,
+                            ),
+                            'interest/repay' => array(
+                                'cost' => 60,
+                            ),
+                            'funding_fee/history' => array(
+                                'cost' => 30,
+                            ),
+                            'positions' => array(
+                                'cost' => 3.33,
+                            ),
+                            'position/{symbol}' => array(
+                                'cost' => 3.33,
+                            ),
+                            'client/transaction_history' => array(
+                                'cost' => 60,
+                            ),
+                            'client/futures_leverage' => array(
+                                'cost' => 60,
+                            ),
                         ),
                         'post' => array(
-                            'order' => array( 'cost' => 1 ), // 10 requests per 1 second per symbol
-                            'order/cancel_all_after' => array( 'cost' => 1 ),
-                            'asset/ltv' => array( 'cost' => 30 ),
-                            'asset/internal_withdraw' => array( 'cost' => 30 ),
-                            'interest/repay' => array( 'cost' => 60 ),
-                            'client/account_mode' => array( 'cost' => 120 ),
-                            'client/position_mode' => array( 'cost' => 5 ),
-                            'client/leverage' => array( 'cost' => 120 ),
-                            'client/futures_leverage' => array( 'cost' => 30 ),
-                            'client/isolated_margin' => array( 'cost' => 30 ),
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel_all_after' => array(
+                                'cost' => 1,
+                            ),
+                            'asset/ltv' => array(
+                                'cost' => 30,
+                            ),
+                            'asset/internal_withdraw' => array(
+                                'cost' => 30,
+                            ),
+                            'interest/repay' => array(
+                                'cost' => 60,
+                            ),
+                            'client/account_mode' => array(
+                                'cost' => 120,
+                            ),
+                            'client/position_mode' => array(
+                                'cost' => 5,
+                            ),
+                            'client/leverage' => array(
+                                'cost' => 120,
+                            ),
+                            'client/futures_leverage' => array(
+                                'cost' => 30,
+                            ),
+                            'client/isolated_margin' => array(
+                                'cost' => 30,
+                            ),
                         ),
                         'delete' => array(
-                            'order' => array( 'cost' => 1 ),
-                            'client/order' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'asset/withdraw' => array( 'cost' => 120 ), // cancel a pending withdrawal, undocumented but alive as of 2026-08
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'client/order' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'asset/withdraw' => array(
+                                'cost' => 120,
+                            ),
                         ),
                     ),
                 ),
                 'v3' => array(
                     'public' => array(
                         'get' => array(
-                            'systemInfo' => array( 'cost' => 1 ), // 10/1s
-                            'instruments' => array( 'cost' => 1 ), // 10/1s
-                            'token' => array( 'cost' => 1 ), // 10/1s
-                            'tokenNetwork' => array( 'cost' => 1 ), // 10/1s
-                            'tokenInfo' => array( 'cost' => 1 ), // 10/1s
-                            'marketTrades' => array( 'cost' => 1 ), // 10/1s
-                            'marketTradesHistory' => array( 'cost' => 1 ), // 10/1s
-                            'orderbook' => array( 'cost' => 1 ), // 10/1s
-                            'kline' => array( 'cost' => 1 ), // 10/1s
-                            'klineHistory' => array( 'cost' => 1 ), // 10/1s
-                            'futures' => array( 'cost' => 1 ), // 10/1s
-                            'fundingRate' => array( 'cost' => 1 ), // 10/1s
-                            'fundingRateHistory' => array( 'cost' => 1 ), // 10/1s
-                            'insuranceFund' => array( 'cost' => 1 ), // 10/1s
+                            'systemInfo' => array(
+                                'cost' => 1,
+                            ),
+                            'instruments' => array(
+                                'cost' => 1,
+                            ),
+                            'token' => array(
+                                'cost' => 1,
+                            ),
+                            'tokenNetwork' => array(
+                                'cost' => 1,
+                            ),
+                            'tokenInfo' => array(
+                                'cost' => 1,
+                            ),
+                            'marketTrades' => array(
+                                'cost' => 1,
+                            ),
+                            'marketTradesHistory' => array(
+                                'cost' => 1,
+                            ),
+                            'orderbook' => array(
+                                'cost' => 1,
+                            ),
+                            'kline' => array(
+                                'cost' => 1,
+                            ),
+                            'klineHistory' => array(
+                                'cost' => 1,
+                            ),
+                            'futures' => array(
+                                'cost' => 1,
+                            ),
+                            'fundingRate' => array(
+                                'cost' => 1,
+                            ),
+                            'fundingRateHistory' => array(
+                                'cost' => 1,
+                            ),
+                            'insuranceFund' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'trade/order' => array( 'cost' => 2 ), // 5/1s
-                            'trade/orders' => array( 'cost' => 1 ), // 10/1s
-                            'trade/algoOrder' => array( 'cost' => 1 ), // 10/1s
-                            'trade/algoOrders' => array( 'cost' => 1 ), // 10/1s
-                            'trade/transaction' => array( 'cost' => 1 ), // 10/1s
-                            'trade/transactionHistory' => array( 'cost' => 5 ), // 2/1s
-                            'trade/tradingFee' => array( 'cost' => 5 ), // 2/1s
-                            'account/info' => array( 'cost' => 60 ), // 10/60s
-                            'account/tokenConfig' => array( 'cost' => 1 ), // 10/1s
-                            'account/symbolConfig' => array( 'cost' => 1 ), // 10/1s
-                            'account/subAccounts/all' => array( 'cost' => 60 ), // 10/60s
-                            'account/referral/summary' => array( 'cost' => 60 ), // 10/60s
-                            'account/referral/rewardHistory' => array( 'cost' => 60 ), // 10/60s
-                            'account/credentials' => array( 'cost' => 60 ), // 10/60s
-                            'asset/balances' => array( 'cost' => 1 ), // 10/1s
-                            'asset/token/history' => array( 'cost' => 60 ), // 10/60s
-                            'asset/transfer/history' => array( 'cost' => 30 ), // 20/60s
-                            'asset/wallet/history' => array( 'cost' => 60 ), // 10/60s
-                            'asset/wallet/deposit' => array( 'cost' => 60 ), // 10/60s
-                            'asset/staking/yieldHistory' => array( 'cost' => 60 ), // 10/60s
-                            'futures/positions' => array( 'cost' => 3.33 ), // 30/10s
-                            'futures/leverage' => array( 'cost' => 60 ), // 10/60s
-                            'futures/defaultMarginMode' => array( 'cost' => 60 ), // 10/60s
-                            'futures/fundingFee/history' => array( 'cost' => 30 ), // 20/60s
-                            'spotMargin/interestRate' => array( 'cost' => 60 ), // 10/60s
-                            'spotMargin/interestHistory' => array( 'cost' => 60 ), // 10/60s
-                            'spotMargin/maxMargin' => array( 'cost' => 60 ), // 10/60s
-                            'algo/order/{oid}' => array( 'cost' => 1 ),
-                            'algo/orders' => array( 'cost' => 1 ),
-                            'positions' => array( 'cost' => 3.33 ),
-                            'buypower' => array( 'cost' => 1 ),
-                            'convert/exchangeInfo' => array( 'cost' => 1 ),
-                            'convert/assetInfo' => array( 'cost' => 1 ),
-                            'convert/rfq' => array( 'cost' => 60 ),
-                            'convert/trade' => array( 'cost' => 1 ),
-                            'convert/trades' => array( 'cost' => 1 ),
+                            'trade/order' => array(
+                                'cost' => 2,
+                            ),
+                            'trade/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/algoOrder' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/algoOrders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/transaction' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/transactionHistory' => array(
+                                'cost' => 5,
+                            ),
+                            'trade/tradingFee' => array(
+                                'cost' => 5,
+                            ),
+                            'account/info' => array(
+                                'cost' => 60,
+                            ),
+                            'account/tokenConfig' => array(
+                                'cost' => 1,
+                            ),
+                            'account/symbolConfig' => array(
+                                'cost' => 1,
+                            ),
+                            'account/subAccounts/all' => array(
+                                'cost' => 60,
+                            ),
+                            'account/referral/summary' => array(
+                                'cost' => 60,
+                            ),
+                            'account/referral/rewardHistory' => array(
+                                'cost' => 60,
+                            ),
+                            'account/credentials' => array(
+                                'cost' => 60,
+                            ),
+                            'asset/balances' => array(
+                                'cost' => 1,
+                            ),
+                            'asset/token/history' => array(
+                                'cost' => 60,
+                            ),
+                            'asset/transfer/history' => array(
+                                'cost' => 30,
+                            ),
+                            'asset/wallet/history' => array(
+                                'cost' => 60,
+                            ),
+                            'asset/wallet/deposit' => array(
+                                'cost' => 60,
+                            ),
+                            'asset/staking/yieldHistory' => array(
+                                'cost' => 60,
+                            ),
+                            'futures/positions' => array(
+                                'cost' => 3.33,
+                            ),
+                            'futures/leverage' => array(
+                                'cost' => 60,
+                            ),
+                            'futures/defaultMarginMode' => array(
+                                'cost' => 60,
+                            ),
+                            'futures/fundingFee/history' => array(
+                                'cost' => 30,
+                            ),
+                            'spotMargin/interestRate' => array(
+                                'cost' => 60,
+                            ),
+                            'spotMargin/interestHistory' => array(
+                                'cost' => 60,
+                            ),
+                            'spotMargin/maxMargin' => array(
+                                'cost' => 60,
+                            ),
+                            'algo/order/{oid}' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'positions' => array(
+                                'cost' => 3.33,
+                            ),
+                            'buypower' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/exchangeInfo' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/assetInfo' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/rfq' => array(
+                                'cost' => 60,
+                            ),
+                            'convert/trade' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/trades' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'trade/order' => array( 'cost' => 2 ), // 5/1s
-                            'trade/algoOrder' => array( 'cost' => 5 ), // 2/1s
-                            'trade/cancelAllAfter' => array( 'cost' => 1 ), // 10/1s
-                            'account/tradingMode' => array( 'cost' => 120 ), // 5/60s
-                            'account/listenKey' => array( 'cost' => 20 ), // 5/10s
-                            'asset/transfer' => array( 'cost' => 30 ), // 20/60s
-                            'asset/wallet/withdraw' => array( 'cost' => 60 ), // 10/60s
-                            'spotMargin/leverage' => array( 'cost' => 120 ), // 5/60s
-                            'spotMargin/interestRepay' => array( 'cost' => 60 ), // 10/60s
-                            'futures/defaultMarginMode/reset' => array( 'cost' => 60 ),
-                            'isolatedMargin/margin' => array( 'cost' => 60 ),
-                            'algo/order' => array( 'cost' => 5 ),
-                            'convert/rft' => array( 'cost' => 60 ),
+                            'trade/order' => array(
+                                'cost' => 2,
+                            ),
+                            'trade/algoOrder' => array(
+                                'cost' => 5,
+                            ),
+                            'trade/cancelAllAfter' => array(
+                                'cost' => 1,
+                            ),
+                            'account/tradingMode' => array(
+                                'cost' => 120,
+                            ),
+                            'account/listenKey' => array(
+                                'cost' => 20,
+                            ),
+                            'asset/transfer' => array(
+                                'cost' => 30,
+                            ),
+                            'asset/wallet/withdraw' => array(
+                                'cost' => 60,
+                            ),
+                            'spotMargin/leverage' => array(
+                                'cost' => 120,
+                            ),
+                            'spotMargin/interestRepay' => array(
+                                'cost' => 60,
+                            ),
+                            'futures/defaultMarginMode/reset' => array(
+                                'cost' => 60,
+                            ),
+                            'isolatedMargin/margin' => array(
+                                'cost' => 60,
+                            ),
+                            'algo/order' => array(
+                                'cost' => 5,
+                            ),
+                            'convert/rft' => array(
+                                'cost' => 60,
+                            ),
                         ),
                         'put' => array(
-                            'trade/order' => array( 'cost' => 2 ), // 5/1s
-                            'trade/algoOrder' => array( 'cost' => 2 ), // 5/1s
-                            'futures/leverage' => array( 'cost' => 60 ), // 10/60s
-                            'futures/positionMode' => array( 'cost' => 120 ), // 5/60s
-                            'futures/defaultMarginMode' => array( 'cost' => 60 ),
-                            'futures/defaultMarginMode/{symbol}' => array( 'cost' => 60 ),
-                            'order/{oid}' => array( 'cost' => 2 ),
-                            'order/client/{client_order_id}' => array( 'cost' => 2 ),
-                            'algo/order/{oid}' => array( 'cost' => 2 ),
-                            'algo/order/client/{client_order_id}' => array( 'cost' => 2 ),
+                            'trade/order' => array(
+                                'cost' => 2,
+                            ),
+                            'trade/algoOrder' => array(
+                                'cost' => 2,
+                            ),
+                            'futures/leverage' => array(
+                                'cost' => 60,
+                            ),
+                            'futures/positionMode' => array(
+                                'cost' => 120,
+                            ),
+                            'futures/defaultMarginMode' => array(
+                                'cost' => 60,
+                            ),
+                            'futures/defaultMarginMode/{symbol}' => array(
+                                'cost' => 60,
+                            ),
+                            'order/{oid}' => array(
+                                'cost' => 2,
+                            ),
+                            'order/client/{client_order_id}' => array(
+                                'cost' => 2,
+                            ),
+                            'algo/order/{oid}' => array(
+                                'cost' => 2,
+                            ),
+                            'algo/order/client/{client_order_id}' => array(
+                                'cost' => 2,
+                            ),
                         ),
                         'delete' => array(
-                            'trade/order' => array( 'cost' => 1 ), // 10/1s
-                            'trade/orders' => array( 'cost' => 1 ), // 10/1s
-                            'trade/algoOrder' => array( 'cost' => 1 ), // 10/1s
-                            'trade/algoOrders' => array( 'cost' => 1 ), // 10/1s
-                            'trade/allOrders' => array( 'cost' => 1 ), // 10/1s
-                            'algo/order/{order_id}' => array( 'cost' => 1 ),
-                            'algo/orders/pending' => array( 'cost' => 1 ),
-                            'algo/orders/pending/{symbol}' => array( 'cost' => 1 ),
-                            'orders/pending' => array( 'cost' => 1 ),
-                            'asset/wallet/withdraw/{withdrawId}' => array( 'cost' => 60 ),
+                            'trade/order' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/orders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/algoOrder' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/algoOrders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/allOrders' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/order/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/orders/pending' => array(
+                                'cost' => 1,
+                            ),
+                            'algo/orders/pending/{symbol}' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/pending' => array(
+                                'cost' => 1,
+                            ),
+                            'asset/wallet/withdraw/{withdrawId}' => array(
+                                'cost' => 60,
+                            ),
                         ),
                     ),
                 ),
@@ -335,8 +606,8 @@ class woo extends Exchange {
                 ),
             ),
             'options' => array(
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'sandboxMode' => false,
                 'createMarketBuyOrderRequiresPrice' => true,
                 'networks' => array(
@@ -358,10 +629,7 @@ class woo extends Exchange {
                     'OP' => 'OP',
                 ),
                 // override defaultNetworkCodePriorities for a specific currency
-                'defaultNetworkCodeForCurrencies' => array(
-                    // 'USDT': 'TRC20',
-                    // 'BTC': 'BTC',
-                ),
+                'defaultNetworkCodeForCurrencies' => array(),
                 'transfer' => array(
                     'fillResponseFromRequest' => true,
                 ),
@@ -379,8 +647,8 @@ class woo extends Exchange {
                             'index' => false,
                         ),
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo by triggerPrice
-                        'takeProfitPrice' => false, // todo by triggerPrice
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -394,7 +662,7 @@ class woo extends Exchange {
                         'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => false,
                         'selfTradePrevention' => false,
-                        'iceberg' => true, // todo implement
+                        'iceberg' => true,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => array(
@@ -463,175 +731,175 @@ class woo extends Exchange {
             'commonCurrencies' => array(),
             'exceptions' => array(
                 'exact' => array(
-                    '-1000' => '\\ccxt\\OperationFailed', // { "code": -1000,  "message": "An unknown error occurred while processing the request" } ||  {"success":false,"code":"-1000","message":"An internal error has occurred. We are unable to process your request. Please try again later."}
-                    '-1001' => '\\ccxt\\AuthenticationError', // { "code": -1001,  "message": "The api key or secret is in wrong format" }
-                    '-1002' => '\\ccxt\\AuthenticationError', // { "code": -1002,  "message": "API key or secret is invalid, it may because key have insufficient permission or the key is expired/revoked." }
-                    '-1003' => '\\ccxt\\RateLimitExceeded', // { "code": -1003,  "message": "Rate limit exceed." }
-                    '-1004' => '\\ccxt\\BadRequest', // { "code": -1004,  "message": "An unknown parameter was sent." }
-                    '-1005' => '\\ccxt\\BadRequest', // { "code": -1005,  "message": "Some parameters are in wrong format for api." }
-                    '-1006' => '\\ccxt\\BadRequest', // { "code": -1006,  "message": "The data is not found in server." }
-                    '-1007' => '\\ccxt\\BadRequest', // { "code": -1007,  "message": "The data is already exists or your request is duplicated." }
-                    '-1008' => '\\ccxt\\InvalidOrder', // { "code": -1008,  "message": "The quantity of settlement is too high than you can request." }
-                    '-1009' => '\\ccxt\\BadRequest', // { "code": -1009,  "message": "Can not request withdrawal settlement, you need to deposit other arrears first." }
-                    '-1012' => '\\ccxt\\BadRequest', // { "code": -1012,  "message": "Amount is required for buy market orders when margin disabled."}  The place/cancel order request is rejected by internal module, it may because the account is in liquidation or other internal errors. Please try again in a few seconds." }
-                    '-1101' => '\\ccxt\\InvalidOrder', // { "code": -1101,  "message": "The risk exposure for client is too high, it may cause by sending too big order or the leverage is too low. please refer to client info to check the current exposure." }
-                    '-1102' => '\\ccxt\\InvalidOrder', // { "code": -1102,  "message": "The order value (price * size) is too small." }
-                    '-1103' => '\\ccxt\\InvalidOrder', // { "code": -1103,  "message": "The order price is not following the tick size rule for the symbol." }
-                    '-1104' => '\\ccxt\\InvalidOrder', // { "code": -1104,  "message": "The order quantity is not following the step size rule for the symbol." }
-                    '-1105' => '\\ccxt\\InvalidOrder', // { "code": -1105,  "message": "Price is X% too high or X% too low from the mid price." }
-                    '317136' => '\\ccxt\\InvalidOrder', // Edit tpsl quantity is not allowed for quantity bracket
-                    '317137' => '\\ccxt\\InvalidOrder', // Edit quantity should edit both legs
-                    '317138' => '\\ccxt\\InvalidOrder', // Edit quantity should be same for both legs
-                    '317139' => '\\ccxt\\InvalidOrder', // Trigger price of 1st leg should not be empty for STOP_BRACKET
-                    '317140' => '\\ccxt\\InvalidOrder', // The quantity of a quantity TP/SL order should not be empty.
-                    '317141' => '\\ccxt\\InvalidOrder', // The algo quantity TP/SL limit order should have field price
-                    '317142' => '\\ccxt\\InvalidOrder', // The algo trigger type of quantity TP/SL should not be CLOSE_POSITION
-                    '317143' => '\\ccxt\\InvalidOrder', // The side of TP/SL legs should be the same
-                    '317144' => '\\ccxt\\InvalidOrder', // IndexPrice is not supported for non spot symbol `${symbol}`
-                    '317145' => '\\ccxt\\InvalidOrder', // same as INVALID_PRICE_QUOTE_MIN but different ‘code’
-                    '317146' => '\\ccxt\\InvalidOrder', // same as INVALID_PRICE_QUOTE_MAX but different ‘code’
-                    '317147' => '\\ccxt\\InvalidOrder', // same as INVALID_PRICE_TICKER_SIZE but different ‘code’
-                    '317148' => '\\ccxt\\BadRequest', // symbol can’t be empty.
-                    '317149' => '\\ccxt\\OrderNotFound', // same with TRADE_NOT_FOUND with different ErrorCodes
-                    '317150' => '\\ccxt\\InvalidOrder', // trigger price must be greater than `${price}`
-                    '317151' => '\\ccxt\\InvalidOrder', // trigger price must be less than `${price}`
-                    '317152' => '\\ccxt\\OrderNotFound', // The order not found for the order id : `${orderId}`
-                    '317153' => '\\ccxt\\OrderNotFound', // child order not found for the order id : `${orderId}`
-                    '317154' => '\\ccxt\\OperationFailed', // RPC failed: error: `${msg}`
-                    '317155' => '\\ccxt\\BadSymbol', // unsupported symbol: `${symbol}`
-                    '317156' => '\\ccxt\\BadSymbol', // unsupported symbol: `${symbol}`
-                    '317157' => '\\ccxt\\InvalidOrder', // Trading with `${symbol1}`/`${symbol2}` is temporarily suspended. Please try again later.
-                    '317158' => '\\ccxt\\InvalidOrder', // Trading with `${token}`-PERP is temporarily suspended. Please try again later.
-                    '317159' => '\\ccxt\\BadSymbol', // This pair is currently not supported.
-                    '317160' => '\\ccxt\\InvalidOrder', // The order id and symbol are not matched
-                    '317161' => '\\ccxt\\InvalidOrder', // The order is completed
-                    '317162' => '\\ccxt\\BadRequest', // The params should not be null or 0
-                    '317163' => '\\ccxt\\InvalidOrder', // cannot edit TP/SL quantity under bracket order
-                    '317164' => '\\ccxt\\InvalidOrder', // Invalid client order id
-                    '317165' => '\\ccxt\\InvalidOrder', // invalid order id list
-                    '317166' => '\\ccxt\\InvalidOrder', // invalid client order id list
-                    '317167' => '\\ccxt\\InvalidOrder', // unsupported algo type: `${algoType}`
-                    '317168' => '\\ccxt\\OperationFailed', // Order failed due to internal service error. Please contact customer service.
-                    '317169' => '\\ccxt\\InvalidOrder', // Trading with `${left}`/`${right}` is temporarily suspended. Please try again later.
-                    '317170' => '\\ccxt\\InvalidOrder', // The order quantity must bigger than the executed quantity.
-                    '317171' => '\\ccxt\\BadRequest', // error path format
-                    '317172' => '\\ccxt\\BadRequest', // The userId should not be null or 0
-                    '317173' => '\\ccxt\\BadRequest', // The orderId should not be null or 0
-                    '317174' => '\\ccxt\\InvalidOrder', // The order is processing
-                    '317176' => '\\ccxt\\InvalidOrder', // The trigger after should from 0 to `${maxTriggerAfter}`
-                    '317177' => '\\ccxt\\InvalidOrder', // Order has terminated
-                    '317178' => '\\ccxt\\BadRequest', // The receive window is invalid.
-                    '317179' => '\\ccxt\\BadRequest', // Request has failed as the receive window: `${recv_window}` millisecond is exceeded from `${api_timestamp}`
-                    '317184' => '\\ccxt\\OrderNotFound', // The order cannot be found, or it is already completed.
-                    '317206' => '\\ccxt\\InvalidOrder', // Spot trading is disabled while futures credits are active. Please remove or fully utilize your futures credits to enable spot trading.
-                    '317207' => '\\ccxt\\InsufficientFunds', // Request failed. Please ensure you have sufficient USDT to cover the futures credits currently in use.
-                    '302001' => '\\ccxt\\ExchangeError', // data status is not expected
-                    '302002' => '\\ccxt\\ExchangeError', // The data doesn’t exist.
-                    '302003' => '\\ccxt\\BadRequest', // The param number is invalid.
-                    '302004' => '\\ccxt\\BadRequest', // invalid params
-                    '302005' => '\\ccxt\\ExchangeError', // An error has occurred due to other pending requests. Please try again later.
-                    '302101' => '\\ccxt\\BadSymbol', // symbol is not exists
-                    '302102' => '\\ccxt\\InsufficientFunds', // Your margin is insufficient! Please liquidate assets.
-                    '302103' => '\\ccxt\\InsufficientFunds', // Your margin will be insufficient after withdrawal.
-                    '302104' => '\\ccxt\\InsufficientFunds', // Your margin will be insufficient after this action.
-                    '302109' => '\\ccxt\\OperationFailed', // create order engine error
-                    '302110' => '\\ccxt\\ExchangeError', // application is lock now
-                    '302111' => '\\ccxt\\InvalidOrder', // Your account position is being liquidated. Trading has been suspended at the moment. Please try again later.
-                    '302112' => '\\ccxt\\InvalidOrder', // Remaining order quantity is smaller than transaction quantity
-                    '302113' => '\\ccxt\\InvalidOrder', // Order side is not same as transaction side
-                    '302114' => '\\ccxt\\InvalidOrder', // Order price too small
-                    '302115' => '\\ccxt\\InvalidOrder', // Order quantity too small
-                    '302117' => '\\ccxt\\DuplicateOrderId', // The client_order_id is repeated.
-                    '302118' => '\\ccxt\\InsufficientFunds', // no enough balance to close
-                    '302119' => '\\ccxt\\InsufficientFunds', // Insufficient funds. Please enable margin trading. Note that certain coins do not allow for leverage trading.
-                    '302120' => '\\ccxt\\InvalidOrder', // Please lower the leverage ratio below 1.0 and close your short positions.
-                    '302121' => '\\ccxt\\InvalidOrder', // Please repay your interest.
-                    '302122' => '\\ccxt\\InvalidOrder', // Remaining order amount is smaller than transaction quantity
-                    '302123' => '\\ccxt\\ExchangeError', // user group data not found
-                    '302125' => '\\ccxt\\InvalidOrder', // Quantity should be less than your position.
-                    '302126' => '\\ccxt\\InvalidOrder', // Attempt failed. Please close your futures positions, cancel open orders and try again.
-                    '302127' => '\\ccxt\\InvalidOrder', // Your order is terminated.
-                    '302128' => '\\ccxt\\InsufficientFunds', // Insufficient `${token}`. Note that `${baseToken}` do not allow for margin trading.
-                    '302129' => '\\ccxt\\OrderNotFound', // The order doesn’t exist.
-                    '302130' => '\\ccxt\\InvalidOrder', // The order didn’t update.
-                    '302131' => '\\ccxt\\InvalidOrder', // Please enable futures trading in Margin & Futures tab. You can create subaccounts to separate margin and futures positions.
-                    '302132' => '\\ccxt\\InvalidOrder', // Attempt failed. Please close your negative positions and try again.
-                    '302133' => '\\ccxt\\InvalidOrder', // Please repay your interest.
-                    '302134' => '\\ccxt\\BadRequest', // The details are empty.
-                    '302135' => '\\ccxt\\BadRequest', // The amount must be positive.
-                    '302136' => '\\ccxt\\BadRequest', // Your balance must be positive.
-                    '302137' => '\\ccxt\\InvalidOrder', // You don’t have enough position for MKT close. Please check your open orders.
-                    '302138' => '\\ccxt\\InvalidOrder', // Insufficient position for reduce only order.
-                    '302140' => '\\ccxt\\InvalidOrder', // The order price is too small.
-                    '302141' => '\\ccxt\\InvalidOrder', // The order quantity is too small.
-                    '302142' => '\\ccxt\\InvalidOrder', // The order quantity must bigger than the executed quantity.
-                    '302143' => '\\ccxt\\ExchangeError', // Application not found.
-                    '302144' => '\\ccxt\\InvalidOrder', // There isn’t a positive amount to repay the interest balance.
-                    '302145' => '\\ccxt\\InsufficientFunds', // Your margin will be insufficient after disabling this token as collateral.
-                    '302147' => '\\ccxt\\InvalidOrder', // Amount is required for buy market orders when margin disabled.
-                    '302148' => '\\ccxt\\InvalidOrder', // Amount is required for ASK buy order when margin disabled.
-                    '302149' => '\\ccxt\\InvalidOrder', // Amount is required for BID buy order when margin disabled.
-                    '302150' => '\\ccxt\\InvalidOrder', // Quantity is required for sell market orders when margin disabled.
-                    '302151' => '\\ccxt\\InvalidOrder', // Quantity is required for ASK sell order when margin disabled.
-                    '302152' => '\\ccxt\\InvalidOrder', // Quantity is required for BID sell order when margin disabled.
-                    '302154' => '\\ccxt\\InsufficientFunds', // Insufficient `${stableToken}`.
-                    '302155' => '\\ccxt\\InsufficientFunds', // Insufficient `${token}`. Please enable margin trading for leverage trading.
-                    '302156' => '\\ccxt\\InvalidOrder', // Short selling `${token}` is not available now.
-                    '302157' => '\\ccxt\\InsufficientFunds', // Insufficient `${token}`. Please enable margin trading in Margin & Futures tab for spot leverage trading.
-                    '302159' => '\\ccxt\\RequestTimeout', // Your request has timed out. Please try again later.
-                    '302160' => '\\ccxt\\InvalidOrder', // Reduce only orders are only supported under spot pairs quoted by your account currency `${AccountCurrency}`.
-                    '302162' => '\\ccxt\\InvalidOrder', // You are not able to place this order under Reduce Only trading mode.
-                    '302163' => '\\ccxt\\InvalidOrder', // Reduce only orders are not allowed.
-                    '302164' => '\\ccxt\\InvalidOrder', // The order value should be greater or equal to `${minNotional}`.
-                    '302165' => '\\ccxt\\ExchangeError', // The token has no price.
-                    '302166' => '\\ccxt\\InvalidOrder', // Token balance cannot be negative under Spot Only.
-                    '302167' => '\\ccxt\\InvalidOrder', // Token balance cannot be negative under Spot & Futures.
-                    '302168' => '\\ccxt\\InvalidOrder', // The token is not enabled for margin.
-                    '302169' => '\\ccxt\\InsufficientFunds', // Collateral is not sufficient to cover initial margin requirements under Spot & Margin.
-                    '302170' => '\\ccxt\\InsufficientFunds', // Collateral is not sufficient to cover initial margin requirements under Spot & Futures.
-                    '302171' => '\\ccxt\\InvalidOrder', // Buy or sell orders by amount are not supported under Reduce Only trading mode.
-                    '302172' => '\\ccxt\\InvalidOrder', // `${token}` max position size of `${maxPosition}` is exceeded.
-                    '302177' => '\\ccxt\\InvalidOrder', // Pending new orders cannot be edited.
-                    '302178' => '\\ccxt\\InvalidOrder', // Order is rejected as you have an existing market close order.
-                    '302185' => '\\ccxt\\InvalidOrder', // Your order request cannot be processed at this moment because the position mode is currently being switched.
-                    '302186' => '\\ccxt\\InvalidOrder', // The position side you’ve used is not compatible with your current position mode.
-                    '302188' => '\\ccxt\\InvalidOrder', // exceed max open notional
-                    '302189' => '\\ccxt\\InvalidOrder', // Changing isolated position leverage is not allowed when there is a pending order.
-                    '302190' => '\\ccxt\\InvalidOrder', // Unable to adjust isolated margin while there are pending orders. Please cancel them to proceed.
-                    '302191' => '\\ccxt\\InvalidOrder', // Only adjustments to futures isolated margin are allowed.
-                    '302192' => '\\ccxt\\InvalidOrder', // The amount exceeds the withdrawable margin limit.
-                    '302193' => '\\ccxt\\InsufficientFunds', // The amount exceeds the available USDT balance.
-                    '302194' => '\\ccxt\\InvalidOrder', // Maximum number of isolated pending orders for `${symbol}` reached.
-                    '302195' => '\\ccxt\\InvalidOrder', // The position side you’ve used is invalid
-                    '302196' => '\\ccxt\\InvalidOrder', // Please use up all of your active futures credits before adding more.
-                    '302197' => '\\ccxt\\InvalidOrder', // Futures credits cannot be reduced while there are open positions.
-                    '302198' => '\\ccxt\\InvalidOrder', // Futures credits cannot be reduced while there are still pending orders.
-                    '302199' => '\\ccxt\\InvalidOrder', // Please switch to futures trading mode to adjust futures credits.
-                    '302301' => '\\ccxt\\InsufficientFunds', // The balance isn’t enough.
-                    '302303' => '\\ccxt\\InvalidOrder', // Too many pending orders on reduce only order
-                    '302305' => '\\ccxt\\InsufficientFunds', // Failed to update cross margin leverages due to insufficient margin. Please top up or close your cross positions to proceed.
-                    '302306' => '\\ccxt\\BadRequest', // Invalid leverage, please provide positive integer leverage
-                    '302307' => '\\ccxt\\AccountSuspended', // The account has been suspended
-                    '302308' => '\\ccxt\\InvalidOrder', // Attempt failed. Please close your futures positions, cancel open orders and try again.
-                    '302309' => '\\ccxt\\InvalidOrder', // Spot trading is disabled while futures credits are active. Please remove or fully utilize your futures credits to enable spot trading
-                    '302310' => '\\ccxt\\InsufficientFunds', // Request failed. Please ensure you have sufficient USDT to cover the futures credits currently in use.
-                    '302311' => '\\ccxt\\ExchangeError', // This request is currently being processed.
-                    '302312' => '\\ccxt\\ExchangeError', // This request is currently being processed.
-                    '302313' => '\\ccxt\\ExchangeError', // This request is currently being processed.
-                    '302314' => '\\ccxt\\InvalidOrder', // Quantity should be less than your position.
-                    '302999' => '\\ccxt\\ExchangeError', // An unknown error has occurred.
-                    '311001' => '\\ccxt\\ExchangeError', // The data status is invalid.
-                    '311002' => '\\ccxt\\ExchangeError', // The data does not exist.
-                    '311004' => '\\ccxt\\ExchangeError', // The parameters are invalid.
-                    '311999' => '\\ccxt\\OperationFailed', // There is a system error.
+                    '-1000' => '\\ccxt\\OperationFailed',
+                    '-1001' => '\\ccxt\\AuthenticationError',
+                    '-1002' => '\\ccxt\\AuthenticationError',
+                    '-1003' => '\\ccxt\\RateLimitExceeded',
+                    '-1004' => '\\ccxt\\BadRequest',
+                    '-1005' => '\\ccxt\\BadRequest',
+                    '-1006' => '\\ccxt\\BadRequest',
+                    '-1007' => '\\ccxt\\BadRequest',
+                    '-1008' => '\\ccxt\\InvalidOrder',
+                    '-1009' => '\\ccxt\\BadRequest',
+                    '-1012' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\InvalidOrder',
+                    '-1102' => '\\ccxt\\InvalidOrder',
+                    '-1103' => '\\ccxt\\InvalidOrder',
+                    '-1104' => '\\ccxt\\InvalidOrder',
+                    '-1105' => '\\ccxt\\InvalidOrder',
+                    '317136' => '\\ccxt\\InvalidOrder',
+                    '317137' => '\\ccxt\\InvalidOrder',
+                    '317138' => '\\ccxt\\InvalidOrder',
+                    '317139' => '\\ccxt\\InvalidOrder',
+                    '317140' => '\\ccxt\\InvalidOrder',
+                    '317141' => '\\ccxt\\InvalidOrder',
+                    '317142' => '\\ccxt\\InvalidOrder',
+                    '317143' => '\\ccxt\\InvalidOrder',
+                    '317144' => '\\ccxt\\InvalidOrder',
+                    '317145' => '\\ccxt\\InvalidOrder',
+                    '317146' => '\\ccxt\\InvalidOrder',
+                    '317147' => '\\ccxt\\InvalidOrder',
+                    '317148' => '\\ccxt\\BadRequest',
+                    '317149' => '\\ccxt\\OrderNotFound',
+                    '317150' => '\\ccxt\\InvalidOrder',
+                    '317151' => '\\ccxt\\InvalidOrder',
+                    '317152' => '\\ccxt\\OrderNotFound',
+                    '317153' => '\\ccxt\\OrderNotFound',
+                    '317154' => '\\ccxt\\OperationFailed',
+                    '317155' => '\\ccxt\\BadSymbol',
+                    '317156' => '\\ccxt\\BadSymbol',
+                    '317157' => '\\ccxt\\InvalidOrder',
+                    '317158' => '\\ccxt\\InvalidOrder',
+                    '317159' => '\\ccxt\\BadSymbol',
+                    '317160' => '\\ccxt\\InvalidOrder',
+                    '317161' => '\\ccxt\\InvalidOrder',
+                    '317162' => '\\ccxt\\BadRequest',
+                    '317163' => '\\ccxt\\InvalidOrder',
+                    '317164' => '\\ccxt\\InvalidOrder',
+                    '317165' => '\\ccxt\\InvalidOrder',
+                    '317166' => '\\ccxt\\InvalidOrder',
+                    '317167' => '\\ccxt\\InvalidOrder',
+                    '317168' => '\\ccxt\\OperationFailed',
+                    '317169' => '\\ccxt\\InvalidOrder',
+                    '317170' => '\\ccxt\\InvalidOrder',
+                    '317171' => '\\ccxt\\BadRequest',
+                    '317172' => '\\ccxt\\BadRequest',
+                    '317173' => '\\ccxt\\BadRequest',
+                    '317174' => '\\ccxt\\InvalidOrder',
+                    '317176' => '\\ccxt\\InvalidOrder',
+                    '317177' => '\\ccxt\\InvalidOrder',
+                    '317178' => '\\ccxt\\BadRequest',
+                    '317179' => '\\ccxt\\BadRequest',
+                    '317184' => '\\ccxt\\OrderNotFound',
+                    '317206' => '\\ccxt\\InvalidOrder',
+                    '317207' => '\\ccxt\\InsufficientFunds',
+                    '302001' => '\\ccxt\\ExchangeError',
+                    '302002' => '\\ccxt\\ExchangeError',
+                    '302003' => '\\ccxt\\BadRequest',
+                    '302004' => '\\ccxt\\BadRequest',
+                    '302005' => '\\ccxt\\ExchangeError',
+                    '302101' => '\\ccxt\\BadSymbol',
+                    '302102' => '\\ccxt\\InsufficientFunds',
+                    '302103' => '\\ccxt\\InsufficientFunds',
+                    '302104' => '\\ccxt\\InsufficientFunds',
+                    '302109' => '\\ccxt\\OperationFailed',
+                    '302110' => '\\ccxt\\ExchangeError',
+                    '302111' => '\\ccxt\\InvalidOrder',
+                    '302112' => '\\ccxt\\InvalidOrder',
+                    '302113' => '\\ccxt\\InvalidOrder',
+                    '302114' => '\\ccxt\\InvalidOrder',
+                    '302115' => '\\ccxt\\InvalidOrder',
+                    '302117' => '\\ccxt\\DuplicateOrderId',
+                    '302118' => '\\ccxt\\InsufficientFunds',
+                    '302119' => '\\ccxt\\InsufficientFunds',
+                    '302120' => '\\ccxt\\InvalidOrder',
+                    '302121' => '\\ccxt\\InvalidOrder',
+                    '302122' => '\\ccxt\\InvalidOrder',
+                    '302123' => '\\ccxt\\ExchangeError',
+                    '302125' => '\\ccxt\\InvalidOrder',
+                    '302126' => '\\ccxt\\InvalidOrder',
+                    '302127' => '\\ccxt\\InvalidOrder',
+                    '302128' => '\\ccxt\\InsufficientFunds',
+                    '302129' => '\\ccxt\\OrderNotFound',
+                    '302130' => '\\ccxt\\InvalidOrder',
+                    '302131' => '\\ccxt\\InvalidOrder',
+                    '302132' => '\\ccxt\\InvalidOrder',
+                    '302133' => '\\ccxt\\InvalidOrder',
+                    '302134' => '\\ccxt\\BadRequest',
+                    '302135' => '\\ccxt\\BadRequest',
+                    '302136' => '\\ccxt\\BadRequest',
+                    '302137' => '\\ccxt\\InvalidOrder',
+                    '302138' => '\\ccxt\\InvalidOrder',
+                    '302140' => '\\ccxt\\InvalidOrder',
+                    '302141' => '\\ccxt\\InvalidOrder',
+                    '302142' => '\\ccxt\\InvalidOrder',
+                    '302143' => '\\ccxt\\ExchangeError',
+                    '302144' => '\\ccxt\\InvalidOrder',
+                    '302145' => '\\ccxt\\InsufficientFunds',
+                    '302147' => '\\ccxt\\InvalidOrder',
+                    '302148' => '\\ccxt\\InvalidOrder',
+                    '302149' => '\\ccxt\\InvalidOrder',
+                    '302150' => '\\ccxt\\InvalidOrder',
+                    '302151' => '\\ccxt\\InvalidOrder',
+                    '302152' => '\\ccxt\\InvalidOrder',
+                    '302154' => '\\ccxt\\InsufficientFunds',
+                    '302155' => '\\ccxt\\InsufficientFunds',
+                    '302156' => '\\ccxt\\InvalidOrder',
+                    '302157' => '\\ccxt\\InsufficientFunds',
+                    '302159' => '\\ccxt\\RequestTimeout',
+                    '302160' => '\\ccxt\\InvalidOrder',
+                    '302162' => '\\ccxt\\InvalidOrder',
+                    '302163' => '\\ccxt\\InvalidOrder',
+                    '302164' => '\\ccxt\\InvalidOrder',
+                    '302165' => '\\ccxt\\ExchangeError',
+                    '302166' => '\\ccxt\\InvalidOrder',
+                    '302167' => '\\ccxt\\InvalidOrder',
+                    '302168' => '\\ccxt\\InvalidOrder',
+                    '302169' => '\\ccxt\\InsufficientFunds',
+                    '302170' => '\\ccxt\\InsufficientFunds',
+                    '302171' => '\\ccxt\\InvalidOrder',
+                    '302172' => '\\ccxt\\InvalidOrder',
+                    '302177' => '\\ccxt\\InvalidOrder',
+                    '302178' => '\\ccxt\\InvalidOrder',
+                    '302185' => '\\ccxt\\InvalidOrder',
+                    '302186' => '\\ccxt\\InvalidOrder',
+                    '302188' => '\\ccxt\\InvalidOrder',
+                    '302189' => '\\ccxt\\InvalidOrder',
+                    '302190' => '\\ccxt\\InvalidOrder',
+                    '302191' => '\\ccxt\\InvalidOrder',
+                    '302192' => '\\ccxt\\InvalidOrder',
+                    '302193' => '\\ccxt\\InsufficientFunds',
+                    '302194' => '\\ccxt\\InvalidOrder',
+                    '302195' => '\\ccxt\\InvalidOrder',
+                    '302196' => '\\ccxt\\InvalidOrder',
+                    '302197' => '\\ccxt\\InvalidOrder',
+                    '302198' => '\\ccxt\\InvalidOrder',
+                    '302199' => '\\ccxt\\InvalidOrder',
+                    '302301' => '\\ccxt\\InsufficientFunds',
+                    '302303' => '\\ccxt\\InvalidOrder',
+                    '302305' => '\\ccxt\\InsufficientFunds',
+                    '302306' => '\\ccxt\\BadRequest',
+                    '302307' => '\\ccxt\\AccountSuspended',
+                    '302308' => '\\ccxt\\InvalidOrder',
+                    '302309' => '\\ccxt\\InvalidOrder',
+                    '302310' => '\\ccxt\\InsufficientFunds',
+                    '302311' => '\\ccxt\\ExchangeError',
+                    '302312' => '\\ccxt\\ExchangeError',
+                    '302313' => '\\ccxt\\ExchangeError',
+                    '302314' => '\\ccxt\\InvalidOrder',
+                    '302999' => '\\ccxt\\ExchangeError',
+                    '311001' => '\\ccxt\\ExchangeError',
+                    '311002' => '\\ccxt\\ExchangeError',
+                    '311004' => '\\ccxt\\ExchangeError',
+                    '311999' => '\\ccxt\\OperationFailed',
                 ),
                 'broad' => array(
-                    'Can not place' => '\\ccxt\\ExchangeError', // { "code": -1011,  "message": "Can not place/cancel orders, it may because internal network error. Please try again in a few seconds." }
-                    'maintenance' => '\\ccxt\\OnMaintenance', // {"code":"-1011","message":"The system is under maintenance.","success":false}
-                    'symbol must not be blank' => '\\ccxt\\BadRequest', // when sending 'cancelOrder' without symbol [-1005]
-                    'The token is not supported' => '\\ccxt\\BadRequest', // when getting incorrect token's deposit address [-1005]
-                    'Your order and symbol are not valid or already canceled' => '\\ccxt\\BadRequest', // actual response whensending 'cancelOrder' for already canceled id [-1006]
-                    'Insufficient WOO. Please enable margin trading for leverage trading' => '\\ccxt\\BadRequest', // when selling insufficient token [-1012]
+                    'Can not place' => '\\ccxt\\ExchangeError',
+                    'maintenance' => '\\ccxt\\OnMaintenance',
+                    'symbol must not be blank' => '\\ccxt\\BadRequest',
+                    'The token is not supported' => '\\ccxt\\BadRequest',
+                    'Your order and symbol are not valid or already canceled' => '\\ccxt\\BadRequest',
+                    'Insufficient WOO. Please enable margin trading for leverage trading' => '\\ccxt\\BadRequest',
                 ),
             ),
             'precisionMode' => TICK_SIZE,
@@ -645,7 +913,7 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/public_data/systemInfo
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = $this->v3PublicGetSystemInfo($params);
         //
@@ -702,12 +970,12 @@ class woo extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all markets for woo
+         * retrieves data on all markets for woo
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/instruments
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             $this->load_time_difference();
@@ -750,7 +1018,7 @@ class woo extends Exchange {
         return $this->parse_markets($rows);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $marketId = $this->safe_string($market, 'symbol', '');
         $parts = explode('_', $marketId);
         $first = $this->safe_string($parts, 0);
@@ -783,7 +1051,9 @@ class woo extends Exchange {
             $margin = false;
             $settleId = $this->safe_string($parts, 2);
             $settle = $this->safe_currency_code($settleId);
-            $symbol = $base . '/' . $quote . ':' . $settle;
+            if ($settle !== null) {
+                $symbol = $base . '/' . $quote . ':' . $settle;
+            }
             $contractSize = $this->parse_number('1');
             $linear = true;
             $inverse = false;
@@ -798,7 +1068,7 @@ class woo extends Exchange {
             'baseId' => $baseId,
             'quoteId' => $quoteId,
             'settleId' => $settleId,
-            'type' => $marketType,
+            'type' => ($marketType),
             'spot' => $spot,
             'margin' => $margin,
             'swap' => $swap,
@@ -842,15 +1112,15 @@ class woo extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/marketTrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -920,7 +1190,7 @@ class woo extends Exchange {
         $timestampString = $this->safe_string_2($trade, 'executed_timestamp', 'executedTimestamp');
         $timestamp = null;
         if ($timestampString !== null) {
-            if (mb_strpos($timestampString, '.') > -1) {
+            if (mb_strpos($timestampString, '.') !== false) {
                 $timestamp = $this->safe_timestamp_2($trade, 'executed_timestamp', 'executedTimestamp');
             } else {
                 $timestamp = $this->safe_integer($trade, 'executedTimestamp');
@@ -932,7 +1202,7 @@ class woo extends Exchange {
         $price = $this->safe_string_2($trade, 'executed_price', 'executedPrice');
         $amount = $this->safe_string_2($trade, 'executed_quantity', 'executedQuantity');
         $order_id = $this->safe_string_2($trade, 'order_id', 'orderId');
-        $fee = $this->parse_token_and_fee_temp($this->extend(array(), $trade), array( 'fee_asset', 'feeAsset' ), array( 'fee' ));
+        $fee = $this->parse_token_and_fee_temp($this->extend(array(), $trade), array('fee_asset', 'feeAsset'), array('fee'));
         $cost = Precise::string_mul($price, $amount);
         $side = $this->safe_string_lower($trade, 'side');
         $id = $this->safe_string($trade, 'id');
@@ -987,15 +1257,15 @@ class woo extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_tradingFee
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->portfolioMargin] set to true if you would like to fetch trading fees in a portfolio margin account
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @param {boolean} [$params.portfolioMargin] set to true if you would like to fetch trading fees in a portfolio margin account
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1027,7 +1297,7 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/account/get_account_info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1171,12 +1441,12 @@ class woo extends Exchange {
         //     "success": true
         // }
         //
-        list($tokenResponse, $tokenNetworkResponse) = array( $tokenResponsePromise, $tokenNetworkResponsePromise );
+        list($tokenResponse, $tokenNetworkResponse) = array($tokenResponsePromise, $tokenNetworkResponsePromise);
         $tokenRows = $this->safe_list($tokenResponse, 'rows', array());
         $tokenNetworkRows = $this->safe_list($tokenNetworkResponse, 'rows', array());
         $networksById = $this->group_by($tokenNetworkRows, 'token');
         $tokensById = $this->group_by($tokenRows, 'balance_token');
-        $currencyIds = is_array($tokensById) ? array_keys($tokensById) : array();
+        $currencyIds = (is_array($tokensById) ? array_keys($tokensById) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $id = $currencyIds[$i];
             $customCurrency = array(
@@ -1198,7 +1468,7 @@ class woo extends Exchange {
         $code = $this->safe_currency_code($currencyId);
         $tokensByNetworkId = $this->index_by($this->safe_list($rawCurrency, '_tokens_by_id', array()), 'network');
         $chainsByNetworkId = $this->index_by($this->safe_list($rawCurrency, '_networks_by_id', array()), 'network');
-        $keys = is_array($chainsByNetworkId) ? array_keys($chainsByNetworkId) : array();
+        $keys = (is_array($chainsByNetworkId) ? array_keys($chainsByNetworkId) : array());
         $resultingNetworks = array();
         for ($j = 0; $j < count($keys); $j++) {
             $networkId = $keys[$j];
@@ -1209,7 +1479,7 @@ class woo extends Exchange {
             if ($networkCode !== null) {
                 $resultingNetworks[$networkCode] = array(
                     'id' => $networkId,
-                    'currencyNetworkId' => $specialNetworkId, // exchange uses special currency-ids (coin + network junction)
+                    'currencyNetworkId' => $specialNetworkId,
                     'network' => $networkCode,
                     'active' => null,
                     'deposit' => $this->safe_string($networkEntry, 'allow_deposit') === '1',
@@ -1226,7 +1496,10 @@ class woo extends Exchange {
                             'max' => null,
                         ),
                     ),
-                    'info' => array( 'network' => $networkEntry, 'token' => $tokenEntry ),
+                    'info' => array(
+                        'network' => $networkEntry,
+                        'token' => $tokenEntry,
+                    ),
                 );
             }
         }
@@ -1257,20 +1530,20 @@ class woo extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/post_order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         return $this->create_order($symbol, 'market', 'buy', $cost, 1, $params);
@@ -1278,20 +1551,20 @@ class woo extends Exchange {
 
     public function create_market_sell_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market sell order by providing the $symbol and $cost
+         * create a market sell order by providing the symbol and cost
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/post_order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketSellOrderWithCost() supports spot orders only');
         }
         return $this->create_order($symbol, 'market', 'sell', $cost, 1, $params);
@@ -1299,19 +1572,19 @@ class woo extends Exchange {
 
     public function create_trailing_amount_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, ?float $trailingAmount = null, ?float $trailingTriggerPrice = null, $params = array()): array {
         /**
-         * create a trailing order by providing the $symbol, $type, $side, $amount, $price and $trailingAmount
+         * create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/post_algo_order
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency, or number of contracts
-         * @param {float} [$price] the $price for the order to be filled at, in units of the quote currency, ignored in market orders
-         * @param {float} $trailingAmount the quote $amount to trail away from the current market $price
-         * @param {float} $trailingTriggerPrice the $price to activate a trailing order, default uses the $price argument
+         * @param {float} [$price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+         * @param {float} $trailingAmount the quote amount to trail away from the current market price
+         * @param {float} $trailingTriggerPrice the price to activate a trailing order, default uses the price argument
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($trailingAmount === null) {
             throw new ArgumentsRequired($this->id . ' createTrailingAmountOrder() requires a trailingAmount argument');
@@ -1326,19 +1599,19 @@ class woo extends Exchange {
 
     public function create_trailing_percent_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, ?float $trailingPercent = null, ?float $trailingTriggerPrice = null, $params = array()): array {
         /**
-         * create a trailing order by providing the $symbol, $type, $side, $amount, $price and $trailingPercent
+         * create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/post_algo_order
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency, or number of contracts
-         * @param {float} [$price] the $price for the order to be filled at, in units of the quote currency, ignored in market orders
-         * @param {float} $trailingPercent the percent to trail away from the current market $price
-         * @param {float} $trailingTriggerPrice the $price to activate a trailing order, default uses the $price argument
+         * @param {float} [$price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+         * @param {float} $trailingPercent the percent to trail away from the current market price
+         * @param {float} $trailingTriggerPrice the price to activate a trailing order, default uses the price argument
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($trailingPercent === null) {
             throw new ArgumentsRequired($this->id . ' createTrailingPercentOrder() requires a trailingPercent argument');
@@ -1358,34 +1631,34 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/trading/post_order
          * @see https://developer.woox.io/api-reference/endpoint/trading/post_algo_order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] *for swap markets only* 'cross' or 'isolated', default 'cross'
-         * @param {float} [$params->triggerPrice] The $price a trigger order is triggered at
-         * @param {array} [$params->takeProfit] *$takeProfit object in $params* containing the $triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *$stopLoss object in $params* containing the $triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {float} [$params->algoType] 'STOP' or 'TRAILING_STOP' or 'OCO' or 'CLOSE_POSITION'
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {string} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @param {string} [$params->trailingPercent] the percent to trail away from the current $market $price
-         * @param {string} [$params->trailingTriggerPrice] the $price to trigger a trailing order, default uses the $price argument
-         * @param {string} [$params->position_side] 'SHORT' or 'LONG' - if position mode is HEDGE_MODE and the trading involves futures, then is required, otherwise this parameter is not required
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.marginMode] *for swap markets only* 'cross' or 'isolated', default 'cross'
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [$params.algoType] 'STOP' or 'TRAILING_STOP' or 'OCO' or 'CLOSE_POSITION'
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {string} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {string} [$params.trailingPercent] the percent to trail away from the current market price
+         * @param {string} [$params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
+         * @param {string} [$params.position_side] 'SHORT' or 'LONG' - if position mode is HEDGE_MODE and the trading involves futures, then is required, otherwise this parameter is not required
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
-        $paramsOmitted = $this->omit($params, array( 'reduceOnly', 'reduce_only' ));
+        $paramsOmitted = $this->omit($params, array('reduceOnly', 'reduce_only'));
         $orderType = strtoupper($type);
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $orderSide = strtoupper($side);
+        $orderSide = strtoupper(($side));
         $request = array(
             'symbol' => $market['id'],
             'side' => $orderSide,
@@ -1395,10 +1668,12 @@ class woo extends Exchange {
             $request['marginMode'] = $this->encode_margin_mode($marginMode);
         }
         $triggerPrice = $this->safe_string_2($paramsMarginMode, 'triggerPrice', 'stopPrice');
-        $stopLoss = $this->safe_value($paramsMarginMode, 'stopLoss');
-        $takeProfit = $this->safe_value($paramsMarginMode, 'takeProfit');
-        $hasStopLoss = ($stopLoss !== null);
-        $hasTakeProfit = ($takeProfit !== null);
+        $stopLoss = $this->safe_dict($paramsMarginMode, 'stopLoss');
+        $takeProfit = $this->safe_dict($paramsMarginMode, 'takeProfit');
+        $stopLossValue = $this->safe_string($paramsMarginMode, 'stopLoss');
+        $takeProfitValue = $this->safe_string($paramsMarginMode, 'takeProfit');
+        $hasStopLoss = ($stopLoss !== null) || ($stopLossValue !== null);
+        $hasTakeProfit = ($takeProfit !== null) || ($takeProfitValue !== null);
         $algoType = $this->safe_string($paramsMarginMode, 'algoType');
         $trailingTriggerPrice = $this->safe_string_2($paramsMarginMode, 'trailingTriggerPrice', 'activatedPrice', $this->number_to_string($price));
         $trailingAmount = $this->safe_string_2($paramsMarginMode, 'trailingAmount', 'callbackValue');
@@ -1433,13 +1708,13 @@ class woo extends Exchange {
         $isMarketNotConditional = $isMarket && !$isConditional;
         $paramsCost = $paramsMarginMode;
         if ($isMarketNotConditional) {
-            $paramsCost = $this->omit($paramsMarginMode, array( 'cost', 'order_amount', 'orderAmount' ));
+            $paramsCost = $this->omit($paramsMarginMode, array('cost', 'order_amount', 'orderAmount'));
         }
         if ($isMarketNotConditional) {
             // for market buy it requires the amount of quote currency to spend
-            $cost = $this->safe_string_n($paramsMarginMode, array( 'cost', 'order_amount', 'orderAmount' ));
+            $cost = $this->safe_string_n($paramsMarginMode, array('cost', 'order_amount', 'orderAmount'));
             $isPriceProvided = $price !== null;
-            if (($this->safe_bool($market, 'spot', false)) && ($isPriceProvided || ($cost !== null))) {
+            if (($market['spot']) && ($isPriceProvided || ($cost !== null))) {
                 $quoteAmount = null;
                 if ($cost !== null) {
                     $quoteAmount = $this->cost_to_precision($symbol, $cost);
@@ -1456,7 +1731,7 @@ class woo extends Exchange {
         } elseif ($algoType !== 'POSITIONAL_TP_SL') {
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
         }
-        $clientOrderId = $this->safe_string_n($paramsCost, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $clientOrderId = $this->safe_string_n($paramsCost, array('clOrdID', 'clientOrderId', 'client_order_id'));
         if ($clientOrderId !== null) {
             $request[$clientOrderIdKey] = $clientOrderId;
         }
@@ -1485,7 +1760,7 @@ class woo extends Exchange {
                 $closeSide = 'SELL';
             }
             if ($hasStopLoss) {
-                $stopLossPrice = $this->safe_string($stopLoss, 'triggerPrice', $stopLoss);
+                $stopLossPrice = $this->safe_string($stopLoss, 'triggerPrice', $stopLossValue);
                 $stopLossOrder = array(
                     'side' => $closeSide,
                     'algoType' => 'STOP_LOSS',
@@ -1496,7 +1771,7 @@ class woo extends Exchange {
                 $childOrders[] = $stopLossOrder;
             }
             if ($hasTakeProfit) {
-                $takeProfitPrice = $this->safe_string($takeProfit, 'triggerPrice', $takeProfit);
+                $takeProfitPrice = $this->safe_string($takeProfit, 'triggerPrice', $takeProfitValue);
                 $takeProfitOrder = array(
                     'side' => $closeSide,
                     'algoType' => 'TAKE_PROFIT',
@@ -1512,49 +1787,62 @@ class woo extends Exchange {
                 'algoType' => 'POSITIONAL_TP_SL',
                 'childOrders' => $childOrders,
             );
-            $request['childOrders'] = array( $outterOrder );
+            $request['childOrders'] = array($outterOrder);
         }
-        $paramsRequest = $this->omit($paramsCost, array( 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice' ));
-        $response = null;
-        if ($isConditional) {
-            $response = $this->v3PrivatePostTradeAlgoOrder($this->extend($request, $paramsRequest));
-            //
-            // {
-            //     "success": true,
-            //     "data": {
-            //       "rows": [
-            //         {
-            //           "orderId": "1578938",
-            //           "clientOrderId": "0",
-            //           "algoType": "STOP_LOSS",
-            //           "quantity": "0.1"
-            //         }
-            //       ]
-            //     },
-            //     "timestamp": "1686149372216"
-            // }
-            //
-        } else {
-            $response = $this->v3PrivatePostTradeOrder($this->extend($request, $paramsRequest));
-            //
-            //     {
-            //         "success": true,
-            //         "data": {
-            //             "orderId": 60667653330,
-            //             "clientOrderId": 0,
-            //             "type": "LIMIT",
-            //             "price": 60,
-            //             "quantity": 0.1,
-            //             "amount": null,
-            //             "bidAskLevel": null
-            //         },
-            //         "timestamp": 1751871779855
-            //     }
-            //
-        }
+        $paramsRequest = $this->omit($paramsCost, array(
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+            'trailingPercent',
+            'trailingAmount',
+            'trailingTriggerPrice',
+        ));
+        $requestParams = $this->extend($request, $paramsRequest);
+        $response = ($isConditional) ? $this->v3PrivatePostTradeAlgoOrder($requestParams) : $this->v3PrivatePostTradeOrder($requestParams);
+        // Algo orders
+        //
+        // {
+        //     "success": true,
+        //     "data": {
+        //       "rows": [
+        //         {
+        //           "orderId": "1578938",
+        //           "clientOrderId": "0",
+        //           "algoType": "STOP_LOSS",
+        //           "quantity": "0.1"
+        //         }
+        //       ]
+        //     },
+        //     "timestamp": "1686149372216"
+        // }
+        //
+        // Regular orders
+        //
+        //     {
+        //         "success": true,
+        //         "data": {
+        //             "orderId": 60667653330,
+        //             "clientOrderId": 0,
+        //             "type": "LIMIT",
+        //             "price": 60,
+        //             "quantity": 0.1,
+        //             "amount": null,
+        //             "bidAskLevel": null
+        //         },
+        //         "timestamp": 1751871779855
+        //     }
+        //
         $data = $this->safe_dict($response, 'data', array());
         $data = $this->safe_dict($this->safe_list($data, 'rows'), 0, $data);
-        return $this->parse_order($this->extend($data, array( 'timestamp' => $this->safe_string($response, 'timestamp') )), $market);
+        return $this->parse_order($this->extend($data, array(
+            'timestamp' => $this->safe_string($response, 'timestamp'),
+        )), $market);
     }
 
     public function encode_margin_mode(?string $mode): ?string {
@@ -1567,36 +1855,33 @@ class woo extends Exchange {
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/edit_order
          * @see https://developer.woox.io/api-reference/endpoint/trading/edit_algo_order
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client $order $id of the $order to edit, used instead of the $id argument
-         * @param {boolean} [$params->trigger] whether the $order is a trigger/algo $order, set to true to edit an algo $order without passing trigger parameters
-         * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
-         * @param {float} [$params->stopLossPrice] $price to trigger stop-loss orders
-         * @param {float} [$params->takeProfitPrice] $price to trigger take-profit orders
-         * @param {string} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @param {string} [$params->trailingPercent] the percent to trail away from the current $market $price
-         * @param {string} [$params->trailingTriggerPrice] the $price to trigger a trailing $order, default uses the $price argument
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] client order id of the order to edit, used instead of the id argument
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order, set to true to edit an algo order without passing trigger parameters
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] price to trigger stop-loss orders
+         * @param {float} [$params.takeProfitPrice] price to trigger take-profit orders
+         * @param {string} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {string} [$params.trailingPercent] the percent to trail away from the current market price
+         * @param {string} [$params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $request = array(
-            // 'quantity': this.amountToPrecision (symbol, amount),
-            // 'price': this.priceToPrecision (symbol, price),
-        );
+        $request = array();
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1606,7 +1891,7 @@ class woo extends Exchange {
         $clientOrderIdUnified = $this->safe_string_2($params, 'clOrdID', 'clientOrderId');
         $clientOrderIdExchangeSpecific = $this->safe_string($params, 'client_order_id', $clientOrderIdUnified);
         $isByClientOrder = $clientOrderIdExchangeSpecific !== null;
-        $triggerPrice = $this->safe_number_n($params, array( 'triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice' ));
+        $triggerPrice = $this->safe_number_n($params, array('triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'));
         if ($triggerPrice !== null) {
             $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
         }
@@ -1628,24 +1913,34 @@ class woo extends Exchange {
             }
         }
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($params, array( 'clOrdID', 'clientOrderId', 'client_order_id', 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent', 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($params, array(
+            'clOrdID',
+            'clientOrderId',
+            'client_order_id',
+            'stopPrice',
+            'triggerPrice',
+            'takeProfitPrice',
+            'stopLossPrice',
+            'trailingTriggerPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trigger',
+            'stop',
+        ));
         $isConditional = ($isTrigger) || $isTrailing || ($triggerPrice !== null) || ($this->safe_list($paramsOmitted, 'childOrders') !== null);
-        $response = null;
         if ($isConditional) {
             if ($isByClientOrder) {
                 $request['clientAlgoOrderId'] = $clientOrderIdExchangeSpecific;
             } else {
                 $request['algoOrderId'] = $id;
             }
-            $response = $this->v3PrivatePutTradeAlgoOrder($this->extend($request, $paramsOmitted));
+        } elseif ($isByClientOrder) {
+            $request['clientOrderId'] = $clientOrderIdExchangeSpecific;
         } else {
-            if ($isByClientOrder) {
-                $request['clientOrderId'] = $clientOrderIdExchangeSpecific;
-            } else {
-                $request['orderId'] = $id;
-            }
-            $response = $this->v3PrivatePutTradeOrder($this->extend($request, $paramsOmitted));
+            $request['orderId'] = $id;
         }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($isConditional) ? $this->v3PrivatePutTradeAlgoOrder($requestParams) : $this->v3PrivatePutTradeOrder($requestParams);
         //
         //     {
         //         "success": true,
@@ -1667,19 +1962,18 @@ class woo extends Exchange {
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_order
          * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_algo_order
          *
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a trigger/algo order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($params, array( 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($params, array('trigger', 'stop'));
         if ((!$isTrigger) && ($symbol === null)) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
@@ -1693,16 +1987,14 @@ class woo extends Exchange {
         $request = array();
         $clientOrderIdUnified = $this->safe_string_2($paramsOmitted, 'clOrdID', 'clientOrderId');
         $clientOrderIdExchangeSpecific = $this->safe_string($paramsOmitted, 'client_order_id', $clientOrderIdUnified);
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('clOrdID', 'clientOrderId', 'client_order_id'));
         $isByClientOrder = $clientOrderIdExchangeSpecific !== null;
-        $response = null;
         if ($isTrigger) {
             if ($isByClientOrder) {
                 $request['clientAlgoOrderId'] = $clientOrderIdExchangeSpecific;
             } else {
                 $request['algoOrderId'] = $id;
             }
-            $response = $this->v3PrivateDeleteTradeAlgoOrder($this->extend($request, $paramsOmitted2));
         } else {
             $request['symbol'] = $this->safe_string($market, 'id');
             if ($isByClientOrder) {
@@ -1710,8 +2002,9 @@ class woo extends Exchange {
             } else {
                 $request['orderId'] = $id;
             }
-            $response = $this->v3PrivateDeleteTradeOrder($this->extend($request, $paramsOmitted2));
         }
+        $requestParams = $this->extend($request, $paramsOmitted2);
+        $response = ($isTrigger) ? $this->v3PrivateDeleteTradeAlgoOrder($requestParams) : $this->v3PrivateDeleteTradeOrder($requestParams);
         //
         //     {
         //         "success": true,
@@ -1733,33 +2026,27 @@ class woo extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_orders_by_symbol
          * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_algo_orders
          *
-         * cancel all open orders in a $market
-         * @param {string} [$symbol] unified $market $symbol, cancels orders in all markets when omitted
+         * cancel all open orders in a market
+         * @param {string} [$symbol] unified market symbol, cancels orders in all markets when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true to cancel only trigger/algo orders
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] set to true to cancel only trigger/algo orders
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $response = null;
-        if ($trigger === true) {
-            $response = $this->v3PrivateDeleteTradeAlgoOrders($paramsOmitted);
-        } else {
-            // cancels both regular and algo orders
-            $response = $this->v3PrivateDeleteTradeAllOrders($this->extend($request, $paramsOmitted));
-        }
+        // The non-trigger endpoint cancels both regular and algo orders.
+        $response = ($trigger === true) ? $this->v3PrivateDeleteTradeAlgoOrders($paramsOmitted) : $this->v3PrivateDeleteTradeAllOrders($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -1770,12 +2057,16 @@ class woo extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return array( $this->safe_order(array( 'info' => $data )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $data,
+            )),
+        );
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): array {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/cancel_all_after
          *
@@ -1808,16 +2099,15 @@ class woo extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_order
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_order
          *
          * fetches information on an order made by the user
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a trigger/algo order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1827,10 +2117,9 @@ class woo extends Exchange {
             $market = $this->market($symbol);
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $request = array();
         $clientOrderId = $this->safe_string_2($paramsOmitted, 'clOrdID', 'clientOrderId');
-        $response = null;
         if ($trigger === true) {
             if ($clientOrderId !== null) {
                 $request['clientAlgoOrderId'] = $id;
@@ -1875,6 +2164,8 @@ class woo extends Exchange {
             //         "timestamp": 1752049767550
             //     }
             //
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($data, $market);
         } else {
             if ($clientOrderId !== null) {
                 $request['clientOrderId'] = $clientOrderId;
@@ -1912,27 +2203,27 @@ class woo extends Exchange {
             //         "timestamp": 1752049393466
             //     }
             //
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($data, $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_orders
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a trigger/algo order
-         * @param {boolean} [$params->isTriggered] whether the order has been triggered (false by default)
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {boolean} [$params->paginate] set to true if you want to fetch $orders with pagination
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order
+         * @param {boolean} [$params.isTriggered] whether the order has been triggered (false by default)
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1944,7 +2235,7 @@ class woo extends Exchange {
         $request = array();
         $market = null;
         $trigger = $this->safe_bool_2($paramsPaginate, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('stop', 'trigger'));
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
@@ -1953,104 +2244,102 @@ class woo extends Exchange {
             $request['startTime'] = $since;
         }
         $until = $this->safe_integer($paramsOmitted, 'until'); // unified in milliseconds
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'until' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('until'));
         if ($until !== null) {
             $request['endTime'] = $until;
         }
         if ($limit !== null) {
             $request['size'] = min($limit, 500);
         }
-        $response = null;
-        if ($trigger === true) {
-            $response = $this->v3PrivateGetTradeAlgoOrders($this->extend($request, $paramsOmitted2));
-            //
-            //     {
-            //         "success": true,
-            //         "data": {
-            //             "rows": [
-            //                 {
-            //                     "algoOrderId": 10399260,
-            //                     "clientAlgoOrderId": 0,
-            //                     "rootAlgoOrderId": 10399260,
-            //                     "parentAlgoOrderId": 0,
-            //                     "symbol": "SPOT_LTC_USDT",
-            //                     "algoOrderTag": "default",
-            //                     "algoType": "TAKE_PROFIT",
-            //                     "side": "BUY",
-            //                     "quantity": 0.1,
-            //                     "isTriggered": false,
-            //                     "triggerPrice": 65,
-            //                     "triggerStatus": "USELESS",
-            //                     "type": "LIMIT",
-            //                     "rootAlgoStatus": "NEW",
-            //                     "algoStatus": "NEW",
-            //                     "triggerPriceType": "MARKET_PRICE",
-            //                     "price": 60,
-            //                     "triggerTime": "0",
-            //                     "totalExecutedQuantity": 0,
-            //                     "visibleQuantity": 0.1,
-            //                     "averageExecutedPrice": 0,
-            //                     "totalFee": 0,
-            //                     "feeAsset": "",
-            //                     "totalRebate": 0,
-            //                     "rebateAsset": "",
-            //                     "reduceOnly": false,
-            //                     "createdTime": "1752049747.730",
-            //                     "updatedTime": "1752049747.730",
-            //                     "positionSide": "BOTH"
-            //                 }
-            //             ],
-            //             "meta": {
-            //                 "total": 7,
-            //                 "recordsPerPage": 1,
-            //                 "currentPage": 1
-            //             }
-            //         },
-            //         "timestamp": 1752053127448
-            //     }
-            //
-        } else {
-            $response = $this->v3PrivateGetTradeOrders($this->extend($request, $paramsOmitted2));
-            //
-            //     {
-            //         "success": true,
-            //         "data": {
-            //             "rows": [
-            //                 {
-            //                     "orderId": 60780315704,
-            //                     "clientOrderId": 0,
-            //                     "symbol": "SPOT_LTC_USDT",
-            //                     "orderTag": "default",
-            //                     "side": "BUY",
-            //                     "quantity": 0.1,
-            //                     "amount": null,
-            //                     "type": "LIMIT",
-            //                     "status": "NEW",
-            //                     "price": 60,
-            //                     "executed": 0,
-            //                     "visible": 0.1,
-            //                     "averageExecutedPrice": 0,
-            //                     "totalFee": 0,
-            //                     "feeAsset": "LTC",
-            //                     "totalRebate": 0,
-            //                     "rebateAsset": "USDT",
-            //                     "reduceOnly": false,
-            //                     "createdTime": "1752049062.496",
-            //                     "realizedPnl": null,
-            //                     "positionSide": "BOTH",
-            //                     "bidAskLevel": null
-            //                 }
-            //             ],
-            //             "meta": {
-            //                 "total": 11,
-            //                 "recordsPerPage": 1,
-            //                 "currentPage": 1
-            //             }
-            //         },
-            //         "timestamp": 1752053061236
-            //     }
-            //
-        }
+        $requestParams = $this->extend($request, $paramsOmitted2);
+        $response = ($trigger === true) ? $this->v3PrivateGetTradeAlgoOrders($requestParams) : $this->v3PrivateGetTradeOrders($requestParams);
+        // Algo orders
+        //
+        //     {
+        //         "success": true,
+        //         "data": {
+        //             "rows": [
+        //                 {
+        //                     "algoOrderId": 10399260,
+        //                     "clientAlgoOrderId": 0,
+        //                     "rootAlgoOrderId": 10399260,
+        //                     "parentAlgoOrderId": 0,
+        //                     "symbol": "SPOT_LTC_USDT",
+        //                     "algoOrderTag": "default",
+        //                     "algoType": "TAKE_PROFIT",
+        //                     "side": "BUY",
+        //                     "quantity": 0.1,
+        //                     "isTriggered": false,
+        //                     "triggerPrice": 65,
+        //                     "triggerStatus": "USELESS",
+        //                     "type": "LIMIT",
+        //                     "rootAlgoStatus": "NEW",
+        //                     "algoStatus": "NEW",
+        //                     "triggerPriceType": "MARKET_PRICE",
+        //                     "price": 60,
+        //                     "triggerTime": "0",
+        //                     "totalExecutedQuantity": 0,
+        //                     "visibleQuantity": 0.1,
+        //                     "averageExecutedPrice": 0,
+        //                     "totalFee": 0,
+        //                     "feeAsset": "",
+        //                     "totalRebate": 0,
+        //                     "rebateAsset": "",
+        //                     "reduceOnly": false,
+        //                     "createdTime": "1752049747.730",
+        //                     "updatedTime": "1752049747.730",
+        //                     "positionSide": "BOTH"
+        //                 }
+        //             ],
+        //             "meta": {
+        //                 "total": 7,
+        //                 "recordsPerPage": 1,
+        //                 "currentPage": 1
+        //             }
+        //         },
+        //         "timestamp": 1752053127448
+        //     }
+        //
+        // Regular orders
+        //
+        //     {
+        //         "success": true,
+        //         "data": {
+        //             "rows": [
+        //                 {
+        //                     "orderId": 60780315704,
+        //                     "clientOrderId": 0,
+        //                     "symbol": "SPOT_LTC_USDT",
+        //                     "orderTag": "default",
+        //                     "side": "BUY",
+        //                     "quantity": 0.1,
+        //                     "amount": null,
+        //                     "type": "LIMIT",
+        //                     "status": "NEW",
+        //                     "price": 60,
+        //                     "executed": 0,
+        //                     "visible": 0.1,
+        //                     "averageExecutedPrice": 0,
+        //                     "totalFee": 0,
+        //                     "feeAsset": "LTC",
+        //                     "totalRebate": 0,
+        //                     "rebateAsset": "USDT",
+        //                     "reduceOnly": false,
+        //                     "createdTime": "1752049062.496",
+        //                     "realizedPnl": null,
+        //                     "positionSide": "BOTH",
+        //                     "bidAskLevel": null
+        //                 }
+        //             ],
+        //             "meta": {
+        //                 "total": 11,
+        //                 "recordsPerPage": 1,
+        //                 "currentPage": 1
+        //             }
+        //         },
+        //         "timestamp": 1752053061236
+        //     }
+        //
         $data = $this->safe_dict($response, 'data', array());
         $orders = $this->safe_list($data, 'rows', array());
         return $this->parse_orders($orders, $market, $since, $limit);
@@ -2063,21 +2352,23 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_orders
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a trigger/algo order
-         * @param {boolean} [$params->isTriggered] whether the order has been triggered (false by default)
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {boolean} [$params->trailing] set to true if you want to fetch trailing orders
-         * @param {boolean} [$params->paginate] set to true if you want to fetch orders with pagination
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order
+         * @param {boolean} [$params.isTriggered] whether the order has been triggered (false by default)
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {boolean} [$params.trailing] set to true if you want to fetch trailing orders
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $extendedParams = $this->extend($params, array( 'status' => 'INCOMPLETE' ));
+        $extendedParams = $this->extend($params, array(
+            'status' => 'INCOMPLETE',
+        ));
         return $this->fetch_orders($symbol, $since, $limit, $extendedParams);
     }
 
@@ -2088,21 +2379,23 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_orders
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_algo_orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a trigger/algo order
-         * @param {boolean} [$params->isTriggered] whether the order has been triggered (false by default)
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @param {boolean} [$params->trailing] set to true if you want to fetch trailing orders
-         * @param {boolean} [$params->paginate] set to true if you want to fetch orders with pagination
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a trigger/algo order
+         * @param {boolean} [$params.isTriggered] whether the order has been triggered (false by default)
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @param {boolean} [$params.trailing] set to true if you want to fetch trailing orders
+         * @param {boolean} [$params.paginate] set to true if you want to fetch orders with pagination
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $extendedParams = $this->extend($params, array( 'status' => 'COMPLETED' ));
+        $extendedParams = $this->extend($params, array(
+            'status' => 'COMPLETED',
+        ));
         return $this->fetch_orders($symbol, $since, $limit, $extendedParams);
     }
 
@@ -2112,7 +2405,7 @@ class woo extends Exchange {
             'fok' => 'FOK',
             'post_only' => 'PO',
         );
-        return $this->safe_string($timeInForces, $timeInForce);
+        return $this->safe_string($timeInForces, ($timeInForce));
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2259,7 +2552,7 @@ class woo extends Exchange {
             'average' => $average,
             'amount' => $amount,
             'filled' => $filled,
-            'remaining' => null, // computed by safeOrder from amount minus filled
+            'remaining' => null,
             // safeOrder derives the cost from filled and average; `amount` is the quote the order reserved
             'cost' => null,
             'trades' => null,
@@ -2292,14 +2585,14 @@ class woo extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2387,19 +2680,19 @@ class woo extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market, swap markets only
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market, swap markets only
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/futures
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' fetchTicker() supports swap markets only, there is no spot ticker endpoint');
         }
         $request = array(
@@ -2438,7 +2731,9 @@ class woo extends Exchange {
         if ($numRows === 0) {
             throw new BadSymbol($this->id . ' fetchTicker() could not find ticker data for ' . $symbol);
         }
-        $ticker = $this->extend(array( 'timestamp' => $this->safe_integer($response, 'timestamp') ), $first);
+        $ticker = $this->extend(array(
+            'timestamp' => $this->safe_integer($response, 'timestamp'),
+        ), $first);
         return $this->parse_ticker($ticker, $market);
     }
 
@@ -2448,10 +2743,10 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/futures
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, swap markets only, all swap tickers are returned when not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, swap markets only, all swap tickers are returned when not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] market type, must be 'swap' when no $symbols are provided
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @param {string} [$params.type] market type, must be 'swap' when no symbols are provided
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2464,7 +2759,7 @@ class woo extends Exchange {
                 // type" apart from a malformed request, marketSymbols still enforces that the
                 // rest of the list matches
                 $firstMarket = $this->market($symbols[0]);
-                if (!$this->safe_bool($firstMarket, 'swap', false)) {
+                if (!$firstMarket['swap']) {
                     throw new NotSupported($this->id . ' fetchTickers() supports swap markets only');
                 }
             }
@@ -2495,7 +2790,9 @@ class woo extends Exchange {
             if (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
                 continue; // the endpoint can return newly listed contracts before they appear in the instruments
             }
-            $ticker = $this->extend(array( 'timestamp' => $timestamp ), $row);
+            $ticker = $this->extend(array(
+                'timestamp' => $timestamp,
+            ), $row);
             $result[] = $this->parse_ticker($ticker);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
@@ -2503,16 +2800,15 @@ class woo extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/klineHistory
          *
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] max=1000, max=100 when $since is defined and is less than (now - (999 * (is_array(ms) && array_key_exists($timeframe ?? '', ms))))
+         * @param {int} [$limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -2575,16 +2871,16 @@ class woo extends Exchange {
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all the $trades made from a single order
+         * fetch all the trades made from a single order
          *
-         * @see https://docs.woox.io/#get-$trades
+         * @see https://docs.woox.io/#get-trades
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades to retrieve
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2621,16 +2917,16 @@ class woo extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://developer.woox.io/api-reference/endpoint/trading/get_transactions
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] set to true if you want to fetch $trades with pagination
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.paginate] set to true if you want to fetch trades with pagination
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2649,7 +2945,7 @@ class woo extends Exchange {
             $request['startTime'] = $since;
         }
         $until = $this->safe_integer($paramsPaginate, 'until'); // unified in milliseconds
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['endTime'] = $until;
         }
@@ -2699,7 +2995,7 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/account/sub_accounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         $mainAccountPromise = $this->v3PrivateGetAccountInfo($params);
         //
@@ -2747,16 +3043,16 @@ class woo extends Exchange {
         //         "timestamp": 1721295317627
         //     }
         //
-        list($mainAccountResponse, $subAccountResponse) = array( $mainAccountPromise, $subAccountPromise );
+        list($mainAccountResponse, $subAccountResponse) = array($mainAccountPromise, $subAccountPromise);
         $mainData = $this->safe_dict($mainAccountResponse, 'data', array());
-        $mainRows = array( $mainData );
+        $mainRows = array($mainData);
         $subData = $this->safe_dict($subAccountResponse, 'data', array());
         $subRows = $this->safe_list($subData, 'rows', array());
-        $rows = $this->array_concat($mainRows, $subRows);
+        $rows = array_merge($mainRows, $subRows);
         return $this->parse_accounts($rows, $params);
     }
 
-    public function parse_account(array $account) {
+    public function parse_account(array $account): array {
         //
         //     {
         //         "applicationId": "251bf5c4-f3c8-4544-bb8b-80001007c3c0",
@@ -2791,7 +3087,7 @@ class woo extends Exchange {
         return array(
             'info' => $account,
             'id' => $this->safe_string($account, 'applicationId'),
-            'name' => $this->safe_string_n($account, array( 'name', 'account', 'alias' )),
+            'name' => $this->safe_string_n($account, array('name', 'account', 'alias')),
             'code' => null,
             'type' => $this->safe_string_lower($account, 'accountType', 'subaccount'),
         );
@@ -2804,7 +3100,7 @@ class woo extends Exchange {
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2857,13 +3153,13 @@ class woo extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_deposit
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         // this method is TODO because of networks unification
         if ($this->markets === null) {
@@ -2873,7 +3169,7 @@ class woo extends Exchange {
         list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         $request = array(
             'token' => $currency['id'],
-            'network' => $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code')),
+            'network' => $this->network_code_to_id($networkCode, $currency['code']),
         );
         $response = $this->v3PrivateGetAssetWalletDeposit($this->extend($request, $paramsNetworkCode));
         //
@@ -2887,21 +3183,23 @@ class woo extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_deposit_address($this->extend($data, array( 'network' => $this->safe_string($request, 'network') )), $currency);
+        return $this->parse_deposit_address($this->extend($data, array(
+            'network' => $this->safe_string($request, 'network'),
+        )), $currency);
     }
 
-    public function get_dedicated_network_id(array $currency, array $params): array {
+    public function get_dedicated_network_id(?array $currency, array $params): array {
         list($networkCodeRaw, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         $networks = $this->safe_dict($currency, 'networks', array());
         $currencyCode = $this->safe_string($currency, 'code', '');
         $networkCode = $this->network_id_to_code($networkCodeRaw, $currencyCode);
         $networkEntry = ($networkCode === null) ? null : $this->safe_dict($networks, $networkCode);
         if ($networkEntry === null) {
-            $supportedNetworks = is_array($networks) ? array_keys($networks) : array();
-            throw new BadRequest($this->id . '  can not determine a network code, please provide unified "network" param, one from the following => ' . $this->json($supportedNetworks));
+            $supportedNetworks = (is_array($networks) ? array_keys($networks) : array());
+            throw new BadRequest($this->id . '  can not determine a network code, please provide unified "network" param, one from the following: ' . $this->json($supportedNetworks));
         }
         $currentyNetworkId = $this->safe_string($networkEntry, 'currencyNetworkId');
-        return array( $currentyNetworkId, $paramsNetworkCode );
+        return array($currentyNetworkId, $paramsNetworkCode);
     }
 
     public function parse_deposit_address(array $depositEntry, ?array $currency = null): array {
@@ -2989,11 +3287,11 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         $rows = $this->get_asset_history_rows($code, $since, $limit, $params);
         $currency = null;
@@ -3036,7 +3334,7 @@ class woo extends Exchange {
             $direction = 'in';
         }
         $timestamp = $this->safe_timestamp($item, 'createdTime');
-        $fee = $this->parse_token_and_fee_temp($item, array( 'feeToken' ), array( 'feeAmount' ));
+        $fee = $this->parse_token_and_fee_temp($item, array('feeToken'), array('feeAmount'));
         return $this->safe_ledger_entry(array(
             'info' => $item,
             'id' => $this->safe_string($item, 'id'),
@@ -3058,10 +3356,10 @@ class woo extends Exchange {
 
     public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
-            'BALANCE' => 'transaction', // Funds moved in/out wallet
-            'COLLATERAL' => 'transfer', // Funds moved between portfolios
+            'BALANCE' => 'transaction',
+            'COLLATERAL' => 'transfer',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function get_currency_from_chaincode(string $networkizedCode, ?array $currency = null): array {
@@ -3085,11 +3383,11 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $request = array(
             'tokenSide' => 'DEPOSIT',
@@ -3103,11 +3401,11 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $request = array(
             'tokenSide' => 'WITHDRAW',
@@ -3121,11 +3419,11 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_wallet_history
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $request = array(
             'type' => 'BALANCE',
@@ -3164,17 +3462,17 @@ class woo extends Exchange {
         $networkizedCode = $this->safe_string($transaction, 'token', '');
         $currencyDefined = $this->get_currency_from_chaincode($networkizedCode, $currency);
         $code = $this->safe_string($currencyDefined, 'code');
-        $movementDirection = $this->safe_string_lower_n($transaction, array( 'token_side', 'tokenSide', 'type' ));
+        $movementDirection = $this->safe_string_lower_n($transaction, array('token_side', 'tokenSide', 'type'));
         if ($movementDirection === 'withdraw') {
             $movementDirection = 'withdrawal';
         }
-        $fee = $this->parse_token_and_fee_temp($transaction, array( 'fee_token', 'feeToken' ), array( 'fee_amount', 'feeAmount' ));
-        $addressTo = $this->safe_string_n($transaction, array( 'target_address', 'targetAddress', 'addressTo' ));
+        $fee = $this->parse_token_and_fee_temp($transaction, array('fee_token', 'feeToken'), array('fee_amount', 'feeAmount'));
+        $addressTo = $this->safe_string_n($transaction, array('target_address', 'targetAddress', 'addressTo'));
         $addressFrom = $this->safe_string_2($transaction, 'source_address', 'sourceAddress');
-        $timestamp = $this->safe_timestamp_n($transaction, array( 'created_time', 'createdTime' ), $this->safe_integer($transaction, 'timestamp'));
+        $timestamp = $this->safe_timestamp_n($transaction, array('created_time', 'createdTime'), $this->safe_integer($transaction, 'timestamp'));
         return array(
             'info' => $transaction,
-            'id' => $this->safe_string_n($transaction, array( 'id', 'withdraw_id', 'withdrawId' )),
+            'id' => $this->safe_string_n($transaction, array('id', 'withdraw_id', 'withdrawId')),
             'txid' => $this->safe_string_2($transaction, 'tx_id', 'txId'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -3204,21 +3502,21 @@ class woo extends Exchange {
             'COMPLETED' => 'ok',
             'CANCELED' => 'canceled',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/transfer
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
-         * @param {string} $fromAccount account to $transfer from
-         * @param {string} $toAccount account to $transfer to
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
+         * @param {string} $fromAccount account to transfer from
+         * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3246,7 +3544,7 @@ class woo extends Exchange {
         $data['token'] = $currency['id'];
         $data['status'] = 'ok';
         $transfer = $this->parse_transfer($data, $currency);
-        $transferOptions = $this->safe_dict($this->options, 'transfer', array());
+        $transferOptions = $this->options['transfer'];
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
         if ($fillResponseFromRequest) {
             $transfer['amount'] = $amount;
@@ -3262,12 +3560,12 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/get_transfer_history
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of  transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         $request = array();
         $currency = null;
@@ -3281,7 +3579,7 @@ class woo extends Exchange {
             $request['startTime'] = $since;
         }
         $until = $this->safe_integer($params, 'until'); // unified in milliseconds
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         if ($until !== null) {
             $request['endTime'] = $until;
         }
@@ -3388,12 +3686,12 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/assets/wallet_withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -3414,7 +3712,7 @@ class woo extends Exchange {
         }
         $paramsOmitted = $this->omit($paramsWithdrawTag, 'network');
         $request['token'] = $currency['id'];
-        $request['network'] = $this->network_code_to_id($network, $this->safe_string($currency, 'code'));
+        $request['network'] = $this->network_code_to_id($network, $currency['code']);
         $response = $this->v3PrivatePostAssetWalletWithdraw($this->extend($request, $paramsOmitted));
         //
         //     {
@@ -3443,11 +3741,11 @@ class woo extends Exchange {
          *
          * @see https://docs.woox.io/#repay-interest
          *
-         * @param {string} $code unified $currency $code of the $currency to repay
-         * @param {float} $amount the $amount to repay
+         * @param {string} $code unified currency code of the currency to repay
+         * @param {float} $amount the amount to repay
          * @param {string} $symbol not used by woo.repayMargin ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3455,7 +3753,7 @@ class woo extends Exchange {
         $symbolResolved = ($symbol !== null) ? $this->safe_string($this->market($symbol), 'symbol') : null;
         $currency = $this->currency($code);
         $request = array(
-            'token' => $currency['id'], // interest token that you want to repay
+            'token' => $currency['id'],
             'amount' => $this->currency_to_precision($code, $amount),
         );
         $response = $this->v1PrivatePostInterestRepay($this->extend($request, $params));
@@ -3523,7 +3821,7 @@ class woo extends Exchange {
                 if (!$isSandboxMode) {
                     $applicationId = 'bc830de7-50f3-460b-9ee0-f430f83f9dad';
                     $brokerId = $this->safe_string($this->options, 'brokerId', $applicationId);
-                    $isTrigger = mb_strpos($path, 'algo') > -1;
+                    $isTrigger = mb_strpos($path, 'algo') !== false;
                     if ($isTrigger) {
                         $paramsSorted['brokerId'] = $brokerId;
                     } else {
@@ -3533,7 +3831,7 @@ class woo extends Exchange {
             }
             $paramsSigned = $this->keysort($paramsSorted);
             $auth = '';
-            $ts = (string) $this->nonce();
+            $ts = ((string) $this->nonce());
             $authBase = $ts . $method . '/' . $version . '/' . $pathWithParams;
             $url = $urlPrefix . $pathWithParams;
             $signedHeaders = array(
@@ -3547,22 +3845,18 @@ class woo extends Exchange {
                     $requestBody = $jsonBody;
                     $auth = $authBase . $jsonBody;
                     $signedHeaders['content-type'] = 'application/json';
-                } else {
-                    if (count($paramsSigned) > 0) {
-                        $query = $this->urlencode($paramsSigned);
-                        $url = $urlPrefix . $pathWithParams . '?' . $query;
-                        $auth = $authBase . '?' . $query;
-                    }
+                } elseif (count($paramsSigned) > 0) {
+                    $query = $this->urlencode($paramsSigned);
+                    $url = $urlPrefix . $pathWithParams . '?' . $query;
+                    $auth = $authBase . '?' . $query;
                 }
             } else {
                 $encodedParams = $this->urlencode($paramsSigned);
                 $auth = $encodedParams;
                 if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
                     $requestBody = $encodedParams;
-                } else {
-                    if (count($paramsSigned) > 0) {
-                        $url = $urlPrefix . $pathWithParams . '?' . $encodedParams;
-                    }
+                } elseif (count($paramsSigned) > 0) {
+                    $url = $urlPrefix . $pathWithParams . '?' . $encodedParams;
                 }
                 $auth = $encodedParams . '|' . $ts;
                 $signedHeaders['content-type'] = 'application/x-www-form-urlencoded';
@@ -3570,7 +3864,12 @@ class woo extends Exchange {
             $signedHeaders['x-api-signature'] = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             $requestHeaders = $signedHeaders;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -3633,12 +3932,12 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/futures/get_fundingFee_history
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3657,7 +3956,7 @@ class woo extends Exchange {
             $request['startTime'] = $since;
         }
         $until = $this->safe_integer($paramsPaginate, 'until'); // unified in milliseconds
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         if ($until !== null) {
             $request['endTime'] = $until;
         }
@@ -3756,9 +4055,9 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRate
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         return $this->fetch_funding_rate($symbol, $params);
     }
@@ -3769,9 +4068,9 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3813,9 +4112,9 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRate
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures~, indexed by market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3853,13 +4152,13 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/public_data/fundingRateHistory
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3872,7 +4171,7 @@ class woo extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol');
+        $symbolValue = $market['symbol'];
         $request = array(
             'symbol' => $market['id'],
         );
@@ -3924,14 +4223,14 @@ class woo extends Exchange {
 
     public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set $hedged to true or false for a market
+         * set hedged to true or false for a market
          *
          * @see https://developer.woox.io/api-reference/endpoint/futures/position_mode
          *
          * @param {bool} $hedged set to true to use HEDGE_MODE, false for ONE_WAY
          * @param {string} $symbol not used by woo setPositionMode
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         $hedgeMode = null;
         if ($hedged) {
@@ -3954,23 +4253,22 @@ class woo extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://developer.woox.io/api-reference/endpoint/account/get_account_info
          * @see https://developer.woox.io/api-reference/endpoint/futures/get_leverage
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] *for swap markets only* 'cross' or 'isolated'
-         * @param {string} [$params->positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @param {string} [$params.marginMode] *for swap markets only* 'cross' or 'isolated'
+         * @param {string} [$params.positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $response = $this->v3PrivateGetAccountInfo($params);
             //
             //     {
@@ -4001,7 +4299,9 @@ class woo extends Exchange {
             //         "timestamp": 1752645129054
             //     }
             //
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_leverage($data, $market);
+        } elseif ($market['swap']) {
             $request = array(
                 'symbol' => $market['id'],
             );
@@ -4048,12 +4348,12 @@ class woo extends Exchange {
             //         "timestamp": 1720886810317
             //     }
             //
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_leverage($data, $market);
         } else {
-            $marketType = $this->safe_string($market, 'type', '');
+            $marketType = $market['type'];
             throw new NotSupported($this->id . ' fetchLeverage() is not supported for ' . $marketType . ' markets');
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_leverage($data, $market);
     }
 
     public function parse_leverage(array $leverage, ?array $market = null): array {
@@ -4089,18 +4389,18 @@ class woo extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://developer.woox.io/api-reference/endpoint/spot_margin/set_leverage
          * @see https://developer.woox.io/api-reference/endpoint/futures/set_leverage
          *
-         * @param {float} $leverage the rate of $leverage (1, 2, 3, 4 or 5 for spot markets, 1, 2, 3, 4, 5, 10, 15, 20 for swap markets)
-         * @param {string} [$symbol] unified $market $symbol (is mandatory for swap markets)
+         * @param {float} $leverage the rate of leverage (1, 2, 3, 4 or 5 for spot markets, 1, 2, 3, 4, 5, 10, 15, 20 for swap markets)
+         * @param {string} [$symbol] unified market symbol (is mandatory for swap markets)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] *for swap markets only* 'cross' or 'isolated'
-         * @param {string} [$params->positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
+         * @param {string} [$params.marginMode] *for swap markets only* 'cross' or 'isolated'
+         * @param {string} [$params.positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
          * @return {array} response from the exchange
          */
         if ($this->markets === null) {
@@ -4132,11 +4432,11 @@ class woo extends Exchange {
          *
          * @see https://docs.woox.io/#update-isolated-margin-setting
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->position_side] 'LONG' or 'SHORT' in hedge mode, 'BOTH' in one way mode
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.position_side] 'LONG' or 'SHORT' in hedge mode, 'BOTH' in one way mode
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 'ADD', $params);
     }
@@ -4147,11 +4447,11 @@ class woo extends Exchange {
          *
          * @see https://docs.woox.io/#update-isolated-margin-setting
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->position_side] 'LONG' or 'SHORT' in hedge mode, 'BOTH' in one way mode
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.position_side] 'LONG' or 'SHORT' in hedge mode, 'BOTH' in one way mode
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 'REDUCE', $params);
     }
@@ -4163,7 +4463,7 @@ class woo extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            'adjust_token' => 'USDT', // todo check
+            'adjust_token' => 'USDT',
             'adjust_amount' => $amount,
             'action' => $type,
         );
@@ -4176,9 +4476,9 @@ class woo extends Exchange {
          *
          * @see https://developer.woox.io/api-reference/endpoint/futures/get_positions
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4227,13 +4527,13 @@ class woo extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://developer.woox.io/api-reference/endpoint/futures/get_positions
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols, the exchange filters server-side when exactly one symbol is provided
+         * @param {string[]} [$symbols] list of unified market symbols, the exchange filters server-side when exactly one symbol is provided
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4347,7 +4647,7 @@ class woo extends Exchange {
         $timestampString = $this->safe_string($position, 'timestamp');
         $timestamp = null;
         if ($timestampString !== null) {
-            if (mb_strpos($timestampString, '.') > -1) {
+            if (mb_strpos($timestampString, '.') !== false) {
                 $timestamp = $this->safe_timestamp($position, 'timestamp');
             } else {
                 $timestamp = $this->safe_integer($position, 'timestamp');
@@ -4406,7 +4706,7 @@ class woo extends Exchange {
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} [$amount] how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4447,12 +4747,12 @@ class woo extends Exchange {
          *
          * @see https://docs.woox.io/#send-quote-rft
          *
-         * @param {string} $id the $id of the trade that you want to make
+         * @param {string} $id the id of the trade that you want to make
          * @param {string} $fromCode the currency that you want to sell and convert from
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} [$amount] how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4477,14 +4777,14 @@ class woo extends Exchange {
 
     public function fetch_convert_trade(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch the $data for a conversion trade
+         * fetch the data for a conversion trade
          *
          * @see https://docs.woox.io/#get-quote-trade
          *
-         * @param {string} $id the $id of the trade that you want to fetch
-         * @param {string} [$code] the unified currency $code of the conversion trade
+         * @param {string} $id the id of the trade that you want to fetch
+         * @param {string} [$code] the unified currency code of the conversion trade
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4527,12 +4827,12 @@ class woo extends Exchange {
          *
          * @see https://docs.woox.io/#get-quote-trades
          *
-         * @param {string} [$code] the unified currency $code
+         * @param {string} [$code] the unified currency code
          * @param {int} [$since] the earliest time in ms to fetch conversions for
          * @param {int} [$limit] the maximum number of conversion structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest conversion to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=conversion-structure conversion structures~
+         * @param {int} [$params.until] timestamp in ms of the latest conversion to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=conversion-structure conversion structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4694,13 +4994,13 @@ class woo extends Exchange {
 
     public function fetch_positions_adl_rank(?array $symbols = null, $params = array()): array {
         /**
-         * fetches the auto deleveraging rank and risk percentage for a list of $symbols
+         * fetches the auto deleveraging rank and risk percentage for a list of symbols
          *
          * @see https://developer.woox.io/api-reference/endpoint/futures/get_positions
          *
-         * @param {string[]} [$symbols] a list of unified $market $symbols, the exchange filters server-side when exactly one symbol is provided
+         * @param {string[]} [$symbols] a list of unified market symbols, the exchange filters server-side when exactly one symbol is provided
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4793,7 +5093,7 @@ class woo extends Exchange {
     public function default_network_code_for_currency(string $code): ?string {
         $currencyItem = $this->currency($code);
         $networks = $currencyItem['networks'];
-        $networkKeys = is_array($networks) ? array_keys($networks) : array();
+        $networkKeys = (is_array($networks) ? array_keys($networks) : array());
         for ($i = 0; $i < count($networkKeys); $i++) {
             $network = $networkKeys[$i];
             if ($network === 'ERC20') {
@@ -4804,7 +5104,7 @@ class woo extends Exchange {
         return $this->safe_string($networkKeys, 0);
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         parent::set_sandbox_mode($enable);
         $this->options['sandboxMode'] = $enable;
     }
