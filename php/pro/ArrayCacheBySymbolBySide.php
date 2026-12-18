@@ -47,6 +47,7 @@ class ArrayCacheBySymbolBySide extends ArrayCache {
                 // copying a dense array just to remove its final element.
                 array_pop($this->index);
                 array_pop($this->deque);
+                $popped_index = $index;
             } elseif ($index !== false) {
                 array_splice($this->index, $index, 1);
                 array_splice($this->deque, $index, 1);
@@ -56,6 +57,11 @@ class ArrayCacheBySymbolBySide extends ArrayCache {
         }
         # this allows us to effectively pass by reference
         $this->deque[] = &$item;
+        // Unsetting a higher offset can leave a list with a stale next key.
+        // Match array_splice's renumbering only when the pop exposed a gap.
+        if (isset($popped_index) && array_key_last($this->deque) !== $popped_index) {
+            $this->deque = array_values($this->deque);
+        }
         $this->index[] = $this->index_key($symbol, $side);
         if ($this->clear_all_updates) {
             $this->clear_all_updates = false;

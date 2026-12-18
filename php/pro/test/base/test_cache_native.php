@@ -428,6 +428,19 @@ function test_php_repeated_tail_updates() {
         $cache->append(array($first => 'A', $second => '1', 'updated' => 8));
         check(count($cache) === 1 && $cache[0]['updated'] === 8, 'clear resets the tail index');
         unset($reference);
+        // Removing a temporary offset leaves a list, but PHP remembers the
+        // higher append key. A tail update must still realign the deque.
+        $cache->append(array($first => 'A', $second => '2'));
+        $reference = &$cache[1];
+        $cache[2] = array();
+        unset($cache[2]);
+        $cache->append(array($first => 'A', $second => '2', 'updated' => 9));
+        check(array_keys($cache->deque) === array(0, 1), 'tail update resets a stale append key');
+        $cache->append(array($first => 'A', $second => '3'));
+        check(array_keys($cache->deque) === array(0, 1, 2), 'new row follows the realigned tail');
+        $reference['alias'] = true;
+        check($cache[1]['alias'] === true && $cache->hashmap['A']['2']['alias'] === true, 'realignment preserves references');
+        unset($reference);
         // Public ArrayAccess can leave holes. Preserve array_splice's existing
         // renumbering behavior when the backing array is no longer a list.
         $cache->clear();
