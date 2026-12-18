@@ -219,15 +219,24 @@ func (this *Poloniex) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 		if symbols == nil {
 			panic(ccxt.ArgumentsRequired(this.Id + " subscribe() symbols is required"))
 		}
+		if !(isPrivate) {
+			for i := int64(0); i < int64(len(symbols)); i++ {
+				var ptr3 string = symbols[i]
+				var market map[string]any = this.Market(&ptr3)
+				if !(*this.SafeBool(market, "spot", false)) {
+					panic(ccxt.NotSupported(this.Id + " " + name + " websocket channel does not support " + *this.SafeString(market, "type", "") + " markets"))
+				}
+			}
+		}
 		marketIds = this.MarketIds(symbols)
 	}
-	var tern3 string
+	var tern4 string
 	if symbols == nil {
-		tern3 = ""
+		tern4 = ""
 	} else {
-		tern3 = strings.Join(symbols, ",")
+		tern4 = strings.Join(symbols, ",")
 	}
-	var symbolsSuffix string = tern3
+	var symbolsSuffix string = tern4
 	var symbolsHash string = messageHash
 	if !(this.IsEmpty(symbols)) {
 		symbolsHash = messageHash + "::" + symbolsSuffix
@@ -790,6 +799,11 @@ func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 	var messageHashes []string = []string{}
 	if symbolsNormalized != nil {
 		for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+			var ptr2 string = symbolsNormalized[i]
+			var market map[string]any = this.Market(&ptr2)
+			if !(*this.SafeBool(market, "spot", false)) {
+				panic(ccxt.NotSupported(this.Id + " " + name + " websocket channel does not support " + *this.SafeString(market, "type", "") + " markets"))
+			}
 			messageHashes = append(messageHashes, name+"::"+symbolsNormalized[i])
 		}
 	}
@@ -798,13 +812,13 @@ func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 		panic(r1.Err)
 	}
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1.Value)
-	var snapshot2 []any
+	var snapshot3 []any
 	if trades != nil {
-		snapshot2 = trades.ToArray()
+		snapshot3 = trades.ToArray()
 	}
 	var first map[string]any
-	if 0 < len(snapshot2) {
-		first, _ = snapshot2[0].(map[string]any)
+	if 0 < len(snapshot3) {
+		first, _ = snapshot3[0].(map[string]any)
 	}
 	var tradeSymbol *string = this.SafeString(first, "symbol")
 	var limitResolved *int64 = limit

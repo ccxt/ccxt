@@ -207,6 +207,9 @@ func (this *Lighter) Describe() map[string]any {
 					"recentTrades": map[string]any{
 						"cost": 1,
 					},
+					"trades": map[string]any{
+						"cost": 1,
+					},
 					// transaction
 					"blockTxs": map[string]any{
 						"cost": 1,
@@ -4292,13 +4295,6 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	}
 	var accountIndex int64 = r2.Value.V
 	var paramsAccountIndex map[string]any = r2.Value.P
-	apiKeyIndex, paramsApiKeyIndex := this.HandleApiKeyIndex(paramsAccountIndex, "fetchMyTrades", "apiKeyIndex", "api_key_index")
-	var strAccountIndex *string = this.NumberToString(accountIndex)
-	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
-	r3 := <-this.LoadAccountAsync(this.SafeInteger(this.Options, "chainId"), this.GetLighterPrivateKey(*strAccountIndex, *strApiKeyIndex), *strApiKeyIndex, *strAccountIndex, paramsApiKeyIndex)
-	if r3.Err != nil {
-		panic(r3.Err)
-	}
 	var request map[string]any = map[string]any{
 		"sort_by":       "timestamp",
 		"limit":         100,
@@ -4307,7 +4303,8 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	if limit != nil {
 		request["limit"] = min(*limit, 100)
 	}
-	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsApiKeyIndex, "fetchMyTrades", "until", "from")
+	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, []string{"apiKeyIndex", "api_key_index"})
+	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsOmitted, "fetchMyTrades", "until", "from")
 	until, _ := destr1[0].(*int64)
 	paramsUntil, _ := destr1[1].(map[string]any)
 	if until != nil {
@@ -4322,11 +4319,11 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 		market = this.Market(symbol)
 		request["market_id"] = market["id"]
 	}
-	r4 := <-this.PrivateGetTrades(this.Extend(request, paramsUntil))
-	if r4.Err != nil {
-		panic(r4.Err)
+	r3 := <-this.PublicGetTrades(this.Extend(request, paramsUntil))
+	if r3.Err != nil {
+		panic(r3.Err)
 	}
-	var response map[string]any = r4.Value
+	var response map[string]any = r3.Value
 	//
 	//     {
 	//         "code": 200,

@@ -675,7 +675,8 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 				},
 				"amount": map[string]any{
 					"min": nil,
-					"max": nil,
+					// the venue caps the position size, it has no per-order maximum
+					"max": this.SafeNumber(market, "maxPositionSize"),
 				},
 				"price": map[string]any{
 					"min": nil,

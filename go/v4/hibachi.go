@@ -3068,6 +3068,7 @@ func (this *Hibachi) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symb
 	//     "markPrice": "3514.288858",
 	//     "spotPrice": "3514.715000",
 	//     "symbol": "ETH/USDT-P",
+	//     "timestampMs": 1712707190000,
 	//     "tradePrice": "2372.746570"
 	// }
 	//
@@ -3075,13 +3076,13 @@ func (this *Hibachi) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symb
 	if funding == nil {
 		funding = map[string]any{}
 	}
-	var timestamp int64 = this.Milliseconds()
+	var timestamp *int64 = this.SafeInteger(response, "timestampMs")
 	var nextFundingTimestamp *int64 = this.SafeIntegerProduct(funding, "nextFundingTimestamp", 1000)
 	ch <- AsyncResult[FundingRate]{Value: FundingRateFromMap(map[string]any{
-		"info":                     funding,
+		"info":                     response,
 		"symbol":                   market["symbol"],
-		"markPrice":                nil,
-		"indexPrice":               nil,
+		"markPrice":                this.SafeNumber(response, "markPrice"),
+		"indexPrice":               this.SafeNumber(response, "spotPrice"),
 		"interestRate":             this.ParseNumber("0"),
 		"estimatedSettlePrice":     nil,
 		"timestamp":                timestamp,
@@ -3095,7 +3096,7 @@ func (this *Hibachi) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symb
 		"previousFundingRate":      nil,
 		"previousFundingTimestamp": nil,
 		"previousFundingDatetime":  nil,
-		"interval":                 "8h",
+		"interval":                 "1h",
 	})}
 }
 
