@@ -17,11 +17,19 @@ const continuing: IRStmt = { kind: 'continueStmt' };
 
 function render(body: IRStmt[], base = false): string {
     const lines: string[] = [];
-    const ctx = {
+    const ctx: RustMethodContext = {
+        method: {
+            name: 'fixture', snakeName: 'fixture', params: [], returnType: { kind: 'int' },
+            isAsync: true, isStatic: false, isOverride: false, hasAwait: false, visibility: 'public', body,
+        },
+        isWs: false, isPrediction: false, parentExchangeId: '', parentIsWs: false,
+        restExchangeImports: new Map(), isTypedUnified: false, isDescribe: false,
         isAsync: true, inTryAsync: false, inTrySync: false, retTy: 'i64',
-        method: { body }, tmpCounter: 0, indentUnit: '    ', vars: new Map(),
+        mutatesThis: false, localOptions: false, mutatingMethods: new Set(), recursiveCalls: new Set(),
+        ownMethods: new Map(), ownMethodSigs: new Map(), params: new Map(), cacheRows: new Map(),
+        tmpCounter: 0, indentUnit: '    ', vars: new Map(),
         base: base ? { calls: new Map(), qualify: (name, args) => `${name}(${args.join(', ')})`, fallible: false } : undefined,
-    } as RustMethodContext;
+    };
     printStmts(ctx, lines, body, 1);
     return lines.join('\n');
 }
