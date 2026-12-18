@@ -3091,6 +3091,72 @@
                         "ts": "1710328244013"
                     }
                 }
+            },
+            {
+                "description": "public spot ticker",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "msg": "success",
+                    "data": [
+                        {
+                            "instId": "BTC-USDT",
+                            "last": "45504.98",
+                            "lastSize": "0.12781",
+                            "askPrice": "45505.76",
+                            "askSize": "0.00035",
+                            "bidPrice": "45503.65",
+                            "bidSize": "0.00152",
+                            "high24h": "47265.73",
+                            "open24h": "46797.6",
+                            "low24h": "43680.33",
+                            "volCurrency24h": "47942.51872",
+                            "vol24h": null,
+                            "ts": "1797336700259"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "timestamp": 1797336700259,
+                    "datetime": "2026-12-15T12:11:40.259Z",
+                    "high": 47265.73,
+                    "low": 43680.33,
+                    "bid": 45503.65,
+                    "bidVolume": 0.00152,
+                    "ask": 45505.76,
+                    "askVolume": 0.00035,
+                    "vwap": null,
+                    "open": 46797.6,
+                    "close": 45504.98,
+                    "last": 45504.98,
+                    "previousClose": null,
+                    "change": -1292.62,
+                    "percentage": -2.7621501957365333,
+                    "average": 46151.29,
+                    "baseVolume": 47942.51872,
+                    "quoteVolume": null,
+                    "markPrice": null,
+                    "indexPrice": null,
+                    "info": {
+                        "instId": "BTC-USDT",
+                        "last": "45504.98",
+                        "lastSize": "0.12781",
+                        "askPrice": "45505.76",
+                        "askSize": "0.00035",
+                        "bidPrice": "45503.65",
+                        "bidSize": "0.00152",
+                        "high24h": "47265.73",
+                        "open24h": "46797.6",
+                        "low24h": "43680.33",
+                        "volCurrency24h": "47942.51872",
+                        "vol24h": null,
+                        "ts": "1797336700259"
+                    }
+                }
             }
         ],
         "createOrder": [
