@@ -2574,7 +2574,7 @@ class interactivebrokers extends Exchange {
         return null;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //    {
         //        "conid": 479624278,

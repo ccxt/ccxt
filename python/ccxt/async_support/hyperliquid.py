@@ -637,7 +637,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             # and we don't have the base/settle information and we can't assume it's USDC for hip3 markets
             for j in range(0, len(universe)):
                 data = self.extend(self.safe_dict(universe, j, {}), self.safe_dict(assetCtxs, j, {}))
-                data['baseId'] = sum(x for x in (j, offset) if isinstance(x, (int, float)))
+                data['baseId'] = (j + (offset if isinstance(offset, (int, float)) else 0))
                 data['collateralToken'] = collateralToken
                 data['hip3'] = True
                 data['dex'] = dexName
@@ -1688,7 +1688,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         return {
             'r': '0x' + self.safe_string(signature, 'r', ''),
             's': '0x' + self.safe_string(signature, 's', ''),
-            'v': sum(x for x in (27, signature['v']) if isinstance(x, (int, float))),
+            'v': (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)),
         }
 
     def sign_message(self, message: str | bytes, privateKey: str) -> dict:
@@ -2500,14 +2500,14 @@ class hyperliquid(Exchange, ImplicitAPI):
         return orderObj
 
     def create_orders_request(self, orders: list, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @name hyperliquid#createOrdersRequest
-        # @description create a list of trade orders
-        # @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
-        # @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a list of trade orders
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+
+        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         self.check_required_credentials()
         defaultSlippage = self.safe_string(self.options, 'defaultSlippage')
         defaultSlippage = self.safe_string(params, 'slippage', defaultSlippage)
@@ -2791,18 +2791,18 @@ class hyperliquid(Exchange, ImplicitAPI):
         }, market)
 
     def cancel_orders_request(self, ids: list[str], symbol: Str = None, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @name hyperliquid#cancelOrdersRequest
-        # @description build the request payload for cancelling multiple orders
-        # @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
-        # @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
-        # @param {string[]} ids order ids
-        # @param {string} symbol unified market symbol
-        # @param {object} [params]
-        # @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
-        # @returns {object} the raw request object to be sent to the exchange
-        #
+        """
+        build the request payload for cancelling multiple orders
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
+
+        :param str[] ids: order ids
+        :param str symbol: unified market symbol
+        :param dict [params]:
+        :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, (default is False)
+        :returns dict: the raw request object to be sent to the exchange
+        """
         market = self.market(symbol)
         clientOrderIds = self.safe_string_list(params, ['clientOrderId', 'client_id'])
         fast = self.safe_bool(params, 'fast', False)

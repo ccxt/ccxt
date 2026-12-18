@@ -548,7 +548,7 @@ public partial class hollaex : Exchange
         IDictionary<string, object> takerFees = this.safeDict(fees, "taker", new Dictionary<string, object>() {});
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);

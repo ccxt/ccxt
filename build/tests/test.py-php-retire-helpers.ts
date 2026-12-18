@@ -125,7 +125,7 @@ test ('sum uses grouped arithmetic for numbers and handles nullable and unknown 
         ['total = (a + b + 1) * 2', '$total = ($a + $b + 1) * 2'],
         ['nullable = sum(x for x in (n, self.amount()) if isinstance(x, (int, float)))', '$nullable = (($n ?? 0) + ($this->amount() ?? 0))'],
         ['unknown = sum(x for x in (a, self.value()) if isinstance(x, (int, float)))', "$unknown = array_sum(array_filter(array($a, $this->value()), 'is_numeric'))"],
-        ['single = sum(x for x in (x,) if isinstance(x, (int, float)))', "$single = array_sum(array_filter(array($x), 'is_numeric'))"],
+        ['single = (x if isinstance(x, (int, float)) else 0)', "$single = array_sum(array_filter(array($x), 'is_numeric'))"],
     ]);
 });
 

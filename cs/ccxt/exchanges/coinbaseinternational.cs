@@ -560,7 +560,7 @@ public partial class coinbaseinternational : Exchange
             throw new ArgumentsRequired((this.id + " fetchTickers() requires a symbols argument"));
         }
         Dictionary<string, object> tickers = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsResolved).Count; i++)
+        for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(symbolsResolved, i, "");
             if ((symbol == ""))
@@ -1059,7 +1059,7 @@ public partial class coinbaseinternational : Exchange
     public virtual Dictionary<string, object> parseBalanceList(object response, IList<object> summaries)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (summaries).Count; i++)
+        for (int i = 0; i < ((summaries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> data = this.safeDict(summaries, i);
             string currencyId = this.safeString(data, "currency");

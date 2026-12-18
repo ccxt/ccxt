@@ -384,7 +384,7 @@ public partial class alpaca : Exchange
                 string pageToken = this.safeString(response, "next_page_token");
                 for (int i = 1; i < ((int)(paginationCalls ?? 0L)); i++)
                 {
-                    Int64 ohlcvsLength = (ohlcvs).Count;
+                    Int64 ohlcvsLength = ((ohlcvs)?.Count ?? 0);
                     if ((((pageToken == null)) || ((((limit != null)) && ((ohlcvsLength >= limit))))))
                     {
                         break;
@@ -1369,7 +1369,7 @@ public partial class alpaca : Exchange
         {
             return filtered;
         }
-        for (int i = 0; i < (((IList<object>)response)).Count; i++)
+        for (int i = 0; i < ((((IList<object>)response))?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i, new Dictionary<string, object>() {});
             string direction = this.safeString(entry, "direction");

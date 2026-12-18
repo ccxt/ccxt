@@ -153,10 +153,10 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {boolean} true when unsubscription has been requested
      */
     public CompletableFuture<Boolean> unSubscribe(List<String> channels, Boolean isPrivate, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(channels, isPrivate, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unSubscribeCore(channels, isPrivate, parameters));
     }
 
-    private Object unSubscribeCore(List<String> channels, Boolean isPrivate, Map<String, Object> parameters) {
+    private Boolean unSubscribeCore(List<String> channels, Boolean isPrivate, Map<String, Object> parameters) {
         if (isPrivate == null) { isPrivate = false; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> paramsResolved = this.handleRouteAndParams("unSubscribe", parameters);
@@ -237,7 +237,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -322,7 +322,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -363,7 +363,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrdersForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -458,7 +458,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -606,7 +606,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.watchTickers(symbols, paramsResolved)).join());
+        Map<String, Object> tickers = (this.watchTickers(symbols, paramsResolved)).join();
         Map<String, Object> result = new HashMap<String, Object>();
         List<String> tickerSymbols = new ArrayList<String>((tickers).keySet());
         Long tickerSymbolsLength = Long.valueOf((long) (tickerSymbols).size());
@@ -997,7 +997,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1027,10 +1027,10 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object} a dictionary of OHLCV arrays indexed by symbol and timeframe
      */
     public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters));
     }
 
-    private Object watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
+    private Map<String, Object> watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> paramsResolved = this.handleRouteAndParams("watchOHLCVForSymbols", parameters);
         Long symbolsAndTimeframesLength = Long.valueOf((long) (symbolsAndTimeframes).size());
@@ -1142,7 +1142,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         (client).resolve(resolved, messageHash);
     }
 
-    public List<Object> parseWsOHLCV(Map<String, Object> ohlcv, Map<String, Object> market) {
+    public List<Object> parseWsOHLCV(Object ohlcv, Map<String, Object> market) {
         return new ArrayList<Object>(Arrays.asList(this.safeInteger(ohlcv, "tick"), this.safeNumber(ohlcv, "open", null), this.safeNumber(ohlcv, "high", null), this.safeNumber(ohlcv, "low", null), this.safeNumber(ohlcv, "close", null), this.safeNumber(ohlcv, "volume", null)));
     }
 
@@ -1160,10 +1160,10 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> paramsResolved = this.handleRouteAndParams("watchTrades", parameters);
         return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, paramsResolved)).join();
@@ -1183,7 +1183,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1674,10 +1674,10 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object} the authentication response
      */
     public CompletableFuture<Map<String, Object>> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private Map<String, Object> authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> paramsResolved = this.handleRouteAndParams("authenticate", parameters);
         String url = this.getWsUrl(true);
@@ -1721,7 +1721,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             this.<Object>watch(url, messageHash, this.extend(request, paramsResolved), messageHash, null);
             (client.subscriptions).put(messageHash, future);
         }
-        return ((future) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (future)).getFuture().join() : ((CompletableFuture<?>) (future)).join());
+        return (Map<String, Object>) (Object) (((future) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (future)).getFuture().join() : ((CompletableFuture<?>) (future)).join()));
     }
 
     /**
@@ -1927,10 +1927,10 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> paramsResolved = this.handleRouteAndParams("cancelAllOrdersWs", parameters);
         String method = "private/cancel_all";
@@ -1948,7 +1948,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
         Object result = (this.requestWs(method, paramsRequest, true)).join();
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", result);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m1, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m1, null)));
     }
 
     /**
@@ -1997,7 +1997,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrdersWs(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersWsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2033,7 +2033,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrdersWs(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersWsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2103,7 +2103,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTradesWs(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesWsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2139,7 +2139,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositionsWs(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsWsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsWsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsWsCore(List<String> symbols, Map<String, Object> parameters) {

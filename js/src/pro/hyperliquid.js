@@ -88,7 +88,11 @@ export default class hyperliquid extends hyperliquidRest {
         const wrapped = this.wrapAsPostAction(ordersRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
-        const response = await this.watch(url, requestId, request, requestId);
+        if (requestId === undefined) {
+            throw new ExchangeError(this.id + ' missing WebSocket order request ID');
+        }
+        const postHash = 'post:' + requestId;
+        const response = await this.watch(url, postHash, request, postHash);
         const responseOjb = this.safeDict(response, 'response', {});
         const data = this.safeDict(responseOjb, 'data', {});
         const statuses = this.safeList(data, 'statuses', []);
@@ -159,7 +163,11 @@ export default class hyperliquid extends hyperliquidRest {
         const wrapped = this.wrapAsPostAction(postRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
-        const response = await this.watch(url, requestId, request, requestId);
+        if (requestId === undefined) {
+            throw new ExchangeError(this.id + ' missing WebSocket order request ID');
+        }
+        const postHash = 'post:' + requestId;
+        const response = await this.watch(url, postHash, request, postHash);
         // response is the same as in this.editOrder
         const responseObject = this.safeDict(response, 'response', {});
         const dataObject = this.safeDict(responseObject, 'data', {});
@@ -190,7 +198,11 @@ export default class hyperliquid extends hyperliquidRest {
         const wrapped = this.wrapAsPostAction(request);
         const wsRequest = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
-        const response = await this.watch(url, requestId, wsRequest, requestId);
+        if (requestId === undefined) {
+            throw new ExchangeError(this.id + ' missing WebSocket order request ID');
+        }
+        const postHash = 'post:' + requestId;
+        const response = await this.watch(url, postHash, wsRequest, postHash);
         const responseObj = this.safeDict(response, 'response', {});
         const data = this.safeDict(responseObj, 'data', {});
         const statuses = this.safeList(data, 'statuses', []);
@@ -1235,7 +1247,9 @@ export default class hyperliquid extends hyperliquidRest {
         const id = this.safeString(data, 'id');
         const response = this.safeDict(data, 'response');
         const payload = this.safeDict(response, 'payload');
-        client.resolve(payload, id);
+        if (id !== undefined) {
+            client.resolve(payload, 'post:' + id);
+        }
     }
     /**
      * @method
@@ -1782,7 +1796,18 @@ export default class hyperliquid extends hyperliquidRest {
                 }
             }
             const error = new ExchangeError(this.id + ' ' + ret_msg);
-            client.reject(error);
+            // An uncorrelated error is not proof that an in-flight order failed.
+            // Settle these futures with an unknown outcome rather than leave them hanging.
+            const messageHashes = this.findMessageHashes(client, '');
+            for (let i = 0; i < messageHashes.length; i++) {
+                const pendingHash = messageHashes[i];
+                if (pendingHash.indexOf('post:') === 0) {
+                    client.reject(new RequestTimeout(this.id + ' order outcome unknown: ' + ret_msg), pendingHash);
+                }
+                else {
+                    client.reject(error, pendingHash);
+                }
+            }
             return true;
         }
         const data = this.safeDict(message, 'data', {});
@@ -1790,25 +1815,26 @@ export default class hyperliquid extends hyperliquidRest {
         if (id === undefined) {
             id = this.safeString(data, 'id');
         }
+        const messageHash = (id === undefined) ? undefined : 'post:' + id;
         const response = this.safeDict(data, 'response', {});
         const payload = this.safeDict(response, 'payload', {});
         const status = this.safeString(payload, 'status');
         if (status !== undefined && status !== 'ok') {
             const error = new ExchangeError(this.id + ' ' + this.json(payload));
-            client.reject(error, id);
+            client.reject(error, messageHash);
             return true;
         }
         const type = this.safeString(payload, 'type');
         if (type === 'error') {
             const error = new ExchangeError(this.id + ' ' + this.json(payload));
-            client.reject(error, id);
+            client.reject(error, messageHash);
             return true;
         }
         try {
             this.handleErrors(0, '', '', '', {}, this.json(payload), payload, {}, undefined);
         }
         catch (e) {
-            client.reject(e, id);
+            client.reject(e, messageHash);
             return true;
         }
         return false;

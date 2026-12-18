@@ -8,12 +8,13 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::onetrading::Onetrading;
 use crate::exchange::ExchangeRuntime;
 
 impl Onetrading {
     /// Auto-generated wrapper for the `publicGetCurrencies` implicit endpoint.
-    pub async fn public_get_currencies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currencies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currencies", optional_args).await
     }
 
@@ -23,12 +24,12 @@ impl Onetrading {
     }
 
     /// Auto-generated wrapper for the `publicGetFees` implicit endpoint.
-    pub async fn public_get_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_fees(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_fees", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetInstruments` implicit endpoint.
-    pub async fn public_get_instruments(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_instruments(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_instruments", optional_args).await
     }
 
@@ -38,7 +39,7 @@ impl Onetrading {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketTicker` implicit endpoint.
-    pub async fn public_get_market_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_market_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_market_ticker", optional_args).await
     }
 
@@ -53,7 +54,7 @@ impl Onetrading {
     }
 
     /// Auto-generated wrapper for the `publicGetFundingRate` implicit endpoint.
-    pub async fn public_get_funding_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_funding_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_funding_rate", optional_args).await
     }
 
@@ -63,7 +64,7 @@ impl Onetrading {
     }
 
     /// Auto-generated wrapper for the `publicGetFundingRateSettings` implicit endpoint.
-    pub async fn public_get_funding_rate_settings(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_funding_rate_settings(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_funding_rate_settings", optional_args).await
     }
 
@@ -148,7 +149,7 @@ impl Onetrading {
     }
 
     /// Auto-generated wrapper for the `privateDeleteAccountOrders` implicit endpoint.
-    pub async fn private_delete_account_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_account_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_account_orders", optional_args).await
     }
 

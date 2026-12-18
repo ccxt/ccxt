@@ -2783,13 +2783,12 @@ class cryptocom(Exchange, ImplicitAPI):
         }
 
     def custom_handle_margin_mode_and_params(self, methodName: str, params: dict = {}) -> list:
-        # *
-        # @ignore
-        # @method
-        # @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {Array} the marginMode in lowercase
-        #
+        """
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns Array: the marginMode in lowercase
+        """
         defaultType = self.safe_string(self.options, 'defaultType')
         isMargin = self.safe_bool(params, 'margin', False)
         paramsOmitted = self.omit(params, 'margin')

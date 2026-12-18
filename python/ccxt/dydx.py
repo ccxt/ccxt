@@ -1299,7 +1299,7 @@ class dydx(Exchange, ImplicitAPI):
         return {
             'r': r.rjust(64, '0'),
             's': s.rjust(64, '0'),
-            'v': sum(x for x in (27, self.safe_integer(signature, 'v')) if isinstance(x, (int, float))),
+            'v': (27 + (self.safe_integer(signature, 'v') or 0)),
         }
 
     def sign_message(self, message: str | bytes, privateKey: str) -> dict:

@@ -125,7 +125,7 @@ public partial class btcbox : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        Int64 numSymbols = (this.symbols).Count;
+        Int64 numSymbols = ((this.symbols)?.Count ?? 0);
         if ((numSymbols > 1L))
         {
             request["coin"] = (market != null && market.ContainsKey("baseId") ? market["baseId"] : null);
@@ -159,7 +159,7 @@ public partial class btcbox : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        Int64 numSymbols = (this.symbols).Count;
+        Int64 numSymbols = ((this.symbols)?.Count ?? 0);
         if ((numSymbols > 1L))
         {
             request["coin"] = (market != null && market.ContainsKey("baseId") ? market["baseId"] : null);
@@ -229,7 +229,7 @@ public partial class btcbox : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        Int64 numSymbols = (this.symbols).Count;
+        Int64 numSymbols = ((this.symbols)?.Count ?? 0);
         if ((numSymbols > 1L))
         {
             request["coin"] = (market != null && market.ContainsKey("baseId") ? market["baseId"] : null);

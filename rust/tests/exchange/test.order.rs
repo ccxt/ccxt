@@ -2,42 +2,57 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOrder(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value) {
-    if crate::test_helpers::Truthy::truthy(&exchange.safe_bool_opt(&exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool)) {
-        skippedProperties = exchange.extend(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Bool(true))])), &[skippedProperties.clone()]);
+pub fn testOrder(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, symbol: Option<&str>, now: i64) {
+    let mut __skippedProperties_owned: Dict;
+    let mut skippedProperties = skippedProperties;
+    if (exchange.safe_bool_opt(&exchange.has(), "prediction", &[Value::Bool(false)]) == Some(true)) {
+        __skippedProperties_owned = if let Value::Dict(d) = exchange.extend(Value::Map(IndexMap::from([("symbol".to_string(), Value::Bool(true))])), &[Value::from(skippedProperties)]) { d } else { Default::default() };
+        skippedProperties = Some(&__skippedProperties_owned);
     }
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("id".to_string(), Value::Str("123".into())), ("clientOrderId".to_string(), Value::Str("1234".into())), ("timestamp".to_string(), Value::Int(1649373600000i64)), ("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into())), ("lastTradeTimestamp".to_string(), Value::Int(1649373610000i64)), ("symbol".to_string(), Value::Str("XYZ/USDT".into())), ("type".to_string(), Value::Str("limit".into())), ("timeInForce".to_string(), Value::Str("GTC".into())), ("postOnly".to_string(), Value::Bool(true)), ("side".to_string(), Value::Str("sell".into())), ("price".to_string(), exchange.parse_number(Value::Str("1.23456".into()), &[])), ("stopPrice".to_string(), exchange.parse_number(Value::Str("1.1111".into()), &[])), ("amount".to_string(), exchange.parse_number(Value::Str("1.23".into()), &[])), ("cost".to_string(), exchange.parse_number(Value::Str("2.34".into()), &[])), ("average".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("filled".to_string(), exchange.parse_number(Value::Str("1.23".into()), &[])), ("remaining".to_string(), exchange.parse_number(Value::Str("0.123".into()), &[])), ("status".to_string(), Value::Str("ok".into())), ("fee".to_string(), Value::Map(indexmap::IndexMap::new())), ("trades".to_string(), Value::Array(Vec::<Value>::new()))]));
-    let mut emptyAllowedFor = vec![Value::Str("clientOrderId".into()), Value::Str("stopPrice".into()), Value::Str("trades".into()), Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("lastTradeTimestamp".into()), Value::Str("average".into()), Value::Str("type".into()), Value::Str("timeInForce".into()), Value::Str("postOnly".into()), Value::Str("side".into()), Value::Str("price".into()), Value::Str("amount".into()), Value::Str("cost".into()), Value::Str("filled".into()), Value::Str("remaining".into()), Value::Str("status".into()), Value::Str("fee".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
-    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("timeInForce".into()), Value::Array(vec![Value::Str("GTC".into()), Value::Str("GTK".into()), Value::Str("IOC".into()), Value::Str("FOK".into()), Value::Str("PO".into())])]);
-    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("open".into()), Value::Str("closed".into()), Value::Str("canceled".into())])]);
-    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".into()), Value::Array(vec![Value::Str("buy".into()), Value::Str("sell".into())])]);
-    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("postOnly".into()), Value::Array(vec![Value::Bool(true), Value::Bool(false)])]);
-    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("price".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("stopPrice".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("cost".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("average".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("filled".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("remaining".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), exchange.safe_string(&entry, Value::Str("remaining".into()), &[])]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), exchange.safe_string(&entry, Value::Str("filled".into()), &[])]);
-    if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("trades"))) {
-        let mut skippedNew = exchange.deep_extend(skippedProperties.clone(), &[Value::Map(indexmap::IndexMap::from([("timestamp".to_string(), Value::Bool(true)), ("datetime".to_string(), Value::Bool(true)), ("side".to_string(), Value::Bool(true))]))]);
-        let mut trades = exchange.safe_list(&entry, Value::Str("trades".into()), &[]);
-        if (trades != Value::Null) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("id".to_string(), Value::Str("123".into())), ("clientOrderId".to_string(), Value::Str("1234".into())), ("timestamp".to_string(), Value::Int(1649373600000i64)), ("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into())), ("lastTradeTimestamp".to_string(), Value::Int(1649373610000i64)), ("symbol".to_string(), Value::Str("XYZ/USDT".into())), ("type".to_string(), Value::Str("limit".into())), ("timeInForce".to_string(), Value::Str("GTC".into())), ("postOnly".to_string(), Value::Bool(true)), ("side".to_string(), Value::Str("sell".into())), ("price".to_string(), exchange.parse_number("1.23456", &[])), ("stopPrice".to_string(), exchange.parse_number("1.1111", &[])), ("amount".to_string(), exchange.parse_number("1.23", &[])), ("cost".to_string(), exchange.parse_number("2.34", &[])), ("average".to_string(), exchange.parse_number("1.234", &[])), ("filled".to_string(), exchange.parse_number("1.23", &[])), ("remaining".to_string(), exchange.parse_number("0.123", &[])), ("status".to_string(), Value::Str("ok".into())), ("fee".to_string(), Value::Map(IndexMap::new())), ("trades".to_string(), Value::Array(Vec::<Value>::new()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("clientOrderId".into()), Value::Str("stopPrice".into()), Value::Str("trades".into()), Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("lastTradeTimestamp".into()), Value::Str("average".into()), Value::Str("type".into()), Value::Str("timeInForce".into()), Value::Str("postOnly".into()), Value::Str("side".into()), Value::Str("price".into()), Value::Str("amount".into()), Value::Str("cost".into()), Value::Str("filled".into()), Value::Str("remaining".into()), Value::Str("status".into()), Value::Str("fee".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(now)]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("timeInForce".into()), Value::Array(vec![Value::Str("GTC".into()), Value::Str("GTK".into()), Value::Str("IOC".into()), Value::Str("FOK".into()), Value::Str("PO".into())])]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("status".into()), Value::Array(vec![Value::Str("open".into()), Value::Str("closed".into()), Value::Str("canceled".into())])]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("side".into()), Value::Array(vec![Value::Str("buy".into()), Value::Str("sell".into())])]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("postOnly".into()), Value::Array(vec![Value::Bool(true), Value::Bool(false)])]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("price".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("stopPrice".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("cost".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("average".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("filled".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("remaining".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::from(exchange.safe_string_opt(entry, "remaining", &[]))]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::from(exchange.safe_string_opt(entry, "filled", &[]))]);
+    if !(skippedProperties.is_some_and(|d| d.contains_key("trades"))) {
+        let skippedNew = exchange.deep_extend(Value::from(skippedProperties), &[Value::Map(IndexMap::from([("timestamp".to_string(), Value::Bool(true)), ("datetime".to_string(), Value::Bool(true)), ("side".to_string(), Value::Bool(true))]))]);
+        let trades = exchange.safe_list(entry, Value::Str("trades".into()), &[]);
+        if !matches!(&trades, Value::Null) {
             for i in 0i64..(trades.len() as i64) {
-                testTrade(exchange.clone(), skippedNew.clone(), method.clone(), trades.read(&Value::Int(i)), symbol.clone(), now.clone(), Value::Bool(false));
+                { let __v0 = trades.read(&Value::Int(i)); testTrade(exchange, match &skippedNew { Value::Dict(d) => Some(d), _ => None }, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now, false) };
             }
         }
     }
-    crate::tests_support::shared::assert_fee_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into())]);
+    shared::assert_fee_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fee".into())]);
 }

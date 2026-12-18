@@ -267,12 +267,12 @@ public partial class gate : Exchange
         {
             swapSettlementCurrencies = new List<object>() { "usdt" };
         }
-        for (int c = 0; c < (swapSettlementCurrencies).Count; c++)
+        for (int c = 0; c < ((swapSettlementCurrencies)?.Count ?? 0); c++)
         {
             string settleId = this.safeString(swapSettlementCurrencies, c);
             Dictionary<string, object> request = new Dictionary<string, object>() { { "settle", settleId } };
             List<object> response = await this.publicFuturesGetSettleContracts(this.extend(request, parameters));
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> contract = this.safeDict(response, i, new Dictionary<string, object>() {});
                 Dictionary<string, object> parsedMarket = this.parseContractMarket(contract, settleId);
@@ -294,12 +294,12 @@ public partial class gate : Exchange
         }
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
         List<object> futureSettlementCurrencies = this.getSettlementCurrencies("future", "fetchMarkets");
-        for (int c = 0; c < (futureSettlementCurrencies).Count; c++)
+        for (int c = 0; c < ((futureSettlementCurrencies)?.Count ?? 0); c++)
         {
             string settleId = this.safeString(futureSettlementCurrencies, c);
             Dictionary<string, object> request = new Dictionary<string, object>() { { "settle", settleId } };
             List<object> response = await this.publicDeliveryGetSettleContracts(this.extend(request, parameters));
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> contract = this.safeDict(response, i, new Dictionary<string, object>() {});
                 Dictionary<string, object> parsedMarket = this.parseContractMarket(contract, settleId);
@@ -473,7 +473,7 @@ public partial class gate : Exchange
         parameters ??= new Dictionary<string, object>();
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
         List<string> underlyings = await this.FetchOptionUnderlyings();
-        for (int i = 0; i < (underlyings).Count; i++)
+        for (int i = 0; i < ((underlyings)?.Count ?? 0); i++)
         {
             string underlying = this.safeString(underlyings, i, "");
             Dictionary<string, object> query = this.extend(new Dictionary<string, object>() {}, parameters);
@@ -517,7 +517,7 @@ public partial class gate : Exchange
             //        }
             //    ]
             //
-            for (int j = 0; j < (response).Count; j++)
+            for (int j = 0; j < ((response)?.Count ?? 0); j++)
             {
                 IDictionary<string, object> market = this.safeDict(response, j, new Dictionary<string, object>() {});
                 string id = this.safeString(market, "name");
@@ -574,7 +574,7 @@ public partial class gate : Exchange
         //    ]
         //
         List<string> underlyings = new List<string>();
-        for (int i = 0; i < (underlyingsResponse).Count; i++)
+        for (int i = 0; i < ((underlyingsResponse)?.Count ?? 0); i++)
         {
             string name = this.safeString(this.safeDict(underlyingsResponse, i, new Dictionary<string, object>() {}), "name");
             if ((name != null))
@@ -1226,7 +1226,7 @@ public partial class gate : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1313,7 +1313,7 @@ public partial class gate : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         object withdrawFees = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             withdrawFees = new Dictionary<string, object>() {};
             IDictionary<string, object> entry = this.safeDict(response, i, new Dictionary<string, object>() {});
@@ -1497,7 +1497,7 @@ public partial class gate : Exchange
     public virtual List<ccxt.FundingHistory> parseFundingHistories(IList<object> response, string symbol, Int64? since, Int64? limit)
     {
         List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i);
             Dictionary<string, object> funding = this.parseFundingHistory(entry);
@@ -1696,7 +1696,7 @@ public partial class gate : Exchange
         if (((market != null && market.ContainsKey("option") ? market["option"] : null) is true))
         {
             string optionMarketId = ((string)(market != null && market.ContainsKey("id") ? market["id"] : null));
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(response, i);
                 string entryName = this.safeString(entry, "name");
@@ -2228,7 +2228,7 @@ public partial class gate : Exchange
         {
             result["info"] = dictInfo;
         }
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             Dictionary<string, object> entry = this.extend(new Dictionary<string, object>() {}, this.safeDict(data, i));
             if (isolated)
@@ -2437,7 +2437,7 @@ public partial class gate : Exchange
         //     }
         //
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i, new Dictionary<string, object>() {});
             Int64? timestamp = this.safeTimestamp(entry, "t");
@@ -3402,7 +3402,7 @@ public partial class gate : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> ordersRequests = new List<object>();
         List<object> orderSymbols = new List<object>();
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         if ((ordersLength == 0L))
         {
             throw new BadRequest((this.id + " createOrders() requires at least one order"));
@@ -3411,7 +3411,7 @@ public partial class gate : Exchange
         {
             throw new BadRequest((this.id + " createOrders() accepts a maximum of 10 orders at a time"));
         }
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -3460,7 +3460,7 @@ public partial class gate : Exchange
         await this.loadUnifiedStatus();
         List<object> ordersRequests = this.createOrdersRequest(orders, parameters);
         string symbol = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             if ((i == 0L))
             {
@@ -4765,7 +4765,7 @@ public partial class gate : Exchange
             }
             List<object> response = await this.privateSpotGetOpenOrders(request);
             List<object> spotResult = new List<object>();
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> responseEntry = this.safeDict(response, i, new Dictionary<string, object>() {});
                 List<object> ordersInner = this.safeList(responseEntry, "orders", new List<object>() {});
@@ -5004,7 +5004,7 @@ public partial class gate : Exchange
         {
             List<object> ordersRequests = new List<object>();
             string marketSymbol = this.safeString(market, "symbol", "");
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 string id = this.safeString(ids, i, "");
                 Dictionary<string, object> orderItem = new Dictionary<string, object>() { { "id", id }, { "symbol", marketSymbol } };
@@ -5014,7 +5014,7 @@ public partial class gate : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "settle", settle } };
         List<object> finalList = new List<object>() { request };
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             finalList.Add(this.safeString(ids, i, ""));
         }
@@ -5042,7 +5042,7 @@ public partial class gate : Exchange
         }
         await this.loadUnifiedStatus();
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string symbol = this.safeString(order, "symbol");
@@ -5621,7 +5621,7 @@ public partial class gate : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -5895,14 +5895,14 @@ public partial class gate : Exchange
         {
             return this.parseEmulatedLeverageTiers(((IDictionary<string, object>)info), market);
         }
-        Int64? minNotional = 0L;
+        double? minNotional = 0.0;
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (((IList<object>)info)).Count; i++)
+        for (int i = 0; i < ((((IList<object>)info))?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");
             tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() { { "tier", this.sum(i, 1) }, { "symbol", this.safeString(market, "symbol") }, { "currency", this.safeString(market, "settle") }, { "minNotional", minNotional }, { "maxNotional", maxNotional }, { "maintenanceMarginRate", this.safeNumber(item, "maintenance_rate") }, { "maxLeverage", this.safeNumber(item, "leverage_max") }, { "info", item } }));
-            minNotional = ((Int64?)maxNotional);
+            minNotional = maxNotional;
         }
         return tiers;
     }
@@ -6808,7 +6808,7 @@ public partial class gate : Exchange
         //     ]
         //
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             Dictionary<string, object> settlementRow = this.extend(new Dictionary<string, object>() {}, settlements[i]);
             result.Add(this.parseSettlement(settlementRow, market));
@@ -7110,7 +7110,7 @@ public partial class gate : Exchange
         //    ]
         //
         List<string> underlyings = new List<string>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             string name = this.safeString(this.safeDict(response, i, new Dictionary<string, object>() {}), "name");
             if ((name != null))
@@ -7389,7 +7389,7 @@ public partial class gate : Exchange
         //     ]
         //
         string marketId = ((string)(market != null && market.ContainsKey("id") ? market["id"] : null));
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i, new Dictionary<string, object>() {});
             string entryMarketId = this.safeString(entry, "name");
@@ -7840,7 +7840,7 @@ public partial class gate : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 market = this.market(((string)symbols[0]));

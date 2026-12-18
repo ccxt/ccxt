@@ -1074,7 +1074,7 @@ class poloniex extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         if ($this->safe_string($market, 'ctType') !== null) {
             return $this->parse_swap_market($market);
         } else {
@@ -1082,7 +1082,7 @@ class poloniex extends Exchange {
         }
     }
 
-    public function parse_spot_market(array $market): array {
+    public function parse_spot_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $baseId = $this->safe_string($market, 'baseCurrencyName');
         $quoteId = $this->safe_string($market, 'quoteCurrencyName');
@@ -1142,7 +1142,7 @@ class poloniex extends Exchange {
         ));
     }
 
-    public function parse_swap_market(array $market): array {
+    public function parse_swap_market(array $market): ?array {
         //
         //            {
         //                "symbol": "BNB_USDT_PERP",

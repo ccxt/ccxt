@@ -344,7 +344,7 @@ public partial class mexc : ccxt.mexc
         {
             throw new ArgumentsRequired((this.id + " watchBidsAsks required symbols argument"));
         }
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IDictionary<string, object> firstMarket = null;
         if ((symbolsLength > 0L))
         {
@@ -360,7 +360,7 @@ public partial class mexc : ccxt.mexc
         }
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             if (isSpot)
             {
@@ -774,7 +774,7 @@ public partial class mexc : ccxt.mexc
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
             Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "fromVersion" });
@@ -787,7 +787,7 @@ public partial class mexc : ccxt.mexc
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -875,7 +875,7 @@ public partial class mexc : ccxt.mexc
         if ((nonce == null))
         {
             IList<object> cache = storedOrderBook.cache;
-            Int64 cacheLength = ((Int64)(cache).Count);
+            Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
             Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 25);
             if ((cacheLength == snapshotDelay))
             {
@@ -913,7 +913,7 @@ public partial class mexc : ccxt.mexc
         //        "v": "0.000000"
         //    }]
         //
-        for (int i = 0; i < (bidasks).Count; i++)
+        for (int i = 0; i < ((bidasks)?.Count ?? 0); i++)
         {
             List<object> row = this.safeList(bidasks, i);
             if ((row != null))
@@ -1063,7 +1063,7 @@ public partial class mexc : ccxt.mexc
         {
             trades = this.safeList(message, "data", new List<object>() {});
         }
-        for (int j = 0; j < (trades).Count; j++)
+        for (int j = 0; j < ((trades)?.Count ?? 0); j++)
         {
             IDictionary<string, object> parsedTrade = null;
             if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
@@ -1825,7 +1825,7 @@ public partial class mexc : ccxt.mexc
         {
             throw new ArgumentsRequired((this.id + " watchBidsAsks required symbols argument"));
         }
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IDictionary<string, object> firstMarket = null;
         if ((symbolsLength > 0L))
         {
@@ -1841,7 +1841,7 @@ public partial class mexc : ccxt.mexc
         }
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             if (isSpot)
             {
@@ -1982,7 +1982,7 @@ public partial class mexc : ccxt.mexc
 
     public virtual void handleUnsubscriptions(WebSocketClient client, IList<object> messageHashes)
     {
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             string subMessageHash = (messageHash).Replace("unsubscribe:", "");

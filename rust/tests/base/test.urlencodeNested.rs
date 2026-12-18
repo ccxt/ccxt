@@ -2,18 +2,31 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencodeNested() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut dict2 = Value::Map(indexmap::IndexMap::from([("b".to_string(), Value::Map(indexmap::IndexMap::from([("c".to_string(), Value::Int(2i64)), ("target".to_string(), Value::Str("+&".into()))]))), ("d".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)]))]));
-    let mut expected2a = Value::Str("b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2".into());
-    let mut expected2c = Value::Str("b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2".into());
-    let mut expected2b = Value::Str("d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26".into());
-    let mut expected2d = Value::Str("d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2".into());
-    let mut result2 = exchange.urlencode_nested(dict2.clone(), &[]);
-    assert!(((((Value::from(result2.clone()) == expected2a) || (Value::from(result2.clone()) == expected2b)) || (Value::from(result2.clone()) == expected2c)) || (Value::from(result2.clone()) == expected2d)));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let dict2 = Arc::new(IndexMap::from([("b".to_string(), Value::Map(IndexMap::from([("c".to_string(), Value::Int(2i64)), ("target".to_string(), Value::Str("+&".into()))]))), ("d".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)]))]));
+    let expected2a = "b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2";
+    let expected2c = "b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2";
+    let expected2b = "d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26";
+    let expected2d = "d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2";
+    let result2 = exchange.urlencode_nested(&dict2, &[]);
+    assert!(((((result2.as_str() == expected2a) || (result2.as_str() == expected2b)) || (result2.as_str() == expected2c)) || (result2.as_str() == expected2d)));
 }

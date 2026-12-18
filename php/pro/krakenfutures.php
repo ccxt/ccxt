@@ -1014,9 +1014,8 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         // no longer open on the venue - it filled or was cancelled while we were
         // disconnected. the snapshot does not say which, so mark it canceled
         // instead of leaving it open in the cache forever
-        $cachedRows = $this->to_array($cachedOrders);
-        $ordersBySymbol = $this->index_by($cachedRows, 'symbol');
-        $cachedSymbols = (is_array($ordersBySymbol) ? array_keys($ordersBySymbol) : array());
+        $cachedHashmap = $cachedOrders->hashmap;
+        $cachedSymbols = (is_array($cachedHashmap) ? array_keys($cachedHashmap) : array());
         for ($i = 0; $i < count($cachedSymbols); $i++) {
             $cachedSymbol = $cachedSymbols[$i];
             $ordersById = $this->safe_dict($cachedOrders->hashmap, $cachedSymbol, array());

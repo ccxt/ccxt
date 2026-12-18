@@ -205,7 +205,7 @@ public partial class whitebit : Exchange
         IDictionary<string, object> depositLimits = this.safeDict(networkLimits, "deposit", new Dictionary<string, object>() {});
         IDictionary<string, object> withdrawLimits = this.safeDict(networkLimits, "withdraw", new Dictionary<string, object>() {});
         List<object> allNetworks = this.arrayConcat(depositsNetworks, withdrawsNetworks);
-        for (int j = 0; j < (allNetworks).Count; j++)
+        for (int j = 0; j < ((allNetworks)?.Count ?? 0); j++)
         {
             string networkId = this.safeString(allNetworks, j, "");
             string networkCode = this.networkIdToCode(networkId, code);
@@ -485,7 +485,7 @@ public partial class whitebit : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -929,7 +929,7 @@ public partial class whitebit : Exchange
                 List<object> response = await this.v4PrivatePostOrders(this.extend(request, paramsOmitted));
                 // Search for order in active orders response (array format)
                 List<object> orders = response;
-                for (int i = 0; i < (orders).Count; i++)
+                for (int i = 0; i < ((orders)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> order = ((IDictionary<string, object>)orders[i]);
                     string orderId = this.safeString(order, "orderId", "");
@@ -1008,7 +1008,7 @@ public partial class whitebit : Exchange
         bool? onlyContractSymbols = true;
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1903,7 +1903,7 @@ public partial class whitebit : Exchange
         // Sort by timestamp (most recent first)
         List<ccxt.Order> sortedOrders = this.sortBy(allOrders, "timestamp", true);
         // Apply limit if specified (since and symbol filtering already handled by individual methods)
-        Int64 sortedOrdersLength = (sortedOrders).Count;
+        Int64 sortedOrdersLength = ((sortedOrders)?.Count ?? 0);
         if (((limit != null) && (sortedOrdersLength > limit)))
         {
             return ccxt.BaseExchange.ToOrderList(this.arraySlice(sortedOrders, 0, limit));
@@ -3231,7 +3231,7 @@ public partial class whitebit : Exchange
     public virtual List<ccxt.FundingHistory> parseFundingHistories(IList<object> contracts, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
         List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (contracts).Count; i++)
+        for (int i = 0; i < ((contracts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> contract = this.safeDict(contracts, i);
             result.Add(new ccxt.FundingHistory(this.parseFundingHistory(contract, market)));

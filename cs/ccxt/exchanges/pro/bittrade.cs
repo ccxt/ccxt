@@ -341,7 +341,7 @@ public partial class bittrade : ccxt.bittrade
         orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
         // unroll the accumulated deltas
         IList<object> messages = orderbook.cache;
-        for (int i = 0; i < (messages).Count; i++)
+        for (int i = 0; i < ((messages)?.Count ?? 0); i++)
         {
             IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
             this.handleOrderBookMessage(client, messageItem, orderbook);
@@ -368,7 +368,7 @@ public partial class bittrade : ccxt.bittrade
             // it has a very short lifetime until the snapshot is received over ws
             Dictionary<string, object> snapshotSubscription = new Dictionary<string, object>() { { "id", requestId.ToString() }, { "messageHash", messageHash }, { "symbol", symbol }, { "limit", limit }, { "params", parameters }, { "method", "handleOrderBookSnapshot" } };
             ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, requestId.ToString(), request, requestId.ToString(), snapshotSubscription);
-            return orderbook.limit().Copy();
+            return orderbook.limit();
         }
         catch (Exception e)
         {

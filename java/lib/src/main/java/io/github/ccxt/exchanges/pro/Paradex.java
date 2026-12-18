@@ -116,10 +116,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object} the reply
      */
     public CompletableFuture<Map<String, Object>> sendRequest(String url, Map<String, Object> request, String subscribeHash) {
-        return BaseExchange.supplyAsync(() -> this.sendRequestCore(url, request, subscribeHash)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.sendRequestCore(url, request, subscribeHash));
     }
 
-    private Object sendRequestCore(String url, Map<String, Object> request, String subscribeHash) {
+    private Map<String, Object> sendRequestCore(String url, Map<String, Object> request, String subscribeHash) {
         String requestHash = ("request:" + this.safeString(request, "id", ""));
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("id", ((request) == null ? null : (request).get("id")));
@@ -221,10 +221,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {boolean} true once the reply is in
      */
     public CompletableFuture<Boolean> sendUnsubscribe(String url, String unsubHash, Map<String, Object> request, Map<String, Object> subscription, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.sendUnsubscribeCore(url, unsubHash, request, subscription, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.sendUnsubscribeCore(url, unsubHash, request, subscription, parameters));
     }
 
-    private Object sendUnsubscribeCore(String url, String unsubHash, Map<String, Object> request, Map<String, Object> subscription, Map<String, Object> parameters) {
+    private Boolean sendUnsubscribeCore(String url, String unsubHash, Map<String, Object> request, Map<String, Object> subscription, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // an error reply rejects the unwatch only, the watchers keep their subscription
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -252,10 +252,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {boolean} true once every channel is unsubscribed
      */
     public CompletableFuture<Boolean> unsubscribeChannels(String url, String topic, List<String> channels, List<String> subMessageHashes, List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelsCore(url, topic, channels, subMessageHashes, symbols, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelsCore(url, topic, channels, subMessageHashes, symbols, parameters));
     }
 
-    private Object unsubscribeChannelsCore(String url, String topic, List<String> channels, List<String> subMessageHashes, List<String> symbols, Map<String, Object> parameters) {
+    private Boolean unsubscribeChannelsCore(String url, String topic, List<String> channels, List<String> subMessageHashes, List<String> symbols, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         for (int i = 0; i < (int) ((long) (channels).size()); i++) {
             String channel = ((channels) == null || (i) < 0 || (i) >= (channels).size() ? null : (channels).get(i));
@@ -286,10 +286,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {int} the number of channels refused
      */
     public CompletableFuture<Long> unsubscribeChannelsFrom(String url, String topic, List<String> channels, List<String> subMessageHashes, List<String> symbols, Long start, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelsFromCore(url, topic, channels, subMessageHashes, symbols, start, parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelsFromCore(url, topic, channels, subMessageHashes, symbols, start, parameters));
     }
 
-    private Object unsubscribeChannelsFromCore(String url, String topic, List<String> channels, List<String> subMessageHashes, List<String> symbols, Long start, Map<String, Object> parameters) {
+    private Long unsubscribeChannelsFromCore(String url, String topic, List<String> channels, List<String> subMessageHashes, List<String> symbols, Long start, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long refused = 0L;
         for (int i = 0; i < (int) ((long) (channels).size()); i++) {
@@ -321,10 +321,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {boolean} true once unsubscribed
      */
     public CompletableFuture<Boolean> unsubscribeChannelAt(String url, String topic, String channel, List<String> subMessageHashes, List<String> symbols, Long index, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelAtCore(url, topic, channel, subMessageHashes, symbols, index, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unsubscribeChannelAtCore(url, topic, channel, subMessageHashes, symbols, index, parameters));
     }
 
-    private Object unsubscribeChannelAtCore(String url, String topic, String channel, List<String> subMessageHashes, List<String> symbols, Long index, Map<String, Object> parameters) {
+    private Boolean unsubscribeChannelAtCore(String url, String topic, String channel, List<String> subMessageHashes, List<String> symbols, Long index, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String symbol = this.safeString(symbols, index);
         List<String> hashes = new ArrayList<String>(Arrays.asList(this.safeString(subMessageHashes, index, "")));
@@ -408,10 +408,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
     }
 
     public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private Boolean authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String url = this.getWsUrl();
         Client client = this.client(url);
@@ -432,7 +432,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
             subscription.put("id", requestId);
             this.<Object>watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription);
         }
-        return (future).getFuture().join();
+        return (Boolean) ((future).getFuture().join());
     }
 
     public void handleAuthenticationMessage(Client client, Map<String, Object> message) {
@@ -557,7 +557,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -597,7 +597,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -695,7 +695,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object[]} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> watchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object watchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1104,10 +1104,10 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {boolean} true once both requests are sent
      */
     public CompletableFuture<Boolean> resubscribeOrderBook(Client client, String channel, String messageHash) {
-        return BaseExchange.supplyAsync(() -> this.resubscribeOrderBookCore(client, channel, messageHash)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.resubscribeOrderBookCore(client, channel, messageHash));
     }
 
-    private Object resubscribeOrderBookCore(Client client, String channel, String messageHash) {
+    private Boolean resubscribeOrderBookCore(Client client, String channel, String messageHash) {
         // a subscribe alone is acknowledged without a snapshot, the feed is unsubscribed first. Both requests
         // keep their ids in the subscriptions, so that an error reply reaches neither an unrelated watcher nor
         // the whole connection
@@ -1337,7 +1337,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object} the first [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure} updated
      */
     public CompletableFuture<Ticker> subscribeMarketsSummary(List<String> symbols, List<String> messageHashes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeMarketsSummaryCore(symbols, messageHashes, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+        return BaseExchange.supplyAsync(() -> this.subscribeMarketsSummaryCore(symbols, messageHashes, parameters)).thenApply(Ticker::new);
     }
 
     private Object subscribeMarketsSummaryCore(List<String> symbols, List<String> messageHashes, Map<String, Object> parameters) {
@@ -1591,7 +1591,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1679,7 +1679,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1764,7 +1764,7 @@ public class Paradex extends io.github.ccxt.exchanges.Paradex {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {

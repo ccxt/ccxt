@@ -944,7 +944,7 @@ function createImplicitMethodsRust(){
             const call = `self.call_method(Value::Str("${snake}".into()), optional_args).await`;
             return [[
                 `${IDEN}/// Auto-generated wrapper for the \`${camel}\` implicit endpoint.`,
-                `${IDEN}pub async fn ${snake}(&mut self, optional_args: &[&Value]) -> ${list ? 'Option<crate::value::List>' : 'Value'} {`,
+                `${IDEN}pub async fn ${snake}(&mut self, optional_args: &[&Value]) -> ${list ? 'Option<List>' : 'Value'} {`,
                 `${IDEN}${IDEN}${list ? `self.call_method_as("${snake}", optional_args).await` : call}`,
                 `${IDEN}}`,
                 ``,
@@ -1258,6 +1258,7 @@ function createRustHeader(exchange: Exchange, parent: string){
         '#![allow(non_snake_case, unused, dead_code, clippy::all)]',
         '',
         'use crate::Value;',
+        'use crate::value::List;',
         `use super::${id}::${coreName};`,
         // call_method (the implicit-API dispatcher) is an ExchangeRuntime trait
         // method now (review #1: static dispatch); bring the trait into scope.

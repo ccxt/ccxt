@@ -2432,7 +2432,7 @@ class interactivebrokers extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null): array|null {
+    public function markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null): ?array {
         $opts = $this->options['fetchMarkets'];
         $retries = $this->safe_integer($opts, 'endpointRetries', 3);
         $retryDelay = $this->safe_integer($opts, 'retryDelay', 1000);
@@ -2459,7 +2459,7 @@ class interactivebrokers extends Exchange {
         return null;
     }
 
-    public function ibkr_request_markets(array $request, string $ep): array|null {
+    public function ibkr_request_markets(array $request, string $ep): ?array {
         if ($ep === 'webapiGetV1ApiTrsrvSecdef') {
             return $this->webapiGetV1ApiTrsrvSecdef($request);
         } elseif ($ep === 'webapiPostV1ApiIserverScannerRun') {
@@ -2478,7 +2478,7 @@ class interactivebrokers extends Exchange {
         return null;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //    {
         //        "conid": 479624278,

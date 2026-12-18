@@ -364,7 +364,7 @@ class cryptomus extends Exchange {
         return $this->parse_markets($result);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "id": "01JHN5EFT64YC4HR9KCGM5M65D",

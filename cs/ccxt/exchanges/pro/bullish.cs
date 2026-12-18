@@ -269,7 +269,7 @@ public partial class bullish : ccxt.bullish
         }
         ccxt.pro.ArrayCache tradesArray = ((ccxt.pro.ArrayCache)(tradesBySymbol != null && symbol != null && tradesBySymbol.ContainsKey(symbol) ? tradesBySymbol[symbol] : null));
         IList<object> tradesList = ccxt.BaseExchange.FromTradeList(trades);
-        for (int i = 0; i < (tradesList).Count; i++)
+        for (int i = 0; i < ((tradesList)?.Count ?? 0); i++)
         {
             tradesArray.append(tradesList[i]);
         }
@@ -476,7 +476,7 @@ public partial class bullish : ccxt.bullish
         // 301 = '0.06141566'
         // 302 ='53714.0000000'
         IList<object> entries = entry;
-        for (int i = 0; i < (entries).Count; i++)
+        for (int i = 0; i < ((entries)?.Count ?? 0); i++)
         {
             if (((i % 2L) != 0L))
             {
@@ -609,7 +609,7 @@ public partial class bullish : ccxt.bullish
         {
             rawOrders = this.safeList(message, "data", new List<object>() {});
         }
-        Int64 numRawOrders = (rawOrders).Count;
+        Int64 numRawOrders = ((rawOrders)?.Count ?? 0);
         if ((numRawOrders > 0L))
         {
             if ((this.orders == null))
@@ -619,7 +619,7 @@ public partial class bullish : ccxt.bullish
             }
             ccxt.pro.ArrayCache orders = this.orders;
             Dictionary<string, object> symbols = new Dictionary<string, object>() {};
-            for (int i = 0; i < (rawOrders).Count; i++)
+            for (int i = 0; i < ((rawOrders)?.Count ?? 0); i++)
             {
                 ccxt.Order parsedOrder = this.parseOrder(this.safeDict(rawOrders, i, new Dictionary<string, object>() {}));
                 orders.append(ccxt.BaseExchange.FromOrder(parsedOrder));
@@ -755,7 +755,7 @@ public partial class bullish : ccxt.bullish
         {
             rawTrades = this.safeList(message, "data", new List<object>() {});
         }
-        Int64 numRawTrades = (rawTrades).Count;
+        Int64 numRawTrades = ((rawTrades)?.Count ?? 0);
         if ((numRawTrades > 0L))
         {
             if ((this.myTrades == null))
@@ -765,7 +765,7 @@ public partial class bullish : ccxt.bullish
             }
             ccxt.pro.ArrayCache trades = this.myTrades;
             Dictionary<string, object> symbols = new Dictionary<string, object>() {};
-            for (int i = 0; i < (rawTrades).Count; i++)
+            for (int i = 0; i < ((rawTrades)?.Count ?? 0); i++)
             {
                 ccxt.Trade parsedTrade = this.parseTrade(this.safeDict(rawTrades, i, new Dictionary<string, object>() {}));
                 trades.append(ccxt.BaseExchange.FromTrade(parsedTrade));
@@ -982,14 +982,14 @@ public partial class bullish : ccxt.bullish
         }
         ccxt.pro.ArrayCache positions = this.positions;
         List<object> newPositions = new List<object>();
-        for (int i = 0; i < (rawPositions).Count; i++)
+        for (int i = 0; i < ((rawPositions)?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(rawPositions, i, new Dictionary<string, object>() {}));
             positions.append(position);
             newPositions.Add(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));

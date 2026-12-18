@@ -119,14 +119,13 @@ public partial class coincheck : ccxt.coincheck
         //
         List<object> first = this.safeList(message, 0, new List<object>() {});
         string symbol = this.safeString(this.market(this.safeString(first, 2)), "symbol", "");
-        Dictionary<string, object> tradesBySymbol = this.extend(new Dictionary<string, object>() {}, this.trades);
-        if (!(((tradesBySymbol != null && symbol != null && tradesBySymbol.ContainsKey(symbol)))))
+        if (!(((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             this.trades[symbol] = new ccxt.pro.ArrayCache(limit);
         }
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
-        for (int i = 0; i < (message).Count; i++)
+        for (int i = 0; i < ((message)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(message, i, new List<object>() {});
             ccxt.Trade trade = this.parseWsTrade(data);

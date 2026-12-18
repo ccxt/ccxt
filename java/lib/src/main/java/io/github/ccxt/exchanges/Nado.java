@@ -99,10 +99,10 @@ public class Nado extends NadoApi {
     }
 
     public CompletableFuture<Map<String, Object>> executeOrderRequest(Map<String, Object> request, Boolean trigger) {
-        return BaseExchange.supplyAsync(() -> this.executeOrderRequestCore(request, trigger)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.executeOrderRequestCore(request, trigger));
     }
 
-    private Object executeOrderRequestCore(Map<String, Object> request, Boolean trigger) {
+    private Map<String, Object> executeOrderRequestCore(Map<String, Object> request, Boolean trigger) {
         if (java.util.Objects.equals(trigger, true)) {
             return (this.triggerPrivatePostExecute(request)).join();
         }
@@ -123,10 +123,10 @@ public class Nado extends NadoApi {
      * @returns {object} the request payload for the place_order execute
      */
     public CompletableFuture<Map<String, Object>> createOrderRequest(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderRequestCore(symbol, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createOrderRequestCore(symbol, type, side, amount, price, parameters));
     }
 
-    private Object createOrderRequestCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    private Map<String, Object> createOrderRequestCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         if (!java.util.Objects.equals(type, "limit")) {
@@ -150,7 +150,7 @@ public class Nado extends NadoApi {
         String expiration = _arr1.first();
         Map<String, Object> paramsExpiration = _arr1.second();
         List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsExpiration, "createOrder", "recvWindow", 5000L));
-        Long recvWindow = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) == null ? null : Long.valueOf(((Number) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)))).longValue()));
+        Long recvWindow = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
         String nonce = this.createOrderNonce(recvWindow);
         Long requestId = this.safeInteger(paramsRecvWindow, "id");
@@ -180,8 +180,8 @@ public class Nado extends NadoApi {
         Boolean isTriggerOrder = ((((Boolean.TRUE.equals(isStopOrder)) || (Boolean.TRUE.equals(isStopLossOrder)))) || (Boolean.TRUE.equals(isTakeProfitOrder)));
         if (Boolean.TRUE.equals(isStopOrder)) {
             // the final omit drops triggerDirection from the request
-            List<?> _arr3 = (List<?>) (this.handleTriggerDirectionAndParams(paramsRecvWindow, null, false));
-            String triggerDirection = (String) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
+            List<?> _arr4 = (List<?>) (this.handleTriggerDirectionAndParams(paramsRecvWindow, null, false));
+            String triggerDirection = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
             String directionSuffix = "below";
             if (java.util.Objects.equals(triggerDirection, "ascending")) {
                 directionSuffix = "above";
@@ -191,9 +191,9 @@ public class Nado extends NadoApi {
             String oracleKey = ("oracle_price_" + directionSuffix);
             (priceRequirement).put(oracleKey, triggerPriceX18);
             Map<String, Object> trigger = new HashMap<String, Object>();
-            Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("price_requirement", priceRequirement);
-            trigger.put("price_trigger", _m4);
+            Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("price_requirement", priceRequirement);
+            trigger.put("price_trigger", _m5);
             (placeOrder).put("trigger", trigger);
         } else if (((Boolean.TRUE.equals(isStopLossOrder)) || (Boolean.TRUE.equals(isTakeProfitOrder)))) {
             String oracleSide = "";
@@ -212,9 +212,9 @@ public class Nado extends NadoApi {
             String oracleKey2 = ("oracle_price_" + oracleSide);
             (priceRequirement2).put(oracleKey2, triggerPriceX182);
             Map<String, Object> trigger2 = new HashMap<String, Object>();
-            Map<String, Object> _m5 = new HashMap<String, Object>();
-            _m5.put("price_requirement", priceRequirement2);
-            trigger2.put("price_trigger", _m5);
+            Map<String, Object> _m6 = new HashMap<String, Object>();
+            _m6.put("price_requirement", priceRequirement2);
+            trigger2.put("price_trigger", _m6);
             (placeOrder).put("trigger", trigger2);
         }
         String rawAppendix = this.safeString(paramsRecvWindow, "appendix");
@@ -301,10 +301,10 @@ public class Nado extends NadoApi {
      * @returns {object} the request payload for the cancel_and_place execute
      */
     public CompletableFuture<Map<String, Object>> editOrderRequest(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderRequestCore(id, symbol, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.editOrderRequestCore(id, symbol, type, side, amount, price, parameters));
     }
 
-    private Object editOrderRequestCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    private Map<String, Object> editOrderRequestCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         if (!java.util.Objects.equals(type, "limit")) {
@@ -336,7 +336,7 @@ public class Nado extends NadoApi {
         String expiration = _arr1.first();
         Map<String, Object> paramsExpiration = _arr1.second();
         List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsExpiration, "editOrder", "recvWindow", 5000L));
-        Long recvWindow = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) == null ? null : Long.valueOf(((Number) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)))).longValue()));
+        Long recvWindow = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
         String cancelNonce = this.createOrderNonce(recvWindow);
         String orderNonce = Precise.stringAdd(cancelNonce, "1");
@@ -427,10 +427,10 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -451,7 +451,7 @@ public class Nado extends NadoApi {
             _m0.put("status", "canceled");
             (result).add(this.parseOrder(this.extend(_m0, ((cancelledOrders) == null || (i) < 0 || (i) >= (cancelledOrders).size() ? null : (cancelledOrders).get(i))), market));
         }
-        return result;
+        return (List<Order>) (Object) (result);
     }
 
     /**
@@ -464,10 +464,10 @@ public class Nado extends NadoApi {
      * @returns {object} the request payload for the cancel_product_orders execute
      */
     public CompletableFuture<Map<String, Object>> cancelAllOrdersRequest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersRequestCore(symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersRequestCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersRequestCore(String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> cancelAllOrdersRequestCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> productIds = new ArrayList<Object>();
         if (((symbol) != null)) {
@@ -479,7 +479,7 @@ public class Nado extends NadoApi {
         Map<String, Object> paramsSubaccount = _arr0.second();
         String sender = this.createSubaccount(this.walletAddress, subaccount);
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsSubaccount, "cancelAllOrders", "recvWindow", 5000L));
-        Long recvWindow = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long recvWindow = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String nonce = this.createOrderNonce(recvWindow);
         Map<String, Object> tx = new HashMap<String, Object>();
@@ -521,10 +521,10 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((symbol) == null)) {
@@ -575,7 +575,7 @@ public class Nado extends NadoApi {
             _m0.put("status", "canceled");
             (result).add(this.parseOrder(this.extend(_m0, ((cancelledOrders) == null || (i) < 0 || (i) >= (cancelledOrders).size() ? null : (cancelledOrders).get(i))), market));
         }
-        return result;
+        return (List<Order>) (Object) (result);
     }
 
     /**
@@ -589,10 +589,10 @@ public class Nado extends NadoApi {
      * @returns {object} the request payload for the cancel_orders execute
      */
     public CompletableFuture<Map<String, Object>> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersRequestCore(ids, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersRequestCore(ids, symbol, parameters));
     }
 
-    private Object cancelOrdersRequestCore(List<String> ids, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> cancelOrdersRequestCore(List<String> ids, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         Long productId = this.parseToInt(((market) == null ? null : (market).get("id")));
@@ -605,7 +605,7 @@ public class Nado extends NadoApi {
             (productIds).add(productId);
         }
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsSubaccount, "cancelOrders", "recvWindow", 5000L));
-        Long recvWindow = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long recvWindow = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String nonce = this.createOrderNonce(recvWindow);
         Map<String, Object> tx = new HashMap<String, Object>();
@@ -703,7 +703,7 @@ public class Nado extends NadoApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -725,7 +725,7 @@ public class Nado extends NadoApi {
             throw new NotSupported((this.id + " fetchOrders only support trigger"));
         }
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsOmitted, "fetchOrders", "recvWindow", 5000L));
-        Long recvWindow = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long recvWindow = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         Map<String, Object> tx = new HashMap<String, Object>();
         tx.put("sender", sender);
@@ -792,7 +792,7 @@ public class Nado extends NadoApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -870,7 +870,7 @@ public class Nado extends NadoApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -951,10 +951,10 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("trigger", true);
@@ -974,10 +974,10 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("trigger", true);
@@ -999,7 +999,7 @@ public class Nado extends NadoApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1133,10 +1133,10 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.queryTransactionsByEventType("deposit_collateral", "deposit", "fetchDeposits", code, since, limit, parameters)).join();
     }
@@ -1155,16 +1155,16 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.queryTransactionsByEventType("withdraw_collateral", "withdrawal", "fetchWithdrawals", code, since, limit, parameters)).join();
     }
 
-    public CompletableFuture<List<Object>> queryTransactionsByEventType(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.queryTransactionsByEventTypeCore(eventType, transactionType, methodName, code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Transaction>> queryTransactionsByEventType(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.queryTransactionsByEventTypeCore(eventType, transactionType, methodName, code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object queryTransactionsByEventTypeCore(String eventType, String transactionType, String methodName, String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1263,7 +1263,7 @@ public class Nado extends NadoApi {
      * @returns {Position[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -1343,10 +1343,10 @@ public class Nado extends NadoApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "time");
@@ -1408,10 +1408,10 @@ public class Nado extends NadoApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         CompletableFuture<?> symbolsRequest = (CompletableFuture<?>) (Object) (this.gatewayPublicGetSymbols(parameters));
         CompletableFuture<?> pairsRequest = (CompletableFuture<?>) (Object) (this.gatewayV2PublicGetPairs(parameters));
@@ -1572,10 +1572,10 @@ public class Nado extends NadoApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> response = (this.gatewayV2PublicGetAssets(parameters)).join();
         Map<String, Object> result = new HashMap<String, Object>();
@@ -1657,7 +1657,7 @@ public class Nado extends NadoApi {
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join());
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
         Map<String, Object> ticker = this.safeDict(tickers, symbolValue, (Map<String, Object>) null);
         if (((ticker) == null)) {
             throw new BadSymbol(((this.id + " fetchTicker() ticker not found for ") + symbolValue));
@@ -1728,7 +1728,7 @@ public class Nado extends NadoApi {
      * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1991,7 +1991,7 @@ public class Nado extends NadoApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2036,7 +2036,7 @@ public class Nado extends NadoApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -2163,8 +2163,7 @@ public class Nado extends NadoApi {
         String feeString = this.safeString(trade, "fee");
         Double feeCost = null;
         if (Boolean.TRUE.equals(isArchiveMatch)) {
-            Number _num0 = (Number) (this.parseX18(feeString));
-            feeCost = ((_num0) == null ? null : Double.valueOf((_num0).doubleValue()));
+            feeCost = ((this.parseX18(feeString)) instanceof Number _n0 ? Double.valueOf(_n0.doubleValue()) : null);
         } else {
             feeCost = this.parseNumber(feeString);
         }
@@ -2520,14 +2519,12 @@ public class Nado extends NadoApi {
                 side = "short";
             }
             String absoluteAmount = Precise.stringAbs(amountString);
-            Number _num0 = (Number) (this.parseX18(absoluteAmount));
-            contracts = ((_num0) == null ? null : Double.valueOf((_num0).doubleValue()));
+            contracts = ((this.parseX18(absoluteAmount)) instanceof Number _n0 ? Double.valueOf(_n0.doubleValue()) : null);
             if ((((((vQuoteBalance) != null))) && (!(Precise.stringEquals(absoluteAmount, "0"))))) {
                 entryPrice = this.parseNumber(Precise.stringDiv(Precise.stringAbs(vQuoteBalance), absoluteAmount));
             }
             if (((markPriceX18) != null)) {
-                Number _num1 = (Number) (this.parseX18(markPriceX18));
-                markPrice = ((_num1) == null ? null : Double.valueOf((_num1).doubleValue()));
+                markPrice = ((this.parseX18(markPriceX18)) instanceof Number _n1 ? Double.valueOf(_n1.doubleValue()) : null);
                 String notionalX36 = Precise.stringMul(absoluteAmount, markPriceX18);
                 notional = this.parseNumber(Precise.stringDiv(notionalX36, "1000000000000000000000000000000000000"));
             }
@@ -2661,27 +2658,22 @@ public class Nado extends NadoApi {
             String amountString = this.safeString(order, "amount");
             if (((amountString) != null)) {
                 side = ((Precise.stringLt(amountString, "0")) ? ("sell") : ("buy"));
-                Number _num0 = (Number) (this.parseX18(Precise.stringAbs(amountString)));
-                amount = ((_num0) == null ? null : Double.valueOf((_num0).doubleValue()));
+                amount = ((this.parseX18(Precise.stringAbs(amountString))) instanceof Number _n0 ? Double.valueOf(_n0.doubleValue()) : null);
             }
-            Number _num1 = (Number) (this.parseX18(Precise.stringAbs(archiveFilled)));
-            filled = ((_num1) == null ? null : Double.valueOf((_num1).doubleValue()));
+            filled = ((this.parseX18(Precise.stringAbs(archiveFilled))) instanceof Number _n1 ? Double.valueOf(_n1.doubleValue()) : null);
             String costString = this.safeString(order, "quote_filled");
             if (((costString) != null)) {
-                Number _num2 = (Number) (this.parseX18(Precise.stringAbs(costString)));
-                cost = ((_num2) == null ? null : Double.valueOf((_num2).doubleValue()));
+                cost = ((this.parseX18(Precise.stringAbs(costString))) instanceof Number _n2 ? Double.valueOf(_n2.doubleValue()) : null);
             }
             if ((((((filled) != null))) && ((((cost) != null))))) {
                 average = Precise.stringDiv(this.numberToString(cost), this.numberToString(filled));
             }
             if ((((((amountString) != null))) && ((((archiveFilled) != null))))) {
-                Number _num3 = (Number) (this.parseX18(Precise.stringMax(Precise.stringSub(Precise.stringAbs(amountString), Precise.stringAbs(archiveFilled)), "0")));
-                remaining = ((_num3) == null ? null : Double.valueOf((_num3).doubleValue()));
+                remaining = ((this.parseX18(Precise.stringMax(Precise.stringSub(Precise.stringAbs(amountString), Precise.stringAbs(archiveFilled)), "0"))) instanceof Number _n3 ? Double.valueOf(_n3.doubleValue()) : null);
             }
             timestamp = this.safeTimestamp(order, "first_fill_timestamp");
             lastTradeTimestamp = this.safeTimestamp(order, "last_fill_timestamp");
-            Number _num4 = (Number) (this.parseX18(this.safeString(order, "price_x18")));
-            price = ((_num4) == null ? null : Double.valueOf((_num4).doubleValue()));
+            price = ((this.parseX18(this.safeString(order, "price_x18"))) instanceof Number _n4 ? Double.valueOf(_n4.doubleValue()) : null);
             status = this.safeString(order, "status");
             if (((status) == null)) {
                 if (Boolean.TRUE.equals(this.isArchiveOrderClosed(order))) {
@@ -2702,20 +2694,17 @@ public class Nado extends NadoApi {
             String amountString2 = this.safeString(order, "amount");
             if (((amountString2) != null)) {
                 side = ((Precise.stringLt(amountString2, "0")) ? ("sell") : ("buy"));
-                Number _num6 = (Number) (this.parseX18(Precise.stringAbs(amountString2)));
-                amount = ((_num6) == null ? null : Double.valueOf((_num6).doubleValue()));
+                amount = ((this.parseX18(Precise.stringAbs(amountString2))) instanceof Number _n6 ? Double.valueOf(_n6.doubleValue()) : null);
             }
             String unfilledAmount = this.safeString(order, "unfilled_amount");
             if (((unfilledAmount) != null)) {
-                Number _num7 = (Number) (this.parseX18(Precise.stringAbs(unfilledAmount)));
-                remaining = ((_num7) == null ? null : Double.valueOf((_num7).doubleValue()));
+                remaining = ((this.parseX18(Precise.stringAbs(unfilledAmount))) instanceof Number _n7 ? Double.valueOf(_n7.doubleValue()) : null);
             }
             timestamp = this.safeTimestamp(order, "placed_at");
             String orderType = this.safeString(order, "order_type");
             timeInForce = this.parseOrderTimeInForce(orderType);
             postOnly = java.util.Objects.equals(orderType, "post_only");
-            Number _num8 = (Number) (this.parseX18(this.safeString(order, "price_x18")));
-            price = ((_num8) == null ? null : Double.valueOf((_num8).doubleValue()));
+            price = ((this.parseX18(this.safeString(order, "price_x18"))) instanceof Number _n8 ? Double.valueOf(_n8.doubleValue()) : null);
             status = this.safeString(order, "status", "open");
         } else {
             Map<String, Object> placeOrder = this.safeDict2(order, "place_order", "order", new HashMap<String, Object>());
@@ -2732,8 +2721,7 @@ public class Nado extends NadoApi {
             String amountString3 = this.safeString(rawOrder, "amount");
             if (((amountString3) != null)) {
                 side = ((Precise.stringLt(amountString3, "0")) ? ("sell") : ("buy"));
-                Number _num9 = (Number) (this.parseX18(Precise.stringAbs(amountString3)));
-                amount = ((_num9) == null ? null : Double.valueOf((_num9).doubleValue()));
+                amount = ((this.parseX18(Precise.stringAbs(amountString3))) instanceof Number _n9 ? Double.valueOf(_n9.doubleValue()) : null);
             }
             Map<String, Object> triggerStatus = this.safeDict(order, "status", (Map<String, Object>) null);
             if (((triggerStatus) != null)) {
@@ -2750,8 +2738,7 @@ public class Nado extends NadoApi {
                     status = "open";
                 }
             }
-            Number _num10 = (Number) (this.parseX18(this.safeString(rawOrder, "priceX18")));
-            price = ((_num10) == null ? null : Double.valueOf((_num10).doubleValue()));
+            price = ((this.parseX18(this.safeString(rawOrder, "priceX18"))) instanceof Number _n10 ? Double.valueOf(_n10.doubleValue()) : null);
         }
         Map<String, Object> _m11 = new HashMap<String, Object>();
         _m11.put("info", order);
@@ -2869,10 +2856,10 @@ public class Nado extends NadoApi {
     }
 
     public CompletableFuture<Map<String, Object>> queryContracts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.queryContractsCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.queryContractsCore(parameters));
     }
 
-    private Object queryContractsCore(Map<String, Object> parameters) {
+    private Map<String, Object> queryContractsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> gatewayContracts = this.safeDict(this.options, "gatewayContracts", (Map<String, Object>) null);
         if (((gatewayContracts) == null)) {

@@ -5582,7 +5582,7 @@ class binance extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $swap = false;
         $future = false;
         $option = false;
@@ -5635,16 +5635,26 @@ class binance extends Exchange {
         $symbol = $base . '/' . $quote;
         $strike = null;
         if ($contract) {
-            if ($swap && ($settle !== null)) {
-                $symbol = $base . '/' . $quote . ':' . $settle;
-            } elseif ($future && ($settle !== null)) {
-                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
+            if ($swap) {
+                if ($settle !== null) {
+                    $symbol = $base . '/' . $quote . ':' . $settle;
+                } else {
+                    $symbol = null;
+                }
+            } elseif ($future) {
+                if ($settle !== null) {
+                    $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
+                } else {
+                    $symbol = null;
+                }
             } elseif ($option) {
                 $strikeString = $this->number_to_string($this->parse_to_numeric($this->safe_string($market, 'strikePrice')));
                 $optionType = $this->safe_string($optionParts, 3, '');
                 $strike = $strikeString;
                 if ($settle !== null) {
                     $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry) . '-' . $strikeString . '-' . $optionType;
+                } else {
+                    $symbol = null;
                 }
             }
             $contractSize = $this->safe_number_2($market, 'contractSize', 'unit', $this->parse_number('1'));
@@ -12794,11 +12804,11 @@ class binance extends Exchange {
         throw new NotSupported($this->id . ' fetchTradingFees() is not supported for ' . $type . ' markets');
     }
 
-    public function futures_transfer(string $code, float $amount, float $type, $params = array()): PromiseInterface {
+    public function futures_transfer(string $code, float $amount, ?int $type, $params = array()): PromiseInterface {
         return Async\async(self::do_futures_transfer(...))($code, $amount, $type, $params);
     }
 
-    private function do_futures_transfer(string $code, float $amount, float $type, $params = array()) {
+    private function do_futures_transfer(string $code, float $amount, ?int $type, $params = array()) {
         /**
          * @ignore
          * transfer between futures account
@@ -12809,7 +12819,7 @@ class binance extends Exchange {
          * @param {float} $params.recvWindow
          * @return {array} a {@link https://docs.ccxt.com/?id=futures-transfer-structure transfer structure}
          */
-        if (($type < 1) || ($type > 4)) {
+        if (($type === null) || ($type < 1) || ($type > 4)) {
             throw new ArgumentsRequired($this->id . ' type must be between 1 and 4');
         }
         if ($this->markets === null) {

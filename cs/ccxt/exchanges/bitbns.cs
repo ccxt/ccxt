@@ -73,7 +73,7 @@ public partial class bitbns : Exchange
         //
         List<MarketInterface> result = new List<MarketInterface>();
         List<object> rawMarkets = response;
-        for (int i = 0; i < (rawMarkets).Count; i++)
+        for (int i = 0; i < ((rawMarkets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)rawMarkets[i]);
             string id = this.safeString(market, "id");

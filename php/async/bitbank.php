@@ -372,7 +372,7 @@ class bitbank extends Exchange {
         return $this->parse_markets($pairs);
     }
 
-    public function parse_market(array $entry): array {
+    public function parse_market(array $entry): ?array {
         $id = $this->safe_string($entry, 'name');
         $baseId = $this->safe_string($entry, 'base_asset');
         $quoteId = $this->safe_string($entry, 'quote_asset');

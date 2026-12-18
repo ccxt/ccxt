@@ -261,7 +261,7 @@ public partial class woo : ccxt.woo
             ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
             orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
             IList<object> messages = orderbook.cache;
-            for (int i = 0; i < (messages).Count; i++)
+            for (int i = 0; i < ((messages)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
                 Int64? ts = this.safeInteger(messageItem, "ts");
@@ -312,7 +312,7 @@ public partial class woo : ccxt.woo
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -1165,7 +1165,7 @@ public partial class woo : ccxt.woo
         if ((dataList != null))
         {
             // algoexecutionreportv2
-            for (int i = 0; i < (dataList).Count; i++)
+            for (int i = 0; i < ((dataList)?.Count ?? 0); i++)
             {
                 string tradeId = this.omitZero(this.safeString(dataList, "tradeId"));
                 if ((tradeId != null))
@@ -1299,7 +1299,7 @@ public partial class woo : ccxt.woo
             {
                 throw new ArgumentsRequired((this.id + " watchPositions() symbols is required"));
             }
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 if ((symbolsNormalized == null))
                 {
@@ -1356,7 +1356,7 @@ public partial class woo : ccxt.woo
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);

@@ -114,11 +114,11 @@ public class Bybit extends BybitApi {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} [enableUnifiedMargin, enableUnifiedAccount]
      */
-    public CompletableFuture<List<Object>> isUnifiedEnabled(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.isUnifiedEnabledCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<Pair<Boolean, Boolean>> isUnifiedEnabled(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.isUnifiedEnabledCore(parameters));
     }
 
-    private Object isUnifiedEnabledCore(Map<String, Object> parameters) {
+    private Pair<Boolean, Boolean> isUnifiedEnabledCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // The API key of user id must own one of permissions will be allowed to call following API endpoints:
         // SUB UID: "Account Transfer"
@@ -132,11 +132,10 @@ public class Bybit extends BybitApi {
                 (this.options).put("enableUnifiedMargin", false);
                 (this.options).put("enableUnifiedAccount", true);
                 (this.options).put("unifiedMarginStatus", 6L);
-                return new ArrayList<Object>(Arrays.asList(((this.options) == null ? null : (this.options).get("enableUnifiedMargin")), ((this.options) == null ? null : (this.options).get("enableUnifiedAccount"))));
+                return new Pair<>((Boolean) (((this.options) == null ? null : (this.options).get("enableUnifiedMargin"))), (Boolean) (((this.options) == null ? null : (this.options).get("enableUnifiedAccount"))));
             }
-            List<Object> rawPromises = new ArrayList<Object>(Arrays.asList(this.privateGetV5UserQueryApi(parameters), this.privateGetV5AccountInfo(parameters)));
-            List<CompletableFuture<?>> _pf0 = (rawPromises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> promises = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<CompletableFuture<?>> rawPromises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.privateGetV5UserQueryApi(parameters), this.privateGetV5AccountInfo(parameters)));
+            List<Object> promises = (CompletableFuture.allOf(rawPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(rawPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             Map<String, Object> response = this.safeDict(promises, 0L, (Map<String, Object>) null);
             Map<String, Object> accountInfo = this.safeDict(promises, 1L, (Map<String, Object>) null);
             //
@@ -202,7 +201,7 @@ public class Bybit extends BybitApi {
             (this.options).put("enableUnifiedAccount", java.util.Objects.equals(uta, 1L));
             (this.options).put("unifiedMarginStatus", this.safeInteger(accountResult, "unifiedMarginStatus", 6L));
         }
-        return new ArrayList<Object>(Arrays.asList(((this.options) == null ? null : (this.options).get("enableUnifiedMargin")), ((this.options) == null ? null : (this.options).get("enableUnifiedAccount"))));
+        return new Pair<>((Boolean) (((this.options) == null ? null : (this.options).get("enableUnifiedMargin"))), (Boolean) (((this.options) == null ? null : (this.options).get("enableUnifiedAccount"))));
     }
 
     /**
@@ -214,10 +213,10 @@ public class Bybit extends BybitApi {
      * @returns {any} nothing
      */
     public CompletableFuture<Map<String, Object>> upgradeUnifiedTradeAccount(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.upgradeUnifiedTradeAccountCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.upgradeUnifiedTradeAccountCore(parameters));
     }
 
-    private Object upgradeUnifiedTradeAccountCore(Map<String, Object> parameters) {
+    private Map<String, Object> upgradeUnifiedTradeAccountCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.privatePostV5AccountUpgradeToUta(parameters)).join();
     }
@@ -327,7 +326,7 @@ public class Bybit extends BybitApi {
         return super.safeMarket(marketId, market, delimiter, marketType);
     }
 
-    public List<Object> getBybitType(String method, Map<String, Object> market, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> getBybitType(String method, Map<String, Object> market, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(method, market, parameters, null);
         String type = _arr0.first();
@@ -336,9 +335,9 @@ public class Bybit extends BybitApi {
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
         if (((java.util.Objects.equals(type, "option")) || (java.util.Objects.equals(type, "spot")))) {
-            return new ArrayList<Object>(Arrays.asList(type, paramsSubType));
+            return new Pair<>(type, paramsSubType);
         }
-        return new ArrayList<Object>(Arrays.asList(subType, paramsSubType));
+        return new Pair<>(subType, paramsSubType);
     }
 
     public String getAmount(String symbol, Object amount) {
@@ -450,10 +449,10 @@ public class Bybit extends BybitApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetV5MarketTime(parameters)).join();
         //
@@ -480,10 +479,10 @@ public class Bybit extends BybitApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (!(Boolean.TRUE.equals(this.checkRequiredCredentials(false)))) {
             return new HashMap<String, Object>();
@@ -598,15 +597,15 @@ public class Bybit extends BybitApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        List<Object> promisesUnresolved = new ArrayList<Object>();
+        List<CompletableFuture<?>> promisesUnresolved = new ArrayList<CompletableFuture<?>>();
         List<String> types = (List<String>) null;
         List<String> defaultTypes = new ArrayList<String>(Arrays.asList("spot", "linear", "inverse", "option"));
         Object fetchMarketsOptions = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
@@ -640,8 +639,7 @@ public class Bybit extends BybitApi {
                 throw new ExchangeError((((this.id + " fetchMarkets() this.options fetchMarkets \"") + marketType) + "\" is not a supported market type"));
             }
         }
-        List<CompletableFuture<?>> _pf3 = (promisesUnresolved).stream().map(_pi4 -> (_pi4 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi4).getFuture() : (CompletableFuture<?>) _pi4)).collect(Collectors.toList());
-        List<Object> promises = (CompletableFuture.allOf(_pf3.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(_pf3.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> promises = (CompletableFuture.allOf(promisesUnresolved.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(promisesUnresolved.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> result = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (promises).size()); i2++) {
             Object parsedMarket = ((promises) == null || (i2) < 0 || (i2) >= (promises).size() ? null : (promises).get(i2));
@@ -662,10 +660,10 @@ public class Bybit extends BybitApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchInstrumentsInfo(Boolean usePrivateInstrumentsInfo, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchInstrumentsInfoCore(usePrivateInstrumentsInfo, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchInstrumentsInfoCore(usePrivateInstrumentsInfo, request));
     }
 
-    private Object fetchInstrumentsInfoCore(Boolean usePrivateInstrumentsInfo, Map<String, Object> request) {
+    private Map<String, Object> fetchInstrumentsInfoCore(Boolean usePrivateInstrumentsInfo, Map<String, Object> request) {
         if (java.util.Objects.equals(usePrivateInstrumentsInfo, true)) {
             return (this.privateGetV5MarketInstrumentsInfo(request)).join();
         }
@@ -673,10 +671,10 @@ public class Bybit extends BybitApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters));
     }
 
-    private Object fetchSpotMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("category", "spot");
@@ -786,26 +784,25 @@ public class Bybit extends BybitApi {
             _m0.put("info", market);
             (result).add(this.safeMarketStructure(_m0));
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     public CompletableFuture<List<MarketInterface>> fetchFutureMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFutureMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFutureMarketsCore(parameters));
     }
 
-    private Object fetchFutureMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchFutureMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> paramsExtended = this.extend(parameters, new HashMap<String, Object>());
         (paramsExtended).put("limit", 1000L);
         Boolean usePrivateInstrumentsInfo = (Boolean) (this.handleOption("fetchMarkets", "usePrivateInstrumentsInfo", false));
-        List<Object> linearPromises = new ArrayList<Object>(Arrays.asList(this.fetchInstrumentsInfo(usePrivateInstrumentsInfo, paramsExtended)));
+        List<CompletableFuture<?>> linearPromises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchInstrumentsInfo(usePrivateInstrumentsInfo, paramsExtended)));
         if (!java.util.Objects.equals(usePrivateInstrumentsInfo, true)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("status", "PreLaunch");
             (linearPromises).add(this.publicGetV5MarketInstrumentsInfo(this.extend(paramsExtended, _m0)));
         }
-        List<CompletableFuture<?>> _pf1 = (linearPromises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(linearPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(linearPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> response = this.safeDict(responses, 0L, new HashMap<String, Object>());
         Map<String, Object> preLaunchMarkets = this.safeDict(responses, 1L, new HashMap<String, Object>());
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
@@ -939,64 +936,64 @@ public class Bybit extends BybitApi {
             if (Boolean.TRUE.equals(linear)) {
                 (costLimits).put("min", this.safeNumber(lotSizeFilter, "minNotionalValue", null));
             }
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("id", id);
+            _m2.put("symbol", symbol);
+            _m2.put("base", base);
+            _m2.put("quote", quote);
+            _m2.put("settle", settle);
+            _m2.put("baseId", baseId);
+            _m2.put("quoteId", quoteId);
+            _m2.put("settleId", settleId);
+            _m2.put("type", type);
+            _m2.put("spot", false);
+            _m2.put("margin", null);
+            _m2.put("swap", swap);
+            _m2.put("future", future);
+            _m2.put("option", false);
+            _m2.put("active", (java.util.Objects.equals(status, "Trading")));
+            _m2.put("contract", true);
+            _m2.put("linear", linear);
+            _m2.put("inverse", inverse);
+            _m2.put("taker", this.safeNumber(market, "takerFee", this.parseNumber("0.0006")));
+            _m2.put("maker", this.safeNumber(market, "makerFee", this.parseNumber("0.0001")));
+            _m2.put("contractSize", contractSize);
+            _m2.put("expiry", expiry);
+            _m2.put("expiryDatetime", expiryDatetime);
+            _m2.put("strike", null);
+            _m2.put("optionType", null);
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            _m3.put("amount", this.safeNumber(lotSizeFilter, "qtyStep", null));
+            _m3.put("price", this.safeNumber(priceFilter, "tickSize", null));
+            _m2.put("precision", _m3);
             Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("id", id);
-            _m4.put("symbol", symbol);
-            _m4.put("base", base);
-            _m4.put("quote", quote);
-            _m4.put("settle", settle);
-            _m4.put("baseId", baseId);
-            _m4.put("quoteId", quoteId);
-            _m4.put("settleId", settleId);
-            _m4.put("type", type);
-            _m4.put("spot", false);
-            _m4.put("margin", null);
-            _m4.put("swap", swap);
-            _m4.put("future", future);
-            _m4.put("option", false);
-            _m4.put("active", (java.util.Objects.equals(status, "Trading")));
-            _m4.put("contract", true);
-            _m4.put("linear", linear);
-            _m4.put("inverse", inverse);
-            _m4.put("taker", this.safeNumber(market, "takerFee", this.parseNumber("0.0006")));
-            _m4.put("maker", this.safeNumber(market, "makerFee", this.parseNumber("0.0001")));
-            _m4.put("contractSize", contractSize);
-            _m4.put("expiry", expiry);
-            _m4.put("expiryDatetime", expiryDatetime);
-            _m4.put("strike", null);
-            _m4.put("optionType", null);
             Map<String, Object> _m5 = new HashMap<String, Object>();
-            _m5.put("amount", this.safeNumber(lotSizeFilter, "qtyStep", null));
-            _m5.put("price", this.safeNumber(priceFilter, "tickSize", null));
-            _m4.put("precision", _m5);
+            _m5.put("min", this.safeNumber(leverage, "minLeverage", null));
+            _m5.put("max", this.safeNumber(leverage, "maxLeverage", null));
+            _m4.put("leverage", _m5);
             Map<String, Object> _m6 = new HashMap<String, Object>();
+            _m6.put("min", this.safeNumber2(lotSizeFilter, "minTradingQty", "minOrderQty", null));
+            _m6.put("max", this.safeNumber2(lotSizeFilter, "maxTradingQty", "maxOrderQty", null));
+            _m4.put("amount", _m6);
             Map<String, Object> _m7 = new HashMap<String, Object>();
-            _m7.put("min", this.safeNumber(leverage, "minLeverage", null));
-            _m7.put("max", this.safeNumber(leverage, "maxLeverage", null));
-            _m6.put("leverage", _m7);
-            Map<String, Object> _m8 = new HashMap<String, Object>();
-            _m8.put("min", this.safeNumber2(lotSizeFilter, "minTradingQty", "minOrderQty", null));
-            _m8.put("max", this.safeNumber2(lotSizeFilter, "maxTradingQty", "maxOrderQty", null));
-            _m6.put("amount", _m8);
-            Map<String, Object> _m9 = new HashMap<String, Object>();
-            _m9.put("min", this.safeNumber(priceFilter, "minPrice", null));
-            _m9.put("max", this.safeNumber(priceFilter, "maxPrice", null));
-            _m6.put("price", _m9);
-            _m6.put("cost", costLimits);
-            _m4.put("limits", _m6);
-            _m4.put("created", this.safeInteger(market, "launchTime"));
-            _m4.put("info", market);
-            Map<String, Object> parsedMarket = this.safeMarketStructure(_m4);
+            _m7.put("min", this.safeNumber(priceFilter, "minPrice", null));
+            _m7.put("max", this.safeNumber(priceFilter, "maxPrice", null));
+            _m4.put("price", _m7);
+            _m4.put("cost", costLimits);
+            _m2.put("limits", _m4);
+            _m2.put("created", this.safeInteger(market, "launchTime"));
+            _m2.put("info", market);
+            Map<String, Object> parsedMarket = this.safeMarketStructure(_m2);
             (result).add(parsedMarket);
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     public CompletableFuture<List<MarketInterface>> fetchOptionMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(parameters));
     }
 
-    private Object fetchOptionMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchOptionMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("category", "option");
@@ -1139,7 +1136,7 @@ public class Bybit extends BybitApi {
                 (result).add(this.safeMarketStructure(_m0));
             }
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1289,9 +1286,9 @@ public class Bybit extends BybitApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr0 = this.getBybitType("fetchTicker", market, parameters);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchTicker", market, parameters);
+        String category = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", category);
         Map<String, Object> response = (this.publicGetV5MarketTickers(this.extend(request, paramsValue))).join();
         //
@@ -1401,9 +1398,9 @@ public class Bybit extends BybitApi {
         if (Boolean.TRUE.equals(hasOptionSymbol)) {
             paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("code", "currency")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchTickers", market, paramsOmitted);
-        String category = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsCategory = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchTickers", market, paramsOmitted);
+        String category = _arr1.first();
+        Map<String, Object> paramsCategory = _arr1.second();
         (request).put("category", category);
         if (java.util.Objects.equals(category, "option")) {
             (request).put("category", "option");
@@ -1523,7 +1520,7 @@ public class Bybit extends BybitApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1612,10 +1609,10 @@ public class Bybit extends BybitApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchMarketKlines(Map<String, Object> market, Map<String, Object> request, Map<String, Object> paramsUntil) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketKlinesCore(market, request, paramsUntil)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketKlinesCore(market, request, paramsUntil));
     }
 
-    private Object fetchMarketKlinesCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> paramsUntil) {
+    private Map<String, Object> fetchMarketKlinesCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> paramsUntil) {
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false))) {
             (request).put("category", "spot");
             return (this.publicGetV5MarketKline(this.extend(request, paramsUntil))).join();
@@ -1810,7 +1807,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1834,9 +1831,9 @@ public class Bybit extends BybitApi {
         Long fundingTimeFrameMins = this.safeInteger(((market) == null ? null : (market).get("info")), "fundingInterval");
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         (request).put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr1 = this.getBybitType("fetchFundingRateHistory", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchFundingRateHistory", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "option")))) {
             throw new NotSupported((this.id + " fetchFundingRateHistory() only support linear and inverse market"));
         }
@@ -2156,7 +2153,7 @@ public class Bybit extends BybitApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2175,9 +2172,9 @@ public class Bybit extends BybitApi {
             // others: [1,1000], default: 500
             (request).put("limit", limit);
         }
-        List<Object> _arr0 = this.getBybitType("fetchTrades", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchTrades", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", type);
         Map<String, Object> response = (this.publicGetV5MarketRecentTrade(this.extend(request, paramsValue))).join();
         //
@@ -2471,7 +2468,7 @@ public class Bybit extends BybitApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -2930,7 +2927,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> types = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> types = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedAccount = this.safeBool(types, 1L, false);
         if (!java.util.Objects.equals(enableUnifiedAccount, true)) {
             throw new NotSupported((this.id + " createMarketSellOrderWithCost() supports UTA accounts only"));
@@ -2990,7 +2987,7 @@ public class Bybit extends BybitApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> parts = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> parts = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedAccount = this.safeBool(parts, 1L, false);
         Boolean isTrailingOrder = ((this.safeString2(parameters, "trailingAmount", "trailingStop")) != null);
         Boolean isStopLossOrder = ((this.safeString(parameters, "stopLossPrice")) != null);
@@ -3165,9 +3162,9 @@ public class Bybit extends BybitApi {
             }
         }
         String category = null;
-        List<Object> _arr2 = this.getBybitType("createOrderRequest", market, query);
-        category = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        query = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr2 = this.getBybitType("createOrderRequest", market, query);
+        category = _arr2.first();
+        query = _arr2.second();
         (request).put("category", category);
         String cost = this.safeString(query, "cost");
         query = this.omit(query, "cost");
@@ -3321,7 +3318,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -3329,7 +3326,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> accounts = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> accounts = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean isUta = this.safeBool(accounts, 1L, false);
         List<Object> ordersRequests = new ArrayList<Object>();
         List<Object> orderSymbols = new ArrayList<Object>();
@@ -3348,9 +3345,9 @@ public class Bybit extends BybitApi {
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
         Map<String, Object> market = this.market(((symbols) == null || (0) < 0 || (0) >= (symbols).size() ? null : (symbols).get(0)));
         Long unifiedMarginStatus = this.safeInteger(this.options, "unifiedMarginStatus", 6L);
-        List<Object> _arr0 = this.getBybitType("createOrders", market, parameters);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("createOrders", market, parameters);
+        String category = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         if ((((java.util.Objects.equals(category, "inverse"))) && ((((unifiedMarginStatus) != null && ((unifiedMarginStatus).longValue() < (5L))))))) {
             throw new NotSupported((this.id + " createOrders does not allow inverse orders for non UTA2.0 account"));
         }
@@ -3429,9 +3426,9 @@ public class Bybit extends BybitApi {
         } else {
             (request).put("orderLinkId", clientOrderId);
         }
-        List<Object> _arr0 = this.getBybitType("editOrderRequest", market, parameters);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("editOrderRequest", market, parameters);
+        String category = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", category);
         if (((amount) != null)) {
             (request).put("qty", this.getAmount(symbol, amount));
@@ -3552,7 +3549,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object editOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -3578,9 +3575,9 @@ public class Bybit extends BybitApi {
         List<String> symbols = this.marketSymbols(orderSymbols, null, false, true, true);
         Map<String, Object> market = this.market(((symbols) == null || (0) < 0 || (0) >= (symbols).size() ? null : (symbols).get(0)));
         Long unifiedMarginStatus = this.safeInteger(this.options, "unifiedMarginStatus", 6L);
-        List<Object> _arr0 = this.getBybitType("editOrders", market, parameters);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("editOrders", market, parameters);
+        String category = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         if ((((java.util.Objects.equals(category, "inverse"))) && ((((unifiedMarginStatus) != null && ((unifiedMarginStatus).longValue() < (5L))))))) {
             throw new NotSupported((this.id + " editOrders does not allow inverse orders for non UTA2.0 account"));
         }
@@ -3654,9 +3651,9 @@ public class Bybit extends BybitApi {
             (request).put("orderId", id);
         }
         Map<String, Object> paramsOmitted = (((Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")))) : (parameters));
-        List<Object> _arr0 = this.getBybitType("cancelOrderRequest", market, paramsOmitted);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsCategory = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("cancelOrderRequest", market, paramsOmitted);
+        String category = _arr0.first();
+        Map<String, Object> paramsCategory = _arr0.second();
         (request).put("category", category);
         return this.extend(request, paramsCategory);
     }
@@ -3717,7 +3714,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -3729,14 +3726,14 @@ public class Bybit extends BybitApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> types = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> types = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedAccount = this.safeBool(types, 1L, false);
         if (!java.util.Objects.equals(enableUnifiedAccount, true)) {
             throw new NotSupported((this.id + " cancelOrders() supports UTA accounts only"));
         }
-        List<Object> _arr0 = this.getBybitType("cancelOrders", market, parameters);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("cancelOrders", market, parameters);
+        String category = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         if (java.util.Objects.equals(category, "inverse")) {
             throw new NotSupported((this.id + " cancelOrders does not allow inverse orders"));
         }
@@ -3810,10 +3807,10 @@ public class Bybit extends BybitApi {
      * @returns {object} the api result
      */
     public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
     }
 
-    private Object cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -3852,7 +3849,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
@@ -3860,7 +3857,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> types = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> types = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedAccount = this.safeBool(types, 1L, false);
         if (!java.util.Objects.equals(enableUnifiedAccount, true)) {
             throw new NotSupported((this.id + " cancelOrdersForSymbols() supports UTA accounts only"));
@@ -3873,9 +3870,9 @@ public class Bybit extends BybitApi {
             Map<String, Object> order = this.safeDict(orders, i, (Map<String, Object>) null);
             String symbol = this.safeString(order, "symbol");
             Map<String, Object> market = this.market(symbol);
-            List<Object> _arr0 = this.getBybitType("cancelOrders", market, query);
-            String currentCategory = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-            Map<String, Object> currentQuery = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+            Pair<String, Map<String, Object>> _arr0 = this.getBybitType("cancelOrders", market, query);
+            String currentCategory = _arr0.first();
+            Map<String, Object> currentQuery = _arr0.second();
             query = currentQuery;
             if (java.util.Objects.equals(currentCategory, "inverse")) {
                 throw new NotSupported((this.id + " cancelOrdersForSymbols does not allow inverse orders"));
@@ -3955,7 +3952,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -3963,7 +3960,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -3974,9 +3971,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr0 = this.getBybitType("cancelAllOrders", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("cancelAllOrders", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", type);
         if ((((java.util.Objects.equals(type, "option"))) && (!(Boolean.TRUE.equals(isUnifiedAccount))))) {
             throw new NotSupported((((this.id + " cancelAllOrders() Normal Account not support ") + type) + " market"));
@@ -4043,7 +4040,7 @@ public class Bybit extends BybitApi {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<Order> fetchOrderClassic(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderClassicCore(id, symbol, parameters)).thenApply(res -> res == null ? null : new Order(res));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderClassicCore(id, symbol, parameters)).thenApply(Order::new);
     }
 
     private Object fetchOrderClassicCore(String id, String symbol, Map<String, Object> parameters) {
@@ -4093,7 +4090,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -4107,9 +4104,9 @@ public class Bybit extends BybitApi {
             throw new ArgumentsRequired((this.id + " fetchOrder() can only access an order if it is in last 500 orders (of any status) for your account. Set params[\"acknowledged\"] = true to hide this warning. Alternatively, we suggest to use fetchOpenOrder or fetchClosedOrder"));
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr1 = this.getBybitType("fetchOrder", market, paramsAcknowledged);
-        String marketType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchOrder", market, paramsAcknowledged);
+        String marketType = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("orderId", id);
@@ -4205,7 +4202,7 @@ public class Bybit extends BybitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrdersClassic(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersClassicCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersClassicCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersClassicCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4226,9 +4223,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchOrdersClassic", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchOrdersClassic", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         if (java.util.Objects.equals(type, "spot")) {
             throw new NotSupported((this.id + " fetchOrdersClassic() is not supported for spot markets"));
         }
@@ -4321,7 +4318,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<Order> fetchClosedOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrderCore(id, symbol, parameters)).thenApply(res -> res == null ? null : new Order(res));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrderCore(id, symbol, parameters)).thenApply(Order::new);
     }
 
     private Object fetchClosedOrderCore(String id, String symbol, Map<String, Object> parameters) {
@@ -4363,7 +4360,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(res -> res == null ? null : new Order(res));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(Order::new);
     }
 
     private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
@@ -4406,7 +4403,7 @@ public class Bybit extends BybitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4427,9 +4424,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchCanceledAndClosedOrders", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchCanceledAndClosedOrders", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         (request).put("category", type);
         Boolean isTrigger = this.safeBool2(paramsValue, "trigger", "stop", false);
         Map<String, Object> paramsOmitted = this.omit(paramsValue, new ArrayList<String>(Arrays.asList("trigger", "stop")));
@@ -4536,10 +4533,10 @@ public class Bybit extends BybitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -4568,10 +4565,10 @@ public class Bybit extends BybitApi {
      * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -4601,7 +4598,7 @@ public class Bybit extends BybitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4622,9 +4619,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchOpenOrders", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchOpenOrders", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         if (((java.util.Objects.equals(type, "linear")) || (java.util.Objects.equals(type, "inverse")))) {
             String baseCoin = this.safeString(paramsValue, "baseCoin");
             if (((((symbol) == null)) && (((baseCoin) == null)))) {
@@ -4724,10 +4721,10 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         String clientOrderId = this.safeString2(parameters, "clientOrderId", "orderLinkId");
@@ -4755,7 +4752,7 @@ public class Bybit extends BybitApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4777,9 +4774,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchMyTrades", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchMyTrades", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         (request).put("category", type);
         if (((limit) != null)) {
             (request).put("limit", limit);
@@ -4867,10 +4864,10 @@ public class Bybit extends BybitApi {
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
     public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -4957,7 +4954,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -5032,7 +5029,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -5222,7 +5219,7 @@ public class Bybit extends BybitApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -5237,7 +5234,7 @@ public class Bybit extends BybitApi {
             return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchLedger", this::fetchLedger, null, null, code, since, limit, paramsPaginate, "nextPageCursor", "cursor", null, 50L)).join());
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnified = this.safeBool(unifiedEnabled, 1L, false);
         Map<String, Object> currency = (Map<String, Object>) null;
         String currencyKey = "coin";
@@ -5502,7 +5499,7 @@ public class Bybit extends BybitApi {
         List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> accounts = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> accounts = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean isUta = this.safeBool(accounts, 1L, false);
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsWithdrawTag, "withdraw", "accountType", null);
         String accountTypeOption = _arr1.first();
@@ -5570,9 +5567,9 @@ public class Bybit extends BybitApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr0 = this.getBybitType("fetchPosition", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchPosition", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", type);
         Map<String, Object> response = (this.privateGetV5PositionList(this.extend(request, paramsValue))).join();
         //
@@ -5639,7 +5636,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -5670,9 +5667,9 @@ public class Bybit extends BybitApi {
             symbol = (String) (((symbolMarket) == null ? null : (symbolMarket).get("symbol")));
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchPositions", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchPositions", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         if (((java.util.Objects.equals(type, "linear")) || (java.util.Objects.equals(type, "inverse")))) {
             String baseCoin = this.safeString(paramsValue, "baseCoin");
             if (java.util.Objects.equals(type, "linear")) {
@@ -6035,7 +6032,7 @@ public class Bybit extends BybitApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> position = (Map<String, Object>) (Object) ((this.fetchPosition(symbol, parameters)).join());
+        Map<String, Object> position = (this.fetchPosition(symbol, parameters)).join();
         return this.parseLeverage(this.extend(new HashMap<String, Object>(), position), market);
     }
 
@@ -6064,15 +6061,15 @@ public class Bybit extends BybitApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -6103,9 +6100,9 @@ public class Bybit extends BybitApi {
                 request2.put("setMarginMode", this.safeString(marginModes, marginMode));
                 return (this.privatePostV5AccountSetMarginMode(this.extend(request2, parameters))).join();
             } else {
-                List<Object> _arr0 = this.getBybitType("setPositionMode", market, parameters);
-                String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-                Map<String, Object> paramsType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+                Pair<String, Map<String, Object>> _arr0 = this.getBybitType("setPositionMode", market, parameters);
+                String type = _arr0.first();
+                Map<String, Object> paramsType = _arr0.second();
                 Long tradeMode = null;
                 if (java.util.Objects.equals(marginMode, "cross")) {
                     tradeMode = 0L;
@@ -6162,10 +6159,10 @@ public class Bybit extends BybitApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -6207,10 +6204,10 @@ public class Bybit extends BybitApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -6238,9 +6235,9 @@ public class Bybit extends BybitApi {
             (request).put("category", ((Boolean.TRUE.equals(isLinear)) ? ("linear") : ("inverse")));
         } else {
             String type = null;
-            List<Object> _arr0 = this.getBybitType("setPositionMode", market, parameters);
-            type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-            query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+            Pair<String, Map<String, Object>> _arr0 = this.getBybitType("setPositionMode", market, parameters);
+            type = _arr0.first();
+            query = _arr0.second();
             (request).put("category", type);
         }
         Map<String, Object> paramsOmitted = this.omit(query, "type");
@@ -6257,8 +6254,8 @@ public class Bybit extends BybitApi {
         return response;
     }
 
-    public CompletableFuture<List<Object>> fetchDerivativesOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDerivativesOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<OpenInterest>> fetchDerivativesOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchDerivativesOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OpenInterest ? (OpenInterest) _el : new OpenInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDerivativesOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -6421,7 +6418,7 @@ public class Bybit extends BybitApi {
      * @returns An array of open interest structures
      */
     public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OpenInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OpenInterest ? (OpenInterest) _el : new OpenInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -6584,7 +6581,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
     public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(BorrowInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6638,10 +6635,10 @@ public class Bybit extends BybitApi {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     public CompletableFuture<List<Object>> fetchBorrowRateHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, parameters));
     }
 
-    private Object fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -6679,7 +6676,7 @@ public class Bybit extends BybitApi {
         //
         Map<String, Object> data = this.safeDict(response, "result", (Map<String, Object>) null);
         List<Object> rows = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
-        return this.parseBorrowRateHistory(rows, code, sinceResolved, limit);
+        return (List<Object>) (Object) (this.parseBorrowRateHistory(rows, code, sinceResolved, limit));
     }
 
     public Map<String, Object> parseBorrowInterest(Map<String, Object> info, Map<String, Object> market) {
@@ -6780,7 +6777,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -6993,8 +6990,8 @@ public class Bybit extends BybitApi {
         return _m0;
     }
 
-    public CompletableFuture<List<Object>> fetchDerivativesMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDerivativesMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<LeverageTier>> fetchDerivativesMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchDerivativesMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDerivativesMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
@@ -7049,10 +7046,10 @@ public class Bybit extends BybitApi {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LeverageTier::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters));
     }
 
-    private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
+    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -7111,9 +7108,9 @@ public class Bybit extends BybitApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr0 = this.getBybitType("fetchTradingFee", market, parameters);
-        String category = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchTradingFee", market, parameters);
+        String category = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", category);
         Map<String, Object> response = (this.privateGetV5AccountFeeRate(this.extend(request, paramsValue))).join();
         //
@@ -7329,10 +7326,10 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [settlement history objects]
      */
     public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -7344,9 +7341,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr0 = this.getBybitType("fetchSettlementHistory", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchSettlementHistory", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         if (java.util.Objects.equals(type, "spot")) {
             throw new NotSupported((this.id + " fetchSettlementHistory() is not supported for spot market"));
         }
@@ -7395,10 +7392,10 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [settlement history objects]
      */
     public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -7410,9 +7407,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr0 = this.getBybitType("fetchMySettlementHistory", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchMySettlementHistory", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         if (java.util.Objects.equals(type, "spot")) {
             throw new NotSupported((this.id + " fetchMySettlementHistory() is not supported for spot market"));
         }
@@ -7532,10 +7529,10 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [volatility history objects]{@link https://docs.ccxt.com/?id=volatility-structure}
      */
     public CompletableFuture<List<Object>> fetchVolatilityHistory(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchVolatilityHistoryCore(code, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchVolatilityHistoryCore(code, parameters));
     }
 
-    private Object fetchVolatilityHistoryCore(String code, Map<String, Object> parameters) {
+    private List<Object> fetchVolatilityHistoryCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -7805,7 +7802,7 @@ public class Bybit extends BybitApi {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -7827,9 +7824,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchMyLiquidations", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchMyLiquidations", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         (request).put("category", type);
         if (((limit) != null)) {
             (request).put("limit", limit);
@@ -7935,10 +7932,10 @@ public class Bybit extends BybitApi {
     }
 
     public CompletableFuture<List<Object>> getLeverageTiersPaginated(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getLeverageTiersPaginatedCore(symbol, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.getLeverageTiersPaginatedCore(symbol, parameters));
     }
 
-    private Object getLeverageTiersPaginatedCore(String symbol, Map<String, Object> parameters) {
+    private List<Object> getLeverageTiersPaginatedCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -7951,7 +7948,7 @@ public class Bybit extends BybitApi {
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallCursor("getLeverageTiersPaginated", null, null, this::getLeverageTiersPaginated, symbol, null, null, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join();
+            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("getLeverageTiersPaginated", null, null, this::getLeverageTiersPaginated, symbol, null, null, paramsPaginate, "nextPageCursor", "cursor", null, 100L)).join());
         }
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("getLeverageTiersPaginated", market, paramsPaginate, "linear");
         String subType = (String) (_arr1.first());
@@ -8101,7 +8098,7 @@ public class Bybit extends BybitApi {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -8123,9 +8120,9 @@ public class Bybit extends BybitApi {
             market = symbolMarket;
             (request).put("symbol", ((symbolMarket) == null ? null : (symbolMarket).get("id")));
         }
-        List<Object> _arr1 = this.getBybitType("fetchFundingHistory", market, paramsPaginate);
-        String type = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getBybitType("fetchFundingHistory", market, paramsPaginate);
+        String type = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         (request).put("category", type);
         if (((symbol) != null)) {
             (request).put("symbol", this.safeString(market, "id"));
@@ -8404,7 +8401,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -8501,7 +8498,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -8613,7 +8610,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -8719,7 +8716,7 @@ public class Bybit extends BybitApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
+        Pair<Boolean, Boolean> unifiedEnabled = (this.isUnifiedEnabled(new HashMap<String, Object>())).join();
         Boolean enableUnifiedMargin = this.safeBool(unifiedEnabled, 0L, false);
         Boolean enableUnifiedAccount = this.safeBool(unifiedEnabled, 1L, false);
         Boolean isUnifiedAccount = ((Boolean.TRUE.equals(enableUnifiedMargin)) || (Boolean.TRUE.equals(enableUnifiedAccount)));
@@ -8787,7 +8784,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
     public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Conversion::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Conversion ? (Conversion) _el : new Conversion(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -8906,7 +8903,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} an array of [long short ratio structures]{@link https://docs.ccxt.com/?id=long-short-ratio-structure}
      */
     public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LongShortRatio::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LongShortRatio ? (LongShortRatio) _el : new LongShortRatio(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLongShortRatioHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -8915,9 +8912,9 @@ public class Bybit extends BybitApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.getBybitType("fetchLongShortRatioHistory", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchLongShortRatioHistory", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "option")))) {
             throw new NotSupported((this.id + " fetchLongShortRatioHistory() only support linear and inverse markets"));
         }
@@ -8963,8 +8960,7 @@ public class Bybit extends BybitApi {
         //     }
         //
         String marketId = this.safeString(info, "symbol");
-        Number _num0 = (Number) (this.safeIntegerOmitZero(info, "timestamp", null));
-        Long timestamp = ((_num0) == null ? null : Long.valueOf((_num0).longValue()));
+        Long timestamp = ((this.safeIntegerOmitZero(info, "timestamp", null)) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null);
         String longString = this.safeString(info, "buyRatio");
         String shortString = this.safeString(info, "sellRatio");
         Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -8987,7 +8983,7 @@ public class Bybit extends BybitApi {
      * @returns {object[]} an array of [auto de leverage structures]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
      */
     public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(ADL::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof ADL ? (ADL) _el : new ADL(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsADLRankCore(List<String> symbols, Map<String, Object> parameters) {
@@ -9004,9 +9000,9 @@ public class Bybit extends BybitApi {
         if (((market) != null)) {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        List<Object> _arr0 = this.getBybitType("fetchPositionsADLRank", market, parameters);
-        String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getBybitType("fetchPositionsADLRank", market, parameters);
+        String type = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("category", type);
         Map<String, Object> response = (this.privateGetV5PositionList(this.extend(request, paramsValue))).join();
         //

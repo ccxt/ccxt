@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::binance::Binance;
 use crate::exchange::ExchangeRuntime;
 
@@ -23,7 +24,7 @@ impl Binance {
     }
 
     /// Auto-generated wrapper for the `sapiPrivateGetMarketSearch` implicit endpoint.
-    pub async fn sapi_private_get_market_search(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn sapi_private_get_market_search(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("sapi_private_get_market_search", optional_args).await
     }
 

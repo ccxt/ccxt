@@ -253,7 +253,9 @@ function jsTypeToGo(name: string, type: string, isReturn = false): string {
     if (type.startsWith('Promise<') && type.endsWith('>')) type = type.slice(8, -1);
     if (type.trim().startsWith('{')) return type.trim().endsWith('[]') ? '[]map[string]any' : 'map[string]any';
     if (type.includes(' | ') && !type.includes('<')) {
-        type = type.split(' | ').map(m => m.trim()).find(m => !['undefined', 'null', 'Undefined'].includes(m)) ?? 'any';
+        const members = type.split(' | ').map(m => m.trim()).filter(m => !['undefined', 'null', 'Undefined'].includes(m));
+        if (isReturn && new Set(members.map(m => jsTypeToGo(name, m, isReturn))).size > 1) return 'any';
+        type = members[0] ?? 'any';
     }
     if (type === 'Undefined') return 'any';
     if (type === 'List') type = 'any[]';
@@ -320,7 +322,10 @@ function irWrapperAwaitBody(call: string, method: string, coreType: string, resu
                 const converter = source.startsWith('[]') && LIST_CONVERTERS[source.slice(2)];
                 const rows = converter ? `${q}${converter}(r.Value)` : 'r.Value';
                 value = `${q}New${capitalize(target.slice(2))}Array(${rows})`;
-            } else if (source === 'any' && target === 'map[string]any') value = `r.Value.(${resultType})`;
+            } else if (source === 'any' && target === 'map[string]any') {
+                out.push(`\tres, _ := r.Value.(${resultType})`);
+                return [...out, '\treturn res, nil'];
+            }
             else if (struct) value = `${q}New${target}(${q}${struct}ToMap(r.Value))`;
             else value = `${q}New${target}(r.Value)`;
         }

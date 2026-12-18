@@ -517,7 +517,7 @@ class cex extends Exchange {
         return $this->parse_markets($data);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $baseId = $this->safe_string($market, 'base');
         $base = $this->safe_currency_code($baseId);
         $quoteId = $this->safe_string($market, 'quote');

@@ -420,7 +420,7 @@ public partial class htx : ccxt.htx
         {
             method = null;
         }
-        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(url, symbolValue, messageHash, ((IDictionary<string, object>)method), paramsExtended);
+        ccxt.pro.IOrderBook orderbook = await this.subscribePublic<ccxt.pro.IOrderBook>(url, symbolValue, messageHash, method, paramsExtended);
         return orderbook.limit().Copy();
     }
 
@@ -553,7 +553,7 @@ public partial class htx : ccxt.htx
             {
                 orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
                 // unroll the accumulated deltas
-                for (int i = 0; i < (messages).Count; i++)
+                for (int i = 0; i < ((messages)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
                     this.handleOrderBookMessage(client, messageItem);
@@ -599,7 +599,7 @@ public partial class htx : ccxt.htx
         try
         {
             ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, requestId.ToString(), request, requestId.ToString(), snapshotSubscription);
-            return orderbook.limit().Copy();
+            return orderbook.limit();
         }
         catch (Exception e)
         {
@@ -621,7 +621,7 @@ public partial class htx : ccxt.htx
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -1676,7 +1676,7 @@ public partial class htx : ccxt.htx
             IDictionary<string, object> v5Market = null;
             if ((symbolsNormalized != null))
             {
-                Int64 symbolsNormalizedLength = (symbolsNormalized).Count;
+                Int64 symbolsNormalizedLength = ((symbolsNormalized)?.Count ?? 0);
                 if ((symbolsNormalizedLength == 1L))
                 {
                     v5Market = market;
@@ -1793,7 +1793,7 @@ public partial class htx : ccxt.htx
             for (int i = 0; i < (prefixes).Count; i++)
             {
                 List<object> messageHashes = this.findMessageHashes(client, prefixes[i]);
-                for (int j = 0; j < (messageHashes).Count; j++)
+                for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                 {
                     client.resolve(new List<object>() {}, ((string)messageHashes[j]));
                 }
@@ -1843,7 +1843,7 @@ public partial class htx : ccxt.htx
     public virtual void resolvePositionsByMarginMode(WebSocketClient client, string marginMode, List<ccxt.Position> marginModePositions)
     {
         List<object> messageHashes = this.findMessageHashes(client, (marginMode + ":positions::"));
-        for (int j = 0; j < (messageHashes).Count; j++)
+        for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
         {
             string messageHash = ((string)messageHashes[j]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -2339,7 +2339,7 @@ public partial class htx : ccxt.htx
         List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
         if ((messageHashes != null))
         {
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 string unsubHash = ((string)messageHashes[i]);
                 string subHash = this.safeString(subMessageHashes, i);
@@ -2883,7 +2883,7 @@ public partial class htx : ccxt.htx
                 Dictionary<string, object> market = ((((contractCode != null))) ? this.safeMarket(contractCode) : null);
                 if ((dataList != null))
                 {
-                    for (int i = 0; i < (dataList).Count; i++)
+                    for (int i = 0; i < ((dataList)?.Count ?? 0); i++)
                     {
                         ccxt.Trade parsed = this.parseWsTrade(dataList[i], market);
                         string symbol = parsed.symbol;
@@ -3081,7 +3081,7 @@ public partial class htx : ccxt.htx
         return url;
     }
 
-    public async virtual Task<T> subscribePublic<T>(string url, string symbol, string messageHash, IDictionary<string, object> method = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<T> subscribePublic<T>(string url, string symbol, string messageHash, object method = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Int64 requestId = this.requestId();

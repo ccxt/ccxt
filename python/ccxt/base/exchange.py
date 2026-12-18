@@ -4,7 +4,7 @@
 
 # -----------------------------------------------------------------------------
 
-__version__ = '4.5.97'
+__version__ = '4.5.98'
 
 # -----------------------------------------------------------------------------
 
@@ -724,7 +724,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -738,7 +738,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -752,7 +752,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -810,7 +810,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -820,7 +820,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -834,7 +834,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -844,7 +844,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -858,7 +858,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -868,7 +868,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -933,7 +933,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value)
         return default_value
 
@@ -944,7 +944,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value.lower()
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value).lower()
         return default_value
 
@@ -955,7 +955,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value.upper()
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value).upper()
         return default_value
 
@@ -3219,24 +3219,22 @@ class BaseExchange(object):
         return None
 
     def safe_bool_n(self, dictionaryOrList: object, keys: list[NullableIndexType], defaultValue: Bool = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract boolean value from dictionary or list
-        # @returns {bool | undefined}
-        #
+        """
+        @ignore
+        safely extract boolean value from dictionary or list
+        :returns bool | None:
+        """
         value = self.safe_value_n(dictionaryOrList, keys, defaultValue)
         if isinstance(value, bool):
             return value
         return defaultValue
 
     def safe_bool_2(self, dictionaryOrList: object, key1: NullableIndexType, key2: NullableIndexType, defaultValue: Bool = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract boolean value from dictionary or list
-        # @returns {bool | undefined}
-        #
+        """
+        @ignore
+        safely extract boolean value from dictionary or list
+        :returns bool | None:
+        """
         value = self.safe_value(dictionaryOrList, key1)
         if isinstance(value, bool):
             return value
@@ -3246,48 +3244,44 @@ class BaseExchange(object):
         return defaultValue
 
     def safe_bool(self, dictionaryOrList: object, key: NullableIndexType, defaultValue: Bool = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract boolean value from dictionary or list
-        # @returns {bool | undefined}
-        #
+        """
+        @ignore
+        safely extract boolean value from dictionary or list
+        :returns bool | None:
+        """
         value = self.safe_value(dictionaryOrList, key, defaultValue)
         if isinstance(value, bool):
             return value
         return defaultValue
 
     def safe_dict_n(self, dictionaryOrList: object, keys: list[NullableIndexType], defaultValue: dict = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract a dictionary from dictionary or list
-        # @returns {object | undefined}
-        #
+        """
+        @ignore
+        safely extract a dictionary from dictionary or list
+        :returns dict | None:
+        """
         value = self.safe_value_n(dictionaryOrList, keys, defaultValue)
         if self.is_dictionary(value):
             return value
         return defaultValue
 
     def safe_dict(self, dictionaryOrList: object, key: NullableIndexType, defaultValue: dict = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract a dictionary from dictionary or list
-        # @returns {object | undefined}
-        #
+        """
+        @ignore
+        safely extract a dictionary from dictionary or list
+        :returns dict | None:
+        """
         value = self.safe_value(dictionaryOrList, key, defaultValue)
         if self.is_dictionary(value):
             return value
         return defaultValue
 
     def safe_dict_2(self, dictionaryOrList: object, key1: NullableIndexType, key2: str, defaultValue: dict = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract a dictionary from dictionary or list
-        # @returns {object | undefined}
-        #
+        """
+        @ignore
+        safely extract a dictionary from dictionary or list
+        :returns dict | None:
+        """
         value = self.safe_value(dictionaryOrList, key1)
         if self.is_dictionary(value):
             return value
@@ -3297,12 +3291,11 @@ class BaseExchange(object):
         return defaultValue
 
     def safe_list_n(self, dictionaryOrList: object, keys: list[NullableIndexType], defaultValue: list = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract an Array from dictionary or list
-        # @returns {Array | undefined}
-        #
+        """
+        @ignore
+        safely extract an Array from dictionary or list
+        :returns Array | None:
+        """
         value = self.safe_value_n(dictionaryOrList, keys, defaultValue)
         if value is None:
             return defaultValue
@@ -3311,12 +3304,11 @@ class BaseExchange(object):
         return defaultValue
 
     def safe_list_2(self, dictionaryOrList: object, key1: NullableIndexType, key2: str, defaultValue: list = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract an Array from dictionary or list
-        # @returns {Array | undefined}
-        #
+        """
+        @ignore
+        safely extract an Array from dictionary or list
+        :returns Array | None:
+        """
         value = self.safe_value(dictionaryOrList, key1)
         if (value is not None) and isinstance(value, list):
             return value
@@ -3326,24 +3318,22 @@ class BaseExchange(object):
         return defaultValue
 
     def safe_string_list(self, dictionaryOrList: object, keys: list[NullableIndexType]):
-        # *
-        # @ignore
-        # @method
-        # @description a value that is a string or a list of strings by API contract, read as a list (a string becomes a one-element list)
-        # @returns {string[]|undefined}
-        #
+        """
+        @ignore
+        a value that is a string or a list of strings by API contract, read as a list (a string becomes a one-element list)
+        :returns str[]|None:
+        """
         str = self.safe_string_n(dictionaryOrList, keys)
         if str is not None:
             return [str]
         return self.safe_list_n(dictionaryOrList, keys)
 
     def safe_list(self, dictionaryOrList: object, key: NullableIndexType, defaultValue: list = None):
-        # *
-        # @ignore
-        # @method
-        # @description safely extract an Array from dictionary or list
-        # @returns {Array | undefined}
-        #
+        """
+        @ignore
+        safely extract an Array from dictionary or list
+        :returns Array | None:
+        """
         value = self.safe_value(dictionaryOrList, key, defaultValue)
         if value is None:
             return defaultValue
@@ -3860,17 +3850,15 @@ class BaseExchange(object):
         raise NotSupported(self.id + ' fetchLongShortRatioHistory() is not supported yet')
 
     def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchMarginAdjustmentHistory
-        # @description fetches the history of margin added or reduced from contract isolated positions
-        # @param {string} [symbol] unified market symbol
-        # @param {string} [type] "add" or "reduce"
-        # @param {int} [since] timestamp in ms of the earliest change to fetch
-        # @param {int} [limit] the maximum amount of changes to fetch
-        # @param {object} params extra parameters specific to the exchange api endpoint
-        # @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
-        #
+        """
+        fetches the history of margin added or reduced from contract isolated positions
+        :param str [symbol]: unified market symbol
+        :param str [type]: "add" or "reduce"
+        :param int [since]: timestamp in ms of the earliest change to fetch
+        :param int [limit]: the maximum amount of changes to fetch
+        :param dict params: extra parameters specific to the exchange api endpoint
+        :returns dict[]: a list of `margin structures <https://docs.ccxt.com/?id=margin-loan-structure>`
+        """
         raise NotSupported(self.id + ' fetchMarginAdjustmentHistory() is not supported yet')
 
     def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
@@ -4071,31 +4059,27 @@ class BaseExchange(object):
         return featuresObj
 
     def feature_value(self, symbol: str, methodName: Str = None, paramName: Str = None, defaultValue: object = None):
-        # *
-        # @method
-        # @name exchange#featureValue
-        # @description this method is a very deterministic to help users to know what feature is supported by the exchange
-        # @param {string} [symbol] unified symbol
-        # @param {string} [methodName] view currently supported methods: https://docs.ccxt.com/README?id=features
-        # @param {string} [paramName] unified param value, like: `triggerPrice`, `stopLoss.triggerPrice` (check docs for supported param names)
-        # @param {object} [defaultValue] return default value if no result found
-        # @returns {object} returns feature value
-        #
+        """
+        this method is a very deterministic to help users to know what feature is supported by the exchange
+        :param str [symbol]: unified symbol
+        :param str [methodName]: view currently supported methods: https://docs.ccxt.com/README?id=features
+        :param str [paramName]: unified param value, like: `triggerPrice`, `stopLoss.triggerPrice` (check docs for supported param names)
+        :param dict [defaultValue]: return default value if no result found
+        :returns dict: returns feature value
+        """
         market = self.market(symbol)
         return self.feature_value_by_type(market['type'], self.safe_string(market, 'subType'), methodName, paramName, defaultValue)
 
     def feature_value_by_type(self, marketType: str, subType: Str, methodName: Str = None, paramName: Str = None, defaultValue: object = None):
-        # *
-        # @method
-        # @name exchange#featureValueByType
-        # @description this method is a very deterministic to help users to know what feature is supported by the exchange
-        # @param {string} [marketType] supported only: "spot", "swap", "future"
-        # @param {string} [subType] supported only: "linear", "inverse"
-        # @param {string} [methodName] view currently supported methods: https://docs.ccxt.com/README?id=features
-        # @param {string} [paramName] unified param value (check docs for supported param names)
-        # @param {object} [defaultValue] return default value if no result found
-        # @returns {object} returns feature value
-        #
+        """
+        this method is a very deterministic to help users to know what feature is supported by the exchange
+        :param str [marketType]: supported only: "spot", "swap", "future"
+        :param str [subType]: supported only: "linear", "inverse"
+        :param str [methodName]: view currently supported methods: https://docs.ccxt.com/README?id=features
+        :param str [paramName]: unified param value (check docs for supported param names)
+        :param dict [defaultValue]: return default value if no result found
+        :returns dict: returns feature value
+        """
         # if exchange does not yet have features manually implemented
         if self.features is None:
             return defaultValue
@@ -4836,18 +4820,17 @@ class BaseExchange(object):
         }
 
     def calculate_fee(self, symbol: str, type: str, side: str, amount: float, price: float, takerOrMaker='taker', params: dict = {}):
-        # *
-        # @method
-        # @description calculates the presumptive fee that would be charged for an order
-        # @param {string} symbol unified market symbol
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade, in units of the base currency on most exchanges, or number of contracts
-        # @param {float} price the price for the order to be filled at, in units of the quote currency
-        # @param {string} takerOrMaker 'taker' or 'maker'
-        # @param {object} params
-        # @returns {object} contains the rate, the percentage multiplied to the order amount to obtain the fee amount, and cost, the total value of the fee in units of the quote currency, for the order
-        #
+        """
+        calculates the presumptive fee that would be charged for an order
+        :param str symbol: unified market symbol
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade, in units of the base currency on most exchanges, or number of contracts
+        :param float price: the price for the order to be filled at, in units of the quote currency
+        :param str takerOrMaker: 'taker' or 'maker'
+        :param dict params:
+        :returns dict: contains the rate, the percentage multiplied to the order amount to obtain the fee amount, and cost, the total value of the fee in units of the quote currency, for the order
+        """
         return self.calculate_fee_with_rate(symbol, type, side, amount, price, takerOrMaker, None, params)
 
     def safe_liquidation(self, liquidation: dict, market: Market = None):
@@ -5302,11 +5285,11 @@ class BaseExchange(object):
         return None
 
     def market_ids(self, symbols: Strings = None):
-        # *
-        # @param {string[]|undefined} symbols list of unified symbols
-        # @returns {string[]|undefined} list of exchange-specific market ids
-        # Overloads: non-null `string[]` input yields `string[]`; optional input yields `Strings`.
-        #
+        """
+        :param str[]|None symbols: list of unified symbols
+        :returns str[]|None: list of exchange-specific market ids
+        Overloads: non-null `string[]` input yields `string[]`; optional input yields `Strings`.
+        """
         if symbols is None:
             return symbols
         result = []
@@ -5335,15 +5318,15 @@ class BaseExchange(object):
         return result
 
     def market_symbols(self, symbols: Strings = None, type: Str = None, allowEmpty: bool = True, sameTypeOnly: bool = False, sameSubTypeOnly: bool = False):
-        # *
-        # @param {string[]|undefined} symbols list of unified symbols
-        # @param {string|undefined} type filter by market type
-        # @param {boolean} allowEmpty whether empty/undefined symbols is allowed
-        # @param {boolean} sameTypeOnly require all markets to share type
-        # @param {boolean} sameSubTypeOnly require all markets to share linear/inverse subType
-        # @returns {string[]|undefined} validated unified symbols
-        # Overloads: `allowEmpty: false` or non-null `string[]` input yields `string[]`; permissive form yields `Strings`.
-        #
+        """
+        :param str[]|None symbols: list of unified symbols
+        :param str|None type: filter by market type
+        :param boolean allowEmpty: whether empty/None symbols is allowed
+        :param boolean sameTypeOnly: require all markets to share type
+        :param boolean sameSubTypeOnly: require all markets to share linear/inverse subType
+        :returns str[]|None: validated unified symbols
+        Overloads: `allowEmpty: False` or non-null `string[]` input yields `string[]`; permissive form yields `Strings`.
+        """
         if symbols is None:
             if not allowEmpty:
                 raise ArgumentsRequired(self.id + ' empty list of symbols is not supported')
@@ -5455,15 +5438,13 @@ class BaseExchange(object):
         }
 
     def network_code_to_id(self, networkCode: Str, currencyCode: Str = None):
-        # *
-        # @ignore
-        # @method
-        # @name exchange#networkCodeToId
-        # @description tries to convert the provided networkCode (a unified network code or one of its aliases) to a network id. In order to achieve this, derived class needs to have 'options->networks' defined.
-        # @param {string} networkCode unified network code
-        # @param {string} currencyCode unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
-        # @returns {string|undefined} exchange-specific network id
-        #
+        """
+        @ignore
+        tries to convert the provided networkCode (a unified network code or one of its aliases) to a network id. In order to achieve this, derived class needs to have 'options->networks' defined.
+        :param str networkCode: unified network code
+        :param str currencyCode: unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
+        :returns str|None: exchange-specific network id
+        """
         if networkCode is None:
             return None
         unifiedCode = self.safe_string(self.networkAliases, networkCode, networkCode)
@@ -5487,15 +5468,13 @@ class BaseExchange(object):
         return networkCode
 
     def network_id_to_code(self, networkId: Str = None, currencyCode: Str = None):
-        # *
-        # @ignore
-        # @method
-        # @name exchange#networkIdToCode
-        # @description tries to convert the provided exchange-specific networkId to an unified network Code. In order to achieve this, derived class needs to have "options['networksById']" defined.
-        # @param {string} networkId exchange specific network id/title, like: TRON, Trc-20, usdt-erc20, etc
-        # @param {string|undefined} currencyCode unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
-        # @returns {string|undefined} unified network code
-        #
+        """
+        @ignore
+        tries to convert the provided exchange-specific networkId to an unified network Code. In order to achieve this, derived class needs to have "options['networksById']" defined.
+        :param str networkId: exchange specific network id/title, like: TRON, Trc-20, usdt-erc20, etc
+        :param str|None currencyCode: unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
+        :returns str|None: unified network code
+        """
         if networkId is None:
             return None
         networkCodesByIds = self.safe_dict(self.options, 'networksById', {})
@@ -6277,8 +6256,8 @@ class BaseExchange(object):
                 prevCandle[i_high] = high
                 prevCandle[i_low] = low
                 prevCandle[i_close] = price
-                prevCandle[i_volume] = sum(x for x in (self.safe_float(prevCandle, i_volume), trade['amount']) if isinstance(x, (int, float)))
-                prevCandle[i_count] = sum(x for x in (self.safe_integer(prevCandle, i_count), 1) if isinstance(x, (int, float)))
+                prevCandle[i_volume] = ((prevCandle[5] if isinstance(prevCandle[5], (int, float)) else 0) + (trade['amount'] if isinstance(trade['amount'], (int, float)) else 0))
+                prevCandle[i_count] = ((self.safe_integer(prevCandle, i_count) or 0) + 1)
                 ohlcvs[candle] = prevCandle
         return ohlcvs
 
@@ -6385,12 +6364,11 @@ class BaseExchange(object):
         return self.market(symbol)
 
     def check_required_credentials(self, error: bool = True):
-        # *
-        # @ignore
-        # @method
-        # @param {boolean} error throw an error that a credential is required if true
-        # @returns {boolean} true if all required credentials have been set, otherwise false or an error is thrown is param error=true
-        #
+        """
+        @ignore
+        :param boolean error: throw an error that a credential is required if True
+        :returns boolean: True if all required credentials have been set, otherwise False or an error is thrown is param error=True
+        """
         keys = list(self.requiredCredentials.keys())
         for i in range(0, len(keys)):
             key = keys[i]
@@ -6566,18 +6544,16 @@ class BaseExchange(object):
         return None if self.is_empty_string(value) else value
 
     def handle_market_type_and_params(self, methodName: str, market: Market = None, params: dict = {}, defaultValue: Str = None):
-        # *
-        # @ignore
-        # @method
-        # @name exchange#handleMarketTypeAndParams
-        # @param methodName the method calling handleMarketTypeAndParams
-        # @param {Market} market
-        # @param {object} params
-        # @param {string} [params.type] type assigned by user
-        # @param {string} [params.defaultType] same as params.type
-        # @param {string} [defaultValue] assigned programatically in the method calling handleMarketTypeAndParams
-        # @returns {[string, object]} the market type and params with type and defaultType omitted
-        #
+        """
+        @ignore
+        @param methodName the method calling handleMarketTypeAndParams
+        :param Market market:
+        :param dict params:
+        :param str [params.type]: type assigned by user
+        :param str [params.defaultType]: same as params.type
+        :param str [defaultValue]: assigned programatically in the method calling handleMarketTypeAndParams
+        :returns [str, dict]: the market type and params with type and defaultType omitted
+        """
         # type from param
         type = self.safe_string_2(params, 'defaultType', 'type')
         if type is not None:
@@ -6620,12 +6596,11 @@ class BaseExchange(object):
         return [subType, params]
 
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None):
-        # *
-        # @ignore
-        # @method
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {Array} the marginMode in lowercase as specified by params["marginMode"], params["defaultMarginMode"] this.options["marginMode"] or this.options["defaultMarginMode"]
-        #
+        """
+        @ignore
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns Array: the marginMode in lowercase as specified by params["marginMode"], params["defaultMarginMode"] this.options["marginMode"] or this.options["defaultMarginMode"]
+        """
         return self.handle_option_string_and_params(params, methodName, 'marginMode', defaultValue)
 
     def throw_exactly_matched_exception(self, exact: dict, string: Str, message: Str):
@@ -6803,16 +6778,14 @@ class BaseExchange(object):
         raise NotSupported(self.id + ' fetchConvertQuote() is not supported yet')
 
     def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchDepositsWithdrawals
-        # @description fetch history of deposits and withdrawals
-        # @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
-        # @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
-        # @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-        #
+        """
+        fetch history of deposits and withdrawals
+        :param str [code]: unified currency code for the currency of the deposit/withdrawals, default is None
+        :param int [since]: timestamp in ms of the earliest deposit/withdrawal, default is None
+        :param int [limit]: max number of deposit/withdrawals to return, default is None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
+        """
         raise NotSupported(self.id + ' fetchDepositsWithdrawals() is not supported yet')
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
@@ -7040,12 +7013,11 @@ class BaseExchange(object):
         return self.parse_number(value, defaultNumber)
 
     def parse_precision(self, precision: str = None):
-        # *
-        # @ignore
-        # @method
-        # @param {string} precision The number of digits to the right of the decimal
-        # @returns {string} a string number equal to 1e-precision
-        #
+        """
+        @ignore
+        :param str precision: The number of digits to the right of the decimal
+        :returns str: a string number equal to 1e-precision
+        """
         if precision is None:
             return None
         precisionNumber = int(precision)
@@ -7065,13 +7037,12 @@ class BaseExchange(object):
             return parsedPrecision + '0'
 
     def integer_precision_to_amount(self, precision: Str):
-        # *
-        # @ignore
-        # @method
-        # @description handles positive & negative numbers too. parsePrecision() does not handle negative numbers, but this method handles
-        # @param {string} precision The number of digits to the right of the decimal
-        # @returns {string} a string number equal to 1e-precision
-        #
+        """
+        @ignore
+        handles positive & negative numbers too. parsePrecision() does not handle negative numbers, but this method handles
+        :param str precision: The number of digits to the right of the decimal
+        :returns str: a string number equal to 1e-precision
+        """
         if precision is None:
             return None
         if Precise.string_ge(precision, '0'):
@@ -7322,11 +7293,10 @@ class BaseExchange(object):
         return [triggerPriceStr, stopLossPriceStr, takeProfitPriceStr, paramsOmitted]
 
     def handle_trigger_direction_and_params(self, params: dict, exchangeSpecificKey: Str = None, allowEmpty: Bool = False):
-        # *
-        # @ignore
-        # @method
-        # @returns {[string, object]} the trigger-direction value and omited params
-        #
+        """
+        @ignore
+        :returns [str, dict]: the trigger-direction value and omited params
+        """
         triggerDirection = self.safe_string(params, 'triggerDirection')
         exchangeSpecificDefined = (exchangeSpecificKey is not None) and (exchangeSpecificKey in params)
         paramsOmitted = self.omit(params, 'triggerDirection') if (triggerDirection is not None) else params
@@ -7352,14 +7322,13 @@ class BaseExchange(object):
         return self.handle_trigger_and_params(params)
 
     def is_post_only(self, isMarketOrder: bool, exchangeSpecificParam: bool, params: dict = {}):
-        # *
-        # @ignore
-        # @method
-        # @param {string} type Order type
-        # @param {boolean} exchangeSpecificParam exchange specific postOnly
-        # @param {object} [params] exchange specific params
-        # @returns {boolean} true if a post only order, false otherwise
-        #
+        """
+        @ignore
+        :param str type: Order type
+        :param boolean exchangeSpecificParam: exchange specific postOnly
+        :param dict [params]: exchange specific params
+        :returns boolean: True if a post only order, False otherwise
+        """
         timeInForce = self.safe_string_upper(params, 'timeInForce')
         # we assume timeInForce is uppercase from safeStringUpper (params, 'timeInForce')
         ioc = timeInForce == 'IOC'
@@ -7377,14 +7346,13 @@ class BaseExchange(object):
             return False
 
     def handle_post_only(self, isMarketOrder: bool, exchangeSpecificPostOnlyOption: bool, params: dict = {}):
-        # *
-        # @ignore
-        # @method
-        # @param {string} type Order type
-        # @param {boolean} exchangeSpecificBoolean exchange specific postOnly
-        # @param {object} [params] exchange specific params
-        # @returns {Array}
-        #
+        """
+        @ignore
+        :param str type: Order type
+        :param boolean exchangeSpecificBoolean: exchange specific postOnly
+        :param dict [params]: exchange specific params
+        :returns Array:
+        """
         timeInForce = self.safe_string_upper(params, 'timeInForce')
         ioc = timeInForce == 'IOC'
         fok = timeInForce == 'FOK'
@@ -7470,17 +7438,15 @@ class BaseExchange(object):
             raise NotSupported(self.id + ' fetchFundingInterval() is not supported yet')
 
     def fetch_mark_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchMarkOHLCV
-        # @description fetches historical mark price candlestick data containing the open, high, low, and close price of a market
-        # @param {string} symbol unified symbol of the market to fetch OHLCV data for
-        # @param {string} timeframe the length of time each candle represents
-        # @param {int} [since] timestamp in ms of the earliest candle to fetch
-        # @param {int} [limit] the maximum amount of candles to fetch
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {float[][]} A list of candles ordered as timestamp, open, high, low, close, undefined
-        #
+        """
+        fetches historical mark price candlestick data containing the open, high, low, and close price of a market
+        :param str symbol: unified symbol of the market to fetch OHLCV data for
+        :param str timeframe: the length of time each candle represents
+        :param int [since]: timestamp in ms of the earliest candle to fetch
+        :param int [limit]: the maximum amount of candles to fetch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns float[][]: A list of candles ordered as timestamp, open, high, low, close, None
+        """
         if self.has['fetchMarkOHLCV'] is not None and self.has['fetchMarkOHLCV'] is not False:
             request = {
                 'price': 'mark',
@@ -7490,17 +7456,15 @@ class BaseExchange(object):
             raise NotSupported(self.id + ' fetchMarkOHLCV () is not supported yet')
 
     def fetch_index_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchIndexOHLCV
-        # @description fetches historical index price candlestick data containing the open, high, low, and close price of a market
-        # @param {string} symbol unified symbol of the market to fetch OHLCV data for
-        # @param {string} timeframe the length of time each candle represents
-        # @param {int} [since] timestamp in ms of the earliest candle to fetch
-        # @param {int} [limit] the maximum amount of candles to fetch
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {} A list of candles ordered as timestamp, open, high, low, close, undefined
-        #
+        """
+        fetches historical index price candlestick data containing the open, high, low, and close price of a market
+        :param str symbol: unified symbol of the market to fetch OHLCV data for
+        :param str timeframe: the length of time each candle represents
+        :param int [since]: timestamp in ms of the earliest candle to fetch
+        :param int [limit]: the maximum amount of candles to fetch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns: {} A list of candles ordered as timestamp, open, high, low, close, None
+        """
         if self.has['fetchIndexOHLCV'] is not None and self.has['fetchIndexOHLCV'] is not False:
             request = {
                 'price': 'index',
@@ -7510,17 +7474,15 @@ class BaseExchange(object):
             raise NotSupported(self.id + ' fetchIndexOHLCV () is not supported yet')
 
     def fetch_premium_index_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchPremiumIndexOHLCV
-        # @description fetches historical premium index price candlestick data containing the open, high, low, and close price of a market
-        # @param {string} symbol unified symbol of the market to fetch OHLCV data for
-        # @param {string} timeframe the length of time each candle represents
-        # @param {int} [since] timestamp in ms of the earliest candle to fetch
-        # @param {int} [limit] the maximum amount of candles to fetch
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {float[][]} A list of candles ordered as timestamp, open, high, low, close, undefined
-        #
+        """
+        fetches historical premium index price candlestick data containing the open, high, low, and close price of a market
+        :param str symbol: unified symbol of the market to fetch OHLCV data for
+        :param str timeframe: the length of time each candle represents
+        :param int [since]: timestamp in ms of the earliest candle to fetch
+        :param int [limit]: the maximum amount of candles to fetch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns float[][]: A list of candles ordered as timestamp, open, high, low, close, None
+        """
         if self.has['fetchPremiumIndexOHLCV'] is not None and self.has['fetchPremiumIndexOHLCV'] is not False:
             request = {
                 'price': 'premiumIndex',
@@ -7530,12 +7492,11 @@ class BaseExchange(object):
             raise NotSupported(self.id + ' fetchPremiumIndexOHLCV () is not supported yet')
 
     def handle_time_in_force(self, params: dict = {}):
-        # *
-        # @ignore
-        # @method
-        # Must add timeInForce to this.options to use this method
-        # @returns {string} returns the exchange specific value for timeInForce
-        #
+        """
+        @ignore
+        Must add timeInForce to this.options to use this method
+        :returns str: returns the exchange specific value for timeInForce
+        """
         timeInForce = self.safe_string_upper(params, 'timeInForce')  # supported values GTC, IOC, PO
         if timeInForce is not None:
             exchangeValue = self.safe_string(self.options['timeInForce'], timeInForce)
@@ -7545,13 +7506,12 @@ class BaseExchange(object):
         return None
 
     def convert_type_to_account(self, account: str):
-        # *
-        # @ignore
-        # @method
-        # Must add accountsByType to this.options to use this method
-        # @param {string} account key for account name in this.options['accountsByType']
-        # @returns the exchange specific account name or the isolated margin id for transfers
-        #
+        """
+        @ignore
+        Must add accountsByType to this.options to use this method
+        :param str account: key for account name in this.options['accountsByType']
+        :returns: the exchange specific account name or the isolated margin id for transfers
+        """
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
         lowercaseAccount = account.lower()
         if lowercaseAccount in accountsByType:
@@ -7565,15 +7525,14 @@ class BaseExchange(object):
             return account
 
     def check_required_argument(self, methodName: str, argument: object, argumentName: str, options: list[str] = []):
-        # *
-        # @ignore
-        # @method
-        # @param {string} methodName the name of the method that the argument is being checked for
-        # @param {string} argument the argument's actual value provided
-        # @param {string} argumentName the name of the argument being checked (for logging purposes)
-        # @param {string[]} options a list of options that the argument can be
-        # @returns {undefined}
-        #
+        """
+        @ignore
+        :param str methodName: the name of the method that the argument is being checked for
+        :param str argument: the argument's actual value provided
+        :param str argumentName: the name of the argument being checked (for logging purposes)
+        :param str[] options: a list of options that the argument can be
+        :returns None:
+        """
         optionsLength = len(options)
         if (argument is None) or ((optionsLength > 0) and (not ((argument in options)))):
             messageOptions = ', '.join(options)
@@ -7583,27 +7542,25 @@ class BaseExchange(object):
             raise ArgumentsRequired(message)
 
     def check_required_margin_argument(self, methodName: str, symbol: Str, marginMode: str):
-        # *
-        # @ignore
-        # @method
-        # @param {string} symbol unified symbol of the market
-        # @param {string} methodName name of the method that requires a symbol
-        # @param {string} marginMode is either 'isolated' or 'cross'
-        #
+        """
+        @ignore
+        :param str symbol: unified symbol of the market
+        :param str methodName: name of the method that requires a symbol
+        :param str marginMode: is either 'isolated' or 'cross'
+        """
         if (marginMode == 'isolated') and (symbol is None):
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a symbol argument for isolated margin')
         elif (marginMode == 'cross') and (symbol is not None):
             raise ArgumentsRequired(self.id + ' ' + methodName + '() cannot have a symbol argument for cross margin')
 
     def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None):
-        # *
-        # @ignore
-        # @method
-        # @param {object[]|object} response unparsed response from the exchange
-        # @param {string[]|undefined} codes the unified currency codes to fetch transactions fees for, returns all currencies when undefined
-        # @param {str} currencyIdKey *should only be undefined when response is a dictionary* the object key that corresponds to the currency id
-        # @returns {object} objects with withdraw and deposit fees, indexed by currency codes
-        #
+        """
+        @ignore
+        :param dict[]|dict response: unparsed response from the exchange
+        :param str[]|None codes: the unified currency codes to fetch transactions fees for, returns all currencies when None
+        :param str currencyIdKey: *should only be None when response is a dictionary* the object key that corresponds to the currency id
+        :returns dict: objects with withdraw and deposit fees, indexed by currency codes
+        """
         depositWithdrawFees = {}
         if isinstance(response, list):
             feeRows = response
@@ -7645,14 +7602,13 @@ class BaseExchange(object):
         }
 
     def assign_default_deposit_withdraw_fees(self, fee: dict, currency: Currency = None):
-        # *
-        # @ignore
-        # @method
-        # @description Takes a depositWithdrawFee structure and assigns the default values for withdraw and deposit
-        # @param {object} fee A deposit withdraw fee structure
-        # @param {object} currency A currency structure, the response from this.currency ()
-        # @returns {object} A deposit withdraw fee structure
-        #
+        """
+        @ignore
+        Takes a depositWithdrawFee structure and assigns the default values for withdraw and deposit
+        :param dict fee: A deposit withdraw fee structure
+        :param dict currency: A currency structure, the response from this.currency ()
+        :returns dict: A deposit withdraw fee structure
+        """
         feeDict = self.extend({}, fee)
         feeNetworks = self.extend({}, feeDict['networks'])
         networkKeys = list(feeNetworks.keys())
@@ -7670,16 +7626,15 @@ class BaseExchange(object):
         raise NotSupported(self.id + ' parseIncome () is not supported yet')
 
     def parse_incomes(self, incomes: list[dict], market: Market = None, since: Int = None, limit: Int = None):
-        # *
-        # @ignore
-        # @method
-        # @description parses funding fee info from exchange response
-        # @param {object[]} incomes each item describes once instance of currency being received or paid
-        # @param {object} market ccxt market
-        # @param {int} [since] when defined, the response items are filtered to only include items after this timestamp
-        # @param {int} [limit] limits the number of items in the response
-        # @returns {object[]} an array of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
-        #
+        """
+        @ignore
+        parses funding fee info from exchange response
+        :param dict[] incomes: each item describes once instance of currency being received or paid
+        :param dict market: ccxt market
+        :param int [since]: when defined, the response items are filtered to only include items after this timestamp
+        :param int [limit]: limits the number of items in the response
+        :returns dict[]: an array of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
+        """
         result = []
         for i in range(0, len(incomes)):
             result.append(self.parse_income(self.extend({}, incomes[i]), market))
@@ -7688,11 +7643,11 @@ class BaseExchange(object):
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
     def get_market_from_symbols(self, symbols: Strings = None):
-        # *
-        # @param {string[]|undefined} symbols list of unified symbols (first element selects the market)
-        # @returns {MarketInterface|undefined} market structure for the first symbol, or undefined if symbols is undefined
-        # Overloads: non-null `string[]` input yields `MarketInterface`; optional input yields `Market`.
-        #
+        """
+        :param str[]|None symbols: list of unified symbols (first element selects the market)
+        :returns MarketInterface|None: market structure for the first symbol, or None if symbols is None
+        Overloads: non-null `string[]` input yields `MarketInterface`; optional input yields `Market`.
+        """
         if symbols is None:
             return None
         firstMarket = self.safe_string(symbols, 0)
@@ -7710,44 +7665,39 @@ class BaseExchange(object):
         return results
 
     def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchTransactions
-        # @deprecated
-        # @description *DEPRECATED* use fetchDepositsWithdrawals instead
-        # @param {string} code unified currency code for the currency of the deposit/withdrawals, default is undefined
-        # @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
-        # @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-        #
+        """
+        @deprecated
+        *DEPRECATED* use fetchDepositsWithdrawals instead
+        :param str code: unified currency code for the currency of the deposit/withdrawals, default is None
+        :param int [since]: timestamp in ms of the earliest deposit/withdrawal, default is None
+        :param int [limit]: max number of deposit/withdrawals to return, default is None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
+        """
         if self.has['fetchDepositsWithdrawals'] is not None and self.has['fetchDepositsWithdrawals'] is not False:
             return self.fetch_deposits_withdrawals(code, since, limit, params)
         else:
             raise NotSupported(self.id + ' fetchTransactions () is not supported yet')
 
     def filter_by_array_positions(self, objects: dict | list[object] | None, key: str, values: object = None):
-        # *
-        # @ignore
-        # @method
-        # @description Typed wrapper for filterByArray that returns a list of positions
-        #
+        """
+        @ignore
+        Typed wrapper for filterByArray that returns a list of positions
+        """
         return self.to_array(self.filter_by_array(objects, key, values, False))
 
     def filter_by_array_tickers(self, objects: dict | list[object] | None, key: str, values: object = None):
-        # *
-        # @ignore
-        # @method
-        # @description Typed wrapper for filterByArray that returns a dictionary of tickers
-        #
+        """
+        @ignore
+        Typed wrapper for filterByArray that returns a dictionary of tickers
+        """
         return self.index_by(self.filter_by_array(objects, key, values, False), key)
 
     def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: str, values: Strings = None):
-        # *
-        # @ignore
-        # @method
-        # @description Typed wrapper for filterByArray that returns a list of ADL Ranks
-        #
+        """
+        @ignore
+        Typed wrapper for filterByArray that returns a list of ADL Ranks
+        """
         return self.to_array(self.filter_by_array(objects, key, values, False))
 
     def create_ohlcv_object(self, symbol: str, timeframe: str, data: list[list]):
@@ -8101,16 +8051,15 @@ class BaseExchange(object):
         raise NotSupported(self.id + ' parseLiquidation () is not supported yet')
 
     def parse_liquidations(self, liquidations: list[dict], market: Market = None, since: Int = None, limit: Int = None):
-        # *
-        # @ignore
-        # @method
-        # @description parses liquidation info from the exchange response
-        # @param {object[]} liquidations each item describes an instance of a liquidation event
-        # @param {object} market ccxt market
-        # @param {int} [since] when defined, the response items are filtered to only include items after this timestamp
-        # @param {int} [limit] limits the number of items in the response
-        # @returns {object[]} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
-        #
+        """
+        @ignore
+        parses liquidation info from the exchange response
+        :param dict[] liquidations: each item describes an instance of a liquidation event
+        :param dict market: ccxt market
+        :param int [since]: when defined, the response items are filtered to only include items after this timestamp
+        :param int [limit]: limits the number of items in the response
+        :returns dict[]: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
+        """
         result = []
         for i in range(0, len(liquidations)):
             parsed = self.parse_liquidation(liquidations[i], market)
@@ -8321,88 +8270,74 @@ class BaseExchange(object):
         return marginModifications
 
     def fetch_transfer(self, id: str, code: Str = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchTransfer
-        # @description fetches a transfer
-        # @param {string} id transfer id
-        # @param {[string]} code unified currency code
-        # @param {object} params extra parameters specific to the exchange api endpoint
-        # @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-        #
+        """
+        fetches a transfer
+        :param str id: transfer id
+        :param [str] code: unified currency code
+        :param dict params: extra parameters specific to the exchange api endpoint
+        :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
+        """
         raise NotSupported(self.id + ' fetchTransfer () is not supported yet')
 
     def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchTransfer
-        # @description fetches a transfer
-        # @param {string} id transfer id
-        # @param {int} [since] timestamp in ms of the earliest transfer to fetch
-        # @param {int} [limit] the maximum amount of transfers to fetch
-        # @param {object} params extra parameters specific to the exchange api endpoint
-        # @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-        #
+        """
+        fetches a transfer
+        :param str id: transfer id
+        :param int [since]: timestamp in ms of the earliest transfer to fetch
+        :param int [limit]: the maximum amount of transfers to fetch
+        :param dict params: extra parameters specific to the exchange api endpoint
+        :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
+        """
         raise NotSupported(self.id + ' fetchTransfers () is not supported yet')
 
     def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}):
-        # *
-        # @method
-        # @name exchange#unWatchOHLCV
-        # @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-        # @param {string} symbol unified symbol of the market to fetch OHLCV data for
-        # @param {string} timeframe the length of time each candle represents
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-        #
+        """
+        watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+        :param str symbol: unified symbol of the market to fetch OHLCV data for
+        :param str timeframe: the length of time each candle represents
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
+        """
         raise NotSupported(self.id + ' unWatchOHLCV () is not supported yet')
 
     def withdraw_ws(self, code: str, amount: float, address: str, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#withdrawWs
-        # @description make a withdrawal
-        # @param {string} code unified currency code
-        # @param {float} amount the amount to withdraw
-        # @param {string} address the address to withdraw to
-        # @param {object} [params] extra parameters specific to the bitvavo api endpoint
-        # @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-        # @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
-        #
+        """
+        make a withdrawal
+        :param str code: unified currency code
+        :param float amount: the amount to withdraw
+        :param str address: the address to withdraw to
+        :param dict [params]: extra parameters specific to the bitvavo api endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
+        """
         raise NotSupported(self.id + ' withdrawWs () is not supported yet')
 
     def un_watch_my_trades(self, symbol: Str = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#unWatchMyTrades
-        # @description unWatches information on multiple trades made by the user
-        # @param {string} symbol unified market symbol of the market orders were made in
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        unWatches information on multiple trades made by the user
+        :param str symbol: unified market symbol of the market orders were made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
         raise NotSupported(self.id + ' unWatchMyTrades () is not supported yet')
 
     def fetch_orders_by_status_ws(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchOrdersByStatusWs
-        # @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-        # @param {string} symbol unified symbol of the market to fetch the order book for
-        # @param {int} [limit] the maximum amount of order book entries to return
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+        :param str symbol: unified symbol of the market to fetch the order book for
+        :param int [limit]: the maximum amount of order book entries to return
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
         raise NotSupported(self.id + ' fetchOrdersByStatusWs () is not supported yet')
 
     def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#unWatchBidsAsks
-        # @description unWatches best bid & ask for symbols
-        # @param {string[]} symbols unified symbol of the market to fetch the ticker for
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-        #
+        """
+        unWatches best bid & ask for symbols
+        :param str[] symbols: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
         raise NotSupported(self.id + ' unWatchBidsAsks () is not supported yet')
 
     def clean_unsubscription(self, client: object, subHash: Str, unsubHash: Str, subHashIsPrefix: bool = False):
@@ -8479,8 +8414,8 @@ class BaseExchange(object):
                 if tickerSymbol in self.tickers:
                     del self.tickers[tickerSymbol]
         elif topic == 'bidsasks' and (self.bidsasks is not None):
-            bidsasksSnapshot = self.extend({}, self.bidsasks)
-            bidsaskSymbols = list(bidsasksSnapshot.keys())
+            bidsasks = self.bidsasks
+            bidsaskSymbols = list(bidsasks.keys())
             for i in range(0, len(bidsaskSymbols)):
                 bidsaskSymbol = bidsaskSymbols[i]
                 if bidsaskSymbol in self.bidsasks:
@@ -8526,57 +8461,49 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' fetchCanceledAndClosedOrders() is not supported yet')
 
     def fetch_position_history(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchPositionHistory
-        # @description fetches the history of margin added or reduced from contract isolated positions
-        # @param {string} [symbol] unified market symbol
-        # @param {int} [since] timestamp in ms of the position
-        # @param {int} [limit] the maximum amount of candles to fetch, default=1000
-        # @param {object} params extra parameters specific to the exchange api endpoint
-        # @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
-        #
+        """
+        fetches the history of margin added or reduced from contract isolated positions
+        :param str [symbol]: unified market symbol
+        :param int [since]: timestamp in ms of the position
+        :param int [limit]: the maximum amount of candles to fetch, default=1000
+        :param dict params: extra parameters specific to the exchange api endpoint
+        :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
+        """
         if self.has['fetchPositionsHistory'] is not None and self.has['fetchPositionsHistory'] is not False:
             return self.fetch_positions_history([symbol], since, limit, params)
         else:
             raise NotSupported(self.id + ' fetchPositionHistory () is not supported yet')
 
     def fetch_positions_history(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchPositionsHistory
-        # @description fetches the history of margin added or reduced from contract isolated positions
-        # @param {string} [symbol] unified market symbol
-        # @param {int} [since] timestamp in ms of the position
-        # @param {int} [limit] the maximum amount of candles to fetch, default=1000
-        # @param {object} params extra parameters specific to the exchange api endpoint
-        # @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
-        #
+        """
+        fetches the history of margin added or reduced from contract isolated positions
+        :param str [symbol]: unified market symbol
+        :param int [since]: timestamp in ms of the position
+        :param int [limit]: the maximum amount of candles to fetch, default=1000
+        :param dict params: extra parameters specific to the exchange api endpoint
+        :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
+        """
         raise NotSupported(self.id + ' fetchPositionsHistory () is not supported yet')
 
     def fetch_positions_risk(self, symbols: Strings = None, params: dict = {}):
         raise NotSupported(self.id + ' fetchPositionsRisk() is not supported yet')
 
     def fetch_positions_for_symbol(self, symbol: str, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchPositionsForSymbol
-        # @description fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
-        # @param {string} symbol unified market symbol
-        # @param {object} params extra parameters specific to the endpoint
-        # @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
-        #
+        """
+        fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
+        :param str symbol: unified market symbol
+        :param dict params: extra parameters specific to the endpoint
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
+        """
         raise NotSupported(self.id + ' fetchPositionsForSymbol() is not supported yet')
 
     def fetch_positions_for_symbol_ws(self, symbol: str, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#fetchPositionsForSymbol
-        # @description fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
-        # @param {string} symbol unified market symbol
-        # @param {object} params extra parameters specific to the endpoint
-        # @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
-        #
+        """
+        fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
+        :param str symbol: unified market symbol
+        :param dict params: extra parameters specific to the endpoint
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
+        """
         raise NotSupported(self.id + ' fetchPositionsForSymbol() is not supported yet')
 
     def watch_position(self, symbol: Str = None, params: dict = {}):
@@ -8612,25 +8539,21 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' watchBidsAsks() is not supported yet')
 
     def watch_mark_price(self, symbol: str, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#watchMarkPrice
-        # @description watches a mark price for a specific market
-        # @param {string} symbol unified symbol of the market to fetch the ticker for
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-        #
+        """
+        watches a mark price for a specific market
+        :param str symbol: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
         raise NotSupported(self.id + ' watchMarkPrice () is not supported yet')
 
     def watch_mark_prices(self, symbols: Strings = None, params: dict = {}):
-        # *
-        # @method
-        # @name exchange#watchMarkPrices
-        # @description watches the mark price for all markets
-        # @param {string[]} symbols unified symbol of the market to fetch the ticker for
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-        #
+        """
+        watches the mark price for all markets
+        :param str[] symbols: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
         raise NotSupported(self.id + ' watchMarkPrices () is not supported yet')
 
     def fetch_l3_order_book(self, symbol: str, limit: Int = None, params: dict = {}):
@@ -8664,16 +8587,14 @@ class Exchange(BaseExchange):
         return self.create_order_ws(symbol, 'market', 'buy', amount, None, params)
 
     def create_market_order_with_cost_ws(self, symbol: str, side: OrderSide, cost: float, params: dict = {}):
-        # *
-        # @method
-        # @name createMarketOrderWithCostWs
-        # @description create a market order by providing the symbol, side and cost
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} cost how much you want to trade in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a market order by providing the symbol, side and cost
+        :param str symbol: unified symbol of the market to create an order in
+        :param str side: 'buy' or 'sell'
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if (self.has['createMarketOrderWithCostWs'] is not None and self.has['createMarketOrderWithCostWs'] is not False) or ((self.has['createMarketBuyOrderWithCostWs'] is not None and self.has['createMarketBuyOrderWithCostWs'] is not False) and (self.has['createMarketSellOrderWithCostWs'] is not None and self.has['createMarketSellOrderWithCostWs'] is not False)):
             return self.create_order_ws(symbol, 'market', side, cost, 1, params)
         raise NotSupported(self.id + ' createMarketOrderWithCostWs() is not supported yet')
@@ -8685,28 +8606,26 @@ class Exchange(BaseExchange):
         return self.create_order_ws(symbol, 'market', 'sell', amount, None, params)
 
     def create_order_with_take_profit_and_stop_loss_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfit: Num = None, stopLoss: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createOrderWithTakeProfitAndStopLossWs
-        # @description create an order with a stop loss or take profit attached (type 3)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} [takeProfit] the take profit price, in units of the quote currency
-        # @param {float} [stopLoss] the stop loss price, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {string} [params.takeProfitType] *not available on all exchanges* 'limit' or 'market'
-        # @param {string} [params.stopLossType] *not available on all exchanges* 'limit' or 'market'
-        # @param {string} [params.takeProfitPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
-        # @param {string} [params.stopLossPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
-        # @param {float} [params.takeProfitLimitPrice] *not available on all exchanges* limit price for a limit take profit order
-        # @param {float} [params.stopLossLimitPrice] *not available on all exchanges* stop loss for a limit stop loss order
-        # @param {float} [params.takeProfitAmount] *not available on all exchanges* the amount for a take profit
-        # @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create an order with a stop loss or take profit attached (type 3)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float [takeProfit]: the take profit price, in units of the quote currency
+        :param float [stopLoss]: the stop loss price, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.takeProfitType]: *not available on all exchanges* 'limit' or 'market'
+        :param str [params.stopLossType]: *not available on all exchanges* 'limit' or 'market'
+        :param str [params.takeProfitPriceType]: *not available on all exchanges* 'last', 'mark' or 'index'
+        :param str [params.stopLossPriceType]: *not available on all exchanges* 'last', 'mark' or 'index'
+        :param float [params.takeProfitLimitPrice]: *not available on all exchanges* limit price for a limit take profit order
+        :param float [params.stopLossLimitPrice]: *not available on all exchanges* stop loss for a limit stop loss order
+        :param float [params.takeProfitAmount]: *not available on all exchanges* the amount for a take profit
+        :param float [params.stopLossAmount]: *not available on all exchanges* the amount for a stop loss
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         paramsValue = self.set_take_profit_and_stop_loss_params(symbol, type, side, amount, price, takeProfit, stopLoss, params)
         if self.has['createOrderWithTakeProfitAndStopLossWs'] is not None and self.has['createOrderWithTakeProfitAndStopLossWs'] is not False:
             return self.create_order_ws(symbol, type, side, amount, price, paramsValue)
@@ -8716,14 +8635,12 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createOrderWs() is not supported yet')
 
     def create_orders_ws(self, orders: list[OrderRequest], params: dict = {}):
-        # *
-        # @method
-        # @name exchange#createOrdersWs
-        # @description create a list of trade orders
-        # @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a list of trade orders
+        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         raise NotSupported(self.id + ' createOrdersWs () is not supported yet')
 
     def create_post_only_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
@@ -8751,19 +8668,17 @@ class Exchange(BaseExchange):
         return self.create_order_ws(symbol, 'limit', side, amount, price, query)
 
     def create_stop_loss_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, stopLossPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createStopLossOrderWs
-        # @description create a trigger stop loss order (type 2)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} stopLossPrice the price to trigger the stop loss order, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trigger stop loss order (type 2)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float stopLossPrice: the price to trigger the stop loss order, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if stopLossPrice is None:
             raise ArgumentsRequired(self.id + ' createStopLossOrderWs() requires a stopLossPrice argument')
         paramsExtended = self.extend(params, {
@@ -8792,19 +8707,17 @@ class Exchange(BaseExchange):
         return self.create_order_ws(symbol, type, side, amount, price, query)
 
     def create_take_profit_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfitPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTakeProfitOrderWs
-        # @description create a trigger take profit order (type 2)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} takeProfitPrice the price to trigger the take profit order, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trigger take profit order (type 2)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float takeProfitPrice: the price to trigger the take profit order, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if takeProfitPrice is None:
             raise ArgumentsRequired(self.id + ' createTakeProfitOrderWs() requires a takeProfitPrice argument')
         paramsExtended = self.extend(params, {
@@ -8815,20 +8728,18 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTakeProfitOrderWs() is not supported yet')
 
     def create_trailing_amount_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingAmount: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTrailingAmountOrderWs
-        # @description create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-        # @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-        # @param {float} trailingAmount the quote amount to trail away from the current market price
-        # @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency, or number of contracts
+        :param float [price]: the price for the order to be filled at, in units of the quote currency, ignored in market orders
+        :param float trailingAmount: the quote amount to trail away from the current market price
+        :param float [trailingTriggerPrice]: the price to activate a trailing order, default uses the price argument
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if trailingAmount is None:
             raise ArgumentsRequired(self.id + ' createTrailingAmountOrderWs() requires a trailingAmount argument')
         params['trailingAmount'] = trailingAmount
@@ -8839,20 +8750,18 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTrailingAmountOrderWs() is not supported yet')
 
     def create_trailing_percent_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingPercent: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTrailingPercentOrderWs
-        # @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-        # @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-        # @param {float} trailingPercent the percent to trail away from the current market price
-        # @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency, or number of contracts
+        :param float [price]: the price for the order to be filled at, in units of the quote currency, ignored in market orders
+        :param float trailingPercent: the percent to trail away from the current market price
+        :param float [trailingTriggerPrice]: the price to activate a trailing order, default uses the price argument
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if trailingPercent is None:
             raise ArgumentsRequired(self.id + ' createTrailingPercentOrderWs() requires a trailingPercent argument')
         params['trailingPercent'] = trailingPercent
@@ -8863,19 +8772,17 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTrailingPercentOrderWs() is not supported yet')
 
     def create_trigger_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTriggerOrderWs
-        # @description create a trigger stop order (type 1)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} triggerPrice the price to trigger the stop order, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trigger stop order (type 1)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float triggerPrice: the price to trigger the stop order, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createTriggerOrderWs() requires a triggerPrice argument')
         paramsExtended = self.extend(params, {
@@ -9064,20 +8971,18 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createOrder() is not supported yet')
 
     def create_trailing_amount_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingAmount: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTrailingAmountOrder
-        # @description create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-        # @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-        # @param {float} trailingAmount the quote amount to trail away from the current market price
-        # @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency, or number of contracts
+        :param float [price]: the price for the order to be filled at, in units of the quote currency, ignored in market orders
+        :param float trailingAmount: the quote amount to trail away from the current market price
+        :param float [trailingTriggerPrice]: the price to activate a trailing order, default uses the price argument
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if trailingAmount is None:
             raise ArgumentsRequired(self.id + ' createTrailingAmountOrder() requires a trailingAmount argument')
         params['trailingAmount'] = trailingAmount
@@ -9088,20 +8993,18 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTrailingAmountOrder() is not supported yet')
 
     def create_trailing_percent_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingPercent: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTrailingPercentOrder
-        # @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-        # @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-        # @param {float} trailingPercent the percent to trail away from the current market price
-        # @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency, or number of contracts
+        :param float [price]: the price for the order to be filled at, in units of the quote currency, ignored in market orders
+        :param float trailingPercent: the percent to trail away from the current market price
+        :param float [trailingTriggerPrice]: the price to activate a trailing order, default uses the price argument
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if trailingPercent is None:
             raise ArgumentsRequired(self.id + ' createTrailingPercentOrder() requires a trailingPercent argument')
         params['trailingPercent'] = trailingPercent
@@ -9112,62 +9015,54 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTrailingPercentOrder() is not supported yet')
 
     def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}):
-        # *
-        # @method
-        # @name createMarketOrderWithCost
-        # @description create a market order by providing the symbol, side and cost
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} cost how much you want to trade in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a market order by providing the symbol, side and cost
+        :param str symbol: unified symbol of the market to create an order in
+        :param str side: 'buy' or 'sell'
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if (self.has['createMarketOrderWithCost'] is not None and self.has['createMarketOrderWithCost'] is not False) or ((self.has['createMarketBuyOrderWithCost'] is not None and self.has['createMarketBuyOrderWithCost'] is not False) and (self.has['createMarketSellOrderWithCost'] is not None and self.has['createMarketSellOrderWithCost'] is not False)):
             return self.create_order(symbol, 'market', side, cost, 1, params)
         raise NotSupported(self.id + ' createMarketOrderWithCost() is not supported yet')
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}):
-        # *
-        # @method
-        # @name createMarketBuyOrderWithCost
-        # @description create a market buy order by providing the symbol and cost
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {float} cost how much you want to trade in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a market buy order by providing the symbol and cost
+        :param str symbol: unified symbol of the market to create an order in
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if self.safe_bool(self.options, 'createMarketBuyOrderRequiresPrice', False) or (self.has['createMarketBuyOrderWithCost'] is not None and self.has['createMarketBuyOrderWithCost'] is not False):
             return self.create_order(symbol, 'market', 'buy', cost, 1, params)
         raise NotSupported(self.id + ' createMarketBuyOrderWithCost() is not supported yet')
 
     def create_market_sell_order_with_cost(self, symbol: str, cost: float, params: dict = {}):
-        # *
-        # @method
-        # @name createMarketSellOrderWithCost
-        # @description create a market sell order by providing the symbol and cost
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {float} cost how much you want to trade in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a market sell order by providing the symbol and cost
+        :param str symbol: unified symbol of the market to create an order in
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if self.safe_bool(self.options, 'createMarketSellOrderRequiresPrice', False) or (self.has['createMarketSellOrderWithCost'] is not None and self.has['createMarketSellOrderWithCost'] is not False):
             return self.create_order(symbol, 'market', 'sell', cost, 1, params)
         raise NotSupported(self.id + ' createMarketSellOrderWithCost() is not supported yet')
 
     def create_trigger_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTriggerOrder
-        # @description create a trigger stop order (type 1)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} triggerPrice the price to trigger the stop order, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trigger stop order (type 1)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float triggerPrice: the price to trigger the stop order, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createTriggerOrder() requires a triggerPrice argument')
         paramsExtended = self.extend(params, {
@@ -9178,19 +9073,17 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTriggerOrder() is not supported yet')
 
     def create_stop_loss_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, stopLossPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createStopLossOrder
-        # @description create a trigger stop loss order (type 2)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} stopLossPrice the price to trigger the stop loss order, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trigger stop loss order (type 2)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float stopLossPrice: the price to trigger the stop loss order, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if stopLossPrice is None:
             raise ArgumentsRequired(self.id + ' createStopLossOrder() requires a stopLossPrice argument')
         paramsExtended = self.extend(params, {
@@ -9201,19 +9094,17 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createStopLossOrder() is not supported yet')
 
     def create_take_profit_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfitPrice: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createTakeProfitOrder
-        # @description create a trigger take profit order (type 2)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} takeProfitPrice the price to trigger the take profit order, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create a trigger take profit order (type 2)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float takeProfitPrice: the price to trigger the take profit order, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         if takeProfitPrice is None:
             raise ArgumentsRequired(self.id + ' createTakeProfitOrder() requires a takeProfitPrice argument')
         paramsExtended = self.extend(params, {
@@ -9224,28 +9115,26 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTakeProfitOrder() is not supported yet')
 
     def create_order_with_take_profit_and_stop_loss(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfit: Num = None, stopLoss: Num = None, params: dict = {}):
-        # *
-        # @method
-        # @name createOrderWithTakeProfitAndStopLoss
-        # @description create an order with a stop loss or take profit attached (type 3)
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-        # @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-        # @param {float} [takeProfit] the take profit price, in units of the quote currency
-        # @param {float} [stopLoss] the stop loss price, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {string} [params.takeProfitType] *not available on all exchanges* 'limit' or 'market'
-        # @param {string} [params.stopLossType] *not available on all exchanges* 'limit' or 'market'
-        # @param {string} [params.takeProfitPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
-        # @param {string} [params.stopLossPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
-        # @param {float} [params.takeProfitLimitPrice] *not available on all exchanges* limit price for a limit take profit order
-        # @param {float} [params.stopLossLimitPrice] *not available on all exchanges* stop loss for a limit stop loss order
-        # @param {float} [params.takeProfitAmount] *not available on all exchanges* the amount for a take profit
-        # @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
-        # @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-        #
+        """
+        create an order with a stop loss or take profit attached (type 3)
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency or the number of contracts
+        :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
+        :param float [takeProfit]: the take profit price, in units of the quote currency
+        :param float [stopLoss]: the stop loss price, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.takeProfitType]: *not available on all exchanges* 'limit' or 'market'
+        :param str [params.stopLossType]: *not available on all exchanges* 'limit' or 'market'
+        :param str [params.takeProfitPriceType]: *not available on all exchanges* 'last', 'mark' or 'index'
+        :param str [params.stopLossPriceType]: *not available on all exchanges* 'last', 'mark' or 'index'
+        :param float [params.takeProfitLimitPrice]: *not available on all exchanges* limit price for a limit take profit order
+        :param float [params.stopLossLimitPrice]: *not available on all exchanges* stop loss for a limit stop loss order
+        :param float [params.takeProfitAmount]: *not available on all exchanges* the amount for a take profit
+        :param float [params.stopLossAmount]: *not available on all exchanges* the amount for a stop loss
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
         paramsValue = self.set_take_profit_and_stop_loss_params(symbol, type, side, amount, price, takeProfit, stopLoss, params)
         if self.has['createOrderWithTakeProfitAndStopLoss'] is not None and self.has['createOrderWithTakeProfitAndStopLoss'] is not False:
             return self.create_order(symbol, type, side, amount, price, paramsValue)

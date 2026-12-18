@@ -1162,8 +1162,7 @@ class kalshi extends kalshi$1["default"] {
         if (periodMin === undefined) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            const timeframes = this.extend({}, this.timeframes);
-            const tfKeys = Object.keys(timeframes);
+            const tfKeys = Object.keys(this.timeframes);
             const supported = tfKeys.join(', ');
             throw new errors.BadRequest(this.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe (supported: ' + supported + ')');
         }

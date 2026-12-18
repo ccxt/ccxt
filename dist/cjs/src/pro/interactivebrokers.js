@@ -757,7 +757,7 @@ class interactivebrokers extends interactivebrokers$1["default"] {
             const stored = this.ohlcvs[symbol][timeframe];
             const duration = this.parseTimeframe(timeframe) * 1000;
             const candleTimestamp = this.parseToInt(timestamp / duration) * duration;
-            const candles = this.toArray(stored);
+            const candles = stored;
             const length = candles.length;
             if (length > 0) {
                 const candle = this.safeList(candles, length - 1);

@@ -238,25 +238,16 @@ export default class delta extends Exchange {
                     'sandbox': true,
                     'createOrder': {
                         'marginMode': false,
-                        'triggerPrice': true, // todo implement
-                        // todo implement
-                        'triggerPriceType': {
-                            'last': true,
-                            'mark': true,
-                            'index': true,
-                        },
+                        'triggerPrice': false, // todo implement
+                        'triggerPriceType': undefined,
                         'triggerDirection': false,
                         'stopLossPrice': false, // todo
                         'takeProfitPrice': false, // todo
-                        'attachedStopLossTakeProfit': {
-                            'triggerPriceType': undefined,
-                            'price': true,
-                        },
-                        // todo implementation
+                        'attachedStopLossTakeProfit': undefined, // todo implement
                         'timeInForce': {
-                            'IOC': true,
-                            'FOK': true,
-                            'PO': true,
+                            'IOC': false, // todo implement
+                            'FOK': false, // time_in_force accepts gtc and ioc only
+                            'PO': false, // todo implement
                             'GTD': false,
                         },
                         'hedged': false,

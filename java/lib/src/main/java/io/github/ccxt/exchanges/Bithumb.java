@@ -77,15 +77,15 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
         Map<String, Object> request = new HashMap<String, Object>();
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchMarkets", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
             (request).put("isDetails", true);
@@ -118,66 +118,65 @@ public class Bithumb extends BithumbApi {
                 if ((((((base) == null))) || ((((quote) == null))))) {
                     continue;
                 }
-                Map<String, Object> _m1 = new HashMap<String, Object>();
-                _m1.put("id", marketId);
-                _m1.put("symbol", ((base + "/") + quote));
-                _m1.put("base", base);
-                _m1.put("quote", quote);
-                _m1.put("settle", null);
-                _m1.put("baseId", baseId);
-                _m1.put("quoteId", quoteId);
-                _m1.put("settleId", null);
-                _m1.put("type", "spot");
-                _m1.put("spot", true);
-                _m1.put("margin", false);
-                _m1.put("swap", false);
-                _m1.put("future", false);
-                _m1.put("option", false);
-                _m1.put("active", true);
-                _m1.put("contract", false);
-                _m1.put("linear", null);
-                _m1.put("inverse", null);
-                _m1.put("contractSize", null);
-                _m1.put("expiry", null);
-                _m1.put("expiryDatetime", null);
-                _m1.put("strike", null);
-                _m1.put("optionType", null);
                 Map<String, Object> _m2 = new HashMap<String, Object>();
-                _m2.put("amount", this.parseToInt("4"));
-                _m2.put("price", this.parseToInt("4"));
-                _m1.put("precision", _m2);
+                _m2.put("id", marketId);
+                _m2.put("symbol", ((base + "/") + quote));
+                _m2.put("base", base);
+                _m2.put("quote", quote);
+                _m2.put("settle", null);
+                _m2.put("baseId", baseId);
+                _m2.put("quoteId", quoteId);
+                _m2.put("settleId", null);
+                _m2.put("type", "spot");
+                _m2.put("spot", true);
+                _m2.put("margin", false);
+                _m2.put("swap", false);
+                _m2.put("future", false);
+                _m2.put("option", false);
+                _m2.put("active", true);
+                _m2.put("contract", false);
+                _m2.put("linear", null);
+                _m2.put("inverse", null);
+                _m2.put("contractSize", null);
+                _m2.put("expiry", null);
+                _m2.put("expiryDatetime", null);
+                _m2.put("strike", null);
+                _m2.put("optionType", null);
                 Map<String, Object> _m3 = new HashMap<String, Object>();
+                _m3.put("amount", this.parseToInt("4"));
+                _m3.put("price", this.parseToInt("4"));
+                _m2.put("precision", _m3);
                 Map<String, Object> _m4 = new HashMap<String, Object>();
-                _m4.put("min", null);
-                _m4.put("max", null);
-                _m3.put("leverage", _m4);
                 Map<String, Object> _m5 = new HashMap<String, Object>();
                 _m5.put("min", null);
                 _m5.put("max", null);
-                _m3.put("amount", _m5);
+                _m4.put("leverage", _m5);
                 Map<String, Object> _m6 = new HashMap<String, Object>();
                 _m6.put("min", null);
                 _m6.put("max", null);
-                _m3.put("price", _m6);
+                _m4.put("amount", _m6);
                 Map<String, Object> _m7 = new HashMap<String, Object>();
                 _m7.put("min", null);
                 _m7.put("max", null);
-                _m3.put("cost", _m7);
-                _m1.put("limits", _m3);
-                _m1.put("created", null);
-                _m1.put("info", entry);
-                (result).add(_m1);
+                _m4.put("price", _m7);
+                Map<String, Object> _m8 = new HashMap<String, Object>();
+                _m8.put("min", null);
+                _m8.put("max", null);
+                _m4.put("cost", _m8);
+                _m2.put("limits", _m4);
+                _m2.put("created", null);
+                _m2.put("info", entry);
+                (result).add(_m2);
             }
         } else {
             Map<String, Object> quoteCurrencies = (Map<String, Object>) (((this.options) == null ? null : (this.options).get("quoteCurrencies")));
             List<String> quotes = new ArrayList<String>((quoteCurrencies).keySet());
-            List<Object> promises = new ArrayList<Object>();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             for (int i2 = 0; i2 < (int) ((long) (quotes).size()); i2++) {
                 (request).put("quoteId", ((quotes) == null || (i2) < 0 || (i2) >= (quotes).size() ? null : (quotes).get(i2)));
                 (promises).add(this.publicGetPublicTickerALLQuoteId(this.extend(request, paramsGeneration)));
             }
-            List<CompletableFuture<?>> _pf8 = (promises).stream().map(_pi9 -> (_pi9 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi9).getFuture() : (CompletableFuture<?>) _pi9)).collect(Collectors.toList());
-            List<Object> results = (CompletableFuture.allOf(_pf8.toArray(new CompletableFuture<?>[0])).thenApply(_pd10 -> (List<Object>) new ArrayList<Object>(_pf8.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd9 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int i3 = 0; i3 < (int) ((long) (quotes).size()); i3++) {
                 String quote2 = ((quotes) == null || (i3) < 0 || (i3) >= (quotes).size() ? null : (quotes).get(i3));
                 Map<String, Object> response2 = this.safeDict(results, i3, (Map<String, Object>) null);
@@ -198,52 +197,52 @@ public class Bithumb extends BithumbApi {
                     if (((market) instanceof List)) {
                         active = !(this.isEmpty(market));
                     }
+                    Map<String, Object> _m10 = new HashMap<String, Object>();
+                    _m10.put("id", currencyId);
+                    _m10.put("symbol", ((base2 + "/") + quote2));
+                    _m10.put("base", base2);
+                    _m10.put("quote", quote2);
+                    _m10.put("settle", null);
+                    _m10.put("baseId", currencyId);
+                    _m10.put("quoteId", quote2);
+                    _m10.put("settleId", null);
+                    _m10.put("type", "spot");
+                    _m10.put("spot", true);
+                    _m10.put("margin", false);
+                    _m10.put("swap", false);
+                    _m10.put("future", false);
+                    _m10.put("option", false);
+                    _m10.put("active", active);
+                    _m10.put("contract", false);
+                    _m10.put("linear", null);
+                    _m10.put("inverse", null);
+                    _m10.put("contractSize", null);
+                    _m10.put("expiry", null);
+                    _m10.put("expiryDatetime", null);
+                    _m10.put("strike", null);
+                    _m10.put("optionType", null);
                     Map<String, Object> _m11 = new HashMap<String, Object>();
-                    _m11.put("id", currencyId);
-                    _m11.put("symbol", ((base2 + "/") + quote2));
-                    _m11.put("base", base2);
-                    _m11.put("quote", quote2);
-                    _m11.put("settle", null);
-                    _m11.put("baseId", currencyId);
-                    _m11.put("quoteId", quote2);
-                    _m11.put("settleId", null);
-                    _m11.put("type", "spot");
-                    _m11.put("spot", true);
-                    _m11.put("margin", false);
-                    _m11.put("swap", false);
-                    _m11.put("future", false);
-                    _m11.put("option", false);
-                    _m11.put("active", active);
-                    _m11.put("contract", false);
-                    _m11.put("linear", null);
-                    _m11.put("inverse", null);
-                    _m11.put("contractSize", null);
-                    _m11.put("expiry", null);
-                    _m11.put("expiryDatetime", null);
-                    _m11.put("strike", null);
-                    _m11.put("optionType", null);
+                    _m11.put("amount", this.parseToInt("4"));
+                    _m11.put("price", this.parseToInt("4"));
+                    _m10.put("precision", _m11);
                     Map<String, Object> _m12 = new HashMap<String, Object>();
-                    _m12.put("amount", this.parseToInt("4"));
-                    _m12.put("price", this.parseToInt("4"));
-                    _m11.put("precision", _m12);
                     Map<String, Object> _m13 = new HashMap<String, Object>();
+                    _m13.put("min", null);
+                    _m13.put("max", null);
+                    _m12.put("leverage", _m13);
                     Map<String, Object> _m14 = new HashMap<String, Object>();
                     _m14.put("min", null);
                     _m14.put("max", null);
-                    _m13.put("leverage", _m14);
+                    _m12.put("amount", _m14);
                     Map<String, Object> _m15 = new HashMap<String, Object>();
                     _m15.put("min", null);
                     _m15.put("max", null);
-                    _m13.put("amount", _m15);
-                    Map<String, Object> _m16 = new HashMap<String, Object>();
-                    _m16.put("min", null);
-                    _m16.put("max", null);
-                    _m13.put("price", _m16);
-                    _m13.put("cost", new HashMap<String, Object>());
-                    _m11.put("limits", _m13);
-                    _m11.put("created", null);
-                    _m11.put("info", market);
-                    Map<String, Object> entry2 = this.deepExtend(_m11, extension);
+                    _m12.put("price", _m15);
+                    _m12.put("cost", new HashMap<String, Object>());
+                    _m10.put("limits", _m12);
+                    _m10.put("created", null);
+                    _m10.put("info", market);
+                    Map<String, Object> entry2 = this.deepExtend(_m10, extension);
                     (result).add(entry2);
                 }
             }
@@ -316,7 +315,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchBalance", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
             List<Object> accounts = (this.privateGetV1Accounts(paramsGeneration)).join();
@@ -385,7 +384,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -419,19 +418,19 @@ public class Bithumb extends BithumbApi {
             List<Object> asks = new ArrayList<Object>();
             for (int i = 0; i < (int) ((long) (orderBookUnits).size()); i++) {
                 Map<String, Object> entry = this.safeDict(orderBookUnits, i, (Map<String, Object>) null);
-                Map<String, Object> _m1 = new HashMap<String, Object>();
-                _m1.put("price", this.safeString(entry, "bid_price"));
-                _m1.put("quantity", this.safeString(entry, "bid_size"));
-                (bids).add(_m1);
                 Map<String, Object> _m2 = new HashMap<String, Object>();
-                _m2.put("price", this.safeString(entry, "ask_price"));
-                _m2.put("quantity", this.safeString(entry, "ask_size"));
-                (asks).add(_m2);
+                _m2.put("price", this.safeString(entry, "bid_price"));
+                _m2.put("quantity", this.safeString(entry, "bid_size"));
+                (bids).add(_m2);
+                Map<String, Object> _m3 = new HashMap<String, Object>();
+                _m3.put("price", this.safeString(entry, "ask_price"));
+                _m3.put("quantity", this.safeString(entry, "ask_size"));
+                (asks).add(_m3);
             }
-            Map<String, Object> _m3 = new HashMap<String, Object>();
-            _m3.put("bids", bids);
-            _m3.put("asks", asks);
-            data = _m3;
+            Map<String, Object> _m4 = new HashMap<String, Object>();
+            _m4.put("bids", bids);
+            _m4.put("asks", asks);
+            data = _m4;
         } else {
             (request).put("baseId", ((market) == null ? null : (market).get("baseId")));
             (request).put("quoteId", ((market) == null ? null : (market).get("quoteId")));
@@ -612,7 +611,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchTickers", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
         Map<String, Object> result = new HashMap<String, Object>();
@@ -689,8 +688,8 @@ public class Bithumb extends BithumbApi {
             //         },
             //     ]
             //
-            List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-            List<Object> batches = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<CompletableFuture<?>> _pf2 = (promises).stream().map(_pi3 -> (_pi3 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi3).getFuture() : (CompletableFuture<?>) _pi3)).collect(Collectors.toList());
+            List<Object> batches = (CompletableFuture.allOf(_pf2.toArray(new CompletableFuture<?>[0])).thenApply(_pd4 -> (List<Object>) new ArrayList<Object>(_pf2.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             List<Object> responses = (List<Object>) (Object) (this.toArray(batches));
             Long responsesLength = Long.valueOf((long) (responses).size());
             for (int i3 = 0; i3 < java.util.Objects.requireNonNullElse(responsesLength, 0L).intValue(); i3++) {
@@ -757,8 +756,8 @@ public class Bithumb extends BithumbApi {
                 (request).put("quoteId", ((quotes) == null || (i5) < 0 || (i5) >= (quotes).size() ? null : (quotes).get(i5)));
                 (promises2).add(this.publicGetPublicTickerALLQuoteId(this.extend(request, paramsGeneration)));
             }
-            List<CompletableFuture<?>> _pf4 = (promises2).stream().map(_pi5 -> (_pi5 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi5).getFuture() : (CompletableFuture<?>) _pi5)).collect(Collectors.toList());
-            List<Object> responses2 = (CompletableFuture.allOf(_pf4.toArray(new CompletableFuture<?>[0])).thenApply(_pd6 -> (List<Object>) new ArrayList<Object>(_pf4.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<CompletableFuture<?>> _pf5 = (promises2).stream().map(_pi6 -> (_pi6 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi6).getFuture() : (CompletableFuture<?>) _pi6)).collect(Collectors.toList());
+            List<Object> responses2 = (CompletableFuture.allOf(_pf5.toArray(new CompletableFuture<?>[0])).thenApply(_pd7 -> (List<Object>) new ArrayList<Object>(_pf5.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int i6 = 0; i6 < (int) ((long) (quotes).size()); i6++) {
                 String quote = ((quotes) == null || (i6) < 0 || (i6) >= (quotes).size() ? null : (quotes).get(i6));
                 Map<String, Object> response = this.safeDict(responses2, i6, (Map<String, Object>) null);
@@ -775,9 +774,9 @@ public class Bithumb extends BithumbApi {
                     }
                     String symbol3 = ((base + "/") + quote);
                     Map<String, Object> market4 = this.safeMarket(symbol3, (Map<String, Object>) null, null, null);
-                    Map<String, Object> _m7 = new HashMap<String, Object>();
-                    _m7.put("date", timestamp);
-                    (result).put(symbol3, this.parseTicker(this.extend(ticker2, _m7), market4));
+                    Map<String, Object> _m8 = new HashMap<String, Object>();
+                    _m8.put("date", timestamp);
+                    (result).put(symbol3, this.parseTicker(this.extend(ticker2, _m8), market4));
                 }
             }
         }
@@ -805,7 +804,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchTicker", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -932,7 +931,7 @@ public class Bithumb extends BithumbApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -942,14 +941,14 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         if (java.util.Objects.equals(generation, 2L)) {
-            Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-            Boolean paginate = _arr1.first();
-            Map<String, Object> paramsPaginate = _arr1.second();
+            Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+            Boolean paginate = _arr2.first();
+            Map<String, Object> paramsPaginate = _arr2.second();
             if (Boolean.TRUE.equals(paginate)) {
                 return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 200L)).join());
             }
@@ -1201,7 +1200,7 @@ public class Bithumb extends BithumbApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1210,7 +1209,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchTrades", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1275,7 +1274,7 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -1284,7 +1283,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createOrders", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " createOrders is only supported for the generation 2 API"));
@@ -1468,12 +1467,12 @@ public class Bithumb extends BithumbApi {
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitOrderCore(market, symbol, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitOrderCore(market, symbol, type, side, amount, price, parameters));
     }
 
-    private Object submitOrderCore(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+    private Map<String, Object> submitOrderCore(Map<String, Object> market, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createOrder", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
             Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, paramsGeneration);
@@ -1537,14 +1536,14 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createMarketBuyOrderWithCost", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " createMarketBuyOrderWithCost() is only supported for the generation 2 API"));
         }
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("createMarketBuyOrderRequiresPrice", false);
-        return (this.createOrder(symbol, "market", "buy", cost, null, this.extend(paramsGeneration, _m1))).join();
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("createMarketBuyOrderRequiresPrice", false);
+        return (this.createOrder(symbol, "market", "buy", cost, null, this.extend(paramsGeneration, _m2))).join();
     }
 
     /**
@@ -1572,7 +1571,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createTwapOrder", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " createTwapOrder() is only supported for the generation 2 API"));
@@ -1628,7 +1627,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrder", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = (Map<String, Object>) null;
         if (((symbol) != null)) {
@@ -2005,7 +2004,7 @@ public class Bithumb extends BithumbApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2014,14 +2013,14 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOpenOrders", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(generation, 2L)) {
             Boolean twap = this.safeBool(paramsGeneration, "twap", false);
             String state = ((Boolean.TRUE.equals(twap)) ? ("progress") : ("wait"));
-            Map<String, Object> _m1 = new HashMap<String, Object>();
-            _m1.put("state", state);
-            List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, this.extend(paramsGeneration, _m1))).join());
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("state", state);
+            List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, limit, this.extend(paramsGeneration, _m2))).join());
             return this.filterBySinceLimit(orders, since, limit, "timestamp", false);
         } else {
             if (((symbol) == null)) {
@@ -2078,7 +2077,7 @@ public class Bithumb extends BithumbApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2087,7 +2086,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrders", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchOrders is only supported for the generation 2 API"));
@@ -2185,7 +2184,7 @@ public class Bithumb extends BithumbApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2211,7 +2210,7 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2246,7 +2245,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "cancelOrder", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> market = (Map<String, Object>) null;
         if (((symbol) != null)) {
@@ -2331,7 +2330,7 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -2340,7 +2339,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "cancelOrders", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " cancelOrders is only supported for the generation 2 API"));
@@ -2420,7 +2419,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "withdraw", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String tagWithdrawTag = this.safeString(paramsGeneration, "tag");
         Map<String, Object> paramsWithdrawTag = this.omit(paramsGeneration, "tag");
@@ -2601,16 +2600,16 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} a list response from the exchange
      */
     public CompletableFuture<List<Object>> fetchWithdrawalWhitelist(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalWhitelistCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalWhitelistCore(parameters));
     }
 
-    private Object fetchWithdrawalWhitelistCore(Map<String, Object> parameters) {
+    private List<Object> fetchWithdrawalWhitelistCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawalWhitelist", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchWithdrawalWhitelist() is only supported for the generation 2 API"));
@@ -2645,8 +2644,8 @@ public class Bithumb extends BithumbApi {
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(Transaction::new);
     }
 
     private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
@@ -2655,7 +2654,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawal", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchWithdrawal() is only supported for the generation 2 API"));
@@ -2707,7 +2706,7 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2716,7 +2715,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchWithdrawals() is only supported for the generation 2 API"));
@@ -2766,8 +2765,8 @@ public class Bithumb extends BithumbApi {
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(Transaction::new);
     }
 
     private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
@@ -2776,7 +2775,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDeposit", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchDeposit() is only supported for the generation 2 API"));
@@ -2828,7 +2827,7 @@ public class Bithumb extends BithumbApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2837,7 +2836,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchDeposits() is only supported for the generation 2 API"));
@@ -2896,7 +2895,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "createDepositAddress", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " createDepositAddress() is only supported for the generation 2 API"));
@@ -2943,7 +2942,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDepositAddress", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchDepositAddress() is only supported for the generation 2 API"));
@@ -2980,7 +2979,7 @@ public class Bithumb extends BithumbApi {
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by currency code
      */
     public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(DepositAddress::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof DepositAddress ? (DepositAddress) _el : new DepositAddress(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {
@@ -2989,7 +2988,7 @@ public class Bithumb extends BithumbApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchDepositAddresses", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " fetchDepositAddresses() is only supported for the generation 2 API"));

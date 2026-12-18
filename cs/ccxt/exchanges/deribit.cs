@@ -507,7 +507,7 @@ public partial class deribit : Exchange
         {
             summaries = new List<object>() { balance };
         }
-        for (int i = 0; i < (summaries).Count; i++)
+        for (int i = 0; i < ((summaries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> data = this.safeDict(summaries, i);
             string currencyId = this.safeString(data, "currency");
@@ -804,7 +804,7 @@ public partial class deribit : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "code" });
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 string marketBase = ((string)(market != null && market.ContainsKey("base") ? market["base"] : null));
@@ -1216,7 +1216,7 @@ public partial class deribit : Exchange
         }
         Dictionary<string, object> parsedFees = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -2844,7 +2844,7 @@ public partial class deribit : Exchange
 
     public virtual List<object> addPaginationCursorToResult(string cursor, IList<object> data)
     {
-        Int64 dataLength = (data).Count;
+        Int64 dataLength = ((data)?.Count ?? 0);
         List<object> withCursor = new List<object>();
         for (int i = 0; i < ((int)dataLength); i++)
         {

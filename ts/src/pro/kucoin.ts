@@ -492,7 +492,7 @@ export default class kucoin extends kucoinRest {
         }
         const marketIds = this.marketIds (symbolsNormalized);
         const symbolsTopic = method + ':' + marketIds.join (',');
-        return this.getWatchedTickers (await this.subscribeMultiple (url, messageHashes, symbolsTopic, topics, query) as Ticker, symbolsNormalized);
+        return this.getWatchedTickers (await this.subscribeMultiple (url, messageHashes, symbolsTopic, topics, query) as Dict, symbolsNormalized);
     }
 
     getWatchedTickers (update: Dict, symbolsNormalized: Strings): Tickers {

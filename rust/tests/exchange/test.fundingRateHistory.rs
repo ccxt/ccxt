@@ -2,17 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testFundingRateHistory(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("BTC/USDT:USDT".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("fundingRate".to_string(), exchange.parse_number(Value::Str("0.0006".into()), &[]))]));
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone()]);
-    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fundingRate".into()), Value::Str("-100".into())]);
-    crate::tests_support::shared::assert_less(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fundingRate".into()), Value::Str("100".into())]);
+pub fn testFundingRateHistory(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, symbol: Option<&str>) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("symbol".to_string(), Value::Str("BTC/USDT:USDT".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("fundingRate".to_string(), exchange.parse_number("0.0006", &[]))]));
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format)]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fundingRate".into()), Value::Str("-100".into())]);
+    shared::assert_less(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fundingRate".into()), Value::Str("100".into())]);
 }

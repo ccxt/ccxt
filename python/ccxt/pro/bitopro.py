@@ -174,8 +174,7 @@ class bitopro(ccxt.async_support.bitopro):
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[symbol] = ArrayCache(limit)
-        tradesBySymbol = self.extend({}, self.trades)
-        tradesCache = tradesBySymbol[symbol]
+        tradesCache = self.trades[symbol]
         for i in range(0, len(trades)):
             tradesCache.append(trades[i])
         if event is not None:

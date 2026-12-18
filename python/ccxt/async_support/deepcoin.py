@@ -1619,12 +1619,10 @@ class deepcoin(Exchange, ImplicitAPI):
             return self.parse_order(self.extend({}, data), market)
 
     def create_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @ignore
-        # @name deepcoin#createOrderRequest
-        # @description helper function to build request
-        #
+        """
+        @ignore
+        helper function to build request
+        """
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -1643,27 +1641,25 @@ class deepcoin(Exchange, ImplicitAPI):
             return self.create_regular_order_request(symbol, type, side, amount, price, params)
 
     def create_regular_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @ignore
-        # @name deepcoin#createRegularOrderRequest
-        # @description helper function to build request
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency
-        # @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {float} [params.cost] *spot only* the cost of the order in units of the quote currency, for market orders only
-        # @param {string} [params.clientOrderId] a unique id for the order
-        # @param {string} [params.timeInForce] 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
-        # @param {bool} [params.postOnly] true to place a post only order
-        # @param {bool} [params.reduceOnly] a mark to reduce the position size for margin and swap orders
-        # @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
-        # @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
-        # @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-        # @param {string} [params.mrgPosition] *swap only* 'merge' or 'split', the default is 'merge'
-        #
+        """
+        @ignore
+        helper function to build request
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param float [params.cost]: *spot only* the cost of the order in units of the quote currency, for market orders only
+        :param str [params.clientOrderId]: a unique id for the order
+        :param str [params.timeInForce]: 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
+        :param bool [params.postOnly]: True to place a post only order
+        :param bool [params.reduceOnly]: a mark to reduce the position size for margin and swap orders
+        :param float [params.stopLossPrice]: the price that a stop loss order is triggered at
+        :param float [params.takeProfitPrice]: the price that a take profit order is triggered at
+        :param str [params.marginMode]: *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+        :param str [params.mrgPosition]: *swap only* 'merge' or 'split', the default is 'merge'
+        """
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -1738,20 +1734,18 @@ class deepcoin(Exchange, ImplicitAPI):
         return self.extend(request, paramsRequest)
 
     def create_trigger_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @ignore
-        # @name deepcoin#createTriggerOrderRequest
-        # @description helper function to build request
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency
-        # @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {bool} [params.reduceOnly] a mark to reduce the position size for margin orders
-        # @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-        #
+        """
+        @ignore
+        helper function to build request
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.reduceOnly]: a mark to reduce the position size for margin orders
+        :param str [params.marginMode]: *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
+        """
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:

@@ -119,7 +119,7 @@ public partial class paradex : Exchange
         List<object> data = this.safeList(response, "results", new List<object>() {});
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         Dictionary<string, object> assetKinds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             string marketType = this.safeString(types, i, "");
             if ((marketType == "swap"))
@@ -537,7 +537,7 @@ public partial class paradex : Exchange
         // markets left out by options.fetchMarkets.types are skipped
         List<object> loadedFees = this.filterLoadedSummaries(fees);
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (loadedFees).Count; i++)
+        for (int i = 0; i < ((loadedFees)?.Count ?? 0); i++)
         {
             Dictionary<string, object> fee = this.parseTradingFee(this.extend(new Dictionary<string, object>() {}, loadedFees[i]));
             string symbol = this.safeString(fee, "symbol");
@@ -707,7 +707,7 @@ public partial class paradex : Exchange
     {
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 return this.safeString(this.market(((string)symbols[0])), "id", "");
@@ -733,7 +733,7 @@ public partial class paradex : Exchange
         {
             return result;
         }
-        for (int i = 0; i < (summaries).Count; i++)
+        for (int i = 0; i < ((summaries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> summary = ((IDictionary<string, object>)summaries[i]);
             string marketId = this.safeString(summary, "symbol");
@@ -1723,7 +1723,7 @@ public partial class paradex : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -1766,7 +1766,7 @@ public partial class paradex : Exchange
         List<object> responseOrders = this.safeList(response, "orders", new List<object>() {});
         List<object> errors = this.safeList(response, "errors", new List<object>() {});
         List<ccxt.Order> result = new List<ccxt.Order>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> responseOrder = this.safeDict(responseOrders, i);
             if ((responseOrder != null))
@@ -2186,7 +2186,7 @@ public partial class paradex : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i, new Dictionary<string, object>() {});
             string currencyId = this.safeString(balance, "token");
@@ -2793,7 +2793,7 @@ public partial class paradex : Exchange
     public virtual List<ccxt.Transaction> filterTransactionsByKind(List<ccxt.Transaction> transactions, string kind)
     {
         List<ccxt.Transaction> result = new List<ccxt.Transaction>();
-        for (int i = 0; i < (transactions).Count; i++)
+        for (int i = 0; i < ((transactions)?.Count ?? 0); i++)
         {
             Dictionary<string, object> info = (transactions[i]).info;
             if ((this.safeString(info, "kind") == kind))

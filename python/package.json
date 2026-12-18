@@ -1,6 +1,6 @@
 {
   "name": "ccxt",
-  "version": "4.5.97",
+  "version": "4.5.98",
   "description": "A cryptocurrency trading API with more than 100 exchanges in JavaScript / TypeScript / Python / C# / PHP / Go",
   "unpkg": "dist/ccxt.browser.min.js",
   "type": "module",
@@ -15,7 +15,30 @@
         "types": "./index.d.cts",
         "default": "./dist/ccxt.cjs"
       }
-    }
+    },
+    "./pro/*": {
+      "import": {
+        "types": "./js/src/pro/*",
+        "default": "./js/src/pro/*"
+      }
+    },
+    "./prediction/*": {
+      "import": {
+        "types": "./js/src/prediction/*",
+        "default": "./js/src/prediction/*"
+      }
+    },
+    "./abstract/*": null,
+    "./static_dependencies/*": null,
+    "./test/*": null,
+    "./pro/test/*": null,
+    "./*": {
+      "import": {
+        "types": "./js/src/*",
+        "default": "./js/src/*"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "engines": {
     "node": ">=18.0.0"

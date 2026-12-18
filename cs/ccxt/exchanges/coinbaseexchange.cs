@@ -149,7 +149,7 @@ public partial class coinbaseexchange : Exchange
         //
         List<MarketInterface> result = new List<MarketInterface>();
         List<object> rawMarkets = response;
-        for (int i = 0; i < (rawMarkets).Count; i++)
+        for (int i = 0; i < ((rawMarkets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)rawMarkets[i]);
             string id = this.safeString(market, "id");
@@ -231,7 +231,7 @@ public partial class coinbaseexchange : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         IList<object> rawBalances = response;
-        for (int i = 0; i < (rawBalances).Count; i++)
+        for (int i = 0; i < ((rawBalances)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(rawBalances, i);
             string currencyId = this.safeString(balance, "currency");
@@ -661,7 +661,7 @@ public partial class coinbaseexchange : Exchange
         double? taker = this.safeNumber(response, "taker_fee_rate");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", maker }, { "taker", taker }, { "percentage", true }, { "tierBased", true } };
@@ -1344,7 +1344,7 @@ public partial class coinbaseexchange : Exchange
         List<object> response = await this.privateGetAccountsIdLedger(this.extend(request, paramsUntil));
         List<object> entries = response;
         List<object> entriesWithCurrency = new List<object>();
-        for (int i = 0; i < (entries).Count; i++)
+        for (int i = 0; i < ((entries)?.Count ?? 0); i++)
         {
             entriesWithCurrency.Add(this.extend(entries[i], new Dictionary<string, object>() { { "currency", code } }));
         }
@@ -1431,7 +1431,7 @@ public partial class coinbaseexchange : Exchange
             //
             List<object> transferRows = transfers;
             response = new List<object>() {};
-            for (int i = 0; i < (transferRows).Count; i++)
+            for (int i = 0; i < ((transferRows)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> row = this.extend(new Dictionary<string, object>() {}, transferRows[i]);
                 string account_id = this.safeString(row, "account_id");
@@ -1471,7 +1471,7 @@ public partial class coinbaseexchange : Exchange
             //
             List<object> transferRows = accountTransfers;
             response = new List<object>() {};
-            for (int i = 0; i < (transferRows).Count; i++)
+            for (int i = 0; i < ((transferRows)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> row = this.extend(new Dictionary<string, object>() {}, transferRows[i]);
                 row["currency"] = code;

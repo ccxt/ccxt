@@ -844,7 +844,7 @@ class ndax extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'InstrumentId');
         // const lowercaseId = this.safeStringLower (market, 'symbol');
         $baseId = $this->safe_string($market, 'Product1');
