@@ -5443,7 +5443,7 @@ public partial class binance : Exchange
         bool isOptionType = (type == "option");
         bool isLinearType = this.isLinear(type, subType);
         bool isInverseType = this.isInverse(type, subType);
-        bool isContractConditional = ((((isLinearType || isInverseType)) && ((isConditional == true))) && (!((isPortfolioMargin == true))));
+        bool isContractConditional = ((((isLinearType || isInverseType)) && ((isConditional == true))) && !(((isInverseType && (isPortfolioMargin == true)))));
         string clientOrderId = this.safeStringN(paramsPapi, new List<object>() { "origClientOrderId", "clientOrderId", "clientAlgoId" });
         if ((clientOrderId != null))
         {
@@ -5477,6 +5477,10 @@ public partial class binance : Exchange
         {
             if ((isPortfolioMargin == true))
             {
+                if (isContractConditional)
+                {
+                    return await this.papiGetUmAlgoAlgoOrder(this.extend(request, paramsStock));
+                }
                 return await this.papiGetUmOrder(this.extend(request, paramsStock));
             }
             else if ((isConditional == true))

@@ -97,6 +97,17 @@ public partial class poloniex : ccxt.poloniex
             {
                 throw new ArgumentsRequired((this.id + " subscribe() symbols is required"));
             }
+            if (!(isPrivate))
+            {
+                for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+                {
+                    Dictionary<string, object> market = this.market(((string)symbols[i]));
+                    if (!(((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)))
+                    {
+                        throw new NotSupported((((((this.id + " ") + name) + " websocket channel does not support ") + ((string)(market != null && market.ContainsKey("type") ? market["type"] : null))) + " markets"));
+                    }
+                }
+            }
             marketIds = this.marketIds(symbols);
         }
         string symbolsSuffix = ((((symbols == null))) ? "" : String.Join(",", symbols));
@@ -487,6 +498,11 @@ public partial class poloniex : ccxt.poloniex
         {
             for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
+                Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
+                if (!(((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)))
+                {
+                    throw new NotSupported((((((this.id + " ") + name) + " websocket channel does not support ") + ((string)(market != null && market.ContainsKey("type") ? market["type"] : null))) + " markets"));
+                }
                 messageHashes.Add(((name + "::") + ((string)symbolsNormalized[i])));
             }
         }
