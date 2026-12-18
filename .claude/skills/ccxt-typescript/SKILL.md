@@ -883,9 +883,11 @@ console.log(exchange.rateLimit)  // Milliseconds between requests
 
 ## Jupiter and Raydium conversion quotes
 
-Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+Set `builderId` or `builderFee` to false in `params` for one conversion quote or in `options` for all quotes to disable the default referral fee.
 
-Raydium requests a 10 basis point (0.10%) referral fee on exact-input swaps. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Raydium requires referral authority. Check `referrerAmount` in the quote before assuming a fee applies. For positive amounts, the transaction builder uses `options.builder` unless you pass `params.referrerWallet`.
+Jupiter requests 50 basis points (0.50%) by default. When disabled, CCXT omits the default referral account and fee because Jupiter rejects zero basis points. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
+Raydium exact-input quotes request 10 basis points (0.10%) by default and send `referrerBps=0` when disabled. The transaction builder still sends `options.builder` as the referral wallet unless you override `params.referrerWallet`. Raydium requires referral authority for fees. Check the quoted `referrerAmount`. A successful build does not confirm referral tracking.
 
 ## Common Pitfalls
 

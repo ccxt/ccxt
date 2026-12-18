@@ -276,7 +276,7 @@
             {
                 "description": "fetchConvertQuote RAY to USDT opt out",
                 "method": "fetchConvertQuote",
-                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0",
+                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0&referrerBps=0",
                 "input": [
                     "RAY",
                     "USDT",
@@ -296,6 +296,21 @@
                     "USDT",
                     1,
                     {
+                        "referrerBps": 25
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "raydium fetchConvertQuote disabled builderId",
+                "method": "fetchConvertQuote",
+                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0&referrerBps=0",
+                "input": [
+                    "RAY",
+                    "USDT",
+                    1,
+                    {
+                        "builderId": false,
                         "referrerBps": 25
                     }
                 ],
@@ -606,7 +621,8 @@
                         }
                     },
                     "txVersion": "V0",
-                    "computeUnitPriceMicroLamports": "0"
+                    "computeUnitPriceMicroLamports": "0",
+                    "referrerWallet": "GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A"
                 }
             },
             {
