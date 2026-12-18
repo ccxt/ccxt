@@ -14,7 +14,8 @@ Your API keys stay on your machine, and **the AI model never sees them**:
 - Credentials are **never tool parameters**: no tool schema accepts a key, so neither the model nor a prompt-injected page can supply, request, or change them. Tools reference accounts by **name** ("binance-main").
 - Keys leave the process only inside signed HTTPS requests to the exchange itself — the same as any trading bot.
 - Every tool result, error, and log line passes a **redaction filter** holding your loaded secret values (some exchanges echo signed URLs in error bodies — that path is closed). Raw request URLs/headers/bodies are never emitted. `verbose` is force-disabled.
-- **Capability tiers are opt-in and file-owned.** Out of the box the server does public market data only. Configuring an account enables private reads. `trading`, `funds` (withdraw/transfer), and `implicitWrites` (raw endpoints) must each be enabled per account **in the config file** — there is no tool that edits config, so a conversation can never grant itself permissions. Unregistered tiers do not even appear in the tool list.
+- **Capability tiers are opt-in.** Out of the box the server does public market data only. Configuring an account enables private reads. The user must enable `trading`, `funds` (withdraw/transfer), and `implicitWrites` (raw endpoints) separately per account. No tool edits the config, so a conversation cannot grant itself permissions.
+- **Listing is not authorization.** By default the server lists every tool, including `create_order`, `withdraw` and `transfer`. Each write checks the selected account and its tier at call time. For example, `create_order` with an unknown account returns a setup hint with the config path and an example; a known account without trading permission gets `TIER_DISABLED`. To hide unconfigured tiers, set `"settings": {"hideDisabledTools": true}` (see [Settings](#settings)).
 - Writes are **previewed and confirmed** (native confirmation form where the host supports elicitation, otherwise an explicit preview + confirm-token round-trip), validated against market limits and your notional caps, and journaled to an append-only audit log.
 
 Recommended exchange-side backstops (they hold even if your machine is compromised): create API keys with **withdrawal permission disabled** and an **IP allowlist**.
@@ -133,6 +134,24 @@ Environment variables work too: `<EXCHANGEID>_<CREDENTIAL>` (e.g. `BINANCE_APIKE
 | implicitWrites | raw POST/PUT/DELETE endpoints (anything exchange-specific, incl. key mgmt) | per-account `"implicitWrites": true` | **off** |
 
 `"trading": true` deliberately works **only** on sandbox/demo accounts; live trading requires typing `"trading": "live"` *and* deciding a `maxOrderValue` (a number, or explicitly `null` to opt out). The same pattern applies to `funds` with `maxTransferValue`. Activating a tier is your responsibility — the server's job is honest gates, confirmation, and the audit journal (`<cache-dir>/ccxt-mcp/journal/`).
+
+### Settings
+
+Put server-wide switches in a top-level `settings` object next to `accounts`. For example, to show only public tools on a server with no accounts:
+
+```json
+{
+  "settings": {
+    "hideDisabledTools": true
+  },
+  "accounts": {}
+}
+```
+
+| Setting | Default | Effect |
+|---|---|---|
+| `hideDisabledTools` | `false` | `false`: list every tool. `true`: list the read tier when an account is configured, and each of `trading`, `funds` and `implicitWrites` when at least one account enables it. With no accounts, only market data, discovery, streaming and route quotes remain visible — roughly half the tool list. This setting changes visibility, not permissions. |
+| `strictPermissions` | `false` | if the config file is accessible to other users, refuse to load its accounts (otherwise just warn). Not applied on Windows. |
 
 ## Tools
 

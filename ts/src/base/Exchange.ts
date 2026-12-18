@@ -173,6 +173,7 @@ type LegacyAgent = { options?: { rejectUnauthorized?: boolean }, proxy?: string 
 type ProxyAgentConstructor = new (url: string) => LegacyAgent;
 type DydxTx = typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/v1beta1/tx.js');
 type DydxEncodedMessage = ReturnType<typeof import ('../static_dependencies/dydx-v4-client/registry.js').encodeAsAny>;
+type StreamPromises = typeof import ('node:stream/promises');
 let protobufMexc: NullableDict = undefined;
 let encodeAsAny: ((message: any) => DydxEncodedMessage) | undefined = undefined;
 let AuthInfo: DydxTx['AuthInfo'] | undefined = undefined;
@@ -181,6 +182,7 @@ let TxBody: DydxTx['TxBody'] | undefined = undefined;
 let TxRaw: DydxTx['TxRaw'] | undefined = undefined;
 let SignDoc: DydxTx['SignDoc'] | undefined = undefined;
 let SignMode: typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/signing/v1beta1/signing.js').SignMode | undefined = undefined;
+let streamPipeline: StreamPromises['pipeline'] | undefined = undefined;
 // onJsonResponse regex, hoisted to module scope (shared safely: String.replace resets
 // lastIndex on the global regex) - profiled neutral vs a function-local literal
 // (<2%, within noise, V8 caches the compiled literal anyway), kept hoisted for tidiness
@@ -974,6 +976,10 @@ export class BaseExchange {
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
                     this.zlibModule = await dynamicImport ('node:zlib');
+                    if (streamPipeline === undefined) {
+                        const streams: StreamPromises = await dynamicImport ('node:stream/promises');
+                        streamPipeline = streams.pipeline;
+                    }
                     const httpModule = await dynamicImport ('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
@@ -1208,10 +1214,16 @@ export class BaseExchange {
             return binary ? await res.body.arrayBuffer () : await res.body.text ();
         }
         const chunks: Buffer[] = [];
-        res.body.pipe (decompressor);
-        for await (const chunk of decompressor) {
-            chunks.push (chunk);
+        if (streamPipeline === undefined) {
+            const streams: StreamPromises = await dynamicImport ('node:stream/promises');
+            streamPipeline = streams.pipeline;
         }
+        // A bare pipe leaves the decompressor waiting if the socket fails mid-body.
+        await streamPipeline (res.body, decompressor, async (source: AsyncIterable<Buffer>) => {
+            for await (const chunk of source) {
+                chunks.push (chunk);
+            }
+        });
         const buffer = Buffer.concat (chunks);
         return binary ? buffer : buffer.toString ('utf8');
     }
@@ -1379,9 +1391,11 @@ export class BaseExchange {
         const timeout = setTimeout (() => {
             controller.abort ();
         }, this.timeout);
-        let response: Dict;
+        let response: Dict | undefined;
         try {
             response = (this.fetchIsNative && (this.undiciModule !== undefined)) ? await this.undiciRequest (requestUrl, params) : await fetchImplementation (requestUrl, params);
+            // Keep the abort timer active until the response body has been consumed.
+            return await this.handleRestResponse (response, requestUrl, method, requestHeaders, requestBody);
         } catch (error: any) {
             const e: (Error & { code?: string, cause?: Error }) | undefined = error;
             if ((e instanceof this.AbortError) || ((e !== undefined) && ((e.name === 'AbortError') || (e.name === 'TimeoutError')))) {
@@ -1389,7 +1403,8 @@ export class BaseExchange {
             }
             // undici wraps the underlying transport error into TypeError('fetch failed') with a cause
             const causeMessage = ((e !== undefined) && (e.cause !== undefined) && (e.cause !== null) && (e.cause.message !== undefined)) ? (': ' + e.cause.message) : '';
-            if ((e instanceof this.FetchError) || (e instanceof TypeError)) {
+            // A TypeError in the exchange's response parser is not a transport failure.
+            if ((response === undefined) && ((e instanceof this.FetchError) || (e instanceof TypeError))) {
                 throw new NetworkError (this.id + ' ' + method + ' ' + requestUrl + ' fetch failed' + causeMessage);
             }
             // undici.request and other runtimes signal connection failures with error classes carrying a string code
@@ -1401,7 +1416,6 @@ export class BaseExchange {
         } finally {
             clearTimeout (timeout);
         }
-        return await this.handleRestResponse (response, requestUrl, method, requestHeaders, requestBody);
     }
 
     jsonStringifyWithNull (obj: unknown): string {

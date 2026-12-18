@@ -75,3 +75,14 @@ test ('numeric addition emits + while string concatenation emits .', () => {
     assertHas (php, '$goodTillBlockTime = $this->seconds() + $ttl;');
     assertHas (php, "$label = 'ttl:' . $ttlStr;");
 });
+
+test ('string lengths use the same units as slice offsets while binary lengths count bytes', () => {
+    const php = phpOf ([
+        '        const index = text.indexOf (token);',
+        '        const tail = text.slice (index + token.length);',
+        '        const size = data.length;',
+    ].join ('\n'), 'text: string, token: string, data: Uint8Array');
+    assertHas (php, '$index = mb_strpos($text, $token);');
+    assertHas (php, '$tail = mb_substr($text, $index + mb_strlen($token));');
+    assertHas (php, '$size = strlen($data);');
+});
