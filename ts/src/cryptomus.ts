@@ -6,7 +6,7 @@ import Exchange from './abstract/cryptomus.js';
 import { ArgumentsRequired, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Dict, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, CurrencyInterface, Fee, List, Endpoint, NullableDict } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Dict, Dictionary, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -342,7 +342,7 @@ export default class cryptomus extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const fees = this.safeDict (this.fees, 'trading');
+        const fees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': base + '/' + quote,
@@ -429,54 +429,52 @@ export default class cryptomus extends Exchange {
         //     }
         //
         const coins = this.safeList (response, 'result');
-        const groupedById = this.groupBy (coins, 'currency_code');
-        const groupedArray = Object.values (groupedById);
-        return this.parseCurrencies (groupedArray);
-    }
-
-    override parseCurrency (rawCurrency: List): CurrencyInterface {
-        // currency here is array of networks
-        let id: Str = undefined; // all entries have same id, as they were grouped by
-        let code: Str = undefined;
-        const networks: Dict = {};
-        for (let i = 0; i < rawCurrency.length; i++) {
-            const networkEntry = this.safeDict (rawCurrency, i);
-            // set ID on first loop
-            if (id === undefined) {
-                id = this.safeString (networkEntry, 'currency_code');
-                code = this.safeCurrencyCode (id);
+        const groupedById: Dictionary<Dict[]> = this.groupBy (coins, 'currency_code');
+        const keys = Object.keys (groupedById);
+        const result: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains: Dict[] = groupedById[key];
+            const id = this.safeString (this.safeDict (chains, 0), 'currency_code'); // all entries have same id, as they were grouped by
+            const code = this.safeCurrencyCode (id);
+            const networks: Dict = {};
+            for (let j = 0; j < chains.length; j++) {
+                const networkEntry = this.safeDict (chains, j);
+                const networkId = this.safeString (networkEntry, 'network_code');
+                const networkCode = this.networkIdToCode (networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber (networkEntry, 'min_withdraw'),
+                                'max': this.safeNumber (networkEntry, 'max_withdraw'),
+                            },
+                            'deposit': {
+                                'min': this.safeNumber (networkEntry, 'min_deposit'),
+                                'max': this.safeNumber (networkEntry, 'max_deposit'),
+                            },
+                        },
+                        'active': undefined,
+                        'deposit': this.safeBool (networkEntry, 'can_deposit'),
+                        'withdraw': this.safeBool (networkEntry, 'can_withdraw'),
+                        'fee': undefined,
+                        'precision': undefined,
+                        'info': networkEntry,
+                    };
+                }
             }
-            const networkId = this.safeString (networkEntry, 'network_code');
-            const networkCode = this.networkIdToCode (networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber (networkEntry, 'min_withdraw'),
-                            'max': this.safeNumber (networkEntry, 'max_withdraw'),
-                        },
-                        'deposit': {
-                            'min': this.safeNumber (networkEntry, 'min_deposit'),
-                            'max': this.safeNumber (networkEntry, 'max_deposit'),
-                        },
-                    },
-                    'active': undefined,
-                    'deposit': this.safeBool (networkEntry, 'can_deposit'),
-                    'withdraw': this.safeBool (networkEntry, 'can_withdraw'),
-                    'fee': undefined,
-                    'precision': undefined,
-                    'info': networkEntry,
-                };
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure ({
+                    'id': id,
+                    'code': code,
+                    'networks': networks,
+                    'info': chains,
+                });
             }
         }
-        return this.safeCurrencyStructure ({
-            'id': id,
-            'code': code,
-            'networks': networks,
-            'info': rawCurrency,
-        });
+        return result as Currencies;
     }
 
     /**
@@ -702,7 +700,7 @@ export default class cryptomus extends Exchange {
             const balanceEntry = this.safeDict (balance, i);
             const currencyId = this.safeString (balanceEntry, 'ticker');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balanceEntry, 'available');
             account['used'] = this.safeString (balanceEntry, 'held');
             if (code !== undefined) {
@@ -749,7 +747,6 @@ export default class cryptomus extends Exchange {
         const paramsCost: Dict = this.omit (paramsOmitted, 'cost');
         const costParam = this.safeString (paramsOmitted, 'cost');
         let cost: Str = costParam;
-        let response: Dict;
         if (type === 'market') {
             const requiresPriceAndParams = this.handleOptionBoolAndParams (paramsCost, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
             let paramsMarket = paramsCost;
@@ -771,23 +768,24 @@ export default class cryptomus extends Exchange {
             } else {
                 request['quantity'] = amountToString;
             }
-            response = await this.privatePostV2UserApiExchangeOrdersMarket (this.extend (request, paramsMarket));
+            //
+            //     {
+            //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+            //     }
+            //
+            const response: Dict = await this.privatePostV2UserApiExchangeOrdersMarket (this.extend (request, paramsMarket));
+            return this.parseOrder (response, market);
         } else if (type === 'limit') {
             if (price === undefined) {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires a price parameter for a ' + type + ' order');
             }
             request['quantity'] = amountToString;
             request['price'] = price;
-            response = await this.privatePostV2UserApiExchangeOrders (this.extend (request, paramsCost));
+            const response: Dict = await this.privatePostV2UserApiExchangeOrders (this.extend (request, paramsCost));
+            return this.parseOrder (response, market);
         } else {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a type parameter (limit or market)');
         }
-        //
-        //     {
-        //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-        //     }
-        //
-        return this.parseOrder (response, market);
     }
 
     /**
@@ -887,7 +885,7 @@ export default class cryptomus extends Exchange {
         const result: Dict[] = this.safeList (response, 'result', []);
         const orders: List = [];
         for (let i = 0; i < result.length; i++) {
-            orders.push (this.parseOrder (result[i], market));
+            orders.push (this.parseOrder (this.safeDict (result, i, {}), market));
         }
         return orders;
     }
@@ -1153,7 +1151,7 @@ export default class cryptomus extends Exchange {
         return result;
     }
 
-    parseFeeTiers (feeTiers: any[], market: Market = undefined): Dict {
+    parseFeeTiers (feeTiers: List, market: Market = undefined): Dict {
         const takerFees: List = [];
         const makerFees: List = [];
         for (let i = 0; i < feeTiers.length; i++) {
@@ -1211,7 +1209,7 @@ export default class cryptomus extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

@@ -36,35 +36,88 @@ function withAncestors (ids: string[]): string[] {
     return ordered;
 }
 
-// rust/tests/src/language_specific.rs is hand written (tracked, not generated) and imports
-// concrete typed wrappers, so those cores must survive the prune even when the PR did not
-// touch them; they are kept from git, not re-transpiled.
-function requiredByHandWrittenTests (): string[] {
+// rust/tests/src/language_specific.rs is hand written (tracked, not generated) and some of
+// its tests construct concrete exchanges (binance, myokx, grvt, kraken, ...). A granular
+// build keeps only the exchanges it was asked for, so those tests cannot compile here:
+// they are stripped, together with their calls and the exchange imports, the same way
+// granular-go-build strips test.languageSpecific.go. Scoped runs never push.
+function isExchangeType (name: string): boolean {
+    return fs.existsSync ('./ts/src/' + name.toLowerCase () + '.ts');
+}
+
+function stripExchangeSpecificTests (): void {
     const file = './rust/tests/src/language_specific.rs';
     if (!fs.existsSync (file)) {
-        return [];
+        return;
     }
-    const source = fs.readFileSync (file, 'utf8');
-    const ids: string[] = [];
-    const braced = /use\s+ccxt::\{([^}]*)\}/g;
-    let match = braced.exec (source);
-    while (match !== null) {
-        for (const raw of match[1].split (',')) {
-            const name = raw.trim ().toLowerCase ();
-            if (name.length > 0 && fs.existsSync ('./ts/src/' + name + '.ts')) {
-                ids.push (name);
+    const lines = fs.readFileSync (file, 'utf8').split ('\n');
+    const importLine = /^use\s+ccxt(?:_pro)?::\{([^}]*)\};\s*$/;
+    const imported: string[] = [];
+    for (const line of lines) {
+        const match = line.match (importLine);
+        if (match !== null) {
+            for (const raw of match[1].split (',')) {
+                const name = raw.trim ();
+                if (name.length > 0 && isExchangeType (name)) {
+                    imported.push (name);
+                }
             }
         }
-        match = braced.exec (source);
     }
-    return ids;
+    const usesExchange = (body: string): boolean => {
+        for (const match of body.matchAll (/\bccxt(?:_pro)?::([A-Z][A-Za-z0-9]*)/g)) {
+            if (isExchangeType (match[1])) {
+                return true;
+            }
+        }
+        return imported.some ((name) => new RegExp ('\\b' + name + '::').test (body));
+    };
+    const fnStart = /^(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/;
+    const removed: string[] = [];
+    const kept: string[] = [];
+    let i = 0;
+    while (i < lines.length) {
+        const start = lines[i].match (fnStart);
+        if (start === null) {
+            kept.push (lines[i]);
+            i++;
+            continue;
+        }
+        let end = i;
+        // a one-line fn closes on its own line; any other ends at the next unindented brace
+        while (end < lines.length && lines[end] !== '}' && !(end === i && lines[i].trimEnd ().endsWith ('}'))) {
+            end++;
+        }
+        const body = lines.slice (i, end + 1);
+        if (usesExchange (body.join ('\n'))) {
+            removed.push (start[1]);
+            // the comments documenting the removed test go with it
+            while (kept.length > 0 && kept[kept.length - 1].startsWith ('//')) {
+                kept.pop ();
+            }
+        } else {
+            kept.push (...body);
+        }
+        i = end + 1;
+    }
+    if (removed.length === 0) {
+        return;
+    }
+    const call = new RegExp ('^\\s*(?:' + removed.join ('|') + ')\\s*\\(\\)(?:\\.await)?\\?;\\s*$');
+    const output = kept.filter ((line) => {
+        if (call.test (line)) {
+            return false;
+        }
+        const match = line.match (importLine);
+        return match === null || !match[1].split (',').some ((raw) => isExchangeType (raw.trim ()));
+    });
+    fs.writeFileSync (file, output.join ('\n'));
+    log.green ('Modified: ' + file + ' (removed ' + removed.join (', ') + ')');
 }
 
 const prunedFolders = [
     { folder: './rust/ccxt-base/src/exchanges', suffixes: [ '.rs', '_api.rs' ] },
-    { folder: './rust/ccxt/src/exchanges', suffixes: [ '_typed.rs' ] },
     { folder: './rust/ccxt-pro/src/pro', suffixes: [ '.rs' ] },
-    { folder: './rust/ccxt-pro/src/pro_typed', suffixes: [ '_typed.rs' ] },
 ];
 const handWritten = new Set ([ 'mod.rs', 'cache.rs', 'order_book.rs', 'ws_client.rs' ]);
 
@@ -83,7 +136,7 @@ function pruneExchanges (keep: string[]): void {
             if (!file.endsWith ('.rs') || handWritten.has (file)) {
                 continue;
             }
-            const suffix = suffixes.find ((sfx) => file.endsWith (sfx) && (sfx !== '.rs' || !file.endsWith ('_api.rs') && !file.endsWith ('_typed.rs')));
+            const suffix = suffixes.find ((sfx) => file.endsWith (sfx) && (sfx !== '.rs' || !file.endsWith ('_api.rs')));
             if (suffix === undefined) {
                 continue;
             }
@@ -106,8 +159,8 @@ function main () {
         process.exit (1);
     }
     const exchanges = withAncestors ([ ...new Set (positional) ]);
-    const keep = withAncestors ([ ...new Set (exchanges.concat (requiredByHandWrittenTests ())) ]);
-    pruneExchanges (keep);
+    pruneExchanges (exchanges);
+    stripExchangeSpecificTests ();
     const restIds = exchanges.filter ((id) => fs.existsSync ('./ts/src/' + id + '.ts'));
     // one invocation for every id rather than one per exchange: the transpiler builds an
     // in-process registry of the method signatures it has already emitted, and a derived

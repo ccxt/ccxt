@@ -78,6 +78,8 @@ var htx = require('./src/htx.js');
 var hyperliquid = require('./src/hyperliquid.js');
 var independentreserve = require('./src/independentreserve.js');
 var indodax = require('./src/indodax.js');
+var interactivebrokers = require('./src/interactivebrokers.js');
+var kalshi = require('./src/kalshi.js');
 var kraken = require('./src/kraken.js');
 var krakenfutures = require('./src/krakenfutures.js');
 var kucoin = require('./src/kucoin.js');
@@ -151,6 +153,7 @@ var deribit$1 = require('./src/pro/deribit.js');
 var derive$1 = require('./src/pro/derive.js');
 var dydx$1 = require('./src/pro/dydx.js');
 var extended$1 = require('./src/pro/extended.js');
+var foxbit$1 = require('./src/pro/foxbit.js');
 var gate$1 = require('./src/pro/gate.js');
 var gateeu$1 = require('./src/pro/gateeu.js');
 var gemini$1 = require('./src/pro/gemini.js');
@@ -161,6 +164,7 @@ var hollaex$1 = require('./src/pro/hollaex.js');
 var htx$1 = require('./src/pro/htx.js');
 var hyperliquid$1 = require('./src/pro/hyperliquid.js');
 var independentreserve$1 = require('./src/pro/independentreserve.js');
+var interactivebrokers$1 = require('./src/pro/interactivebrokers.js');
 var kraken$1 = require('./src/pro/kraken.js');
 var krakenfutures$1 = require('./src/pro/krakenfutures.js');
 var kucoin$1 = require('./src/pro/kucoin.js');
@@ -192,7 +196,7 @@ var woofipro$1 = require('./src/pro/woofipro.js');
 var xt$1 = require('./src/pro/xt.js');
 var binance$2 = require('./src/prediction/binance.js');
 var hyperliquid$2 = require('./src/prediction/hyperliquid.js');
-var kalshi = require('./src/prediction/kalshi.js');
+var kalshi$1 = require('./src/prediction/kalshi.js');
 var limitless = require('./src/prediction/limitless.js');
 var myriad = require('./src/prediction/myriad.js');
 var opinion = require('./src/prediction/opinion.js');
@@ -202,7 +206,7 @@ var sxbet = require('./src/prediction/sxbet.js');
 
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
-const version = '4.5.93';
+const version = '4.5.98';
 const exchanges = {
     'alpaca': alpaca["default"],
     'apex': apex["default"],
@@ -272,6 +276,8 @@ const exchanges = {
     'hyperliquid': hyperliquid["default"],
     'independentreserve': independentreserve["default"],
     'indodax': indodax["default"],
+    'interactivebrokers': interactivebrokers["default"],
+    'kalshi': kalshi["default"],
     'kraken': kraken["default"],
     'krakenfutures': krakenfutures["default"],
     'kucoin': kucoin["default"],
@@ -347,6 +353,7 @@ const pro = {
     'derive': derive$1["default"],
     'dydx': dydx$1["default"],
     'extended': extended$1["default"],
+    'foxbit': foxbit$1["default"],
     'gate': gate$1["default"],
     'gateeu': gateeu$1["default"],
     'gemini': gemini$1["default"],
@@ -357,6 +364,7 @@ const pro = {
     'htx': htx$1["default"],
     'hyperliquid': hyperliquid$1["default"],
     'independentreserve': independentreserve$1["default"],
+    'interactivebrokers': interactivebrokers$1["default"],
     'kraken': kraken$1["default"],
     'krakenfutures': krakenfutures$1["default"],
     'kucoin': kucoin$1["default"],
@@ -393,7 +401,7 @@ pro['Exchange'] = Exchange["default"]; // now the same for rest and ts
 const prediction = {
     'binance': binance$2["default"],
     'hyperliquid': hyperliquid$2["default"],
-    'kalshi': kalshi["default"],
+    'kalshi': kalshi$1["default"],
     'limitless': limitless["default"],
     'myriad': myriad["default"],
     'opinion': opinion["default"],
@@ -525,6 +533,8 @@ exports.htx = htx["default"];
 exports.hyperliquid = hyperliquid["default"];
 exports.independentreserve = independentreserve["default"];
 exports.indodax = indodax["default"];
+exports.interactivebrokers = interactivebrokers["default"];
+exports.kalshi = kalshi["default"];
 exports.kraken = kraken["default"];
 exports.krakenfutures = krakenfutures["default"];
 exports.kucoin = kucoin["default"];

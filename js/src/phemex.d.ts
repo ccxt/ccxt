@@ -1,5 +1,5 @@
 import Exchange from './abstract/phemex.js';
-import type { TransferEntry, Balances, Currency, CurrencyInterface, FundingHistory, FundingRateHistory, Int, Market, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, MarginModification, Currencies, Dict, NullableDict, List, LeverageTier, LeverageTiers, int, FundingRate, DepositAddress, Conversion, Position, Dictionary, ADL } from './base/types.js';
+import type { TransferEntry, Balances, Currency, CurrencyInterface, FundingHistory, FundingRateHistory, Int, Market, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, MarginModification, Currencies, Dict, NullableDict, List, LeverageTier, LeverageTiers, int, FundingRate, DepositAddress, Conversion, Position, ADL, Bool } from './base/types.js';
 /**
  * @class phemex
  * @augments Exchange
@@ -27,7 +27,7 @@ export default class phemex extends Exchange {
      */
     fetchCurrencies(params?: Dict): Promise<Currencies>;
     parseCurrency(rawCurrency: Dict): CurrencyInterface;
-    customParseBidAsk(bidask: any[], priceKey?: number, amountKey?: number, market?: Market): Num[];
+    customParseBidAsk(bidask: List, priceKey?: number, amountKey?: number, market?: Market): Num[];
     customParseOrderBook(orderbook: Dict, symbol: string, timestamp?: Int, bidsKey?: string, asksKey?: string, priceKey?: number, amountKey?: number, market?: Market): Dict;
     /**
      * @method
@@ -40,14 +40,15 @@ export default class phemex extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
-    toEn(n: any, scale: Int): Num;
-    toEv(amount: any, market?: Dictionary<any> | undefined): any;
-    toEp(price: any, market?: Market): any;
+    parseOrderBookResponse(response: Dict, symbol: string, market: Market): OrderBook;
+    toEn(n: Str | Num, scale: Int): Num;
+    toEv(amount: Str | Num, market?: Market): Str | Num;
+    toEp(price: Str | Num, market?: Market): Str | Num;
     fromEn(en: Str, scale: Int): Str;
-    fromEp(ep: any, market?: Market): any;
-    fromEv(ev: any, market?: Market): any;
-    fromEr(er: any, market?: Market): any;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    fromEp(ep: Str, market?: Market): Str;
+    fromEv(ev: Str, market?: Market): Str;
+    fromEr(er: Str, market?: Market): Str;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name phemex#fetchOHLCV
@@ -192,6 +193,7 @@ export default class phemex extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    parseFetchOrderResponse(response: Dict, market: Market, symbol: string, id: string, clientOrderId: Str): Order;
     /**
      * @method
      * @name phemex#fetchOrders
@@ -204,6 +206,7 @@ export default class phemex extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    parseOrdersResponse(response: Dict, market: Market, since: Int, limit: Int): Order[];
     /**
      * @method
      * @name phemex#fetchOpenOrders
@@ -296,6 +299,7 @@ export default class phemex extends Exchange {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
+    parsePositionsResponse(response: Dict, symbols: Strings): Position[];
     /**
      * @method
      * @name phemex#fetchPositionHistory
@@ -322,7 +326,8 @@ export default class phemex extends Exchange {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     fetchFundingHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingHistory[]>;
-    parseFundingFeeToPrecision(value: any, market?: Market, currencyCode?: Str): any;
+    parseFundingHistoryResponse(response: Dict, market: Market): FundingHistory[];
+    parseFundingFeeToPrecision(value: Str, market?: Market, currencyCode?: Str): Str;
     /**
      * @method
      * @name phemex#fetchFundingRate
@@ -332,7 +337,7 @@ export default class phemex extends Exchange {
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     fetchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name phemex#setMargin
@@ -377,7 +382,7 @@ export default class phemex extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: Dict, market?: Market): LeverageTier[];
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     /**
      * @method
@@ -436,6 +441,7 @@ export default class phemex extends Exchange {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
+    parseFundingRateHistoryResponse(response: Dict, symbol: Str, since: Int, limit: Int): FundingRateHistory[];
     /**
      * @method
      * @name phemex#withdraw
@@ -516,6 +522,7 @@ export default class phemex extends Exchange {
      * @returns {object} an array of [auto de leverage structures]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
      */
     fetchPositionsADLRank(symbols?: Strings, params?: Dict): Promise<ADL[]>;
+    parsePositionsADLRankResponse(response: Dict, symbols: Strings): ADL[];
     parseADLRank(info: Dict, market?: Market): ADL;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

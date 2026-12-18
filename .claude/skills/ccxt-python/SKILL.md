@@ -21,9 +21,11 @@ pip install ccxt
 
 ### Optional Performance Enhancements
 ```bash
-pip install orjson      # Faster JSON parsing
+pip install "ccxt[orjson]"  # Faster JSON parsing (opt-in, not installed by default)
 pip install coincurve   # Faster ECDSA signing (45ms → 0.05ms)
 ```
+
+> **Security note on `orjson`:** orjson currently has known security vulnerabilities, which is why ccxt no longer installs it by default. It is opt-in: check the open advisories for the version you would get (for example with `pip-audit`, or on https://osv.dev/list?ecosystem=PyPI&q=orjson) and install it only if the speed-up is worth that risk for your deployment. Without it ccxt uses the standard library `json`, with no change in behaviour.
 
 Both REST and WebSocket APIs are included in the same package.
 
@@ -1057,7 +1059,7 @@ async def correct():
 
 **8. Slow performance**
 - Solution: Install performance enhancements:
-  - `pip install orjson` (faster JSON)
+  - `pip install "ccxt[orjson]"` (faster JSON, opt-in; orjson currently has known security vulnerabilities, see the security note under Installation before installing it)
   - `pip install coincurve` (faster signing)
 
 ### Debugging

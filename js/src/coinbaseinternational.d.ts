@@ -1,5 +1,5 @@
 import Exchange from './abstract/coinbaseinternational.js';
-import type { Int, Num, OrderSide, OrderType, Order, Trade, Ticker, Str, Transaction, Balances, Tickers, Strings, Market, MarketInterface, Currency, CurrencyInterface, TransferEntry, Position, FundingRateHistory, Currencies, Dict, NullableDict, int, OHLCV, Leverage } from './base/types.js';
+import type { Int, Num, OrderSide, OrderType, Order, Trade, Ticker, Str, Transaction, Balances, Tickers, Strings, Market, MarketInterface, Currency, CurrencyInterface, TransferEntry, Position, FundingRateHistory, Currencies, Dict, NullableDict, int, OHLCV, Leverage, Bool, List, OrderBook, FundingRate } from './base/types.js';
 /**
  * @class coinbaseinternational
  * @augments Exchange
@@ -59,7 +59,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict | List, market?: Market): OHLCV;
     /**
      * @method
      * @name coinbaseinternational#fetchFundingRateHistory
@@ -72,30 +72,12 @@ export default class coinbaseinternational extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
-    parseFundingRateHistory(info: any, market?: Market): FundingRateHistory;
-    parseFundingRate(contract: any, market?: Market): {
-        info: any;
-        symbol: string;
-        markPrice: undefined;
-        indexPrice: Num;
-        interestRate: undefined;
-        estimatedSettlePrice: undefined;
-        timestamp: Int;
-        datetime: string | undefined;
-        fundingRate: Num;
-        fundingTimestamp: Int;
-        fundingDatetime: string | undefined;
-        nextFundingRate: undefined;
-        nextFundingTimestamp: undefined;
-        nextFundingDatetime: undefined;
-        previousFundingRate: undefined;
-        previousFundingTimestamp: undefined;
-        previousFundingDatetime: undefined;
-    };
+    parseFundingRateHistory(info: Dict, market?: Market): FundingRateHistory;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name coinbaseinternational#fetchTickers
@@ -120,7 +102,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
-    parseTicker(ticker: object, market?: Market): Ticker;
+    parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
      * @name coinbaseinternational#fetchOrderBook
@@ -133,7 +115,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<import("./base/types.js").OrderBook>;
+    fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     /**
      * @method
      * @name coinbaseinternational#fetchBalance
@@ -147,7 +129,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalanceList(response: any): Balances;
+    parseBalanceList(response: Dict | List, summaries: Dict[]): Balances;
     /**
      * @method
      * @name coinbaseinternational#fetchTransfers
@@ -246,7 +228,8 @@ export default class coinbaseinternational extends Exchange {
      * @ignore
      * @method
      * @name coinbaseinternational#getOrderAmount
-     * @description converts unified native Deribit contract quantities to exchange amount units
+     * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
      * @param {object} market unified market
      * @param {float} amount unified order quantity
      * @returns {string} precision-formatted exchange order amount
@@ -263,7 +246,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -318,7 +301,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -350,7 +333,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {int} [limit] the maximum number of open order structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
-     * @param {boolean} [params.paginate] native Deribit pagination is not supported
+     * @param {boolean} [params.paginate] pagination is not supported
      * @param {int} [params.offset] offset
      * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -361,6 +344,7 @@ export default class coinbaseinternational extends Exchange {
      * @name coinbaseinternational#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @param {string} symbol unified market symbol of the trades
@@ -369,8 +353,8 @@ export default class coinbaseinternational extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
-     * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {int} [params.until] latest time in ms to fetch trades for
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
@@ -478,6 +462,6 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} [route] auto (default), deribit, or coinbase
      * @returns {boolean} true for native Deribit, false for Coinbase
      */
-    resolveRoute(route?: any): boolean;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    resolveRoute(route?: Str): boolean;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

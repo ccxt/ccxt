@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -17,123 +16,110 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-public class Kucoinfutures extends io.github.ccxt.exchanges.Kucoinfutures
-{
-   public Kucoinfutures () {
-       super();
-   }
+public class Kucoinfutures extends io.github.ccxt.exchanges.Kucoinfutures {
+    public Kucoinfutures() {
+        super();
+    }
 
-   public Kucoinfutures (Object options) {
-       super(options);
-   }
+    public Kucoinfutures(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
-            put( "id", "kucoinfutures" );
-            put( "name", "KuCoin Futures" );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg" );
-                put( "www", "https://futures.kucoin.com/" );
-                put( "referral", "https://futures.kucoin.com/?rcode=E5wkqe" );
-            }} );
-            put( "has", new HashMap<String, Object>() {{
-                put( "CORS", null );
-                put( "spot", false );
-                put( "margin", false );
-                put( "swap", true );
-                put( "future", true );
-                put( "option", null );
-                put( "fetchBidsAsks", true );
-            }} );
-            put( "options", new HashMap<String, Object>() {{
-                put( "fetchMarkets", new HashMap<String, Object>() {{
-                    put( "types", new ArrayList<Object>(Arrays.asList("swap", "future", "contract")) );
-                    put( "fetchTickersFees", false );
-                }} );
-                put( "defaultType", "swap" );
-                put( "defaultAccountType", "contract" );
-            }} );
-        }});
+    public Map<String, Object> describe() {
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "kucoinfutures"); put("name", "KuCoin Futures"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg"); put("www", "https://futures.kucoin.com/"); put("referral", "https://futures.kucoin.com/?rcode=E5wkqe"); }}); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", false); put("margin", false); put("swap", true); put("future", true); put("option", null); put("fetchBidsAsks", true); }}); put("options", new HashMap<String, Object>() {{ put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("swap", "future", "contract"))); put("fetchTickersFees", false); }}); put("defaultType", "swap"); put("defaultAccountType", "contract"); }}); }});
     }
 
     /**
-     * @method
-     * @name kucoinfutures#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters)
-    {
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "method", "futuresPublicGetAllTickers" );
-            }};
-            return (this.fetchTickers(symbols, this.extend(request, parameters))).join();
-        }).thenApply(Tickers::new);
-
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("method", "futuresPublicGetAllTickers");
+        return new Tickers((this.fetchTickers(symbols, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name kucoinfutures#transfer
      * @description transfer currency internally between wallets on the same account
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Object amount, String fromAccount, String toAccount, Map<String, Object> parameters)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> currency = this.currency((String) (code));
-            Object amountToPrecision = this.currencyToPrecision((String) (code), amount, (String) null);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "currency", Kucoinfutures.this.safeString(currency, "id") );
-                put( "amount", amountToPrecision );
-            }};
-            String toAccountString = this.parseTransferType((String) (toAccount));
-            Map<String, Object> response = null;
-            if (java.util.Objects.equals(toAccountString, "TRADE") || java.util.Objects.equals(toAccountString, "MAIN"))
-            {
-                request.put("recAccountType", toAccountString);
-                response = (this.futuresPrivatePostTransferOut(this.extend(request, parameters))).join();
-            } else if (java.util.Objects.equals(toAccount, "future") || java.util.Objects.equals(toAccount, "swap") || java.util.Objects.equals(toAccount, "contract"))
-            {
-                request.put("payAccountType", this.parseTransferType((String) (fromAccount)));
-                response = (this.futuresPrivatePostTransferIn(this.extend(request, parameters))).join();
-            } else
-            {
-                throw new BadRequest((this.id + " transfer() only supports transfers between future/swap, spot and funding accounts")) ;
-            }
-            Map<String, Object> data = (Map<String, Object>) this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-            return this.extend(this.parseTransfer(data, currency), (switch (0) { default -> { HashMap<String, Object> j39v1 = new HashMap<String, Object>();
-                j39v1.put("amount", this.parseNumber(amountToPrecision));
-                j39v1.put("fromAccount", fromAccount);
-                j39v1.put("toAccount", toAccount);
-                yield j39v1; } }));
-        }).thenApply(TransferEntry::new);
-
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    public String parseTransferType(String transferType)
-    {
-        Map<String, Object> transferTypes = new HashMap<String, Object>() {{
-            put( "spot", "TRADE" );
-            put( "funding", "MAIN" );
-        }};
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> currency = this.currency(code);
+        String amountToPrecision = (String) (this.currencyToPrecision(code, amount, null));
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("currency", this.safeString(currency, "id"));
+        request.put("amount", amountToPrecision);
+        String toAccountString = this.parseTransferType(toAccount);
+        Map<String, Object> data = null;
+        if (((java.util.Objects.equals(toAccountString, "TRADE")) || (java.util.Objects.equals(toAccountString, "MAIN")))) {
+            (request).put("recAccountType", toAccountString);
+            Map<String, Object> response = (this.futuresPrivatePostTransferOut(this.extend(request, params))).join();
+            //
+            //     {
+            //         "code": "200000",
+            //         "data": {
+            //             "applyId": "6738754373ceee00011ec3f8",
+            //             "bizNo": "6738754373ceee00011ec3f7",
+            //             "payAccountType": "CONTRACT",
+            //             "payTag": "DEFAULT",
+            //             "remark": "",
+            //             "recAccountType": "MAIN",
+            //             "recTag": "DEFAULT",
+            //             "recRemark": "",
+            //             "recSystem": "KUCOIN",
+            //             "status": "PROCESSING",
+            //             "currency": "USDT",
+            //             "amount": "5",
+            //             "fee": "0",
+            //             "sn": 1519769124846692,
+            //             "reason": "",
+            //             "createdAt": 1731753283000,
+            //             "updatedAt": 1731753283000
+            //         }
+            //     }
+            //
+            data = this.safeDict(response, "data", new HashMap<String, Object>());
+        } else if (((((java.util.Objects.equals(toAccount, "future")) || (java.util.Objects.equals(toAccount, "swap")))) || (java.util.Objects.equals(toAccount, "contract")))) {
+            (request).put("payAccountType", this.parseTransferType(fromAccount));
+            Map<String, Object> response2 = (this.futuresPrivatePostTransferIn(this.extend(request, params))).join();
+            //
+            //    {
+            //        "code": "200000",
+            //        "data": {
+            //            "applyId": "5bffb63303aa675e8bbe18f9" // Transfer-out request ID
+            //        }
+            //    }
+            //
+            data = this.safeDict(response2, "data", new HashMap<String, Object>());
+        } else {
+            throw new BadRequest((this.id + " transfer() only supports transfers between future/swap, spot and funding accounts"));
+        }
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("amount", this.parseNumber(amountToPrecision));
+        _m0.put("fromAccount", fromAccount);
+        _m0.put("toAccount", toAccount);
+        return new TransferEntry(this.extend(this.parseTransfer(data, currency), _m0));
+    }
+
+    public String parseTransferType(String transferType) {
+        Map<String, Object> transferTypes = new HashMap<String, Object>();
+        transferTypes.put("spot", "TRADE");
+        transferTypes.put("funding", "MAIN");
         return this.safeStringUpper(transferTypes, transferType, transferType);
     }
 }

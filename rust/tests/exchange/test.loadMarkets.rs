@@ -2,68 +2,63 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testLoadMarkets(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method: Value = Value::Str("loadMarkets".into());
-    let mut markets: Value = crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
-    assert!(ccxt::runtime::is_true(&(exchange.is_dictionary(get_value(&exchange, &Value::Str("markets".into()))))));
-    assert!(ccxt::runtime::is_true(&((matches!(&get_value(&exchange, &Value::Str("symbols".into())), Value::Arr(_))))));
-    let mut symbolsLength: Value = Value::Int(get_value(&exchange, &Value::Str("symbols".into())).len() as i64);
-    assert!(ccxt::runtime::is_true(&((get_value(&exchange, &Value::Str("markets".into())) != Value::Null))));
-    let mut marketKeys: Value = object_keys(&get_value(&exchange, &Value::Str("markets".into())));
-    let mut marketKeysLength: Value = Value::Int(marketKeys.len() as i64);
-    assert!(ccxt::runtime::is_true(&((symbolsLength.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    assert!(ccxt::runtime::is_true(&((marketKeysLength.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-    assert!(ccxt::runtime::is_true(&((symbolsLength.as_f64() == marketKeysLength.as_f64()))));
-    let mut marketValues: Value = object_values(&markets);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1601: bool = true;
-        while { if !__for_first_1601 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1601 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketValues.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null));
+pub async fn testLoadMarkets(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "loadMarkets";
+    let markets = live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
+    assert!(matches!(&exchange.markets(), Value::Dict(_)));
+    assert!(matches!(&exchange.symbols(), Value::Arr(_)));
+    let symbolsLength = (exchange.symbols().len() as i64);
+    assert!(!matches!(&exchange.markets(), Value::Null));
+    let marketKeys = Arc::new(exchange.markets().as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let marketKeysLength = (marketKeys.len() as i64);
+    assert!((symbolsLength > 0i64));
+    assert!((marketKeysLength > 0i64));
+    assert!((symbolsLength == marketKeysLength));
+    let marketsDict = exchange.extend(markets, &[Value::Map(IndexMap::new())]);
+    let marketValues = Arc::new(if let Value::Dict(__m) = marketsDict { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
+    for i in 0i64..(marketValues.len() as i64) {
+        let marketItem = if let Value::Dict(__d) = exchange.safe_dict(&marketValues, Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        testMarket(&exchange, skippedProperties, method, Some(&marketItem));
     }
-    }
-    // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
-    let mut marketTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into())]);
-    let mut collectedTypes: Value = Value::from(vec![]);
-    let mut allMarkets: Value = object_values(&get_value(&exchange, &Value::Str("markets".into())));
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1602: bool = true;
-        while { if !__for_first_1602 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1602 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(allMarkets.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut market: Value = allMarkets.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        if !is_true(&exchange.in_array(get_value(&market, &Value::Str("type".into())), collectedTypes.clone())) {
-            append_to_array(&mut collectedTypes, get_value(&market, &Value::Str("type".into())));
+    let marketTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into())]);
+    let mut collectedTypes = List::default();
+    let allMarkets = Arc::new(if let Value::Dict(__m) = exchange.markets() { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
+    for i in 0i64..(allMarkets.len() as i64) {
+        let market = if let Value::Dict(__d) = exchange.safe_dict(&allMarkets, Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        if !({ let __n = market.get("type").unwrap_or(&NULL); ContainerArg::any_item(&(&collectedTypes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+            { let item = (&market).key_read("type"); Arc::make_mut(&mut collectedTypes).push(item); };
         }
     }
-    }
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1603: bool = true;
-        while { if !__for_first_1603 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1603 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketTypes.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut mType: Value = marketTypes.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        if (get_value(&get_value(&exchange, &Value::Str("has".into())), &mType) != Value::Null) && (get_value(&get_value(&exchange, &Value::Str("has".into())), &mType).as_bool() != Some(false)) {
-            let mut skipMarketTypes: Value = Value::Bool((in_op(&skippedProperties, &Value::Str("optionsNotLoadedByDefault".into()))) && (mType.as_str() == Some("option")));
-            assert!(ccxt::runtime::is_true(&(Value::Bool(is_true(&exchange.in_array(mType.clone(), collectedTypes.clone())) || is_true(&skipMarketTypes)))));
-        }  else if (get_value(&get_value(&exchange, &Value::Str("has".into())), &mType).as_bool() == Some(false)) {
-            // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
-            // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
-            // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
-            let mut isKnownException: Value = (Value::Bool(in_op(&skippedProperties, &mType)));
-            assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.in_array(mType.clone(), collectedTypes.clone())) || is_true(&isKnownException)))));
+    for i in 0i64..(marketTypes.len() as i64) {
+        let mType = marketTypes.get(i as usize).and_then(Value::as_str);
+        if (!matches!(&exchange.has().read(&Value::from(mType)), Value::Null) && (exchange.has().read(&Value::from(mType)) != Value::Bool(false))) {
+            let skipMarketTypes = (skippedProperties.is_some_and(|d| d.contains_key("optionsNotLoadedByDefault")) && (mType == Some("option")));
+            assert!(({ let __n = Value::from(mType); ContainerArg::any_item(&(&collectedTypes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) } || skipMarketTypes));
+        } else {
+            if (exchange.has().read(&Value::from(mType)) == Value::Bool(false)) {
+                let isKnownException = skippedProperties.is_some_and(|d| d.contains_key(mType.unwrap_or("null")));
+                assert!((!({ let __n = Value::from(mType); ContainerArg::any_item(&(&collectedTypes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) || isKnownException));
+            }
         }
-    }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

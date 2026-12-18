@@ -2,7 +2,7 @@ import assert from 'assert';
 import { Exchange } from "../../../ccxt.js";
 import testTicker from './base/test.ticker.js';
 import testSharedMethods from './base/test.sharedMethods.js';
-import type { Str, Strings } from '../../base/types.js';
+import type { Dict, Str, Strings, Tickers } from '../../base/types.js';
 
 async function testFetchTickers (exchange: Exchange, skippedProperties: object, symbol: string) {
     // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
@@ -23,7 +23,8 @@ async function fetchTickersHelperTest (exchange: Exchange, skippedProperties: ob
     const method = 'fetchTickers';
     const response =  await exchange.fetchTickers (argSymbols, argParams);
     testSharedMethods.assertDictionaryResponse (exchange, method, response, exchange.json (argSymbols));
-    const values = Object.values (response);
+    const responseDict: Tickers = exchange.extend (response, {});
+    const values = Object.values (responseDict);
     let checkedSymbol: Str = undefined;
     if (argSymbols !== undefined && argSymbols.length === 1) {
         checkedSymbol = argSymbols[0];
@@ -31,12 +32,12 @@ async function fetchTickersHelperTest (exchange: Exchange, skippedProperties: ob
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, values, checkedSymbol);
     for (let i = 0; i < values.length; i++) {
         // todo: symbol check here
-        const ticker = values[i];
+        const ticker: any = exchange.safeDict (values, i, {});
         try {
             testTicker (exchange, skippedProperties, method, ticker, checkedSymbol);
         } catch (ex) {
             let ohlcv = undefined;
-            const tickerSymbol = ticker['symbol'];
+            const tickerSymbol = exchange.safeString (ticker, 'symbol');
             if ((tickerSymbol !== undefined) && testSharedMethods.tickerExceptionNeedsOhlcv (ex, exchange, ticker)) {
                 ohlcv = await exchange.fetchOHLCV (tickerSymbol, '1d', undefined, 5);
             }
@@ -47,7 +48,8 @@ async function fetchTickersHelperTest (exchange: Exchange, skippedProperties: ob
 }
 
 function fetchTickersAmountsTest (exchange: Exchange, skippedProperties: object, tickers: any) {
-    const tickersValues = Object.values (tickers);
+    const tickersDict: Dict = exchange.extend (tickers, {});
+    const tickersValues = Object.values (tickersDict);
     if (!('checkActiveSymbols' in skippedProperties)) {
         //
         // ensure all "active" symbols have tickers

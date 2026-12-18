@@ -12,9 +12,6 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import decimal_to_precision  # noqa E402
-from ccxt.base.decimal_to_precision import number_to_string  # noqa E402
-from ccxt.base.precise import Precise  # noqa E402
 from ccxt.test.base.test_aggregate import test_aggregate  # noqa E402
 from ccxt.test.base.test_decimal_to_precision import test_decimal_to_precision  # noqa E402
 from ccxt.test.base.test_binary_to_base16 import test_binary_to_base16  # noqa E402
@@ -74,15 +71,19 @@ from ccxt.test.base.test_urlencode_nested import test_urlencode_nested  # noqa E
 from ccxt.test.base.test_clone import test_clone  # noqa E402
 from ccxt.test.base.test_string_to_base16 import test_string_to_base16  # noqa E402
 from ccxt.test.base.test_capitalize import test_capitalize  # noqa E402
+from ccxt.test.base.test_array_slice import test_array_slice  # noqa E402
 from ccxt.test.base.test_incrementing_nonce import test_incrementing_nonce  # noqa E402
 from ccxt.test.base.test_binary_concat import test_binary_concat  # noqa E402
+from ccxt.test.base.test_constants import test_constants  # noqa E402
 from ccxt.test.base.test_base58_to_binary import test_base58_to_binary  # noqa E402
 from ccxt.test.base.test_is_json_encoded_object import test_is_json_encoded_object  # noqa E402
 from ccxt.test.base.test_is_dictionary import test_is_dictionary  # noqa E402
 from ccxt.test.base.test_encode_decode import test_encode_decode  # noqa E402
+from ccxt.test.base.test_mod_pow import test_mod_pow  # noqa E402
 
 async def base_tests_init():
     await test_language_specific()
+    test_constants()
     test_after_constructor()
     test_aggregate()
     test_extend()
@@ -97,6 +98,7 @@ async def base_tests_init():
     test_decimal_to_precision()
     test_capitalize()
     test_incrementing_nonce()
+    test_array_slice()
     test_is_dictionary()
     test_number_to_string()
     test_precise()
@@ -147,4 +149,6 @@ async def base_tests_init():
     test_io()
     test_is_json_encoded_object()
     test_encode_decode()
+    test_mod_pow()
+    # testParseMarkets ();
     return True

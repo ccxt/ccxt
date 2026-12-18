@@ -14,7 +14,7 @@ func TestExchangeStruct(types reflect.Type, links map[string]interface{}) {
 
 		val, ok := links[field.Name]
 		if ok {
-			Assert(field.Type.String(), val, fmt.Sprintf("Field %s type mismatch", field.Name))
+			Assert(field.Type.String() == val, fmt.Sprintf("Field %s type mismatch: got %s, want %v", field.Name, field.Type.String(), val))
 		} else {
 			panic(fmt.Sprintf("Field %s not found in links", field.Name))
 		}

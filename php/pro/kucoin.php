@@ -7,6 +7,7 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
+use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
@@ -63,32 +64,32 @@ class kucoin extends \ccxt\async\kucoin {
             'options' => array(
                 'utaToken' => null,
                 'utaTokenLastUpdate' => 0,
-                'utaTokenRefreshInterval' => 1000 * 60 * 60 * 24, // 24 hours
+                'utaTokenRefreshInterval' => 1000 * 60 * 60 * 24,
                 'tradesLimit' => 1000,
                 'watchTicker' => array(
-                    'spotMethod' => '/market/snapshot', // '/market/ticker'
+                    'spotMethod' => '/market/snapshot',
                 ),
                 'watchOrderBook' => array(
                     'snapshotDelay' => 5,
                     'snapshotMaxRetries' => 3,
-                    'utaDepth' => 'increment', // '1', '5', '50' or 'increment'
-                    'spotMethod' => '/market/level2', // '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50'
-                    'contractMethod' => '/contractMarket/level2', // '/contractMarket/level2Depth5' or '/contractMarket/level2Depth20'
+                    'utaDepth' => 'increment',
+                    'spotMethod' => '/market/level2',
+                    'contractMethod' => '/contractMarket/level2',
                 ),
                 'watchMyTrades' => array(
-                    'spotMethod' => '/spotMarket/tradeOrders',  // or '/spot/tradeFills'
+                    'spotMethod' => '/spotMarket/tradeOrders',
                 ),
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => true, // or false
-                    'awaitBalanceSnapshot' => true, // whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot' => true,
+                    'awaitBalanceSnapshot' => true,
                 ),
                 'watchPosition' => array(
-                    'fetchPositionSnapshot' => true, // or false
-                    'awaitPositionSnapshot' => true, // whether to wait for the position snapshot before providing updates
+                    'fetchPositionSnapshot' => true,
+                    'awaitPositionSnapshot' => true,
                 ),
                 'watchPositions' => array(
-                    'fetchPositionsSnapshot' => true, // or false
-                    'awaitPositionsSnapshot' => true, // whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot' => true,
+                    'awaitPositionsSnapshot' => true,
                 ),
             ),
             'streaming' => array(
@@ -100,7 +101,7 @@ class kucoin extends \ccxt\async\kucoin {
         ));
     }
 
-    public function negotiate(bool $privateChannel, bool $isFuturesMethod = false, $params = array()) {
+    public function negotiate(bool $privateChannel, bool $isFuturesMethod = false, $params = array()): PromiseInterface {
         return Async\async(self::do_negotiate(...))($privateChannel, $isFuturesMethod, $params);
     }
 
@@ -113,25 +114,29 @@ class kucoin extends \ccxt\async\kucoin {
             $connectId .= 'Futures';
         }
         $urls = $this->safe_dict($this->options, 'urls', array());
-        $future = $this->safe_value($urls, $connectId);
-        if ($future !== null) {
-            return Async\await($future);
+        $url = $this->safe_string($urls, $connectId);
+        if ($url !== null) {
+            return $url;
         }
-        // we store an awaitable to the url
-        // so that multiple calls don't asynchronously
-        // fetch different urls and overwrite each other
-        $urls[$connectId] = $this->spawn(array($this, 'negotiate_helper'), $privateChannel, $connectId, $params);
-        $this->options['urls'] = $urls;
-        $future = $urls[$connectId];
+        // The socket URL is not known yet. Share the in-flight negotiation on
+        // a never-dialed client and cache only completed URLs in options.
+        $client = $this->client('negotiationFlights');
+        $pending = (is_array($client->futures) && array_key_exists($connectId ?? '', $client->futures));
+        $future = $client->reusableFuture($connectId);
+        if (!$pending) {
+            Async\await($this->negotiate_helper($privateChannel, $connectId, $params));
+        }
         return Async\await($future);
     }
 
-    public function negotiate_helper(mixed $privateChannel, string $connectId, $params = array()): PromiseInterface {
+    public function negotiate_helper(bool $privateChannel, string $connectId, $params = array()): PromiseInterface {
         return Async\async(self::do_negotiate_helper(...))($privateChannel, $connectId, $params);
     }
 
-    private function do_negotiate_helper(mixed $privateChannel, string $connectId, $params = array()) {
+    private function do_negotiate_helper(bool $privateChannel, string $connectId, $params = array()) {
+        $flights = $this->client('negotiationFlights');
         try {
+            $data = null;
             if ($connectId === 'private') {
                 $response = Async\await($this->privatePostBulletPrivate($params));
                 //
@@ -151,14 +156,17 @@ class kucoin extends \ccxt\async\kucoin {
                 //         }
                 //     }
                 //
+                $data = $this->safe_dict($response, 'data', array());
             } elseif ($connectId === 'public') {
                 $response = Async\await($this->publicPostBulletPublic($params));
+                $data = $this->safe_dict($response, 'data', array());
             } elseif ($connectId === 'privateFutures') {
                 $response = Async\await($this->futuresPrivatePostBulletPrivate($params));
+                $data = $this->safe_dict($response, 'data', array());
             } else {
                 $response = Async\await($this->futuresPublicPostBulletPublic($params));
+                $data = $this->safe_dict($response, 'data', array());
             }
-            $data = $this->safe_dict($response, 'data', array());
             $instanceServers = $this->safe_list($data, 'instanceServers', array());
             $firstInstanceServer = $this->safe_dict($instanceServers, 0);
             $pingInterval = $this->safe_integer($firstInstanceServer, 'pingInterval');
@@ -174,29 +182,31 @@ class kucoin extends \ccxt\async\kucoin {
             ));
             $client = $this->client($result);
             $client->keepAlive = $pingInterval;
+            $urls = $this->safe_dict($this->options, 'urls', array());
+            $urls[$connectId] = $result;
+            $this->options['urls'] = $urls;
+            $flights->resolve($result, $connectId);
             return $result;
         } catch (Exception $e) {
-            $future = $this->safe_value($this->options['urls'], $connectId);
-            $future->reject($e);
-            unset($this->options['urls'][$connectId]);
+            $flights->reject($e, $connectId);
         }
         return null;
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         $this->lock_id();
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         $this->unlock_id();
         return $requestId;
     }
 
-    public function subscribe(string $url, string $messageHash, string $subscriptionHash, $params = array(), ?array $subscription = null) {
+    public function subscribe(string $url, string $messageHash, string $subscriptionHash, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_subscribe(...))($url, $messageHash, $subscriptionHash, $params, $subscription);
     }
 
     private function do_subscribe(string $url, string $messageHash, string $subscriptionHash, $params = array(), ?array $subscription = null) {
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $request = array(
             'id' => $requestId,
             'type' => 'subscribe',
@@ -211,15 +221,15 @@ class kucoin extends \ccxt\async\kucoin {
         return Async\await($this->watch($url, $messageHash, $message, $subscriptionHash, $subscription));
     }
 
-    public function subscribe_public_uta(string $messageHash, string $channel, string $symbol, $params = array(), ?array $subscription = null) {
+    public function subscribe_public_uta(string $messageHash, string $channel, string $symbol, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_subscribe_public_uta(...))($messageHash, $channel, $symbol, $params, $subscription);
     }
 
     private function do_subscribe_public_uta(string $messageHash, string $channel, string $symbol, $params = array(), ?array $subscription = null) {
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $market = $this->market($symbol);
         $urlType = 'spot';
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $urlType = 'futures';
         }
         $tradeType = strtoupper($urlType);
@@ -241,16 +251,16 @@ class kucoin extends \ccxt\async\kucoin {
         if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
             $client->subscriptions[$requestId] = $messageHash;
         }
-        return Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
+        return Async\await($this->watch(($url), $messageHash, $message, $messageHash, $subscription));
     }
 
-    public function subscribe_private_uta(array $messageHashes, string $subscribeHash, string $channel, ?string $symbol = null, $params = array(), ?array $subscription = null) {
+    public function subscribe_private_uta(array $messageHashes, string $subscribeHash, string $channel, ?string $symbol = null, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_subscribe_private_uta(...))($messageHashes, $subscribeHash, $channel, $symbol, $params, $subscription);
     }
 
     private function do_subscribe_private_uta(array $messageHashes, string $subscribeHash, string $channel, ?string $symbol = null, $params = array(), ?array $subscription = null) {
         $this->check_required_credentials();
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $action = 'subscribe';
         if ($subscription !== null) {
             $unsubscribe = $this->safe_bool($subscription, 'unsubscribe', false);
@@ -271,7 +281,7 @@ class kucoin extends \ccxt\async\kucoin {
         if (!(is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions))) {
             $client->subscriptions[$requestId] = $subscribeHash;
         }
-        return Async\await($this->watch_multiple($url, $messageHashes, $message, array( $subscribeHash ), $subscription));
+        return Async\await($this->watch_multiple($url, $messageHashes, $message, array($subscribeHash), $subscription));
     }
 
     public function get_uta_url(): PromiseInterface {
@@ -280,9 +290,12 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_get_uta_url() {
         $utaToken = Async\await($this->authenticate_uta());
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'private');
+        $wsUrl = $this->urls['api']['ws']['private'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' getUtaUrl() has no private websocket url');
+        }
+        if ($utaToken === null) {
+            throw new AuthenticationError($this->id . ' getUtaUrl() could not obtain a private websocket token');
         }
         return $wsUrl . '?token=' . $utaToken;
     }
@@ -299,7 +312,7 @@ class kucoin extends \ccxt\async\kucoin {
         $now = $this->milliseconds();
         $expired = ($now - $lastUpdate) >= $refreshInterval;
         $messageHash = 'utaToken';
-        $url = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $url = $this->urls['api']['ws']['private'];
         $client = $this->client($url);
         if (($utaToken === null) || $expired) {
             if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
@@ -309,7 +322,9 @@ class kucoin extends \ccxt\async\kucoin {
                 // fetch new token and store the future to the .futures to prevent concurrent fetches
                 $client->future($messageHash);
                 try {
-                    $response = Async\await($this->privatePostBulletPrivate(array( 'version' => 'v2' )));
+                    $response = Async\await($this->privatePostBulletPrivate(array(
+                        'version' => 'v2',
+                    )));
                     $data = $this->safe_dict($response, 'data', array());
                     $utaTokenString = $this->safe_string($data, 'token');
                     $this->options['utaTokenLastUpdate'] = $now;
@@ -325,15 +340,15 @@ class kucoin extends \ccxt\async\kucoin {
     }
 
     public function un_subscribe(string $url, string $messageHash, string $topic, string $subscriptionHash, $params = array(), ?array $subscription = null): PromiseInterface {
-        return $this->un_subscribe_multiple($url, array( $messageHash ), $topic, array( $subscriptionHash ), $params, $subscription);
+        return $this->un_subscribe_multiple($url, array($messageHash), $topic, array($subscriptionHash), $params, $subscription);
     }
 
-    public function subscribe_multiple(string $url, array $messageHashes, string $topic, array $subscriptionHashes, $params = array(), ?array $subscription = null) {
+    public function subscribe_multiple(string $url, array $messageHashes, string $topic, array $subscriptionHashes, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_subscribe_multiple(...))($url, $messageHashes, $topic, $subscriptionHashes, $params, $subscription);
     }
 
     private function do_subscribe_multiple(string $url, array $messageHashes, string $topic, array $subscriptionHashes, $params = array(), ?array $subscription = null) {
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $request = array(
             'id' => $requestId,
             'type' => 'subscribe',
@@ -351,12 +366,12 @@ class kucoin extends \ccxt\async\kucoin {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $subscriptionHashes, $subscription));
     }
 
-    public function un_subscribe_multiple(string $url, array $messageHashes, string $topic, array $subscriptionHashes, $params = array(), ?array $subscription = null) {
+    public function un_subscribe_multiple(string $url, array $messageHashes, string $topic, array $subscriptionHashes, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_un_subscribe_multiple(...))($url, $messageHashes, $topic, $subscriptionHashes, $params, $subscription);
     }
 
     private function do_un_subscribe_multiple(string $url, array $messageHashes, string $topic, array $subscriptionHashes, $params = array(), ?array $subscription = null) {
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $request = array(
             'id' => $requestId,
             'type' => 'unsubscribe',
@@ -383,22 +398,22 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.kucoin.com/docs-new/3470063w0
          * @see https://www.kucoin.com/docs-new/3470081w0
          * @see https://www.kucoin.com/docs-new/3470222w0
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'ticker:' . $symbolValue;
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchTicker', 'uta', false);
         if ($uta) {
@@ -409,61 +424,64 @@ class kucoin extends \ccxt\async\kucoin {
         $isFuturesMethod = $market['contract'];
         $url = Async\await($this->negotiate(false, $isFuturesMethod));
         list($spotMethod, $paramsSpotMethod) = $this->handle_option_string_and_params($paramsUta, 'watchTicker', 'spotMethod', '/market/snapshot');
-        $method = ($isFuturesMethod === true) ? '/contractMarket/ticker' : $spotMethod;
         $query = ($isFuturesMethod === true) ? $paramsUta : $paramsSpotMethod;
-        $topic = $method . ':' . $market['id'];
+        $tickerMarketId = $this->safe_string($market, 'id', '');
+        $topic = '/contractMarket/ticker:' . $tickerMarketId;
+        if ($isFuturesMethod !== true) {
+            $topic = $spotMethod . ':' . $tickerMarketId;
+        }
         return Async\await($this->subscribe($url, $messageHash, $topic, $query));
     }
 
-    public function un_watch_ticker(string $symbol, $params = array()) {
+    public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
     }
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.kucoin.com/docs-new/3470063w0
          * @see https://www.kucoin.com/docs-new/3470081w0
          * @see https://www.kucoin.com/docs-new/3470222w0
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $isFuturesMethod = $market['contract'];
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'unWatchTicker', 'uta', false);
         $subscription = array(
-            'symbols' => array( $symbolValue ),
+            'symbols' => array($symbolValue),
             'topic' => 'ticker',
             'unsubscribe' => true,
         );
         $subMessageHash = 'ticker:' . $symbolValue;
         if ($uta) {
             $subMessageHash = 'uta:' . $subMessageHash;
-            $subscription['subMessageHashes'] = array( $subMessageHash );
+            $subscription['subMessageHashes'] = array($subMessageHash);
             $utaMessageHash = 'unsubscribe:' . $subMessageHash;
-            $subscription['messageHashes'] = array( $utaMessageHash );
+            $subscription['messageHashes'] = array($utaMessageHash);
             return Async\await($this->subscribe_public_uta($utaMessageHash, 'ticker', $symbolValue, $paramsUta, $subscription));
         } else {
             $url = Async\await($this->negotiate(false, $isFuturesMethod));
             list($spotMethod, $paramsSpotMethod) = $this->handle_option_string_and_params($paramsUta, 'watchTicker', 'spotMethod', '/market/snapshot');
-            $method = ($isFuturesMethod === true) ? '/contractMarket/ticker' : $spotMethod;
             $query = ($isFuturesMethod === true) ? $paramsUta : $paramsSpotMethod;
-            $topic = $method . ':' . $market['id'];
+            $tickerMarketId = $this->safe_string($market, 'id', '');
+            $topic = '/contractMarket/ticker:' . $tickerMarketId;
+            if ($isFuturesMethod !== true) {
+                $topic = $spotMethod . ':' . $tickerMarketId;
+            }
             $messageHash = 'unsubscribe:' . $subMessageHash;
-            $subscription['messageHashes'] = array( $messageHash, $topic );
-            $subscription['subMessageHashes'] = array( $subMessageHash, $topic );
+            $subscription['messageHashes'] = array($messageHash, $topic);
+            $subscription['subMessageHashes'] = array($subMessageHash, $topic);
             return Async\await($this->un_subscribe($url, $messageHash, $topic, $subMessageHash, $query, $subscription));
-            // we have to add the topic to the messageHashes and subMessageHashes
-            // because handleSubscriptionStatus needs them to remove the subscription from the client
-            // without them subscription would never be removed and re-subscribe would fail because of duplicate subscriptionHash
         }
     }
 
@@ -473,18 +491,17 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470063w0
          * @see https://www.kucoin.com/docs-new/3470064w0
          * @see https://www.kucoin.com/docs-new/3470081w0
          * @see https://www.kucoin.com/docs-new/3470222w0
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} $symbols unified $symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] *spot markets only* either '/market/snapshot' or '/market/ticker' default is '/market/ticker'
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.method] *spot markets only* either '/market/snapshot' or '/market/ticker' default is '/market/ticker'
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -514,38 +531,41 @@ class kucoin extends \ccxt\async\kucoin {
                 $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = 'ticker:' . $symbol;
                 $market = $this->market($symbol);
-                $topics[] = $method . ':' . $this->safe_string($market, 'id', '');
+                $marketId = $this->safe_string($market, 'id', '');
+                $topics[] = $method . ':' . $marketId;
             }
         }
         $url = Async\await($this->negotiate(false, $isFuturesMethod));
         if ($symbolsNormalized === null) {
             $allTopic = $method . ':all';
-            $tickers = Async\await($this->subscribe($url, $messageHash, $allTopic, $query));
-            if ($this->newUpdates) {
-                return $tickers;
-            }
-        } else {
-            $marketIds = $this->market_ids($symbolsNormalized);
-            $symbolsTopic = $method . ':' . implode(',', $marketIds);
-            $tickers = Async\await($this->subscribe_multiple($url, $messageHashes, $symbolsTopic, $topics, $query));
-            if ($this->newUpdates) {
-                $newDict = array();
-                $tickersSymbol = $this->safe_string($tickers, 'symbol');
-                if ($tickersSymbol !== null) {
-                    $newDict[$tickersSymbol] = $tickers;
-                }
-                return $newDict;
-            }
+            return $this->get_watched_tickers(Async\await($this->subscribe($url, $messageHash, $allTopic, $query)), $symbolsNormalized);
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
+        $marketIds = $this->market_ids($symbolsNormalized);
+        $symbolsTopic = $method . ':' . implode(',', $marketIds);
+        return $this->get_watched_tickers(Async\await($this->subscribe_multiple($url, $messageHashes, $symbolsTopic, $topics, $query)), $symbolsNormalized);
     }
 
-    public function subscribe_public_multiple_uta(array $messageHashes, string $channel, array $symbols, $params = array(), ?array $subscription = null) {
+    public function get_watched_tickers(array $update, ?array $symbolsNormalized): array {
+        if (!$this->newUpdates) {
+            return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
+        }
+        if ($symbolsNormalized === null) {
+            return $update;
+        }
+        $result = array();
+        $tickerSymbol = $this->safe_string($update, 'symbol');
+        if ($tickerSymbol !== null) {
+            $result[$tickerSymbol] = $update;
+        }
+        return $result;
+    }
+
+    public function subscribe_public_multiple_uta(array $messageHashes, string $channel, array $symbols, $params = array(), ?array $subscription = null): PromiseInterface {
         return Async\async(self::do_subscribe_public_multiple_uta(...))($messageHashes, $channel, $symbols, $params, $subscription);
     }
 
     private function do_subscribe_public_multiple_uta(array $messageHashes, string $channel, array $symbols, $params = array(), ?array $subscription = null) {
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $market = $this->get_market_from_symbols($symbols);
         $isContract = $this->safe_bool($market, 'contract', false);
         $urlType = 'spot';
@@ -572,7 +592,7 @@ class kucoin extends \ccxt\async\kucoin {
         if (!(is_array($client->subscriptions) && array_key_exists($messageHashWithSymbols ?? '', $client->subscriptions))) {
             $client->subscriptions[$requestId] = $messageHashWithSymbols;
         }
-        return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes, $subscription));
+        return Async\await($this->watch_multiple(($url), $messageHashes, $message, $messageHashes, $subscription));
     }
 
     public function watch_uta_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -586,10 +606,10 @@ class kucoin extends \ccxt\async\kucoin {
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true);
         $messageHash = 'uta:ticker';
         $messageHashes = array();
-        for ($i = 0; $i < count(($symbolsNormalized)); $i++) {
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $this->safe_string($symbolsNormalized, $i);
             $market = $this->market($symbol);
-            $subMessageHash = $messageHash . ':' . $this->safe_string($market, 'symbol', '');
+            $subMessageHash = $messageHash . ':' . $market['symbol'];
             $messageHashes[] = $subMessageHash;
         }
         $tickers = Async\await($this->subscribe_public_multiple_uta($messageHashes, 'ticker', $symbolsNormalized, $params));
@@ -599,7 +619,7 @@ class kucoin extends \ccxt\async\kucoin {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // market/snapshot
         //
@@ -674,7 +694,7 @@ class kucoin extends \ccxt\async\kucoin {
         //    }
         //
         $topic = $this->safe_string($message, 'topic');
-        if (mb_strpos($topic, 'contractMarket') === false) {
+        if (mb_strpos(($topic), 'contractMarket') === false) {
             $market = null;
             if ($topic !== null) {
                 $parts = explode(':', $topic);
@@ -689,20 +709,20 @@ class kucoin extends \ccxt\async\kucoin {
             }
             $data = $this->safe_dict($message, 'data', array());
             $rawTicker = $this->safe_dict($data, 'data', $data);
-            $ticker = $this->parseSpotOrUtaTicker($rawTicker, $market);
+            $ticker = $this->parse_spot_or_uta_ticker($rawTicker, $market);
             $symbol = $this->safe_string($ticker, 'symbol', '');
-            $this->tickers[$symbol] = $ticker;
+            $this->tickers[($symbol)] = $ticker;
             $client->resolve($ticker, 'ticker:' . $symbol);
             // watchTickers
             $allTickers = array();
-            $allTickers[$symbol] = $ticker;
+            $allTickers[($symbol)] = $ticker;
             $client->resolve($allTickers, 'tickers');
         } else {
             $this->handle_contract_ticker($client, $message);
         }
     }
 
-    public function handle_contract_ticker(Client $client, array $message) {
+    public function handle_contract_ticker(Client $client, array $message): void {
         //
         // ticker (v1)
         //
@@ -732,7 +752,7 @@ class kucoin extends \ccxt\async\kucoin {
         $client->resolve($ticker, 'ticker:' . $this->safe_string($market, 'symbol', ''));
     }
 
-    public function handle_uta_ticker(Client $client, array $message) {
+    public function handle_uta_ticker(Client $client, array $message): void {
         //
         // watchTicker
         //     {
@@ -812,14 +832,13 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470067w0
          * @see https://www.kucoin.com/docs-new/3470080w0
          *
-         * watches best bid & ask for $symbols
-         * @param {string[]} $symbols unified symbol of the market to fetch the $ticker for
+         * watches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -843,7 +862,7 @@ class kucoin extends \ccxt\async\kucoin {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
     }
 
-    public function watch_multi_helper(string $methodName, string $channelName, bool $isFuturesChannel, ?array $symbols = null, $params = array()) {
+    public function watch_multi_helper(string $methodName, string $channelName, bool $isFuturesChannel, ?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_multi_helper(...))($methodName, $channelName, $isFuturesChannel, $symbols, $params);
     }
 
@@ -852,20 +871,20 @@ class kucoin extends \ccxt\async\kucoin {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, false);
-        $length = count(($symbolsNormalized));
+        $length = count($symbolsNormalized);
         if ($length > 100) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() accepts a maximum of 100 symbols');
         }
         $messageHashes = array();
-        for ($i = 0; $i < count(($symbolsNormalized)); $i++) {
-            $symbol = ($symbolsNormalized)[$i];
+        for ($i = 0; $i < $length; $i++) {
+            $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
             $messageHashes[] = 'bidask@' . $market['symbol'];
         }
         $url = Async\await($this->negotiate(false, $isFuturesChannel));
         $marketIds = $this->market_ids($symbolsNormalized);
         $joined = implode(',', ($marketIds));
-        $requestId = (string) $this->request_id();
+        $requestId = ((string) $this->request_id());
         $request = array(
             'id' => $requestId,
             'type' => 'subscribe',
@@ -876,7 +895,7 @@ class kucoin extends \ccxt\async\kucoin {
         return Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes));
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         // arrives one symbol dict
         //
@@ -907,16 +926,16 @@ class kucoin extends \ccxt\async\kucoin {
         //
         $parsedTicker = $this->parse_ws_bid_ask($message);
         $symbol = $this->safe_string($parsedTicker, 'symbol', '');
-        $this->bidsasks[$symbol] = $parsedTicker;
+        $this->bidsasks[($symbol)] = $parsedTicker;
         $messageHash = 'bidask@' . $symbol;
         $client->resolve($parsedTicker, $messageHash);
     }
 
     public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
         $topic = $this->safe_string($ticker, 'topic');
-        if (mb_strpos($topic, 'contractMarket') === false) {
-            $parts = explode(':', $topic);
-            $marketId = $parts[1];
+        if (mb_strpos(($topic), 'contractMarket') === false) {
+            $parts = explode(':', ($topic));
+            $marketId = $this->safe_string($parts, 1);
             $marketResolved = $this->safe_market($marketId, $market);
             $symbol = $this->safe_string($marketResolved, 'symbol');
             $data = $this->safe_dict($ticker, 'data', array());
@@ -959,46 +978,28 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.kucoin.com/docs-new/3470071w0
          * @see https://www.kucoin.com/docs-new/3470086w0
          * @see https://www.kucoin.com/docs-new/3470223w0
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $period = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $messageHash = 'candles:' . $symbolValue . ':' . $timeframe;
-        list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchOHLCV', 'uta', false);
-        $ohlcv = null;
-        if ($uta) {
-            $channel = 'kline';
-            $messageHash = 'uta:' . $messageHash;
-            $extendedParams = array(
-                'interval' => $period,
-            );
-            $ohlcv = Async\await($this->subscribe_public_uta($messageHash, $channel, $symbolValue, $this->extend($extendedParams, $paramsUta)));
-        } else {
-            $isFuturesMethod = $market['contract'];
-            $url = Async\await($this->negotiate(false, $isFuturesMethod));
-            $channelName = '/market/candles:';
-            if ($isFuturesMethod === true) {
-                $channelName = '/contractMarket/limitCandle:';
-            }
-            $topic = $channelName . $this->safe_string($market, 'id', '') . '_' . $period;
-            $ohlcv = Async\await($this->subscribe($url, $messageHash, $topic, $paramsUta));
-        }
+        $ohlcv = Async\await($this->subscribe_ohlcv($market, $messageHash, $period, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $ohlcv->getLimit($symbolValue, $limit);
@@ -1006,45 +1007,71 @@ class kucoin extends \ccxt\async\kucoin {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+    public function subscribe_ohlcv(array $market, string $messageHash, string $period, array $params): PromiseInterface {
+        return Async\async(self::do_subscribe_ohlcv(...))($market, $messageHash, $period, $params);
+    }
+
+    private function do_subscribe_ohlcv(array $market, string $messageHash, string $period, array $params) {
+        list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchOHLCV', 'uta', false);
+        if ($uta) {
+            $channel = 'kline';
+            $utaHash = 'uta:' . $messageHash;
+            $symbolValue = $this->safe_string($market, 'symbol', '');
+            $extendedParams = array(
+                'interval' => $period,
+            );
+            return Async\await($this->subscribe_public_uta($utaHash, $channel, $symbolValue, $this->extend($extendedParams, $paramsUta)));
+        }
+        $isFuturesMethod = $market['contract'];
+        $url = Async\await($this->negotiate(false, $isFuturesMethod));
+        $channelName = '/market/candles:';
+        if ($isFuturesMethod === true) {
+            $channelName = '/contractMarket/limitCandle:';
+        }
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $channelName . $marketId . '_' . $period;
+        return Async\await($this->subscribe($url, $messageHash, $topic, $paramsUta));
+    }
+
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
     }
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.kucoin.com/docs-new/3470071w0
          * @see https://www.kucoin.com/docs-new/3470086w0
          * @see https://www.kucoin.com/docs-new/3470223w0
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $uta = false;
         list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'unWatchOHLCV', 'uta', $uta);
         $period = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $symbolAndTimeframe = array( $symbolValue, $timeframe );
+        $symbolAndTimeframe = array($symbolValue, $timeframe);
         $subscription = array(
-            'symbols' => array( $symbolValue ),
-            'symbolsAndTimeframes' => array( $symbolAndTimeframe ),
+            'symbols' => array($symbolValue),
+            'symbolsAndTimeframes' => array($symbolAndTimeframe),
             'topic' => 'ohlcv',
             'unsubscribe' => true,
         );
         $subMessageHash = 'candles:' . $symbolValue . ':' . $timeframe;
         if ($utaOption) {
             $subMessageHash = 'uta:' . $subMessageHash;
-            $subscription['subMessageHashes'] = array( $subMessageHash );
+            $subscription['subMessageHashes'] = array($subMessageHash);
             $utaMessageHash = 'unsubscribe:' . $subMessageHash;
-            $subscription['messageHashes'] = array( $utaMessageHash );
+            $subscription['messageHashes'] = array($utaMessageHash);
             $extendedParams = array(
                 'interval' => $period,
             );
@@ -1061,13 +1088,13 @@ class kucoin extends \ccxt\async\kucoin {
             // we have to add the topic to the messageHashes and subMessageHashes
             // because handleSubscriptionStatus needs them to remove the subscription from the client
             // without them subscription would never be removed and re-subscribe would fail because of duplicate subscriptionHash
-            $subscription['messageHashes'] = array( $messageHash, $topic );
-            $subscription['subMessageHashes'] = array( $subMessageHash, $topic );
+            $subscription['messageHashes'] = array($messageHash, $topic);
+            $subscription['subMessageHashes'] = array($subMessageHash, $topic);
             return Async\await($this->un_subscribe($url, $messageHash, $topic, $messageHash, $paramsUta, $subscription));
         }
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -1112,21 +1139,22 @@ class kucoin extends \ccxt\async\kucoin {
         $marketId = $this->safe_string($data, 'symbol');
         $candles = $this->safe_list($data, 'candles', array());
         $topic = $this->safe_string($message, 'topic');
-        $parts = explode('_', $topic);
+        $parts = explode('_', ($topic));
         $interval = $this->safe_string($parts, 1);
         // use a reverse lookup in a static map instead
         $timeframe = $this->find_timeframe($interval);
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $messageHash = 'candles:' . $symbol . ':' . $timeframe;
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+        if ($timeframe === null) {
+            return;
         }
-        $isContractMarket = (mb_strpos($topic, 'contractMarket') !== false);
+        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
+        $isContractMarket = (mb_strpos(($topic), 'contractMarket') !== false);
         $baseVolumeIndex = 5;
         if ($isContractMarket) {
             $baseVolumeIndex = 6; // Note value 5 is incorrect and will be fixed in subsequent versions of kucoin
@@ -1140,10 +1168,11 @@ class kucoin extends \ccxt\async\kucoin {
             $this->safe_number($candles, $baseVolumeIndex),
         );
         $stored->append($parsed);
+        $messageHash = 'candles:' . $symbol . ':' . $timeframe;
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_uta_ohlcv(Client $client, array $message) {
+    public function handle_uta_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "T": "kline.SPOT",
@@ -1169,14 +1198,15 @@ class kucoin extends \ccxt\async\kucoin {
         $symbol = $this->safe_string($market, 'symbol', '');
         $interval = $this->safe_string($data, 'i');
         $timeframe = $this->find_timeframe($interval);
-        $messageHash = 'uta:candles:' . $symbol . ':' . $timeframe;
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+        if ($timeframe === null) {
+            return;
         }
+        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $parsed = array(
             $this->safe_integer_product($data, 'O', 1000),
             $this->safe_number($data, 'o'),
@@ -1186,6 +1216,7 @@ class kucoin extends \ccxt\async\kucoin {
             $this->safe_number($data, 'v'),
         );
         $stored->append($parsed);
+        $messageHash = 'uta:candles:' . $symbol . ':' . $timeframe;
         $client->resolve($stored, $messageHash);
     }
 
@@ -1195,25 +1226,25 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.kucoin.com/docs-new/3470072w0
          * @see https://www.kucoin.com/docs-new/3470084w0
          * @see https://www.kucoin.com/docs-new/3470224w0
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $uta = false;
         list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchTrades', 'uta', $uta);
         if ($utaOption) {
             Async\await($this->load_markets());
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
             $messageHash = 'uta:trades:' . $symbolResolved;
             $channel = 'trade';
             $trades = Async\await($this->subscribe_public_uta($messageHash, $channel, $symbolResolved, $paramsUta));
@@ -1225,7 +1256,7 @@ class kucoin extends \ccxt\async\kucoin {
             }
             return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
         }
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $paramsUta));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $paramsUta));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1234,16 +1265,16 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.kucoin.com/docs-new/3470072w0
          * @see https://www.kucoin.com/docs-new/3470084w0
          *
          * @param {string[]} $symbols
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $symbolsLength = count($symbols);
         if ($symbolsLength === 0) {
@@ -1293,7 +1324,7 @@ class kucoin extends \ccxt\async\kucoin {
          *
          * @param {string} $symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1342,33 +1373,33 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470084w0
          * @see https://www.kucoin.com/docs-new/3470224w0
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $uta = false;
         list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchTrades', 'uta', $uta);
         if ($utaOption) {
             Async\await($this->load_markets());
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
             $subMessageHash = 'uta:trades:' . $symbolResolved;
             $messageHash = 'unsubscribe:' . $subMessageHash;
             $channel = 'trade';
             $subscription = array(
-                'messageHashes' => array( $messageHash ),
-                'subMessageHashes' => array( $subMessageHash ),
+                'messageHashes' => array($messageHash),
+                'subMessageHashes' => array($subMessageHash),
                 'topic' => 'trades',
                 'unsubscribe' => true,
-                'symbols' => array( $symbolResolved ),
+                'symbols' => array($symbolResolved),
             );
             return Async\await($this->subscribe_public_uta($messageHash, $channel, $symbolResolved, $paramsUta, $subscription));
         }
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $paramsUta));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $paramsUta));
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "data": {
@@ -1394,17 +1425,17 @@ class kucoin extends \ccxt\async\kucoin {
         $trade = $this->parse_trade($data, $market);
         $symbol = $this->safe_string($trade, 'symbol', '');
         $messageHash = 'trades:' . $symbol;
-        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+        if (!(is_array($this->trades) && array_key_exists(($symbol) ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[($symbol)] = $stored;
         }
-        $cache = $this->trades[$symbol];
+        $cache = $this->trades[($symbol)];
         $cache->append($trade);
         $client->resolve($cache, $messageHash);
     }
 
-    public function handle_uta_trade(Client $client, array $message) {
+    public function handle_uta_trade(Client $client, array $message): void {
         //
         //     {
         //         "T": "trade.SPOT",
@@ -1426,12 +1457,12 @@ class kucoin extends \ccxt\async\kucoin {
         $trade = $this->parse_ws_uta_trade($data, $market);
         $symbol = $this->safe_string($trade, 'symbol', '');
         $messageHash = 'uta:trades:' . $symbol;
-        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+        if (!(is_array($this->trades) && array_key_exists(($symbol) ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[($symbol)] = $stored;
         }
-        $cache = $this->trades[$symbol];
+        $cache = $this->trades[($symbol)];
         $cache->append($trade);
         $client->resolve($cache, $messageHash);
     }
@@ -1497,7 +1528,6 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
          * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
          * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1507,12 +1537,12 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470221w0 // uta
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @param {string} [$params->method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @param {string} [$params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         //
         // https://docs.kucoin.com/#level-2-market-data
@@ -1523,16 +1553,16 @@ class kucoin extends \ccxt\async\kucoin {
         if ($uta) {
             Async\await($this->load_markets());
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
             // depth: '1', '5', '50' or 'increment'
             list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsUta, 'watchOrderBook', 'utaDepth', 'increment');
             $messageHash = 'uta:orderbook:' . $symbolResolved . ':depth:' . $depth;
             $channel = 'obu';
             $subscription = array();
-            if (($depth === 'increment')) { // other streams return the entire orderbook, so we don't need to fetch the snapshot through REST
+            if ($depth === 'increment') {
                 $subscription = array(
                     'method' => array($this, 'handle_order_book_subscription'),
-                    'symbols' => array( $symbolResolved ),
+                    'symbols' => array($symbolResolved),
                     'limit' => $limit,
                 );
             }
@@ -1542,7 +1572,7 @@ class kucoin extends \ccxt\async\kucoin {
             $orderbook = Async\await($this->subscribe_public_uta($messageHash, $channel, $symbolResolved, $paramsExtended, $subscription));
             return $orderbook->limit();
         }
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $paramsUta));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $paramsUta));
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
@@ -1551,7 +1581,6 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
          * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
          * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1561,17 +1590,17 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470221w0 // uta
          *
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), default is false
-         * @param {string} [$params->method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), default is false
+         * @param {string} [$params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'unWatchOrderBook', 'uta', false);
         if ($uta) {
             Async\await($this->load_markets());
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
             // depth: '1', '5', '50' or 'increment'
             list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsUta, 'watchOrderBook', 'utaDepth', 'increment');
             $paramsExtended = $this->extend($paramsDepth, array(
@@ -1581,15 +1610,15 @@ class kucoin extends \ccxt\async\kucoin {
             $messageHash = 'unsubscribe:' . $subMessageHash;
             $channel = 'obu';
             $subscription = array(
-                'messageHashes' => array( $messageHash ),
-                'subMessageHashes' => array( $subMessageHash ),
+                'messageHashes' => array($messageHash),
+                'subMessageHashes' => array($subMessageHash),
                 'topic' => 'orderbook',
                 'unsubscribe' => true,
-                'symbols' => array( $symbolResolved ),
+                'symbols' => array($symbolResolved),
             );
             return Async\await($this->subscribe_public_uta($messageHash, $channel, $symbolResolved, $paramsExtended, $subscription));
         }
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $paramsUta));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $paramsUta));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1598,7 +1627,6 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
          * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
          * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1608,10 +1636,10 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470221w0 // uta
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $symbolsLength = count($symbols);
         if ($symbolsLength === 0) {
@@ -1619,7 +1647,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
         if ($limit !== null) {
             if (($limit !== 20) && ($limit !== 100) && ($limit !== 50) && ($limit !== 5)) {
-                throw new ExchangeError($this->id . " watchOrderBook 'limit' argument must be null, 5, 20, 50 or 100");
+                throw new ExchangeError($this->id . ' watchOrderBook \'limit\' argument must be undefined, 5, 20, 50 or 100');
             }
         }
         if ($this->markets === null) {
@@ -1645,7 +1673,7 @@ class kucoin extends \ccxt\async\kucoin {
                 if (!$isFuturesMethod) {
                     $method = '/spotMarket/level2';
                 }
-                $method .= 'Depth' . (string) $limit;
+                $method .= 'Depth' . ((string) $limit);
             }
         }
         $topic = $method . ':' . implode(',', $marketIds);
@@ -1658,7 +1686,7 @@ class kucoin extends \ccxt\async\kucoin {
             $subscriptionHashes[] = $method . ':' . $marketId;
         }
         $subscription = array();
-        if (($method === '/market/level2') || ($method === '/contractMarket/level2')) { // other streams return the entire orderbook, so we don't need to fetch the snapshot through REST
+        if (($method === '/market/level2') || ($method === '/contractMarket/level2')) {
             $subscription = array(
                 'method' => array($this, 'handle_order_book_subscription'),
                 'symbols' => $symbolsNormalized,
@@ -1675,7 +1703,6 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470069w0 // spot level 5
          * @see https://www.kucoin.com/docs-new/3470070w0 // spot level 50
          * @see https://www.kucoin.com/docs-new/3470068w0 // spot incremental
@@ -1684,10 +1711,10 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
          *
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         $limit = $this->safe_integer($params, 'limit');
         $paramsOmitted = $this->omit($params, 'limit');
@@ -1714,7 +1741,7 @@ class kucoin extends \ccxt\async\kucoin {
                 if (!$isFuturesMethod) {
                     $method = '/spotMarket/level2';
                 }
-                $method .= 'Depth' . (string) $limit;
+                $method .= 'Depth' . ((string) $limit);
             }
         }
         $topic = $method . ':' . implode(',', $marketIds);
@@ -1740,7 +1767,7 @@ class kucoin extends \ccxt\async\kucoin {
         return Async\await($this->un_subscribe_multiple($url, $messageHashes, $topic, $messageHashes, $paramsMethod, $subscription));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -1783,21 +1810,20 @@ class kucoin extends \ccxt\async\kucoin {
         //
         $data = $this->safe_dict($message, 'data');
         $topic = $this->safe_string($message, 'topic');
-        $topicParts = explode(':', $topic);
+        $topicParts = explode(':', ($topic));
         $topicSymbol = $this->safe_string($topicParts, 1);
         $topicChannel = $this->safe_string($topicParts, 0);
         $marketId = $this->safe_string($data, 'symbol', $topicSymbol);
         $symbol = $this->safe_symbol($marketId, null, '-');
         $messageHash = 'orderbook:' . $symbol;
         // let orderbook = this.safeDict (this.orderbooks, symbol);
-        if (mb_strpos($topic, 'Depth') !== false) {
+        if (mb_strpos(($topic), 'Depth') !== false) {
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $this->orderbooks[$symbol] = $this->order_book();
-            } else {
-                $orderbook = $this->orderbooks[$symbol];
-                $orderbook->reset();
             }
-            $this->orderbooks[$symbol]['symbol'] = $symbol;
+            $storedBook = $this->orderbooks[$symbol];
+            $storedBook->reset();
+            $storedBook['symbol'] = $this->safe_symbol($marketId, null, '-');
         } else {
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $this->orderbooks[$symbol] = $this->order_book();
@@ -1806,22 +1832,24 @@ class kucoin extends \ccxt\async\kucoin {
             $nonce = $this->safe_integer($orderbook, 'nonce');
             $deltaEnd = $this->safe_integer_2($data, 'sequenceEnd', 'timestamp');
             if ($nonce === null) {
-                $cacheLength = count($orderbook->cache);
-                $subscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+                $cache = $orderbook->cache;
+                $cacheLength = $this->parse_to_int(count($cache));
+                $subscriptionsByHash = $client->subscriptions;
+                $subscriptions = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
                 $subscription = null;
                 for ($i = 0; $i < count($subscriptions); $i++) {
                     $key = $subscriptions[$i];
-                    if ((mb_strpos($key, $topicSymbol) !== false) && (mb_strpos($key, $topicChannel) !== false)) {
+                    if (($topicSymbol !== null) && ($topicChannel !== null) && (mb_strpos($key, $topicSymbol) !== false) && (mb_strpos($key, $topicChannel) !== false)) {
                         $subscription = $client->subscriptions[$key];
                         break;
                     }
                 }
                 $limit = $this->safe_integer($subscription, 'limit');
-                $snapshotDelay = $this->handle_option('watchOrderBook', 'snapshotDelay', 5);
+                $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 5));
                 if ($cacheLength === $snapshotDelay) {
                     $this->spawn(array($this, 'load_order_book'), $client, $messageHash, $symbol, $limit, array());
                 }
-                ($orderbook->cache)[] = $data;
+                $orderbook->cache[] = $data;
                 return;
             } elseif (($deltaEnd !== null) && ($nonce >= $deltaEnd)) {
                 return;
@@ -1832,7 +1860,7 @@ class kucoin extends \ccxt\async\kucoin {
         $client->resolve($book, $messageHash);
     }
 
-    public function handle_uta_order_book(Client $client, array $message) {
+    public function handle_uta_order_book(Client $client, array $message): void {
         //
         // snapshot
         //     {
@@ -1871,17 +1899,18 @@ class kucoin extends \ccxt\async\kucoin {
             $nonce = $this->safe_integer($orderbook, 'nonce');
             $deltaEnd = $this->safe_integer($data, 'C');
             if ($nonce === null) {
-                $cacheLength = count($orderbook->cache);
+                $cache = $orderbook->cache;
+                $cacheLength = $this->parse_to_int(count($cache));
                 $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
                 $limit = $this->safe_integer($subscription, 'limit');
-                $snapshotDelay = $this->handle_option('watchOrderBook', 'snapshotDelay', 5);
+                $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 5));
                 $utaParams = array(
                     'uta' => true,
                 );
                 if ($cacheLength === $snapshotDelay) {
                     $this->spawn(array($this, 'load_order_book'), $client, $messageHash, $symbol, $limit, $utaParams);
                 }
-                ($orderbook->cache)[] = $data;
+                $orderbook->cache[] = $data;
                 return;
             } elseif (($deltaEnd !== null) && ($nonce >= $deltaEnd)) {
                 return;
@@ -1895,7 +1924,7 @@ class kucoin extends \ccxt\async\kucoin {
     public function get_cache_index(?array $orderbook, array $cache): float {
         $firstDelta = $this->safe_dict($cache, 0);
         $nonce = $this->safe_integer($orderbook, 'nonce');
-        $firstDeltaStart = $this->safe_integer_n($firstDelta, array( 'sequenceStart', 'sequence', 'O' ));
+        $firstDeltaStart = $this->safe_integer_n($firstDelta, array('sequenceStart', 'sequence', 'O'));
         if (($nonce === null) || ($firstDeltaStart === null)) {
             return -1;
         }
@@ -1904,8 +1933,8 @@ class kucoin extends \ccxt\async\kucoin {
         }
         for ($i = 0; $i < count($cache); $i++) {
             $delta = $this->safe_dict($cache, $i);
-            $deltaStart = $this->safe_integer_n($delta, array( 'sequenceStart', 'sequence', 'O' ));
-            $deltaEnd = $this->safe_integer_n($delta, array( 'sequenceEnd', 'sequence', 'C' )); // todo check
+            $deltaStart = $this->safe_integer_n($delta, array('sequenceStart', 'sequence', 'O'));
+            $deltaEnd = $this->safe_integer_n($delta, array('sequenceEnd', 'sequence', 'C')); // todo check
             if (($deltaStart === null) || ($deltaEnd === null)) {
                 continue;
             }
@@ -1916,16 +1945,15 @@ class kucoin extends \ccxt\async\kucoin {
         return count($cache);
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         $timestamp = $this->safe_integer_product($delta, 'M', 0.000001);
         if ($timestamp === null) {
             $timestamp = $this->safe_integer_2($delta, 'time', 'timestamp');
         }
-        $orderbook['nonce'] = $this->safe_integer_n($delta, array( 'sequenceEnd', 'sequence', 'C' ), $timestamp);
+        $orderbook['nonce'] = $this->safe_integer_n($delta, array('sequenceEnd', 'sequence', 'C'), $timestamp);
         $orderbook['timestamp'] = $timestamp;
         $orderbook['datetime'] = $this->iso8601($timestamp);
         $change = $this->safe_string($delta, 'change');
-        $changes = $this->safe_dict($delta, 'changes', $delta);
         $storedBids = $orderbook['bids'];
         $storedAsks = $orderbook['asks'];
         if ($change !== null) {
@@ -1938,37 +1966,34 @@ class kucoin extends \ccxt\async\kucoin {
             if ($side === 'buy') {
                 $type = 'bids';
             }
-            $value = array( $price, $quantity );
+            $value = array($price, $quantity);
             if ($type === 'bids') {
                 $storedBids->storeArray($value);
             } else {
                 $storedAsks->storeArray($value);
             }
-        } elseif ($changes !== null) {
-            $bids = $this->safe_list($changes, 'bids', array());
-            $asks = $this->safe_list($changes, 'asks', array());
-            $this->handle_bid_asks($storedBids, $bids);
-            $this->handle_bid_asks($storedAsks, $asks);
         } else {
-            $bids = $this->safe_list_2($delta, 'bids', 'b', array());
-            $asks = $this->safe_list_2($delta, 'asks', 'a', array());
+            $changes = $this->safe_dict($delta, 'changes');
+            $data = ($changes !== null) ? $changes : $delta;
+            $bids = $this->safe_list($data, 'bids', array());
+            $asks = $this->safe_list($data, 'asks', array());
             $this->handle_bid_asks($storedBids, $bids);
             $this->handle_bid_asks($storedAsks, $asks);
         }
     }
 
-    public function handle_bid_asks(mixed $bookSide, array $bidAsks) {
+    public function handle_bid_asks(mixed $bookSide, array $bidAsks): void {
         for ($i = 0; $i < count($bidAsks); $i++) {
             $bidAsk = $this->parse_order_book_bid_ask($bidAsks[$i]);
             $bookSide->storeArray($bidAsk);
         }
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, array $subscription) {
+    public function handle_order_book_subscription(Client $client, array $message, array $subscription): void {
         $limit = $this->safe_integer($subscription, 'limit');
-        $symbols = $this->safe_list($subscription, 'symbols');
+        $symbols = $this->safe_string_list($subscription, array('symbols', 'symbol'));
         if ($symbols === null) {
-            $symbols = array( $this->safe_string($subscription, 'symbol') );
+            return;
         }
         $limits = $this->safe_dict($this->options, 'orderBookLimits', array());
         for ($i = 0; $i < count($symbols); $i++) {
@@ -1985,13 +2010,9 @@ class kucoin extends \ccxt\async\kucoin {
             $limits[$symbol] = $limit;
         }
         $this->options['orderBookLimits'] = $limits;
-        // moved snapshot initialization to handleOrderBook to fix
-        // https://github.com/ccxt/ccxt/issues/6820
-        // the general idea is to fetch the snapshot after the first delta
-        // but not before, because otherwise we cannot synchronize the feed
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         // classic
         //     {
@@ -2006,31 +2027,33 @@ class kucoin extends \ccxt\async\kucoin {
         //     }
         //
         $id = $this->safe_string($message, 'id');
-        if (!(is_array($client->subscriptions) && array_key_exists($id ?? '', $client->subscriptions))) {
+        if (!(is_array($client->subscriptions) && array_key_exists(($id) ?? '', $client->subscriptions))) {
             return;
         }
-        $subscriptionHash = $this->safe_string($client->subscriptions, $id);
-        $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
-        unset($client->subscriptions[$id]);
-        $method = $this->safe_value($subscription, 'method');
-        if ($method !== null) {
-            $method($client, $message, $subscription);
+        $subscriptions = $client->subscriptions;
+        $subscriptionHash = $this->safe_string($subscriptions, $id);
+        $subscription = $this->safe_dict($subscriptions, $subscriptionHash, array());
+        unset($client->subscriptions[($id)]);
+        if (is_array($subscription) && array_key_exists('method', $subscription)) {
+            $this->handle_order_book_subscription($client, $message, $subscription);
         }
         $isUnSub = $this->safe_bool($subscription, 'unsubscribe', false);
         if ($isUnSub) {
-            $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+            $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
             $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
-            for ($i = 0; $i < count($messageHashes); $i++) {
-                $messageHash = $this->safe_string($messageHashes, $i);
-                $subHash = $this->safe_string($subMessageHashes, $i);
-                $this->clean_unsubscription($client, $subHash, $messageHash);
+            if ($messageHashes !== null) {
+                for ($i = 0; $i < count($messageHashes); $i++) {
+                    $messageHash = $this->safe_string($messageHashes, $i);
+                    $subHash = $this->safe_string($subMessageHashes, $i);
+                    $this->clean_unsubscription($client, $subHash, $messageHash);
+                }
             }
             $topic = $this->safe_string($subscription, 'topic');
             if ($topic === 'fundingRate') {
                 // todo: add fundingRate topic to cleanCache
                 $symbols = $this->safe_list($subscription, 'symbols', array());
                 for ($i = 0; $i < count($symbols); $i++) {
-                    $symbol = $symbols[$i];
+                    $symbol = $this->safe_string($symbols, $i, '');
                     if (is_array($this->fundingRates) && array_key_exists($symbol ?? '', $this->fundingRates)) {
                         unset($this->fundingRates[$symbol]);
                     }
@@ -2072,7 +2095,7 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://www.kucoin.com/docs-new/3470074w0 // spot regular orders
          * @see https://www.kucoin.com/docs-new/3470139w0 // spot trigger orders
@@ -2080,14 +2103,14 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470091w0 // contract trigger orders
          * @see https://www.kucoin.com/docs-new/3470228w0 // uta orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta)
-         * @param {boolean} [$params->trigger] $trigger $orders are watched if true
-         * @param {string} [$params->type] 'spot' or 'swap' (default is 'spot' if $symbol is not provided)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta)
+         * @param {boolean} [$params.trigger] trigger orders are watched if true
+         * @param {string} [$params.type] 'spot' or 'swap' (default is 'spot' if symbol is not provided)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2100,13 +2123,13 @@ class kucoin extends \ccxt\async\kucoin {
         }
         $symbolResolved = $symbol;
         if ($market !== null) {
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $messageHash = 'orders';
         if ($symbolResolved !== null) {
             $messageHash = $messageHash . ':' . $symbolResolved;
         }
-        $orders = null;
+        $limitResolved = $limit;
         if ($uta) {
             $paramsExtended = $this->extend($paramsUta, array(
                 'tradeType' => 'UNIFIED',
@@ -2116,30 +2139,32 @@ class kucoin extends \ccxt\async\kucoin {
             if ($symbolResolved === null) {
                 $channel .= 'All';
             }
-            $orders = Async\await($this->subscribe_private_uta(array( $messageHash ), $messageHash, $channel, $symbolResolved, $paramsExtended));
-        } else {
-            $trigger = $this->safe_bool_2($paramsUta, 'stop', 'trigger');
-            $paramsOmitted = $this->omit($paramsUta, array( 'stop', 'trigger' ));
-            list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchOrders', $market, $paramsOmitted);
-            $isFuturesMethod = (($marketType !== 'spot') && ($marketType !== 'margin'));
-            $url = Async\await($this->negotiate(true, $isFuturesMethod));
-            $topic = '/spotMarket/tradeOrders';
-            if ($trigger === true) {
-                $topic = '/spotMarket/advancedOrders';
+            $utaOrders = Async\await($this->subscribe_private_uta(array($messageHash), $messageHash, $channel, $symbolResolved, $paramsExtended));
+            if ($this->newUpdates) {
+                $limitResolved = $utaOrders->getLimit($symbolResolved, $limit);
             }
-            if ($isFuturesMethod) {
-                $topic = ($trigger === true) ? '/contractMarket/advancedOrders' : '/contractMarket/tradeOrders';
-            }
-            if ($symbolResolved === null) {
-                $suffix = $this->get_orders_message_hash_suffix($topic);
-                $messageHash .= $suffix;
-            }
-            $request = array(
-                'privateChannel' => true,
-            );
-            $orders = Async\await($this->subscribe($url, $messageHash, $topic, $this->extend($request, $paramsMarketType)));
+            return $this->filter_by_symbol_since_limit($utaOrders, $symbolResolved, $since, $limitResolved, true);
         }
-        $limitResolved = $limit;
+        $trigger = $this->safe_bool_2($paramsUta, 'stop', 'trigger');
+        $paramsOmitted = $this->omit($paramsUta, array('stop', 'trigger'));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchOrders', $market, $paramsOmitted);
+        $isFuturesMethod = (($marketType !== 'spot') && ($marketType !== 'margin'));
+        $url = Async\await($this->negotiate(true, $isFuturesMethod));
+        $topic = '/spotMarket/tradeOrders';
+        if ($trigger === true) {
+            $topic = '/spotMarket/advancedOrders';
+        }
+        if ($isFuturesMethod) {
+            $topic = ($trigger === true) ? '/contractMarket/advancedOrders' : '/contractMarket/tradeOrders';
+        }
+        if ($symbolResolved === null) {
+            $suffix = $this->get_orders_message_hash_suffix($topic);
+            $messageHash .= $suffix;
+        }
+        $request = array(
+            'privateChannel' => true,
+        );
+        $orders = Async\await($this->subscribe($url, $messageHash, $topic, $this->extend($request, $paramsMarketType)));
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
@@ -2171,7 +2196,7 @@ class kucoin extends \ccxt\async\kucoin {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_ws_order(mixed $order, ?array $market = null) {
+    public function parse_ws_order(array $order, ?array $market = null): array {
         //
         // /spotMarket/tradeOrders
         //
@@ -2240,12 +2265,12 @@ class kucoin extends \ccxt\async\kucoin {
         $timestamp = $this->safe_integer_2($order, 'orderTime', 'createdAt');
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        if ($this->safe_bool($marketResolved, 'contract', false)) {
+        if ($marketResolved['contract']) {
             $timestamp = $this->safe_integer_product($order, 'orderTime', 0.000001);
         }
         $triggerPrice = $this->safe_string($order, 'stopPrice');
         $triggerSuccess = $this->safe_bool($order, 'triggerSuccess');
-        $triggerFail = ($triggerSuccess !== true) && ($triggerSuccess !== null);  // TODO: updated to triggerSuccess === False once transpiler transpiles it correctly
+        $triggerFail = ($triggerSuccess !== true) && ($triggerSuccess !== null); // TODO: updated to triggerSuccess === False once transpiler transpiles it correctly
         if (($status === 'triggered') && $triggerFail) {
             $status = 'canceled';
         }
@@ -2342,7 +2367,7 @@ class kucoin extends \ccxt\async\kucoin {
             'status' => $this->parse_order_status($rawStatus),
             'symbol' => $marketResolved['symbol'],
             'type' => $this->safe_string_lower($order, 'oT'),
-            'timeInForce' => $this->parseOrderTimeInForce($rawTimeInForce),
+            'timeInForce' => $this->parse_order_time_in_force($rawTimeInForce),
             'side' => $this->safe_string_lower($order, 'S'),
             'price' => $this->safe_string($order, 'p'),
             'average' => $this->safe_string($order, 'aP'),
@@ -2360,7 +2385,7 @@ class kucoin extends \ccxt\async\kucoin {
         ), $marketResolved);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // Trigger Orders
         //
@@ -2381,14 +2406,14 @@ class kucoin extends \ccxt\async\kucoin {
         //        "type": "open"
         //    }
         //
-        $data = $this->safe_dict($message, 'data');
+        $data = $this->safe_dict($message, 'data', array());
         $tradeId = $this->safe_string($data, 'tradeId');
         if ($tradeId !== null) {
             $this->handle_my_trade($client, $message);
         }
         $parsed = $this->parse_ws_order($data);
-        $symbol = $this->safe_string($parsed, 'symbol');
-        $orderId = $this->safe_string($parsed, 'id');
+        $symbol = $parsed['symbol'];
+        $orderId = $parsed['id'];
         $triggerPrice = $this->safe_string($parsed, 'triggerPrice');
         $isTriggerOrder = ($triggerPrice !== null);
         if ($this->orders === null) {
@@ -2408,7 +2433,7 @@ class kucoin extends \ccxt\async\kucoin {
             // derives cost from the order price otherwise, which is wrong for
             // orders filled at better prices, so the accumulated values win on
             // the non match messages, see https://github.com/ccxt/ccxt/issues/19083
-            if ($order['average'] !== null) {
+            if ($this->safe_number($order, 'average') !== null) {
                 $parsed['average'] = $this->safe_number($order, 'average');
                 $parsed['cost'] = $this->safe_number($order, 'cost');
             }
@@ -2442,7 +2467,7 @@ class kucoin extends \ccxt\async\kucoin {
         $client->resolve($cachedOrders, $symbolSpecificMessageHash);
     }
 
-    public function handle_uta_order(Client $client, array $message) {
+    public function handle_uta_order(Client $client, array $message): void {
         //
         //     {
         //         "T": "orderAll.UNIFIED",
@@ -2508,72 +2533,78 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user on spot
+         * watches information on multiple trades made by the user on spot
          *
          * @see https://www.kucoin.com/docs-new/3470074w0
          * @see https://www.kucoin.com/docs-new/3470090w0
          * @see https://www.kucoin.com/docs-new/3470264w0
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta)
-         * @param {string} [$params->method] *classic (non-$uta) account only* '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta)
+         * @param {string} [$params.method] *classic (non-uta) account only* '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $messageHash = 'myTrades';
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
         $symbolResolved = $symbol;
         if ($market !== null) {
-            $symbolResolved = $this->safe_string($market, 'symbol');
-        }
-        if ($market !== null) {
-            $messageHash = $messageHash . ':' . $market['symbol'];
+            $symbolResolved = $market['symbol'];
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
         $isFuturesMethod = (($marketType !== 'spot') && ($marketType !== 'margin'));
+        $trades = Async\await($this->subscribe_my_trades($isFuturesMethod, $symbolResolved, $paramsMarketType));
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $trades->getLimit($symbolResolved, $limit);
+        }
+        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
+    }
+
+    public function subscribe_my_trades(bool $isFuturesMethod, ?string $symbolResolved = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_subscribe_my_trades(...))($isFuturesMethod, $symbolResolved, $params);
+    }
+
+    private function do_subscribe_my_trades(bool $isFuturesMethod, ?string $symbolResolved = null, $params = array()) {
+        $messageHash = 'myTrades';
+        if ($symbolResolved !== null) {
+            $messageHash = $messageHash . ':' . $symbolResolved;
+        }
         $utaEnabled = Async\await($this->is_uta_enabled());
-        list($uta, $paramsUta) = $this->handle_option_bool_and_params($paramsMarketType, 'watchMyTrades', 'uta', $utaEnabled);
-        $trades = null;
+        list($uta, $paramsUta) = $this->handle_option_bool_and_params($params, 'watchMyTrades', 'uta', $utaEnabled);
         if ($uta) {
             $paramsExtended = $this->extend($paramsUta, array(
                 'tradeType' => 'UNIFIED',
             ));
             $messageHash = 'uta:' . $messageHash;
             $channel = 'execution.lite';
-            $trades = Async\await($this->subscribe_private_uta(array( $messageHash ), $channel, $channel, null, $paramsExtended));
-        } else {
-            $url = Async\await($this->negotiate(true, $isFuturesMethod));
-            $defaultTopic = '/spotMarket/tradeOrders';
-            if ($isFuturesMethod) {
-                $defaultTopic = '/contractMarket/tradeOrders';
-            }
-            $optionName = 'spotMethod';
-            if ($isFuturesMethod) {
-                $optionName = 'contractMethod';
-            }
-            list($topic, $paramsTopic) = $this->handle_option_string_and_params_2($paramsUta, 'watchMyTrades', $optionName, 'method', $defaultTopic);
-            $request = array(
-                'privateChannel' => true,
-            );
-            if ($symbolResolved === null) {
-                $suffix = $this->get_my_trades_message_hash_suffix($topic);
-                $messageHash .= $suffix;
-            }
-            $trades = Async\await($this->subscribe($url, $messageHash, $topic, $this->extend($request, $paramsTopic)));
+            return Async\await($this->subscribe_private_uta(array($messageHash), $channel, $channel, null, $paramsExtended));
         }
-        $limitResolved = $limit;
-        if ($this->newUpdates) {
-            $limitResolved = $trades->getLimit($symbolResolved, $limit);
+        $url = Async\await($this->negotiate(true, $isFuturesMethod));
+        $defaultTopic = '/spotMarket/tradeOrders';
+        if ($isFuturesMethod) {
+            $defaultTopic = '/contractMarket/tradeOrders';
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
+        $optionName = 'spotMethod';
+        if ($isFuturesMethod) {
+            $optionName = 'contractMethod';
+        }
+        list($topic, $paramsTopic) = $this->handle_option_string_and_params_2($paramsUta, 'watchMyTrades', $optionName, 'method', $defaultTopic);
+        $request = array(
+            'privateChannel' => true,
+        );
+        if ($symbolResolved === null) {
+            $suffix = $this->get_my_trades_message_hash_suffix($topic);
+            $messageHash .= $suffix;
+        }
+        return Async\await($this->subscribe($url, $messageHash, $topic, $this->extend($request, $paramsTopic)));
     }
 
     public function get_my_trades_message_hash_suffix(string $topic): string {
@@ -2584,7 +2615,7 @@ class kucoin extends \ccxt\async\kucoin {
         return $suffix;
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "type": "message",
@@ -2630,7 +2661,7 @@ class kucoin extends \ccxt\async\kucoin {
         $client->resolve($this->myTrades, $symbolSpecificMessageHash);
     }
 
-    public function handle_uta_my_trade(Client $client, array $message) {
+    public function handle_uta_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "T": "execution.lite.UNIFIED",
@@ -2663,7 +2694,7 @@ class kucoin extends \ccxt\async\kucoin {
         $client->resolve($cache, $messageHash . ':' . $this->safe_string($trade, 'symbol', ''));
     }
 
-    public function parse_ws_trade(mixed $trade, ?array $market = null): array {
+    public function parse_ws_trade(?array $trade, ?array $market = null): array {
         //
         // /spotMarket/tradeOrders
         //
@@ -2719,7 +2750,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
         $order = $this->safe_string($trade, 'orderId');
         $timestamp = $this->safe_integer_product_2($trade, 'ts', 'time', 0.000001);
-        $feeCurrency = $marketResolved['quote'];
+        $feeCurrency = $this->safe_string($marketResolved, 'quote');
         $feeRate = $this->safe_string($trade, 'feeRate');
         $feeCost = $this->safe_string($trade, 'fee');
         return $this->safe_trade(array(
@@ -2756,9 +2787,9 @@ class kucoin extends \ccxt\async\kucoin {
          * @see https://www.kucoin.com/docs-new/3470231w0 // uta balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta)
-         * @param {string} [$params->type] *classic (non-$uta) account only* 'spot' or 'swap' (default is 'spot')
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta)
+         * @param {string} [$params.type] *classic (non-uta) account only* 'spot' or 'swap' (default is 'spot')
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2775,26 +2806,13 @@ class kucoin extends \ccxt\async\kucoin {
             $type = $this->safe_string($paramsUta, 'type', $defaultType);
         }
         $paramsOmitted = $this->omit($paramsUta, 'type');
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $uniformType = $this->safe_string($accountsByType, $type, $type);
         $isClassicFuturesMethod = ($uniformType === 'contract');
-        $subscriptionHash = '/account/balance';
-        if ($isClassicFuturesMethod) {
-            $subscriptionHash = '/contractAccount/wallet';
-        }
-        $url = null;
-        if ($utaOption) {
-            $url = Async\await($this->get_uta_url());
-            $subscriptionHash = $uniformType;
-        } else {
-            $url = Async\await($this->negotiate(true, $isClassicFuturesMethod));
-        }
+        $url = ($utaOption === true) ? Async\await($this->get_uta_url()) : Async\await($this->negotiate(true, $isClassicFuturesMethod));
         $client = $this->client($url);
         $this->set_balance_cache($client, $uniformType);
-        $options = $this->safe_dict($this->options, 'watchBalance');
-        $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
-        $awaitBalanceSnapshot = $this->safe_bool($options, 'awaitBalanceSnapshot', true);
-        if (($fetchBalanceSnapshot) && ($awaitBalanceSnapshot)) {
+        if ($this->should_await_balance_snapshot()) {
             Async\await($client->future($uniformType . ':fetchBalanceSnapshot'));
         }
         $messageHash = $uniformType . ':balance';
@@ -2803,9 +2821,13 @@ class kucoin extends \ccxt\async\kucoin {
                 'accountType' => $uniformType,
             );
             $channel = 'balance';
-            return Async\await($this->subscribe_private_uta(array( $messageHash ), $subscriptionHash, $channel, null, $this->extend($extendedParams, $paramsOmitted)));
+            return Async\await($this->subscribe_private_uta(array($messageHash), $uniformType, $channel, null, $this->extend($extendedParams, $paramsOmitted)));
         } else {
-            $requestId = (string) $this->request_id();
+            $subscriptionHash = '/account/balance';
+            if ($isClassicFuturesMethod) {
+                $subscriptionHash = '/contractAccount/wallet';
+            }
+            $requestId = ((string) $this->request_id());
             $request = array(
                 'id' => $requestId,
                 'type' => 'subscribe',
@@ -2821,11 +2843,18 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function set_balance_cache(Client $client, string $type) {
+    public function should_await_balance_snapshot(): bool {
+        $options = $this->options['watchBalance'];
+        $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
+        $awaitBalanceSnapshot = $this->safe_bool($options, 'awaitBalanceSnapshot', true);
+        return $fetchBalanceSnapshot && $awaitBalanceSnapshot;
+    }
+
+    public function set_balance_cache(Client $client, string $type): void {
         if ((is_array($client->subscriptions) && array_key_exists($type ?? '', $client->subscriptions)) && (is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             return;
         }
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         if ($fetchBalanceSnapshot) {
             $messageHash = $type . ':fetchBalanceSnapshot';
@@ -2838,7 +2867,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type);
     }
 
@@ -2858,7 +2887,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // {
         //     "id":"6217a451294b030001e3a26a",
@@ -2938,16 +2967,17 @@ class kucoin extends \ccxt\async\kucoin {
         if ($topic === '/contractAccount/wallet') {
             $requestAccountType = 'contract';
         }
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType');
+        $accountsByType = $this->options['accountsByType'];
         $uniformType = $this->safe_string($accountsByType, $requestAccountType, 'trade');
         if ($uniformType !== null) {
             if (!(is_array($this->balance) && array_key_exists($uniformType ?? '', $this->balance))) {
                 $this->balance[$uniformType] = array();
             }
-            $this->balance[$uniformType]['info'] = $data;
+            $balance = $this->safe_dict($this->balance, $uniformType, array());
+            $balance['info'] = $data;
             $timestamp = $this->safe_integer_2($data, 'time', 'timestamp');
-            $this->balance[$uniformType]['timestamp'] = $timestamp;
-            $this->balance[$uniformType]['datetime'] = $this->iso8601($timestamp);
+            $balance['timestamp'] = $timestamp;
+            $balance['datetime'] = $this->iso8601($timestamp);
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
             $used = $this->safe_string_2($data, 'hold', 'holdBalance');
@@ -2959,14 +2989,14 @@ class kucoin extends \ccxt\async\kucoin {
             $account['used'] = $used;
             $account['total'] = $this->safe_string($data, 'total');
             if ($code !== null) {
-                $this->balance[$uniformType][$code] = $account;
+                $balance[$code] = $account;
             }
-            $this->balance[$uniformType] = $this->safe_balance($this->balance[$uniformType]);
+            $this->balance[$uniformType] = $this->safe_balance($balance);
             $client->resolve($this->balance[$uniformType], $uniformType . ':balance');
         }
     }
 
-    public function handle_uta_balance(Client $client, array $message) {
+    public function handle_uta_balance(Client $client, array $message): void {
         //
         //     {
         //         "T": "balance.UNIFIED",
@@ -2989,18 +3019,19 @@ class kucoin extends \ccxt\async\kucoin {
         if (!(is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             $this->balance[$type] = array();
         }
-        $this->balance[$type]['info'] = $data;
+        $balance = $this->safe_dict($this->balance, $type, array());
+        $balance['info'] = $data;
         $timestamp = $this->safe_integer_product($data, 'U', 0.000001);
-        $this->balance[$type]['timestamp'] = $timestamp;
-        $this->balance[$type]['datetime'] = $this->iso8601($timestamp);
+        $balance['timestamp'] = $timestamp;
+        $balance['datetime'] = $this->iso8601($timestamp);
         $account = $this->account();
         $account['free'] = $this->safe_string($data, 'a');
         $account['used'] = $this->safe_string($data, 'h');
         $account['total'] = $this->safe_string($data, 'b');
         if ($code !== null) {
-            $this->balance[$type][$code] = $account;
+            $balance[$code] = $account;
         }
-        $this->balance[$type] = $this->safe_balance($this->balance[$type]);
+        $this->balance[$type] = $this->safe_balance($balance);
         $messageHash = $type . ':balance';
         $client->resolve($this->balance[$type], $messageHash);
     }
@@ -3011,11 +3042,11 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_position(?string $symbol = null, $params = array()) {
         /**
-         * watch open positions for a specific $symbol
+         * watch open positions for a specific symbol
          *
          * @see https://www.kucoin.com/docs-new/3470093w0
          *
-         * @param {string|null} $symbol unified $market $symbol
+         * @param {string|undefined} $symbol unified market symbol
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
@@ -3027,11 +3058,13 @@ class kucoin extends \ccxt\async\kucoin {
         }
         $url = Async\await($this->negotiate(true));
         $market = $this->market($symbol);
-        $topic = '/contract/position:' . $this->safe_string($market, 'id', '');
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = '/contract/position:' . $marketId;
         $request = array(
             'privateChannel' => true,
         );
-        $messageHash = 'position:' . $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
+        $messageHash = 'position:' . $symbolValue;
         $client = $this->client($url);
         $this->set_position_cache($client, $symbol);
         $fetchPositionSnapshot = $this->handle_option('watchPosition', 'fetchPositionSnapshot', true);
@@ -3050,15 +3083,14 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.kucoin.com/docs-new/3470233w0
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta)
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta)
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
         if ($this->markets === null) {
@@ -3083,7 +3115,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
         $url = Async\await($this->get_uta_url());
         $client = $this->client($url);
-        $this->set_positions_cache($client, $utaOption);
+        $this->set_positions_cache($client, $utaOption === true);
         $fetchPositionSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
         $awaitPositionSnapshot = $this->handle_option('watchPositions', 'awaitPositionsSnapshot', true);
         $cache = $this->positions;
@@ -3106,13 +3138,12 @@ class kucoin extends \ccxt\async\kucoin {
         if ($this->positions === null) {
             return null;
         }
-        $cache = $this->positions.hashmap;
-        $symbolCache = $this->safe_dict($cache, $symbol, array());
-        $values = is_array($symbolCache) ? array_values($symbolCache) : array();
+        $symbolCache = $this->safe_dict($this->positions->hashmap, $symbol, array());
+        $values = (is_array($symbolCache) ? array_values($symbolCache) : array());
         return $this->safe_dict($values, 0);
     }
 
-    public function set_positions_cache(Client $client, bool $uta) {
+    public function set_positions_cache(Client $client, bool $uta): void {
         if (!($this->is_empty($this->positions))) {
             return;
         }
@@ -3128,12 +3159,14 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, bool $uta) {
+    public function load_positions_snapshot(Client $client, string $messageHash, bool $uta): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $uta);
     }
 
     private function do_load_positions_snapshot(Client $client, string $messageHash, bool $uta) {
-        $positions = Async\await($this->fetch_positions(null, array( 'uta' => $uta )));
+        $positions = Async\await($this->fetch_positions(null, array(
+            'uta' => $uta,
+        )));
         $this->positions = new ArrayCacheBySymbolById();
         $cache = $this->positions;
         for ($i = 0; $i < count($positions); $i++) {
@@ -3151,7 +3184,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function set_position_cache(Client $client, string $symbol) {
+    public function set_position_cache(Client $client, string $symbol): void {
         $fetchPositionSnapshot = $this->handle_option('watchPosition', 'fetchPositionSnapshot', false);
         if ($fetchPositionSnapshot === true) {
             $messageHash = 'fetchPositionSnapshot:' . $symbol;
@@ -3162,7 +3195,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function load_position_snapshot(Client $client, string $messageHash, string $symbol) {
+    public function load_position_snapshot(Client $client, string $messageHash, string $symbol): PromiseInterface {
         return Async\async(self::do_load_position_snapshot(...))($client, $messageHash, $symbol);
     }
 
@@ -3179,7 +3212,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function handle_position(Client $client, array $message) {
+    public function handle_position(Client $client, array $message): void {
         //
         // Position Changes Caused Operations
         //    {
@@ -3281,19 +3314,23 @@ class kucoin extends \ccxt\async\kucoin {
         $messageHash = 'position:' . $symbol;
         $data = $this->safe_dict($message, 'data', array());
         $newPosition = $this->parse_position($data);
-        $keys = is_array($newPosition) ? array_keys($newPosition) : array();
+        $updates = array();
+        $keys = (is_array($newPosition) ? array_keys($newPosition) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($newPosition[$key] === null) {
-                unset($newPosition[$key]);
+            if ($newPosition[$key] !== null) {
+                $updates[$key] = $newPosition[$key];
             }
         }
-        $position = $this->extend($currentPosition, $newPosition);
-        $cache->append($position);
+        $position = $this->extend($currentPosition, $updates);
+        // the cache exists once watchPosition(s) set it up
+        if ($cache !== null) {
+            $cache->append($position);
+        }
         $client->resolve($position, $messageHash);
     }
 
-    public function handle_uta_position(Client $client, array $message) {
+    public function handle_uta_position(Client $client, array $message): void {
         //
         //     {
         //         "T": "positionAll.UNIFIED",
@@ -3328,14 +3365,15 @@ class kucoin extends \ccxt\async\kucoin {
         $cache = $this->positions;
         $currentPosition = $this->get_current_position($symbol);
         $newPosition = $this->parse_ws_uta_position($data);
-        $keys = is_array($newPosition) ? array_keys($newPosition) : array();
+        $updates = array();
+        $keys = (is_array($newPosition) ? array_keys($newPosition) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($newPosition[$key] === null) {
-                unset($newPosition[$key]);
+            if ($newPosition[$key] !== null) {
+                $updates[$key] = $newPosition[$key];
             }
         }
-        $position = $this->extend($currentPosition, $newPosition);
+        $position = $this->extend($currentPosition, $updates);
         $cache->append($position);
         $messageHash = 'positions';
         $symbolMessageHash = $messageHash . ':' . $symbol;
@@ -3416,9 +3454,9 @@ class kucoin extends \ccxt\async\kucoin {
          *
          * @see https://www.kucoin.com/docs-new/3470270w0
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3435,13 +3473,13 @@ class kucoin extends \ccxt\async\kucoin {
 
     private function do_un_watch_funding_rate(string $symbol, $params = array()) {
         /**
-         * unWatches the current funding rate for a $symbol
+         * unWatches the current funding rate for a symbol
          *
          * @see https://www.kucoin.com/docs-new/3470270w0
          *
-         * @param {string} $symbol unified $symbol of the market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3451,16 +3489,16 @@ class kucoin extends \ccxt\async\kucoin {
         $subMessageHash = 'fundingRate:' . $symbolValue;
         $unSubMessageHash = 'unsubscribe:' . $subMessageHash;
         $subscription = array(
-            'symbols' => array( $symbolValue ),
+            'symbols' => array($symbolValue),
             'topic' => 'fundingRate',
             'unsubscribe' => true,
-            'subMessageHashes' => array( $subMessageHash ),
-            'messageHashes' => array( $unSubMessageHash ),
+            'subMessageHashes' => array($subMessageHash),
+            'messageHashes' => array($unSubMessageHash),
         );
         return Async\await($this->subscribe_public_uta($unSubMessageHash, $channel, $symbolValue, $params, $subscription));
     }
 
-    public function handle_uta_funding_rate(Client $client, array $message) {
+    public function handle_uta_funding_rate(Client $client, array $message): void {
         //
         //     {
         //         "T": "funding-fee",
@@ -3478,7 +3516,7 @@ class kucoin extends \ccxt\async\kucoin {
         //
         $data = $this->safe_dict($message, 'd', array());
         $fundingRate = $this->parse_ws_funding_rate($data);
-        $symbol = $this->safe_string($fundingRate, 'symbol');
+        $symbol = $fundingRate['symbol'];
         if ($symbol !== null) {
             $this->fundingRates[$symbol] = $fundingRate;
         }
@@ -3520,7 +3558,7 @@ class kucoin extends \ccxt\async\kucoin {
             'previousFundingRate' => null,
             'previousFundingTimestamp' => null,
             'previousFundingDatetime' => null,
-            'interval' => $this->parseFundingInterval($granularity),
+            'interval' => $this->parse_funding_interval($granularity),
         );
     }
 
@@ -3534,9 +3572,9 @@ class kucoin extends \ccxt\async\kucoin {
          *
          * @see https://www.kucoin.com/docs-new/3470272w0
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3557,9 +3595,9 @@ class kucoin extends \ccxt\async\kucoin {
          *
          * @see https://www.kucoin.com/docs-new/3470272w0
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3569,16 +3607,16 @@ class kucoin extends \ccxt\async\kucoin {
         $subMessageHash = 'uta:ticker:' . $symbolValue;
         $unSubMessageHash = 'unsubscribe:' . $subMessageHash;
         $subscription = array(
-            'symbols' => array( $symbolValue ),
+            'symbols' => array($symbolValue),
             'topic' => 'ticker',
             'unsubscribe' => true,
-            'subMessageHashes' => array( $subMessageHash ),
-            'messageHashes' => array( $unSubMessageHash ),
+            'subMessageHashes' => array($subMessageHash),
+            'messageHashes' => array($unSubMessageHash),
         );
         return Async\await($this->subscribe_public_uta($unSubMessageHash, $channel, $symbolValue, $params, $subscription));
     }
 
-    public function handle_subject(Client $client, array $message) {
+    public function handle_subject(Client $client, array $message): void {
         //
         //     {
         //         "type":"message",
@@ -3662,8 +3700,8 @@ class kucoin extends \ccxt\async\kucoin {
             'funding-fee' => array($this, 'handle_uta_funding_rate'),
             'mark-price' => array($this, 'handle_uta_ticker'),
         );
-        $method = $this->safe_value($methods, $subject);
-        if ($method !== null) {
+        if (($subject !== null) && (is_array($methods) && array_key_exists($subject ?? '', $methods))) {
+            $method = $methods[$subject];
             $method($client, $message);
         }
     }
@@ -3672,19 +3710,18 @@ class kucoin extends \ccxt\async\kucoin {
         // kucoin does not support built-in ws protocol-level ping-pong
         // instead it requires a custom json-based text ping-pong
         // https://docs.kucoin.com/#ping
-        $id = (string) $this->request_id();
+        $id = ((string) $this->request_id());
         return array(
             'id' => $id,
             'type' => 'ping',
         );
     }
 
-    public function handle_pong(Client $client, array $message) {
+    public function handle_pong(Client $client, array $message): void {
         $client->lastPong = $this->milliseconds();
-        // https://docs.kucoin.com/#ping
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        "id": "1",
@@ -3710,13 +3747,14 @@ class kucoin extends \ccxt\async\kucoin {
             if (mb_strpos($client->url, 'connectId=' . $type . 'Futures') !== false) {
                 $type .= 'Futures';
             }
-            $this->options['urls'][$type] = null;
+            $urls = $this->safe_dict($this->options, 'urls', array());
+            $this->options['urls'] = $this->omit($urls, $type);
         }
-        $this->handle_errors(1, '', $client->url, '', array(), $data, $message, array(), '');
+        $this->handle_errors(1, '', $client->url, '', array(), $data, $message, array(), null);
         return false;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $type = $this->safe_string_2($message, 'type', 'message');
         $methods = array(
             // 'heartbeat': this.handleHeartbeat,
@@ -3726,12 +3764,12 @@ class kucoin extends \ccxt\async\kucoin {
             'pong' => array($this, 'handle_pong'),
             'error' => array($this, 'handle_error_message'),
         );
-        $method = $this->safe_value($methods, $type);
-        if ($method !== null) {
+        if (($type !== null) && (is_array($methods) && array_key_exists($type ?? '', $methods))) {
+            $method = $methods[$type];
             $method($client, $message);
-        } elseif (is_array($message) && array_key_exists('T' ?? '', $message)) { // uta messages
+        } elseif (is_array($message) && array_key_exists('T', $message)) {
             $this->handle_subject($client, $message);
-        } elseif (is_array($message) && array_key_exists('result' ?? '', $message)) { // subscription uta messages
+        } elseif (is_array($message) && array_key_exists('result', $message)) {
             $result = $this->safe_bool($message, 'result', true);
             if (!$result) {
                 $this->handle_error_message($client, $message);
@@ -3740,7 +3778,7 @@ class kucoin extends \ccxt\async\kucoin {
         }
     }
 
-    public function get_message_hash(?string $elementName, ?string $symbol = null): string {
+    public function get_message_hash(string $elementName, ?string $symbol = null): string {
         // method from kucoinfutures
         // elementName can be 'ticker', 'bidask', ...
         if ($symbol !== null) {

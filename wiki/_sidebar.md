@@ -72,6 +72,8 @@
 	- [hyperliquid](exchanges/hyperliquid.md)
 	- [independentreserve](exchanges/independentreserve.md)
 	- [indodax](exchanges/indodax.md)
+	- [interactivebrokers](exchanges/interactivebrokers.md)
+	- [kalshi](exchanges/kalshi.md)
 	- [kraken](exchanges/kraken.md)
 	- [krakenfutures](exchanges/krakenfutures.md)
 	- [kucoin](exchanges/kucoin.md)

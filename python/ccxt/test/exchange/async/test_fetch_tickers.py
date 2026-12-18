@@ -29,32 +29,32 @@ async def test_fetch_tickers(exchange, skipped_properties, symbol):
     fetch_tickers_amounts_test(exchange, skipped_properties, results[0])
     return results
 
-
 async def fetch_tickers_helper_test(exchange, skipped_properties, arg_symbols, arg_params={}):
     method = 'fetchTickers'
     response = await exchange.fetch_tickers(arg_symbols, arg_params)
     test_shared_methods.assert_dictionary_response(exchange, method, response, exchange.json(arg_symbols))
-    values = list(response.values())
+    response_dict = exchange.extend(response, {})
+    values = list(response_dict.values())
     checked_symbol = None
     if arg_symbols is not None and len(arg_symbols) == 1:
         checked_symbol = arg_symbols[0]
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, values, checked_symbol)
     for i in range(0, len(values)):
         # todo: symbol check here
-        ticker = values[i]
+        ticker = exchange.safe_dict(values, i, {})
         try:
             test_ticker(exchange, skipped_properties, method, ticker, checked_symbol)
         except Exception as ex:
             ohlcv = None
-            ticker_symbol = ticker['symbol']
+            ticker_symbol = exchange.safe_string(ticker, 'symbol')
             if (ticker_symbol is not None) and test_shared_methods.ticker_exception_needs_ohlcv(ex, exchange, ticker):
                 ohlcv = await exchange.fetch_ohlcv(ticker_symbol, '1d', None, 5)
             test_shared_methods.validate_ticker_exception_for_percentage(ex, exchange, ticker, ohlcv)
     return response
 
-
 def fetch_tickers_amounts_test(exchange, skipped_properties, tickers):
-    tickers_values = list(tickers.values())
+    tickers_dict = exchange.extend(tickers, {})
+    tickers_values = list(tickers_dict.values())
     if not ('checkActiveSymbols' in skipped_properties):
         #
         # ensure all "active" symbols have tickers
@@ -70,5 +70,5 @@ def fetch_tickers_amounts_test(exchange, skipped_properties, tickers):
         all_markets = exchange.markets
         if all_markets is None:
             return
-        all_markets_length = len(list(all_markets.keys()))
+        all_markets_length = len(all_markets)
         assert obtained_tickers_length <= all_markets_length, exchange.id + ' ' + 'fetchTickers' + ' must return <= than all markets, but returned: ' + str(obtained_tickers_length) + ' tickers, ' + str(all_markets_length) + ' markets'

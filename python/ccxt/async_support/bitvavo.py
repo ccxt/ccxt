@@ -6,23 +6,23 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitvavo import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import OnMaintenance
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import MarketClosed
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -32,8 +32,8 @@ class bitvavo(Exchange, ImplicitAPI):
         return self.deep_extend(super(bitvavo, self).describe(), {
             'id': 'bitvavo',
             'name': 'Bitvavo',
-            'countries': ['NL'],  # Netherlands
-            'rateLimit': 60,  # 1000 requests per minute
+            'countries': ['NL'],
+            'rateLimit': 60,
             'version': 'v2',
             'certified': False,
             'pro': True,
@@ -179,57 +179,144 @@ class bitvavo(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        '{market}/book': {'cost': 1},
-                        'report/{market}/book': {'cost': 1},
-                        '{market}/trades': {'cost': 5},
-                        'report/{market}/trades': {'cost': 5},
-                        'ticker/price': {'cost': 1},
-                        'ticker/book': {'cost': 1},
-                        '{market}/candles': {'cost': 1},
-                        'ticker/24h': {'cost': 1, 'noMarket': 25},
-                        'time': {'cost': 1},
-                        'markets': {'cost': 1},
-                        'assets': {'cost': 1},
+                        '{market}/book': {
+                            'cost': 1,
+                        },
+                        'report/{market}/book': {
+                            'cost': 1,
+                        },
+                        '{market}/trades': {
+                            'cost': 5,
+                        },
+                        'report/{market}/trades': {
+                            'cost': 5,
+                        },
+                        'ticker/price': {
+                            'cost': 1,
+                        },
+                        'ticker/book': {
+                            'cost': 1,
+                        },
+                        '{market}/candles': {
+                            'cost': 1,
+                        },
+                        'ticker/24h': {
+                            'cost': 1,
+                            'noMarket': 25,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
+                        'markets': {
+                            'cost': 1,
+                        },
+                        'assets': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'order': {'cost': 1},
-                        'ordersOpen': {'cost': 5, 'noMarket': 100},
-                        'trades': {'cost': 5},
-                        'orders': {'cost': 5},
-                        'deposit': {'cost': 1},
-                        'depositHistory': {'cost': 5},
-                        'withdrawalHistory': {'cost': 5},
-                        'account': {'cost': 1},
-                        'balance': {'cost': 5},
-                        'stakingBalance': {'cost': 1},
-                        'account/fees': {'cost': 1},
-                        'account/history': {'cost': 1},
-                        'subaccounts': {'cost': 5},
-                        'subaccounts/transfers': {'cost': 5},
-                        'subaccounts/transfers/{transferId}': {'cost': 5},
-                        'institutional/subaccounts/balance': {'cost': 5},
-                        'institutional/subaccounts/history': {'cost': 5},
-                        'institutional/subaccounts/orders/open': {'cost': 5, 'noMarket': 100},
+                        'order': {
+                            'cost': 1,
+                        },
+                        'ordersOpen': {
+                            'cost': 5,
+                            'noMarket': 100,
+                        },
+                        'trades': {
+                            'cost': 5,
+                        },
+                        'orders': {
+                            'cost': 5,
+                        },
+                        'deposit': {
+                            'cost': 1,
+                        },
+                        'depositHistory': {
+                            'cost': 5,
+                        },
+                        'withdrawalHistory': {
+                            'cost': 5,
+                        },
+                        'account': {
+                            'cost': 1,
+                        },
+                        'balance': {
+                            'cost': 5,
+                        },
+                        'stakingBalance': {
+                            'cost': 1,
+                        },
+                        'account/fees': {
+                            'cost': 1,
+                        },
+                        'account/history': {
+                            'cost': 1,
+                        },
+                        'subaccounts': {
+                            'cost': 5,
+                        },
+                        'subaccounts/transfers': {
+                            'cost': 5,
+                        },
+                        'subaccounts/transfers/{transferId}': {
+                            'cost': 5,
+                        },
+                        'institutional/subaccounts/balance': {
+                            'cost': 5,
+                        },
+                        'institutional/subaccounts/history': {
+                            'cost': 5,
+                        },
+                        'institutional/subaccounts/orders/open': {
+                            'cost': 5,
+                            'noMarket': 100,
+                        },
                     },
                     'post': {
-                        'order': {'cost': 1},
-                        'cancelOrdersAfter': {'cost': 5},
-                        'withdrawal': {'cost': 1},
-                        'crypto/withdrawal': {'cost': 25},
-                        'subaccounts': {'cost': 5},
-                        'subaccounts/transfers': {'cost': 5},
+                        'order': {
+                            'cost': 1,
+                        },
+                        'cancelOrdersAfter': {
+                            'cost': 5,
+                        },
+                        'withdrawal': {
+                            'cost': 1,
+                        },
+                        'crypto/withdrawal': {
+                            'cost': 25,
+                        },
+                        'subaccounts': {
+                            'cost': 5,
+                        },
+                        'subaccounts/transfers': {
+                            'cost': 5,
+                        },
                     },
                     'put': {
-                        'order': {'cost': 1},
+                        'order': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'order': {'cost': 1},
-                        'orders': {'cost': 25, 'noMarket': 100},
-                        'atomic/orders': {'cost': 100},
-                        'institutional/subaccounts/order': {'cost': 1},
-                        'institutional/subaccounts/orders': {'cost': 25, 'noMarket': 100},
+                        'order': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 25,
+                            'noMarket': 100,
+                        },
+                        'atomic/orders': {
+                            'cost': 100,
+                        },
+                        'institutional/subaccounts/order': {
+                            'cost': 1,
+                        },
+                        'institutional/subaccounts/orders': {
+                            'cost': 25,
+                            'noMarket': 100,
+                        },
                     },
                 },
             },
@@ -268,9 +355,18 @@ class bitvavo(Exchange, ImplicitAPI):
                     },
                 },
                 'byCategory': {
-                    'B': {'maker': self.parse_number('0.0005'), 'taker': self.parse_number('0.0005')},
-                    'C': {'maker': self.parse_number('0.001'), 'taker': self.parse_number('0.001')},
-                    'D': {'maker': self.parse_number('0'), 'taker': self.parse_number('0.0001')},
+                    'B': {
+                        'maker': self.parse_number('0.0005'),
+                        'taker': self.parse_number('0.0005'),
+                    },
+                    'C': {
+                        'maker': self.parse_number('0.001'),
+                        'taker': self.parse_number('0.001'),
+                    },
+                    'D': {
+                        'maker': self.parse_number('0'),
+                        'taker': self.parse_number('0.0001'),
+                    },
                 },
             },
             'requiredCredentials': {
@@ -353,100 +449,100 @@ class bitvavo(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    '101': ExchangeError,  # Unknown error. Operation may or may not have succeeded.
-                    '102': BadRequest,  # Invalid JSON.
-                    '103': RateLimitExceeded,  # You have been rate limited. Please observe the Bitvavo-Ratelimit-AllowAt header to see when you can send requests again. Failure to respect this limit will result in an IP ban. The default value is 1000 weighted requests per minute. Please contact support if you wish to increase this limit.
-                    '104': RateLimitExceeded,  # You have been rate limited by the number of new orders. The default value is 100 new orders per second or 100.000 new orders per day. Please update existing orders instead of cancelling and creating orders. Please contact support if you wish to increase this limit.
-                    '105': RateLimitExceeded,  # Your IP or API key has been banned for not respecting the rate limit. The ban expires at ${expiryInMs}.
-                    '107': ExchangeNotAvailable,  # The matching engine is overloaded. Please wait 500ms and resubmit your order.
-                    '108': ExchangeNotAvailable,  # The matching engine could not process your order in time. Please consider increasing the access window or resubmit your order.
-                    '109': ExchangeNotAvailable,  # The matching engine did not respond in time. Operation may or may not have succeeded.
-                    '110': BadRequest,  # Invalid endpoint. Please check url and HTTP method.
-                    '200': BadRequest,  # ${param} url parameter is not supported. Please note that parameters are case-sensitive and use body parameters for PUT and POST requests.
-                    '201': BadRequest,  # ${param} body parameter is not supported. Please note that parameters are case-sensitive and use url parameters for GET and DELETE requests.
-                    '202': BadRequest,  # ${param} order parameter is not supported. Please note that certain parameters are only allowed for market or limit orders.
-                    '203': BadSymbol,  # {"errorCode":203,"error":"symbol parameter is required."}
-                    '204': BadRequest,  # ${param} parameter is not supported.
-                    '205': BadRequest,  # ${param} parameter is invalid.
-                    '206': BadRequest,  # Use either ${paramA} or ${paramB}. The usage of both parameters at the same time is not supported.
-                    '210': InvalidOrder,  # Amount exceeds the maximum allowed amount (1000000000).
-                    '211': InvalidOrder,  # Price exceeds the maximum allowed amount (100000000000).
-                    '212': InvalidOrder,  # Amount is below the minimum allowed amount for this asset.
-                    '213': InvalidOrder,  # Price is below the minimum allowed amount (0.000000000000001).
-                    '214': InvalidOrder,  # Price is too detailed
-                    '215': InvalidOrder,  # Price is too detailed. A maximum of 15 digits behind the decimal point are allowed.
-                    '216': InsufficientFunds,  # {"errorCode":216,"error":"You do not have sufficient balance to complete this operation."}
-                    '217': InvalidOrder,  # {"errorCode":217,"error":"Minimum order size in quote currency is 5 EUR or 0.001 BTC."}
-                    '230': ExchangeError,  # The order is rejected by the matching engine.
-                    '231': ExchangeError,  # The order is rejected by the matching engine. TimeInForce must be GTC when markets are paused.
-                    '232': BadRequest,  # You must change at least one of amount, amountRemaining, price, timeInForce, selfTradePrevention or postOnly.
-                    '233': OrderNotFound,  # {"errorCode":233,"error":"Order must be active (status new or partiallyFilled) to allow updating/cancelling."}, canceling an already filled or canceled order, see https://github.com/ccxt/ccxt/issues/24154
-                    '234': InvalidOrder,  # Market orders cannot be updated.
-                    '235': ExchangeError,  # You can only have 100 open orders on each book.
-                    '236': BadRequest,  # You can only update amount or amountRemaining, not both.
-                    '240': OrderNotFound,  # {"errorCode":240,"error":"No order found. Please be aware that simultaneously updating the same order may return this error."}
-                    '300': AuthenticationError,  # Authentication is required for this endpoint.
-                    '301': AuthenticationError,  # {"errorCode":301,"error":"API Key must be of length 64."}
-                    '302': AuthenticationError,  # Timestamp is invalid. This must be a timestamp in ms. See Bitvavo-Access-Timestamp header or timestamp parameter for websocket.
-                    '303': AuthenticationError,  # Window must be between 100 and 60000 ms.
-                    '304': AuthenticationError,  # Request was not received within acceptable window (default 30s, or custom with Bitvavo-Access-Window header) of Bitvavo-Access-Timestamp header (or timestamp parameter for websocket).
+                    '101': ExchangeError,
+                    '102': BadRequest,
+                    '103': RateLimitExceeded,
+                    '104': RateLimitExceeded,
+                    '105': RateLimitExceeded,
+                    '107': ExchangeNotAvailable,
+                    '108': ExchangeNotAvailable,
+                    '109': ExchangeNotAvailable,
+                    '110': BadRequest,
+                    '200': BadRequest,
+                    '201': BadRequest,
+                    '202': BadRequest,
+                    '203': BadSymbol,
+                    '204': BadRequest,
+                    '205': BadRequest,
+                    '206': BadRequest,
+                    '210': InvalidOrder,
+                    '211': InvalidOrder,
+                    '212': InvalidOrder,
+                    '213': InvalidOrder,
+                    '214': InvalidOrder,
+                    '215': InvalidOrder,
+                    '216': InsufficientFunds,
+                    '217': InvalidOrder,
+                    '230': ExchangeError,
+                    '231': ExchangeError,
+                    '232': BadRequest,
+                    '233': OrderNotFound,
+                    '234': InvalidOrder,
+                    '235': ExchangeError,
+                    '236': BadRequest,
+                    '240': OrderNotFound,
+                    '300': AuthenticationError,
+                    '301': AuthenticationError,
+                    '302': AuthenticationError,
+                    '303': AuthenticationError,
+                    '304': AuthenticationError,
                     # "304": AuthenticationError, // Authentication is required for this endpoint.
-                    '305': AuthenticationError,  # {"errorCode":305,"error":"No active API key found."}
-                    '306': AuthenticationError,  # No active API key found. Please ensure that you have confirmed the API key by e-mail.
-                    '307': PermissionDenied,  # This key does not allow access from this IP.
-                    '308': AuthenticationError,  # {"errorCode":308,"error":"The signature length is invalid (HMAC-SHA256 should return a 64 length hexadecimal string)."}
-                    '309': AuthenticationError,  # {"errorCode":309,"error":"The signature is invalid."}
-                    '310': PermissionDenied,  # This key does not allow trading actions.
-                    '311': PermissionDenied,  # This key does not allow showing account information.
-                    '312': PermissionDenied,  # This key does not allow withdrawal of funds.
-                    '315': BadRequest,  # Websocket connections may not be used in a browser. Please use REST requests for this.
-                    '317': AccountSuspended,  # This account is locked. Please contact support.
-                    '400': ExchangeError,  # Unknown error. Please contact support with a copy of your request.
-                    '401': ExchangeError,  # Deposits for this asset are not available at this time.
-                    '402': PermissionDenied,  # You need to verify your identitiy before you can deposit and withdraw digital assets.
-                    '403': PermissionDenied,  # You need to verify your phone number before you can deposit and withdraw digital assets.
-                    '404': OnMaintenance,  # Could not complete this operation, because our node cannot be reached. Possibly under maintenance.
-                    '405': ExchangeError,  # You cannot withdraw digital assets during a cooldown period. This is the result of newly added bank accounts.
-                    '406': BadRequest,  # {"errorCode":406,"error":"Your withdrawal is too small."}
-                    '407': ExchangeError,  # Internal transfer is not possible.
-                    '408': InsufficientFunds,  # {"errorCode":408,"error":"You do not have sufficient balance to complete this operation."}
-                    '409': InvalidAddress,  # {"errorCode":409,"error":"This is not a verified bank account."}
-                    '410': ExchangeError,  # Withdrawals for this asset are not available at this time.
-                    '411': BadRequest,  # You can not transfer assets to yourself.
-                    '412': InvalidAddress,  # {"errorCode":412,"error":"eth_address_invalid."}
-                    '413': InvalidAddress,  # This address violates the whitelist.
-                    '414': ExchangeError,  # You cannot withdraw assets within 2 minutes of logging in.
+                    '305': AuthenticationError,
+                    '306': AuthenticationError,
+                    '307': PermissionDenied,
+                    '308': AuthenticationError,
+                    '309': AuthenticationError,
+                    '310': PermissionDenied,
+                    '311': PermissionDenied,
+                    '312': PermissionDenied,
+                    '315': BadRequest,
+                    '317': AccountSuspended,
+                    '400': ExchangeError,
+                    '401': ExchangeError,
+                    '402': PermissionDenied,
+                    '403': PermissionDenied,
+                    '404': OnMaintenance,
+                    '405': ExchangeError,
+                    '406': BadRequest,
+                    '407': ExchangeError,
+                    '408': InsufficientFunds,
+                    '409': InvalidAddress,
+                    '410': ExchangeError,
+                    '411': BadRequest,
+                    '412': InvalidAddress,
+                    '413': InvalidAddress,
+                    '414': ExchangeError,
+                    '431': MarketClosed,
                 },
                 'broad': {
-                    'start parameter is invalid': BadRequest,  # {"errorCode":205,"error":"start parameter is invalid."}
-                    'symbol parameter is invalid': BadSymbol,  # {"errorCode":205,"error":"symbol parameter is invalid."}
-                    'amount parameter is invalid': InvalidOrder,  # {"errorCode":205,"error":"amount parameter is invalid."}
-                    'orderId parameter is invalid': InvalidOrder,  # {"errorCode":205,"error":"orderId parameter is invalid."}
+                    'start parameter is invalid': BadRequest,
+                    'symbol parameter is invalid': BadSymbol,
+                    'amount parameter is invalid': InvalidOrder,
+                    'orderId parameter is invalid': InvalidOrder,
                 },
             },
             'options': {
                 'mica': True,
                 'currencyToPrecisionRoundingMode': TRUNCATE,
-                'recvWindow': 10000,  # default 10 sec
+                'recvWindow': 10000,
                 'networks': {
                     'ERC20': 'ETH',
                     'TRC20': 'TRX',
                 },
-                'operatorId': None,  # this will be required soon for order-related endpoints
+                'operatorId': None,
                 'fetchCurrencies': {
-                    'fiatCurrencies': ['EUR'],  # only fiat atm
+                    'fiatCurrencies': ['EUR'],
                 },
             },
             'precisionMode': TICK_SIZE,
             'commonCurrencies': {
-                'MIOTA': 'IOTA',  # https://github.com/ccxt/ccxt/issues/7487
+                'MIOTA': 'IOTA',
             },
-            'rollingWindowSize': 60000.0,
+            'rollingWindowSize': 60000,
         })
 
     async def fetch_time(self, params: dict = {}) -> Int:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-server-time/
 
         fetches the current integer timestamp in milliseconds from the exchange server
@@ -461,7 +557,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-markets/
 
         retrieves data on all markets for bitvavo
@@ -490,10 +585,10 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_markets(response)
 
-    def parse_markets(self, markets: object):
+    def parse_markets(self, markets: list) -> list[Market]:
         result = []
-        defaultFees = self.safe_dict(self.fees, 'trading', {})
-        feesByCategory = self.safe_dict(self.fees, 'byCategory', {})
+        defaultFees = self.fees['trading']
+        feesByCategory = self.fees['byCategory']
         for i in range(0, len(markets)):
             market = self.safe_dict(markets, i)
             id = self.safe_string(market, 'market')
@@ -562,7 +657,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-asset-data/
 
         fetches all available currencies on an exchange
@@ -642,7 +736,7 @@ class bitvavo(Exchange, ImplicitAPI):
         fiatCurrencies = self.handle_option('fetchCurrencies', 'fiatCurrencies', [])
         id = self.safe_string(rawCurrency, 'symbol')
         code = self.safe_currency_code(id)
-        isFiat = self.in_array(code, fiatCurrencies)
+        isFiat = (code in fiatCurrencies)
         networks = {}
         networksArray = self.safe_list(rawCurrency, 'networks', [])
         deposit = self.safe_string(rawCurrency, 'depositStatus') == 'OK'
@@ -672,6 +766,7 @@ class bitvavo(Exchange, ImplicitAPI):
                         },
                     },
                 }
+        currencyType = 'fiat' if isFiat else 'crypto'
         return self.safe_currency_structure({
             'info': rawCurrency,
             'id': id,
@@ -683,7 +778,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'networks': networks,
             'fee': withdrawFee,
             'precision': None,
-            'type': 'fiat' if isFiat else 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': None,
@@ -702,7 +797,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-candlestick-data-24-h/
 
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -733,7 +827,7 @@ class bitvavo(Exchange, ImplicitAPI):
         #         "timestamp":1590381666900
         #     }
         #
-        return self.parse_ticker(response, market)
+        return self.parse_ticker(self.extend({}, response), market)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -775,7 +869,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'open': open,
             'close': last,
             'last': last,
-            'previousClose': None,  # previous day close
+            'previousClose': None,
             'change': None,
             'percentage': None,
             'average': None,
@@ -786,7 +880,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-candlestick-data-24-h/
 
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
@@ -819,7 +912,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-trades/
 
         get the list of most recent trades for a particular symbol
@@ -828,7 +920,7 @@ class bitvavo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -839,11 +931,6 @@ class bitvavo(Exchange, ImplicitAPI):
             return await self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, paramsPaginate)
         request = {
             'market': market['id'],
-            # "limit": 500, // default 500, max 1000
-            # "start": since,
-            # "end": this.milliseconds (),
-            # "tradeIdFrom": "57b1159b-6bf5-4cde-9e2c-6bd6a5678baf",
-            # "tradeIdTo": "57b1159b-6bf5-4cde-9e2c-6bd6a5678baf",
         }
         if limit is not None:
             request['limit'] = min(limit, 1000)
@@ -960,7 +1047,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-account-fees/
 
         fetch the trading fees for multiple markets
@@ -1009,7 +1095,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-market-fees/
 
         fetch the trading fees for a market
@@ -1046,10 +1131,9 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-order-book/
 
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1084,7 +1168,7 @@ class bitvavo(Exchange, ImplicitAPI):
         orderbook['nonce'] = self.safe_integer(response, 'nonce')
         return orderbook
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         1590383700000,
@@ -1109,16 +1193,13 @@ class bitvavo(Exchange, ImplicitAPI):
         request = {
             'market': market['id'],
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
-            # "limit": 1440, // default 1440, max 1440
-            # "start": since,
-            # "end": this.milliseconds (),
         }
         if since is not None:
             # https://github.com/ccxt/ccxt/issues/9227
             duration = self.parse_timeframe(timeframe)
             request['start'] = since
             sinceLimit = 1440 if (limit is None) else min(limit, 1440)
-            request['end'] = self.sum(since, sinceLimit * duration * 1000)
+            request['end'] = (since + (sinceLimit * duration * 1000))
         if limit is not None:
             request['limit'] = min(limit, 1440)  # default 1440, max 1440
         elif since is not None:
@@ -1128,7 +1209,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-candlestick-data/
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -1138,7 +1218,7 @@ class bitvavo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1177,7 +1257,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-account-balance/
 
         query for balance and get the amount of funds available for trading or funds locked in orders
@@ -1200,7 +1279,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
-
         https://docs.bitvavo.com/docs/institutional-api/get-subaccounts/
 
         fetch all the accounts associated with a profile
@@ -1238,7 +1316,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
-
         https://docs.bitvavo.com/docs/institutional-api/create-transfer/
 
         transfer currency internally between the master account and a subaccount
@@ -1291,7 +1368,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
         """
-
         https://docs.bitvavo.com/docs/institutional-api/get-transfers/
 
         fetch a history of internal transfers made on an account
@@ -1343,7 +1419,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_transfer(self, id: str, code: Str = None, params: dict = {}) -> TransferEntry:
         """
-
         https://docs.bitvavo.com/docs/institutional-api/get-transfer/
 
         fetches a transfer
@@ -1381,7 +1456,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'pending': 'pending',
             'failed': 'failed',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         currencyId = self.safe_string(transfer, 'symbol')
@@ -1413,10 +1488,9 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-deposit-data/
 
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
@@ -1534,10 +1608,10 @@ class bitvavo(Exchange, ImplicitAPI):
         :param float [params.stopLossPrice]: The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: The price at which a take profit order is triggered at
         :param str [params.triggerType]: "price"
-        :param str [params.triggerReference]: "lastTrade", "bestBid", "bestAsk", "midPrice" Only for stop orders: Use self to determine which parameter will trigger the order
+        :param str [params.triggerReference]: "lastTrade", "bestBid", "bestAsk", "midPrice" Only for stop orders: Use this to determine which parameter will trigger the order
         :param str [params.selfTradePrevention]: one of EXPIRE_BOTH, cancelOldest, cancelNewest or decrementAndCancel
         :param bool [params.disableMarketProtection]: don't cancel if the next fill price is 10% worse than the best fill price
-        :param bool [params.responseRequired]: Set self to 'false' when only an acknowledgement of success or failure is required, self is faster.
+        :param bool [params.responseRequired]: Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1679,11 +1753,10 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/cancel-orders/
 
         cancel all open orders
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1709,7 +1782,7 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_orders(response, market)
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -1720,16 +1793,17 @@ class bitvavo(Exchange, ImplicitAPI):
         :param int [params.codGroupId]: your identifier for a group of orders, default is 1
         :returns dict: the api result
         """
-        if timeout > 300000:
+        if (timeout) > 300000:
             raise BadRequest(self.id + ' cancelAllOrdersAfter() timeout should be less than or equal to 300000 milliseconds')
-        if (timeout > 0) and (timeout < 10000):
+        if ((timeout) > 0) and ((timeout) < 10000):
             raise BadRequest(self.id + ' cancelAllOrdersAfter() timeout should be 0 or greater than or equal to 10000 milliseconds')
         if self.markets is None:
             await self.load_markets()
         codGroupId, paramsCodGroupId = self.handle_option_integer_and_params(params, 'cancelAllOrdersAfter', 'codGroupId', 1)
+        expiryAfterSeconds = self.parse_to_int((timeout) / 1000) if ((timeout) > 0) else 0
         request = {
             'codGroupId': codGroupId,
-            'expiryAfterSeconds': self.parse_to_int(timeout / 1000) if (timeout > 0) else 0,
+            'expiryAfterSeconds': expiryAfterSeconds,
         }
         response = await self.privatePostCancelOrdersAfter(self.extend(request, paramsCodGroupId))
         #
@@ -1803,11 +1877,6 @@ class bitvavo(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'market': market['id'],
-            # "limit": 500,
-            # "start": since,
-            # "end": this.milliseconds (),
-            # "orderIdFrom": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
-            # "orderIdTo": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
         }
         if since is not None:
             request['start'] = since
@@ -1818,7 +1887,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-orders/
 
         fetches information on multiple orders made by the user
@@ -1826,7 +1894,7 @@ class bitvavo(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.until]: the latest time in ms to fetch entries for
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1880,7 +1948,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-open-orders/
 
         fetch all unfilled currently open orders
@@ -1892,9 +1959,7 @@ class bitvavo(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # "market": market["id"], // rate limit 25 without a market, 1 with market specified
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1952,9 +2017,9 @@ class bitvavo(Exchange, ImplicitAPI):
             'partiallyFilled': 'open',
             'expired': 'canceled',
             'rejected': 'canceled',
-            'awaitingTrigger': 'open',  # https://github.com/ccxt/ccxt/issues/8489
+            'awaitingTrigger': 'open',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2006,7 +2071,7 @@ class bitvavo(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(order, 'created')
         marketId = self.safe_string(order, 'market')
         marketResolved = self.safe_market(marketId, market, '-')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         status = self.parse_order_status(self.safe_string(order, 'status'))
         side = self.safe_string(order, 'side')
         type = self.safe_string(order, 'orderType')
@@ -2060,11 +2125,6 @@ class bitvavo(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'market': market['id'],
-            # "limit": 500,
-            # "start": since,
-            # "end": this.milliseconds (),
-            # "tradeIdFrom": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
-            # "tradeIdTo": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
         }
         if since is not None:
             request['start'] = since
@@ -2075,7 +2135,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-trade-history/
 
         fetch all trades made by the user
@@ -2084,7 +2143,7 @@ class bitvavo(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if symbol is None:
@@ -2118,7 +2177,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-transaction-history/
 
         fetch the history of changes, actions done by the user or operations that altered the balance of the user
@@ -2178,7 +2236,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'internal_transfer': 'transaction',
             'external_transferred_funds': 'transaction',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         rawType = self.safe_string(item, 'type')
@@ -2225,9 +2283,7 @@ class bitvavo(Exchange, ImplicitAPI):
         request = {
             'symbol': currency['id'],
             'amount': self.currency_to_precision(code, amount),
-            'address': address,  # address or IBAN
-            # 'internal': false, // transfer to another Bitvavo user address, no fees
-            # 'addWithdrawalFee': false, // true = add the fee on top, otherwise the fee is subtracted from the amount
+            'address': address,
         }
         if tag is not None:
             request['paymentId'] = tag
@@ -2235,7 +2291,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
-
         https://docs.bitvavo.com/docs/rest-api/withdraw-assets/
 
         make a withdrawal
@@ -2263,12 +2318,7 @@ class bitvavo(Exchange, ImplicitAPI):
         return self.parse_transaction(response, currency)
 
     def fetch_withdrawals_request(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> dict:
-        request = {
-            # 'symbol': currency['id'],
-            # 'limit': 500, // default 500, max 1000
-            # 'start': since,
-            # 'end': this.milliseconds (),
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2281,7 +2331,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-withdrawal-history/
 
         fetch all withdrawals made from an account
@@ -2312,15 +2361,12 @@ class bitvavo(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_transactions(response, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(response, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
     def fetch_deposits_request(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> dict:
-        request = {
-            # 'symbol': currency['id'],
-            # 'limit': 500, // default 500, max 1000
-            # 'start': since,
-            # 'end': this.milliseconds (),
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2333,7 +2379,6 @@ class bitvavo(Exchange, ImplicitAPI):
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://docs.bitvavo.com/docs/rest-api/get-deposit-history/
 
         fetch all deposits made to an account
@@ -2362,7 +2407,9 @@ class bitvavo(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_transactions(response, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(response, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
@@ -2376,7 +2423,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'completed': 'ok',
             'canceled': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2412,7 +2459,6 @@ class bitvavo(Exchange, ImplicitAPI):
         #         "txId":"0x5167b473fd37811f9ef22364c3d54726a859ef9d98934b3a1e11d7baa8d2c2e2"
         #     }
         #
-        id = None
         timestamp = self.safe_integer(transaction, 'timestamp')
         currencyId = self.safe_string(transaction, 'symbol')
         code = self.safe_currency_code(currencyId, currency)
@@ -2428,14 +2474,14 @@ class bitvavo(Exchange, ImplicitAPI):
                 'currency': code,
             }
         type = None
-        if ('success' in transaction) or ('address' in transaction):
+        if (self.safe_bool(transaction, 'success') is not None) or (self.safe_string(transaction, 'address') is not None):
             type = 'withdrawal'
         else:
             type = 'deposit'
         tag = self.safe_string(transaction, 'paymentId')
         return {
             'info': transaction,
-            'id': id,
+            'id': None,
             'txid': txid,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -2456,7 +2502,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'internal': None,
         }
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         #   {
         #       "symbol": "1INCH",
@@ -2492,11 +2538,13 @@ class bitvavo(Exchange, ImplicitAPI):
         if networkId == 'Mainnet':
             networkId = currencyCode
         networkCode = self.network_id_to_code(networkId, currencyCode)
+        networkFees = {}
         if networkCode is not None:
-            result['networks'][networkCode] = {
+            networkFees[networkCode] = {
                 'deposit': result['deposit'],
                 'withdraw': result['withdraw'],
             }
+        result['networks'] = networkFees
         return result
 
     async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -2564,11 +2612,16 @@ class bitvavo(Exchange, ImplicitAPI):
                 requestHeaders['Content-Type'] = 'application/json'
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         fullUrl = apiUrl + url
-        return {'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': fullUrl,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -2585,7 +2638,8 @@ class bitvavo(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)  # unknown message
         return None
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
-        if ('noMarket' in config) and not ('market' in params):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> int:
+        marketId = self.safe_string(params, 'market')
+        if ('noMarket' in config) and (marketId is None):
             return config['noMarket']
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_integer(config, 'cost', 1)

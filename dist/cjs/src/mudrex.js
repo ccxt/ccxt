@@ -179,8 +179,7 @@ class mudrex extends mudrex$1["default"] {
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
-        const apiUrls = this.safeDict(this.urls, 'api', {});
-        const base = this.safeString(apiUrls, apiName);
+        const base = this.safeString(this.urls['api'], apiName);
         if (base === undefined) {
             throw new errors.ExchangeError(this.id + ' unknown API namespace: ' + apiName);
         }
@@ -216,7 +215,7 @@ class mudrex extends mudrex$1["default"] {
         return { 'url': url, 'method': methodUpper, 'body': undefined, 'headers': requestHeaders };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
-        if (response === undefined || typeof response !== 'object') {
+        if (response === undefined) {
             return undefined;
         }
         const success = this.safeBool(response, 'success', true);
@@ -294,21 +293,22 @@ class mudrex extends mudrex$1["default"] {
         const now = this.seconds();
         const windowLength = duration * requestLimit;
         const defaultStart = now - windowLength;
-        const startTime = this.parseToInt((since !== undefined) ? (since / 1000) : defaultStart);
+        let startTime = this.parseToInt(defaultStart);
+        if (since !== undefined) {
+            startTime = this.parseToInt(since / 1000);
+        }
         const windowEnd = this.parseToInt(startTime + duration * requestLimit);
         const until = this.safeInteger(params, 'until');
         const paramsOmitted = this.omit(params, ['price', 'until']);
         const cappedEnd = (windowEnd > now) ? now : windowEnd;
-        const endTime = this.parseToInt((until !== undefined) ? (until / 1000) : cappedEnd);
+        let endTime = this.parseToInt(cappedEnd);
+        if (until !== undefined) {
+            endTime = this.parseToInt(until / 1000);
+        }
         request['start_time'] = startTime;
         request['end_time'] = endTime;
-        let response;
-        if (priceType === 'mark') {
-            response = await this.marketGetPriceMarkKline(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.marketGetPriceKline(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (priceType === 'mark') ? await this.marketGetPriceMarkKline(requestParams) : await this.marketGetPriceKline(requestParams);
         //
         //     {
         //         "success": true,
@@ -376,13 +376,11 @@ class mudrex extends mudrex$1["default"] {
         }
         const request = {};
         const response = await this.privateGetFutures(this.extend(request, params));
-        const data = this.safeValue(response, 'data', []);
         let rows = [];
-        if (Array.isArray(data)) {
-            rows = this.toArray(data);
-        }
-        else {
-            rows = this.safeList(data, 'items', []);
+        rows = this.safeList(response, 'data', []);
+        const rowsLength = rows.length;
+        if (rowsLength === 0) {
+            rows = this.safeList(this.safeDict(response, 'data', {}), 'items', []);
         }
         const resultTickers = {};
         for (let i = 0; i < rows.length; i++) {
@@ -392,18 +390,18 @@ class mudrex extends mudrex$1["default"] {
                 continue;
             }
             const m = this.safeMarket(sym);
-            const symbol = m['symbol'];
+            const symbol = this.safeString(m, 'symbol', '');
             if (symbols !== undefined && !this.inArray(symbol, symbols)) {
                 continue;
             }
-            resultTickers[symbol] = this.parseTicker(t, m);
+            resultTickers[symbol] = this.parseTicker(this.safeDict(rows, i, {}), m);
         }
         return this.filterByArrayTickers(resultTickers, 'symbol', symbols);
     }
     parseTicker(ticker, market = undefined) {
         const ms = this.safeString(ticker, 'symbol');
         const marketResolved = this.safeMarket(ms, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const pct = this.safeNumber(ticker, 'change_perc');
         return this.safeTicker({
             'symbol': symbol,
@@ -444,22 +442,22 @@ class mudrex extends mudrex$1["default"] {
         while (paging) {
             const q = this.extend({ 'limit': pageLimit, 'offset': offset }, params);
             const response = await this.privateGetFutures(q);
-            const data = this.safeValue(response, 'data', []);
+            const dataDict = this.safeDict(response, 'data');
             let items = [];
-            if (typeof data === 'object' && !Array.isArray(data)) {
-                items = this.safeList(data, 'items', []);
+            if (dataDict !== undefined) {
+                items = this.safeList(dataDict, 'items', []);
                 // hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
                 let itemsLength = items.length;
                 if (itemsLength === 0) {
-                    items = this.safeList(data, 'results', []);
+                    items = this.safeList(dataDict, 'results', []);
                     itemsLength = items.length;
                 }
-                if ((itemsLength === 0) && ('symbol' in data)) {
-                    items = [data];
+                if ((itemsLength === 0) && ('symbol' in dataDict)) {
+                    items = [dataDict];
                 }
             }
             else {
-                items = this.toArray(data);
+                items = this.safeList(response, 'data', []);
             }
             const numItems = items.length;
             if (numItems === 0) {
@@ -517,8 +515,8 @@ class mudrex extends mudrex$1["default"] {
             'contract': true,
             'linear': true,
             'inverse': false,
-            'taker': this.safeNumber(this.fees['trading'], 'taker'),
-            'maker': this.safeNumber(this.fees['trading'], 'maker'),
+            'taker': this.fees['trading']['taker'],
+            'maker': this.fees['trading']['maker'],
             'contractSize': this.safeNumber(asset, 'contract_size', 1),
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -564,19 +562,18 @@ class mudrex extends mudrex$1["default"] {
         const requested = this.safeStringN(paramsMarketType, ['trade_currency', 'tradeCurrency', 'currency']);
         const paramsOmitted = this.omit(paramsMarketType, ['trade_currency', 'tradeCurrency', 'currency']);
         const request = {};
-        let response = undefined;
         if (type === 'spot') {
             if (requested !== undefined) {
                 request['currency'] = requested;
             }
-            response = await this.privateGetWalletFunds(this.extend(request, paramsOmitted));
         }
         else {
             if (requested !== undefined) {
                 request['trade_currency'] = requested;
             }
-            response = await this.privateGetFuturesFunds(this.extend(request, paramsOmitted));
         }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (type === 'spot') ? await this.privateGetWalletFunds(requestParams) : await this.privateGetFuturesFunds(requestParams);
         let currency = requested;
         if (currency === undefined) {
             currency = 'USDT';
@@ -716,20 +713,22 @@ class mudrex extends mudrex$1["default"] {
             }
             const riskResponse = await this.privatePostFuturesPositionsPositionIdRiskorder(this.extend(riskRequest, paramsOmitted));
             const riskData = this.safeDict(riskResponse, 'data', riskResponse);
-            return this.parseOrder(riskData, market);
+            return this.parseOrder(this.extend({}, riskData), market);
         }
         const lev = this.safeInteger(params, 'leverage', 1);
         if ((type === 'market') && (price === undefined)) {
             throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a price argument for market orders');
         }
+        const orderType = (side === 'buy') ? 'LONG' : 'SHORT';
+        const triggerType = (type === 'market') ? 'MARKET' : 'LIMIT';
         const request = {
             'asset_id': market['id'],
             'is_symbol': 1,
             'leverage': this.numberToString(lev),
             'quantity': this.amountToPrecision(symbol, amount),
             'order_price': this.priceToPrecision(symbol, price),
-            'order_type': (side === 'buy') ? 'LONG' : 'SHORT',
-            'trigger_type': (type === 'market') ? 'MARKET' : 'LIMIT',
+            'order_type': orderType,
+            'trigger_type': triggerType,
             'reduce_only': this.safeBool(params, 'reduceOnly', false),
         };
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -785,7 +784,7 @@ class mudrex extends mudrex$1["default"] {
         }
         const response = await this.privatePatchFuturesOrdersOrderId(this.extend(request, params));
         const data = this.safeDict(response, 'data', response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -842,7 +841,7 @@ class mudrex extends mudrex$1["default"] {
         }
         const ts = this.parse8601(this.safeString(order, 'created_at'));
         const status = this.parseOrderStatus(this.safeStringLower(order, 'status'));
-        const sym = marketResolved['symbol'];
+        const sym = this.safeString(marketResolved, 'symbol', '');
         return this.safeOrder({
             'info': order,
             'id': oid,
@@ -895,7 +894,7 @@ class mudrex extends mudrex$1["default"] {
         };
         const response = await this.privateDeleteFuturesOrdersOrderId(this.extend(request, params));
         const data = this.safeDict(response, 'data', response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     /**
      * @method
@@ -920,7 +919,7 @@ class mudrex extends mudrex$1["default"] {
         };
         const response = await this.privateGetFuturesOrdersOrderId(this.extend(request, params));
         const data = this.safeDict(response, 'data', response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     /**
      * @method
@@ -943,22 +942,15 @@ class mudrex extends mudrex$1["default"] {
             q['limit'] = limit;
         }
         const request = this.extend(q, params);
-        let response;
-        if (state === 'closed') {
-            response = await this.privateGetFuturesOrdersHistory(request);
-        }
-        else {
-            response = await this.privateGetFuturesOrders(request);
-        }
-        const data = this.safeValue(response, 'data', []);
-        const rows = this.toArray(data);
+        const response = (state === 'closed') ? await this.privateGetFuturesOrdersHistory(request) : await this.privateGetFuturesOrders(request);
+        const rows = this.safeList(response, 'data', []);
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
         const orders = [];
         for (let i = 0; i < rows.length; i++) {
-            orders.push(this.parseOrder(rows[i], market));
+            orders.push(this.parseOrder(this.safeDict(rows, i, {}), market));
         }
         return this.filterBySymbolSinceLimit(orders, symbol, since, limit);
     }
@@ -1020,17 +1012,12 @@ class mudrex extends mudrex$1["default"] {
         }
         const q = {};
         const response = await this.privateGetFuturesPositions(this.extend(q, params));
-        const data = this.safeValue(response, 'data', []);
-        if (data === undefined) {
-            return [];
-        }
-        const rows = this.toArray(data);
+        const rows = this.safeList(response, 'data', []);
         const outPos = [];
         for (let i = 0; i < rows.length; i++) {
-            const p = rows[i];
-            const symRaw = this.safeString(p, 'symbol');
+            const symRaw = this.safeString(rows[i], 'symbol');
             const m = this.safeMarket(symRaw);
-            const pos = this.parsePosition(p, m);
+            const pos = this.parsePosition(this.safeDict(rows, i, {}), m);
             outPos.push(pos);
         }
         return this.filterByArrayPositions(outPos, 'symbol', symbols);
@@ -1154,7 +1141,7 @@ class mudrex extends mudrex$1["default"] {
         }
         const market = this.market(symbol);
         let positionId = this.safeString(params, 'position_id');
-        const amount = this.safeValue(params, 'amount');
+        const amount = this.safeString(params, 'amount');
         if (positionId === undefined) {
             const positions = await this.fetchPositions([symbol], params);
             let candidates = this.filterBy(positions, 'symbol', market['symbol']);
@@ -1184,12 +1171,12 @@ class mudrex extends mudrex$1["default"] {
             const partialParams = this.omit(params, ['order_type', 'limit_price', 'amount', 'position_id']);
             const partialResponse = await this.privatePostFuturesPositionsPositionIdClosePartial(this.extend(request, partialParams));
             const partialData = this.safeDict(partialResponse, 'data', partialResponse);
-            return this.parseOrder(partialData, market);
+            return this.parseOrder(this.extend({}, partialData), market);
         }
         const closeParams = this.omit(params, ['position_id']);
         const response = await this.privatePostFuturesPositionsPositionIdClose(this.extend(request, closeParams));
         const data = this.safeDict(response, 'data', response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     /**
      * @method
@@ -1265,8 +1252,8 @@ class mudrex extends mudrex$1["default"] {
         // every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
         const pageSize = (limit === undefined) ? 0 : limit * 2;
         const allRows = [];
-        let transactionsCount = this.parseToInt(0);
-        let calls = this.parseToInt(0);
+        let transactionsCount = 0;
+        let calls = 0;
         let offset = 0;
         let paging = true;
         while (paging) {
@@ -1284,11 +1271,11 @@ class mudrex extends mudrex$1["default"] {
                 if (this.safeString(entry, 'fee_type') === 'TRANSACTION') {
                     // count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
                     if ((market === undefined) || (this.safeString(entry, 'symbol') === market['id'])) {
-                        transactionsCount = this.parseToInt(transactionsCount + 1);
+                        transactionsCount = transactionsCount + 1;
                     }
                 }
             }
-            calls = this.parseToInt(calls + 1);
+            calls = calls + 1;
             paging = false;
             // the page cap bounds the walk when the requested symbol has few or no rows anywhere near the top of the history
             if ((limit !== undefined) && (dataLength === pageSize)) {
@@ -1320,8 +1307,9 @@ class mudrex extends mudrex$1["default"] {
         const rows = [];
         for (let i = 0; i < transactions.length; i++) {
             let rebate = undefined;
+            const transactionKey = this.safeString(transactionKeys, i);
             for (let j = 0; j < rebateKeys.length; j++) {
-                if (rebateKeys[j] === transactionKeys[i]) {
+                if (this.safeString(rebateKeys, j) === transactionKey) {
                     rebate = this.safeString(rebateAmounts, j);
                     // blank the consumed key so the next equal fill matches the next rebate, never the same one twice
                     rebateKeys[j] = '';
@@ -1355,7 +1343,7 @@ class mudrex extends mudrex$1["default"] {
         //
         const ms = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(ms, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const ts = this.parse8601(this.safeString(trade, 'created_at'));
         // exit fills carry STOPLOSS / TAKEPROFIT markers without the closing direction, so their unified direction stays undefined
         const side = this.safeStringLower(trade, 'order_type');
@@ -1439,13 +1427,8 @@ class mudrex extends mudrex$1["default"] {
                 useInr = true;
             }
         }
-        let response;
-        if (useInr) {
-            response = await this.privatePostFuturesTransfersInr(this.extend(body, params));
-        }
-        else {
-            response = await this.privatePostWalletFuturesTransfer(this.extend(body, params));
-        }
+        const requestParams = this.extend(body, params);
+        const response = (useInr) ? await this.privatePostFuturesTransfersInr(requestParams) : await this.privatePostWalletFuturesTransfer(requestParams);
         const data = this.safeDict(response, 'data', response);
         return {
             'info': response,

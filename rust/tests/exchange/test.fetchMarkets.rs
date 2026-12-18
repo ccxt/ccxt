@@ -2,54 +2,49 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMarkets(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method: Value = Value::Str("fetchMarkets".into());
-    let mut markets: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_markets", vec![]).await;
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), markets.clone()]);
-    let mut marketValues: Value = object_values(&markets);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marketValues.clone()]);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1581: bool = true;
-        while { if !__for_first_1581 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1581 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testMarket(exchange.clone(), skippedProperties.clone(), method.clone(), marketValues.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null));
+pub async fn testFetchMarkets(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchMarkets";
+    let markets = live_dispatch::dispatch(&mut exchange, "fetch_markets", vec![]).await;
+    shared::assert_dictionary_response(&exchange, &[Value::from(method), markets.clone()]);
+    let marketValues = Arc::new(markets.as_map().into_iter().flat_map(IndexMap::values).cloned().collect::<Vec<Value>>());
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&marketValues)]);
+    for i in 0i64..(marketValues.len() as i64) {
+        let marketItem = if let Value::Dict(__d) = exchange.safe_dict(&marketValues, Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        testMarket(&exchange, skippedProperties, method, Some(&marketItem));
     }
-    }
-    detectMarketConflicts(exchange, markets);
+    detectMarketConflicts(&exchange, match &markets { Value::Arr(a) => Some(a), _ => None });
     return Value::Bool(true);
-
-    Value::Null
 }
-fn detectMarketConflicts(mut exchange: Value, mut marketValues: Value) -> Value {
-    // detect if there are markets with different ids for the same symbol
-    let mut ids: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-        m
-    });
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1582: bool = true;
-        while { if !__for_first_1582 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1582 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut market: Value = marketValues.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        let mut symbol: Value = get_value(&market, &Value::Str("symbol".into()));
-        if !(ids.as_map().is_some_and(|__m| symbol.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&symbol), get_value(&market, &Value::Str("id".into()))); }
-        }  else {
-            let mut isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &get_value(&market, &Value::Str("id".into()))));
-            assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&isDifferent)))));
+fn detectMarketConflicts(exchange: &Value, marketValues: Option<&List>) -> Value {
+    let mut ids = Dict::default();
+    for i in 0i64..(marketValues.map_or(0, |a| a.len()) as i64) {
+        let market = if let Value::Dict(__d) = exchange.safe_dict(marketValues.map(|a| a.as_slice()).unwrap_or(&[]), Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        let symbol = market.get("symbol").unwrap_or(&NULL);
+        if !(ids.contains_key(&symbol.to_string())) {
+            { let __k = symbol.to_string(); let __v = (&market).key_read("id"); Arc::make_mut(&mut ids).insert(__k, __v); };
+        } else {
+            let isDifferent = ((&ids).read(symbol) != (&market).key_read("id"));
+            assert!(!(isDifferent));
         }
     }
-    }
     return Value::Bool(true);
-
-    Value::Null
 }

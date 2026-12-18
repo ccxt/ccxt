@@ -118,6 +118,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "extended":
 		extendedItf := NewExtended(exchangeArgs)
 		return extendedItf, true
+	case "foxbit":
+		foxbitItf := NewFoxbit(exchangeArgs)
+		return foxbitItf, true
 	case "gate":
 		gateItf := NewGate(exchangeArgs)
 		return gateItf, true
@@ -148,6 +151,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "independentreserve":
 		independentreserveItf := NewIndependentreserve(exchangeArgs)
 		return independentreserveItf, true
+	case "interactivebrokers":
+		interactivebrokersItf := NewInteractivebrokers(exchangeArgs)
+		return interactivebrokersItf, true
 	case "kraken":
 		krakenItf := NewKraken(exchangeArgs)
 		return krakenItf, true

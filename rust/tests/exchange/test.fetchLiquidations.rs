@@ -2,30 +2,36 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLiquidations(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method: Value = Value::Str("fetchLiquidations".into());
-    if (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchLiquidations")).cloned().unwrap_or(Value::Null) == Value::Null) || (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchLiquidations")).cloned().unwrap_or(Value::Null).as_bool() == Some(false)) {
+pub async fn testFetchLiquidations(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchLiquidations";
+    if (matches!(&exchange.has().key_read("fetchLiquidations"), Value::Null) || (exchange.has().key_read("fetchLiquidations") == Value::Bool(false))) {
         return Value::Bool(true);
     }
-    let mut items: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_liquidations", vec![code.clone()]).await;
-    assert!(ccxt::runtime::is_true(&((matches!(&items, Value::Arr(_))))));
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1578: bool = true;
-        while { if !__for_first_1578 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1578 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(items.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), items.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), code.clone());
+    let items = live_dispatch::dispatch(&mut exchange, "fetch_liquidations", vec![Value::from(code)]).await;
+    assert!(matches!(&items, Value::Arr(_)));
+    for i in 0i64..(items.len() as i64) {
+        { let __v0 = items.read(&Value::Int(i)); testLiquidation(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, code) };
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), code.clone(), items.clone()]);
+    shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(code), items]);
     return Value::Bool(true);
-
-    Value::Null
 }

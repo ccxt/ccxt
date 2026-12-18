@@ -6,13 +6,13 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinbaseinternational import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, Int, Leverage, Market, Num, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, FundingRateHistory, MarketInterface, TransferEntry
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingRate, FundingRateHistory, Int, Leverage, Market, MarketInterface, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
 from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import NotSupported
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -26,7 +26,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'countries': ['US'],
             'certified': False,
             'pro': True,
-            'rateLimit': 100,  # 10 requests per second
+            'rateLimit': 100,
             'version': 'v2',
             'userAgent': self.userAgents['chrome'],
             'has': {
@@ -143,138 +143,390 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'post': {
-                        'auth': {'cost': 1},
+                        'auth': {
+                            'cost': 1,
+                        },
                     },
                     'get': {
-                        'disable_heartbeat': {'cost': 1},
-                        'get_announcements': {'cost': 1},
-                        'get_block_rfq_trades': {'cost': 1},
-                        'get_book_summary_by_currency': {'cost': 1},
-                        'get_book_summary_by_instrument': {'cost': 1},
-                        'get_combo_details': {'cost': 1},
-                        'get_combo_ids': {'cost': 1},
-                        'get_combos': {'cost': 1},
-                        'get_contract_size': {'cost': 1},
-                        'get_currencies': {'cost': 1},
-                        'get_delivery_prices': {'cost': 1},
-                        'get_expirations': {'cost': 1},
-                        'get_funding_chart_data': {'cost': 1},
-                        'get_funding_rate_history': {'cost': 1},
-                        'get_funding_rate_value': {'cost': 1},
-                        'get_historical_volatility': {'cost': 1},
-                        'get_index_chart_data': {'cost': 1},
-                        'get_index_price': {'cost': 1},
-                        'get_index_price_names': {'cost': 1},
-                        'get_instrument': {'cost': 1},
-                        'get_instruments': {'cost': 1},
-                        'get_last_settlements_by_currency': {'cost': 1},
-                        'get_last_settlements_by_instrument': {'cost': 1},
-                        'get_last_trades_by_currency': {'cost': 1},
-                        'get_last_trades_by_currency_and_time': {'cost': 1},
-                        'get_last_trades_by_instrument': {'cost': 1},
-                        'get_last_trades_by_instrument_and_time': {'cost': 1},
-                        'get_mark_price_history': {'cost': 1},
-                        'get_order_book': {'cost': 1},
-                        'get_order_book_by_instrument_id': {'cost': 1},
-                        'get_supported_index_names': {'cost': 1},
-                        'get_time': {'cost': 1},
-                        'get_trade_volumes': {'cost': 1},
-                        'get_tradingview_chart_data': {'cost': 1},
-                        'get_volatility_index_data': {'cost': 1},
-                        'hello': {'cost': 1},
-                        'set_heartbeat': {'cost': 1},
-                        'status': {'cost': 1},
-                        'subscribe': {'cost': 1},
-                        'test': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'tickers_by_currency': {'cost': 1},
-                        'unsubscribe': {'cost': 1},
-                        'unsubscribe_all': {'cost': 1},
+                        'disable_heartbeat': {
+                            'cost': 1,
+                        },
+                        'get_announcements': {
+                            'cost': 1,
+                        },
+                        'get_block_rfq_trades': {
+                            'cost': 1,
+                        },
+                        'get_book_summary_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_book_summary_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_combo_details': {
+                            'cost': 1,
+                        },
+                        'get_combo_ids': {
+                            'cost': 1,
+                        },
+                        'get_combos': {
+                            'cost': 1,
+                        },
+                        'get_contract_size': {
+                            'cost': 1,
+                        },
+                        'get_currencies': {
+                            'cost': 1,
+                        },
+                        'get_delivery_prices': {
+                            'cost': 1,
+                        },
+                        'get_expirations': {
+                            'cost': 1,
+                        },
+                        'get_funding_chart_data': {
+                            'cost': 1,
+                        },
+                        'get_funding_rate_history': {
+                            'cost': 1,
+                        },
+                        'get_funding_rate_value': {
+                            'cost': 1,
+                        },
+                        'get_historical_volatility': {
+                            'cost': 1,
+                        },
+                        'get_index_chart_data': {
+                            'cost': 1,
+                        },
+                        'get_index_price': {
+                            'cost': 1,
+                        },
+                        'get_index_price_names': {
+                            'cost': 1,
+                        },
+                        'get_instrument': {
+                            'cost': 1,
+                        },
+                        'get_instruments': {
+                            'cost': 1,
+                        },
+                        'get_last_settlements_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_last_settlements_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_last_trades_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_last_trades_by_currency_and_time': {
+                            'cost': 1,
+                        },
+                        'get_last_trades_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_last_trades_by_instrument_and_time': {
+                            'cost': 1,
+                        },
+                        'get_mark_price_history': {
+                            'cost': 1,
+                        },
+                        'get_order_book': {
+                            'cost': 1,
+                        },
+                        'get_order_book_by_instrument_id': {
+                            'cost': 1,
+                        },
+                        'get_supported_index_names': {
+                            'cost': 1,
+                        },
+                        'get_time': {
+                            'cost': 1,
+                        },
+                        'get_trade_volumes': {
+                            'cost': 1,
+                        },
+                        'get_tradingview_chart_data': {
+                            'cost': 1,
+                        },
+                        'get_volatility_index_data': {
+                            'cost': 1,
+                        },
+                        'hello': {
+                            'cost': 1,
+                        },
+                        'set_heartbeat': {
+                            'cost': 1,
+                        },
+                        'status': {
+                            'cost': 1,
+                        },
+                        'subscribe': {
+                            'cost': 1,
+                        },
+                        'test': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'tickers_by_currency': {
+                            'cost': 1,
+                        },
+                        'unsubscribe': {
+                            'cost': 1,
+                        },
+                        'unsubscribe_all': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'accept_block_rfq': {'cost': 1},
-                        'add_block_rfq_quote': {'cost': 1},
-                        'approve_block_trade': {'cost': 1},
-                        'buy': {'cost': 1},
-                        'cancel': {'cost': 1},
-                        'cancel_all': {'cost': 1},
-                        'cancel_all_block_rfq_quotes': {'cost': 1},
-                        'cancel_all_by_currency': {'cost': 1},
-                        'cancel_all_by_currency_pair': {'cost': 1},
-                        'cancel_all_by_instrument': {'cost': 1},
-                        'cancel_all_by_kind_or_type': {'cost': 1},
-                        'cancel_block_rfq': {'cost': 1},
-                        'cancel_block_rfq_quote': {'cost': 1},
-                        'cancel_block_rfq_trigger': {'cost': 1},
-                        'cancel_by_label': {'cost': 1},
-                        'change_margin_model': {'cost': 1},
-                        'close_position': {'cost': 1},
-                        'create_block_rfq': {'cost': 1},
-                        'create_combo': {'cost': 1},
-                        'disable_cancel_on_disconnect': {'cost': 1},
-                        'edit': {'cost': 1},
-                        'edit_block_rfq_quote': {'cost': 1},
-                        'edit_by_label': {'cost': 1},
-                        'enable_cancel_on_disconnect': {'cost': 1},
-                        'execute_block_trade': {'cost': 1},
-                        'get_access_log': {'cost': 1},
-                        'get_account_summaries': {'cost': 1},
-                        'get_account_summary': {'cost': 1},
-                        'get_block_rfq_makers': {'cost': 1},
-                        'get_block_rfq_quotes': {'cost': 1},
-                        'get_block_rfq_user_info': {'cost': 1},
-                        'get_block_rfqs': {'cost': 1},
-                        'get_block_trade': {'cost': 1},
-                        'get_block_trade_requests': {'cost': 1},
-                        'get_block_trades': {'cost': 1},
-                        'get_broker_trade_requests': {'cost': 1},
-                        'get_broker_trades': {'cost': 1},
-                        'get_cancel_on_disconnect': {'cost': 1},
-                        'get_leg_prices': {'cost': 1},
-                        'get_leverage': {'cost': 1},
-                        'get_margins': {'cost': 1},
-                        'get_max_order_size': {'cost': 1},
-                        'get_open_orders': {'cost': 1},
-                        'get_open_orders_by_currency': {'cost': 1},
-                        'get_open_orders_by_instrument': {'cost': 1},
-                        'get_open_orders_by_label': {'cost': 1},
-                        'get_order_history_by_currency': {'cost': 1},
-                        'get_order_history_by_instrument': {'cost': 1},
-                        'get_order_margin_by_ids': {'cost': 1},
-                        'get_order_state': {'cost': 1},
-                        'get_order_state_by_label': {'cost': 1},
-                        'get_pme_params': {'cost': 1},
-                        'get_position': {'cost': 1},
-                        'get_positions': {'cost': 1},
-                        'get_risk_profile': {'cost': 1},
-                        'get_settlement_history_by_currency': {'cost': 1},
-                        'get_settlement_history_by_instrument': {'cost': 1},
-                        'get_subaccounts': {'cost': 1},
-                        'get_subaccounts_details': {'cost': 1},
-                        'get_trading_limits': {'cost': 1},
-                        'get_transaction_log': {'cost': 10},  # 1 request per second
-                        'get_trigger_order_history': {'cost': 1},
-                        'get_user_locks': {'cost': 1},
-                        'get_user_trades_by_currency': {'cost': 1},
-                        'get_user_trades_by_currency_and_time': {'cost': 1},
-                        'get_user_trades_by_instrument': {'cost': 1},
-                        'get_user_trades_by_instrument_and_time': {'cost': 1},
-                        'get_user_trades_by_order': {'cost': 1},
-                        'invalidate_block_trade_signature': {'cost': 1},
-                        'logout': {'cost': 1},
-                        'pme/simulate': {'cost': 1},
-                        'reject_block_trade': {'cost': 1},
-                        'sell': {'cost': 1},
-                        'set_leverage': {'cost': 1},
-                        'simulate_block_trade': {'cost': 1},
-                        'simulate_portfolio': {'cost': 1},
-                        'subscribe': {'cost': 1},
-                        'submit_transfer_between_subaccounts': {'cost': 1},
-                        'unsubscribe': {'cost': 1},
-                        'unsubscribe_all': {'cost': 1},
-                        'verify_block_trade': {'cost': 1},
+                        'accept_block_rfq': {
+                            'cost': 1,
+                        },
+                        'add_block_rfq_quote': {
+                            'cost': 1,
+                        },
+                        'approve_block_trade': {
+                            'cost': 1,
+                        },
+                        'buy': {
+                            'cost': 1,
+                        },
+                        'cancel': {
+                            'cost': 1,
+                        },
+                        'cancel_all': {
+                            'cost': 1,
+                        },
+                        'cancel_all_block_rfq_quotes': {
+                            'cost': 1,
+                        },
+                        'cancel_all_by_currency': {
+                            'cost': 1,
+                        },
+                        'cancel_all_by_currency_pair': {
+                            'cost': 1,
+                        },
+                        'cancel_all_by_instrument': {
+                            'cost': 1,
+                        },
+                        'cancel_all_by_kind_or_type': {
+                            'cost': 1,
+                        },
+                        'cancel_block_rfq': {
+                            'cost': 1,
+                        },
+                        'cancel_block_rfq_quote': {
+                            'cost': 1,
+                        },
+                        'cancel_block_rfq_trigger': {
+                            'cost': 1,
+                        },
+                        'cancel_by_label': {
+                            'cost': 1,
+                        },
+                        'change_margin_model': {
+                            'cost': 1,
+                        },
+                        'close_position': {
+                            'cost': 1,
+                        },
+                        'create_block_rfq': {
+                            'cost': 1,
+                        },
+                        'create_combo': {
+                            'cost': 1,
+                        },
+                        'disable_cancel_on_disconnect': {
+                            'cost': 1,
+                        },
+                        'edit': {
+                            'cost': 1,
+                        },
+                        'edit_block_rfq_quote': {
+                            'cost': 1,
+                        },
+                        'edit_by_label': {
+                            'cost': 1,
+                        },
+                        'enable_cancel_on_disconnect': {
+                            'cost': 1,
+                        },
+                        'execute_block_trade': {
+                            'cost': 1,
+                        },
+                        'get_access_log': {
+                            'cost': 1,
+                        },
+                        'get_account_summaries': {
+                            'cost': 1,
+                        },
+                        'get_account_summary': {
+                            'cost': 1,
+                        },
+                        'get_block_rfq_makers': {
+                            'cost': 1,
+                        },
+                        'get_block_rfq_quotes': {
+                            'cost': 1,
+                        },
+                        'get_block_rfq_user_info': {
+                            'cost': 1,
+                        },
+                        'get_block_rfqs': {
+                            'cost': 1,
+                        },
+                        'get_block_trade': {
+                            'cost': 1,
+                        },
+                        'get_block_trade_requests': {
+                            'cost': 1,
+                        },
+                        'get_block_trades': {
+                            'cost': 1,
+                        },
+                        'get_broker_trade_requests': {
+                            'cost': 1,
+                        },
+                        'get_broker_trades': {
+                            'cost': 1,
+                        },
+                        'get_cancel_on_disconnect': {
+                            'cost': 1,
+                        },
+                        'get_leg_prices': {
+                            'cost': 1,
+                        },
+                        'get_leverage': {
+                            'cost': 1,
+                        },
+                        'get_margins': {
+                            'cost': 1,
+                        },
+                        'get_max_order_size': {
+                            'cost': 1,
+                        },
+                        'get_open_orders': {
+                            'cost': 1,
+                        },
+                        'get_open_orders_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_open_orders_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_open_orders_by_label': {
+                            'cost': 1,
+                        },
+                        'get_order_history_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_order_history_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_order_margin_by_ids': {
+                            'cost': 1,
+                        },
+                        'get_order_state': {
+                            'cost': 1,
+                        },
+                        'get_order_state_by_label': {
+                            'cost': 1,
+                        },
+                        'get_pme_params': {
+                            'cost': 1,
+                        },
+                        'get_position': {
+                            'cost': 1,
+                        },
+                        'get_positions': {
+                            'cost': 1,
+                        },
+                        'get_risk_profile': {
+                            'cost': 1,
+                        },
+                        'get_settlement_history_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_settlement_history_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_subaccounts': {
+                            'cost': 1,
+                        },
+                        'get_subaccounts_details': {
+                            'cost': 1,
+                        },
+                        'get_trading_limits': {
+                            'cost': 1,
+                        },
+                        'get_transaction_log': {
+                            'cost': 10,
+                        },
+                        'get_trigger_order_history': {
+                            'cost': 1,
+                        },
+                        'get_user_locks': {
+                            'cost': 1,
+                        },
+                        'get_user_trades_by_currency': {
+                            'cost': 1,
+                        },
+                        'get_user_trades_by_currency_and_time': {
+                            'cost': 1,
+                        },
+                        'get_user_trades_by_instrument': {
+                            'cost': 1,
+                        },
+                        'get_user_trades_by_instrument_and_time': {
+                            'cost': 1,
+                        },
+                        'get_user_trades_by_order': {
+                            'cost': 1,
+                        },
+                        'invalidate_block_trade_signature': {
+                            'cost': 1,
+                        },
+                        'logout': {
+                            'cost': 1,
+                        },
+                        'pme/simulate': {
+                            'cost': 1,
+                        },
+                        'reject_block_trade': {
+                            'cost': 1,
+                        },
+                        'sell': {
+                            'cost': 1,
+                        },
+                        'set_leverage': {
+                            'cost': 1,
+                        },
+                        'simulate_block_trade': {
+                            'cost': 1,
+                        },
+                        'simulate_portfolio': {
+                            'cost': 1,
+                        },
+                        'subscribe': {
+                            'cost': 1,
+                        },
+                        'submit_transfer_between_subaccounts': {
+                            'cost': 1,
+                        },
+                        'unsubscribe': {
+                            'cost': 1,
+                        },
+                        'unsubscribe_all': {
+                            'cost': 1,
+                        },
+                        'verify_block_trade': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -324,10 +576,10 @@ class coinbaseinternational(Exchange, ImplicitAPI):
                 '1d': '1D',
             },
             'options': {
-                'route': 'auto',  # deribit for native Deribit, coinbase for Coinbase, auto detects known native key formats
+                'route': 'auto',
                 'brokerId': 'ccxt',
-                'portfolio': '',  # default portfolio id
-                'accessTokenRefreshRatio': 0.8,  # refresh the bearer token after 80% of expires_in
+                'portfolio': '',
+                'accessTokenRefreshRatio': 0.8,
                 'networksById': {
                     'networks/algorand-mainnet': 'ALGO',
                     'networks/aptos-mainnet': 'APT',
@@ -366,15 +618,15 @@ class coinbaseinternational(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': True,
-                        'stopLossPrice': False,  # todo implementation
-                        'takeProfitPrice': False,  # todo implementation
-                        'attachedStopLossTakeProfit': None,  # todo implementation
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
                             'FOK': True,
                             'PO': True,
                             'GTD': True,
-                            'GTC': True,  # has 30 days max
+                            'GTC': True,
                         },
                         'hedged': False,
                         'trailing': False,
@@ -449,7 +701,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         https://docs.deribit.com/api-reference/supporting/public-get_time
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         paramsResolved = self.handle_route_and_params('fetchTime', params)
@@ -475,7 +727,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         https://docs.deribit.com/api-reference/market-data/public-get_instruments
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.currency]: settlement currency filter, defaults to any on Deribit
         :returns dict[]: an array of objects representing market data
         """
@@ -573,7 +825,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         return self.parse_markets(instruments)
 
     def parse_market(self, market: dict) -> Market:
-        instrumentName = self.safe_string(market, 'instrument_name')
+        instrumentName = self.safe_string(market, 'instrument_name', '')
         lowercaseId = self.safe_string_lower(market, 'instrument_name')
         baseId = self.safe_string(market, 'base_currency')
         quoteId = self.safe_string(market, 'counter_currency')
@@ -584,8 +836,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         isPerpetual = (settlementPeriod == 'perpetual')
         isFuture = not isPerpetual and (kind.find('future') >= 0)
         isOption = (kind.find('option') >= 0)
-        comboPosition = kind.find('combo')
-        isComboMarket = comboPosition >= 0
+        isComboMarket = (kind.find('combo') >= 0)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         settle = self.safe_currency_code(settleId)
@@ -605,7 +856,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         inverse = None if isSpot else (settle != quote)
         marketSettle = None if isSpot else settle
         marketSettleId = None if isSpot else settleId
-        minTradeAmount = self.safe_number(market, 'min_trade_amount')
+        # min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        # while ccxt's unified amount of a contract market is a number of contracts
+        minTradeAmountString = self.safe_string(market, 'min_trade_amount')
+        contractSizeString = self.safe_string(market, 'contract_size')
+        if not isSpot and (minTradeAmountString is not None) and (contractSizeString is not None):
+            minTradeAmountString = Precise.string_div(minTradeAmountString, contractSizeString)
+        minTradeAmount = self.parse_number(minTradeAmountString)
         tickSize = self.safe_number(market, 'tick_size')
         isFutureOrOption = isFuture or isOption
         expiry = self.safe_integer(market, 'expiration_timestamp') if isFutureOrOption else None
@@ -619,8 +876,11 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             optionTypeLetter = 'P'
             if optionType == 'call':
                 optionTypeLetter = 'C'
-            strikeString = self.number_to_string(strike)
+            strikeString = self.safe_string(market, 'strike', '')
             symbol = symbol + '-' + strikeString + '-' + optionTypeLetter
+        taker = self.safe_number(market, 'taker_commission')
+        maker = self.safe_number(market, 'maker_commission')
+        contractSize = None if isSpot else self.safe_number(market, 'contract_size')
         marketStructure = {
             'id': instrumentName,
             'lowercaseId': lowercaseId,
@@ -641,9 +901,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'contract': not isSpot,
             'linear': linear,
             'inverse': inverse,
-            'taker': self.safe_number(market, 'taker_commission'),
-            'maker': self.safe_number(market, 'maker_commission'),
-            'contractSize': None if isSpot else self.safe_number(market, 'contract_size'),
+            'taker': taker,
+            'maker': maker,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
             'strike': strike,
@@ -684,7 +944,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         https://docs.deribit.com/api-reference/market-data/public-get_currencies
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: an associative dictionary of currencies
         """
         paramsResolved = self.handle_route_and_params('fetchCurrencies', params)
@@ -822,9 +1082,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch, default 100 max 10000
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         paramsResolved = self.handle_route_and_params('fetchOHLCV', params)
@@ -847,7 +1107,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if since is None:
             if limitResolved is None:
                 limitResolved = 100
-            request['start_timestamp'] = self.sum(now, self.parse_to_int(limitResolved) * duration * -1000)
+            request['start_timestamp'] = (now + (self.parse_to_int(limitResolved) * duration * -1000))
             request['end_timestamp'] = now
         else:
             sinceResolved = max(since - 1, 0)
@@ -855,7 +1115,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             if limitResolved is None:
                 request['end_timestamp'] = now
             else:
-                request['end_timestamp'] = self.sum(sinceResolved, self.parse_to_int(limitResolved) * duration * 1000)
+                request['end_timestamp'] = (sinceResolved + (self.parse_to_int(limitResolved) * duration * 1000))
         until = self.safe_integer(paramsPaginate, 'until')
         if until is not None:
             request['end_timestamp'] = until
@@ -884,10 +1144,17 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         candles = self.convert_trading_view_to_ohlcv(result, 'ticks', 'open', 'high', 'low', 'close', 'volume', True)
         return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict | list, market: Market = None) -> list:
         isArray = isinstance(ohlcv, list)
         if isArray:
-            return ohlcv
+            return [
+                self.safe_integer(ohlcv, 0),
+                self.safe_number(ohlcv, 1),
+                self.safe_number(ohlcv, 2),
+                self.safe_number(ohlcv, 3),
+                self.safe_number(ohlcv, 4),
+                self.safe_number(ohlcv, 5),
+            ]
         return [
             self.parse8601(self.safe_string_2(ohlcv, 'start', 'time')),
             self.safe_number(ohlcv, 'open'),
@@ -908,18 +1175,15 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: native Deribit automatic pagination is not supported
+        :param boolean [params.paginate]: automatic pagination is not supported
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchFundingRateHistory', params)
-        paramsPaginate = paramsResolved
-        if self.is_native_deribit_credentials():
-            paginate, paramsFinal = self.handle_option_bool_and_params(paramsResolved, 'fetchFundingRateHistory', 'paginate', False)
-            if paginate:
-                raise NotSupported(self.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until')
-            paramsPaginate = paramsFinal
+        paginate, paramsPaginate = self.handle_option_bool_and_params(paramsResolved, 'fetchFundingRateHistory', 'paginate', False)
+        if paginate:
+            raise NotSupported(self.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until')
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         if self.markets is None:
@@ -936,14 +1200,12 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'end_timestamp': now,
         }
         if limit is not None:
-            endTimestamp = self.sum(sinceResolved, limit * duration)
+            endTimestamp = ((sinceResolved if isinstance(sinceResolved, (int, float)) else 0) + (limit * duration))
             request['end_timestamp'] = endTimestamp
         until = self.safe_integer(paramsPaginate, 'until')
         if until is not None:
             request['end_timestamp'] = until
-        paramsOmitted = paramsPaginate
-        if (until is not None) or self.is_native_deribit_credentials():
-            paramsOmitted = self.omit(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, 'until')
         response = await self.publicGetGetFundingRateHistory(self.extend(request, paramsOmitted))
         #
         #     {
@@ -966,8 +1228,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         rawRates = self.safe_list(response, 'result', [])
         return self.parse_funding_rate_histories(rawRates, market, since, limit)
 
-    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
-        fundingRate = self.parse_funding_rate(info, market)
+    def parse_funding_rate_history(self, info: dict, market: Market = None) -> FundingRateHistory:
+        fundingRate = self.parse_funding_rate(self.extend({}, info), market)
         return {
             'info': info,
             'symbol': fundingRate['symbol'],
@@ -976,7 +1238,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'datetime': fundingRate['datetime'],
         }
 
-    def parse_funding_rate(self, contract: object, market: Market = None):
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # fetchFundingRateHistory
         #
@@ -1018,7 +1280,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchTickers', params)
@@ -1029,8 +1291,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchTickers() requires a symbols argument')
         tickers = {}
         for i in range(0, len(symbolsResolved)):
-            symbol = self.safe_string(symbolsResolved, i)
-            if symbol is None:
+            symbol = self.safe_string(symbolsResolved, i, '')
+            if symbol == '':
                 continue
             ticker = await self.fetch_ticker(symbol, paramsResolved)
             tickers[symbol] = ticker
@@ -1045,7 +1307,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchTicker', params)
@@ -1091,7 +1353,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         ticker = self.safe_dict(response, 'result', {})
         return self.parse_ticker(ticker, market)
 
-    def parse_ticker(self, ticker: object, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         #     {
         #         "timestamp": 1788867258984,
@@ -1148,7 +1410,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'indexPrice': self.safe_number(ticker, 'index_price'),
         })
 
-    async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}):
+    async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches a market order book
 
@@ -1158,7 +1420,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param int [limit]: the maximum number of bids and asks to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchOrderBook', params)
@@ -1171,7 +1433,16 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if limit is not None:
             request['depth'] = limit
             if self.is_native_deribit_credentials():
-                depths = [1, 5, 10, 20, 50, 100, 1000, 10000]
+                depths = [
+                    1,
+                    5,
+                    10,
+                    20,
+                    50,
+                    100,
+                    1000,
+                    10000,
+                ]
                 if (limit < 1) or (limit > 10000):
                     raise BadRequest(self.id + ' fetchOrderBook() limit must be between 1 and 10000')
                 for i in range(0, len(depths)):
@@ -1238,7 +1509,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         https://docs.deribit.com/api-reference/account-management/private-get_account_summary
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.code]: unified currency code for a native Deribit single account summary
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
@@ -1247,15 +1518,14 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             await self.load_markets()
         await self.authenticate_v2()
         code = self.safe_string(paramsResolved, 'code')
-        paramsOmitted = paramsResolved
+        paramsOmitted = self.extend({}, paramsResolved)
         if self.is_native_deribit_credentials():
             paramsOmitted = self.omit(paramsResolved, 'code')
-        response = None
-        if self.is_native_deribit_credentials() and (code is not None):
-            request = {'currency': self.currency_id(code)}
-            response = await self.privateGetGetAccountSummary(self.extend(request, paramsOmitted))
-        else:
-            response = await self.privateGetGetAccountSummaries(paramsOmitted)
+        request = {}
+        singleCurrency = self.is_native_deribit_credentials() and (code is not None)
+        if singleCurrency:
+            request['currency'] = self.currency_id(code)
+        response = await self.privateGetGetAccountSummary(self.extend(request, paramsOmitted)) if singleCurrency else await self.privateGetGetAccountSummaries(paramsOmitted)
         #
         # {
         #     "id": 2515,
@@ -1497,23 +1767,21 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         # }
         #
         result = self.safe_dict(response, 'result', {})
+        summaries = self.safe_list(result, 'summaries')
         if not self.is_native_deribit_credentials():
             # Account summaries are arrays; retain the gateway info shape without dropping balances.
-            summaries = self.safe_list(result, 'summaries')
             if summaries is not None:
-                return self.parse_balance_list(summaries)
-            return self.parse_balance_list(self.safe_dict(result, 'summaries', []))
-        return self.parse_balance_list(result)
+                return self.parse_balance_list(summaries, summaries)
+            # a missing summary row has no currency, so the loop skips it
+            return self.parse_balance_list(self.safe_dict(result, 'summaries', []), [self.safe_dict(result, 'summaries', {})])
+        if summaries is not None:
+            return self.parse_balance_list(result, summaries)
+        return self.parse_balance_list(result, [result])
 
-    def parse_balance_list(self, response: object) -> Balances:
+    def parse_balance_list(self, response: dict | list, summaries: list[dict]) -> Balances:
         result = {
             'info': response,
         }
-        summaries = [response]
-        if isinstance(response, list):
-            summaries = response
-        elif self.is_native_deribit_credentials():
-            summaries = self.safe_list(response, 'summaries', [response])
         for i in range(0, len(summaries)):
             data = self.safe_dict(summaries, i)
             currencyId = self.safe_string(data, 'currency')
@@ -1539,7 +1807,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch transfers for
         :param int [limit]: the maximum number of transfers structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest transfer to fetch
         :param str [params.continuation]: continuation token for pagination
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
@@ -1671,7 +1939,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market the position is held in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchPosition', params)
@@ -1753,10 +2021,10 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         size = self.safe_string(position, 'size')
         amount = size  # `contract_size` converts between `amount` and `contracts`
         notional = None
-        if self.safe_bool(marketResolved, 'option', False):
+        if marketResolved['option']:
             # For options, "size" is the base currency (e.g. BTC) instead of quote currency
             notional = Precise.string_mul(size, self.safe_string(position, 'mark_price'))
-        elif self.safe_bool(marketResolved, 'linear', False):
+        elif marketResolved['linear']:
             amount = self.safe_string(position, 'size_currency')  # The size of the position in terms of base currency (e.g. BTC for BTC/USDC:USDC)
             notional = size
         else:
@@ -1798,7 +2066,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param str [params.currency]: settlement currency filter
         :param str [params.kind]: instrument kind filter
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
@@ -1855,7 +2123,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest transaction to fetch
         :param int [limit]: the maximum number of transactions to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest transaction to fetch
         :param str [params.query]: transaction-log query filter
         :param str [params.continuation]: continuation token for pagination
@@ -1944,7 +2212,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch withdrawals for
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest transaction to fetch
         :param str [params.continuation]: continuation token for pagination
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
@@ -1952,7 +2220,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         paramsResolved = self.handle_route_and_params('fetchWithdrawals', params)
         if self.markets is None:
             await self.load_markets()
-        return await self.fetch_deposits_withdrawals(code, since, limit, self.extend(paramsResolved, {'query': 'withdrawal'}))
+        return await self.fetch_deposits_withdrawals(code, since, limit, self.extend(paramsResolved, {
+            'query': 'withdrawal',
+        }))
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1965,7 +2235,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch deposits for
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest transaction to fetch
         :param str [params.continuation]: continuation token for pagination
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
@@ -1973,7 +2243,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         paramsResolved = self.handle_route_and_params('fetchDeposits', params)
         if self.markets is None:
             await self.load_markets()
-        return await self.fetch_deposits_withdrawals(code, since, limit, self.extend(paramsResolved, {'query': 'deposit'}))
+        return await self.fetch_deposits_withdrawals(code, since, limit, self.extend(paramsResolved, {
+            'query': 'deposit',
+        }))
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2043,16 +2315,19 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
     def get_order_amount(self, market: MarketInterface, amount: Num) -> Str:
         """
- @ignore
-        converts unified native Deribit contract quantities to exchange amount units
+        @ignore
+        converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+
+        https://docs.cdp.coinbase.com/api-reference/trading/private-buy
+
         :param dict market: unified market
         :param float amount: unified order quantity
         :returns str: precision-formatted exchange order amount
         """
-        exchangeAmount = self.number_to_string(amount)
-        if self.is_native_deribit_credentials() and (self.safe_bool(market, 'contract', False)):
-            exchangeAmount = Precise.string_mul(exchangeAmount, self.safe_string(market, 'contractSize'))
-        return self.amount_to_precision(market['symbol'], exchangeAmount)
+        amountString = self.amount_to_precision(self.safe_string(market, 'symbol'), amount)
+        if market['contract']:
+            return Precise.string_mul(amountString, self.safe_string(market, 'contractSize'))
+        return amountString
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2066,16 +2341,16 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: number of contracts for native Deribit derivatives, otherwise the exchange order amount(base currency for spot)
+        :param float amount: number of contracts for derivatives, the base currency amount for spot
         :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param float [params.stopPrice]: alias for triggerPrice
         :param float [params.triggerPrice]: price to trigger stop orders
         :param float [params.stopLossPrice]: price to trigger stop-loss orders
         :param bool [params.postOnly]: True or False
         :param str [params.tif]: 'GTC', 'IOC', 'GTD' default is 'GTC' for limit orders and 'IOC' for market orders
-        :param str [params.expire_time]: The expiration time required for orders with the time in force set to GTT. Must not go beyond 30 days of the current time. Uses ISO-8601 format(e.g., 2023-03-16T23:59:53Z)
+        :param str [params.expire_time]: The expiration time required for orders with the time in force set to GTT. Must not go beyond 30 days of the current time. Uses ISO-8601 format (e.g., 2023-03-16T23:59:53Z)
         :param str [params.stp_mode]: Possible values: [NONE, AGGRESSING, BOTH] Specifies the behavior for self match handling. None disables the functionality, new cancels the newest order, and both cancels both orders.
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2083,15 +2358,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
+        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'])
         if side is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
-        if self.is_native_deribit_credentials():
-            triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'])
-            if (side != 'buy') and (side != 'sell'):
-                raise ArgumentsRequired(self.id + ' createOrder() requires a buy or sell side argument')
-            if (self.safe_number(paramsResolved, 'stopLossPrice') is not None) or (self.safe_number(paramsResolved, 'takeProfitPrice') is not None):
-                raise NotSupported(self.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice')
+        if (side != 'buy') and (side != 'sell'):
+            raise ArgumentsRequired(self.id + ' createOrder() requires a buy or sell side argument')
+        if (self.safe_number(paramsResolved, 'stopLossPrice') is not None) or (self.safe_number(paramsResolved, 'takeProfitPrice') is not None):
+            raise NotSupported(self.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice')
         request = {
             'instrument_name': market['id'],
             'amount': self.get_order_amount(market, amount),
@@ -2102,21 +2375,17 @@ class coinbaseinternational(Exchange, ImplicitAPI):
                 request['type'] = 'stop_limit'
             else:
                 request['type'] = 'stop_market'
-            request['trigger_price'] = triggerPrice
-            if self.is_native_deribit_credentials():
-                request['trigger'] = self.safe_string(paramsResolved, 'trigger', 'last_price')
+            request['trigger_price'] = self.number_to_string(triggerPrice)
+            request['trigger'] = self.safe_string(paramsResolved, 'trigger', 'last_price')
         if type == 'limit':
             if price is None:
                 raise InvalidOrder(self.id + ' createOrder() requires a price parameter for a limit order types')
-            request['price'] = price
-            if self.is_native_deribit_credentials():
-                request['price'] = self.price_to_precision(symbol, price)
+            request['price'] = self.price_to_precision(symbol, price)
         postOnly = self.safe_bool_2(paramsResolved, 'postOnly', 'post_only')
         timeInForce = self.safe_string_2(paramsResolved, 'tif', 'timeInForce')
-        if self.is_native_deribit_credentials():
-            reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
-            if reduceOnly is not None:
-                request['reduce_only'] = reduceOnly
+        reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
+        if reduceOnly is not None:
+            request['reduce_only'] = reduceOnly
         if postOnly is not None:
             request['post_only'] = postOnly
             request['reject_post_only'] = postOnly
@@ -2135,21 +2404,28 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             brokerId = self.safe_string(self.options, 'brokerId')
             if brokerId is not None:
                 request['label'] = brokerId + '-' + self.uuid22()
-        if self.is_native_deribit_credentials() and ((timeInForce == 'PO') or (postOnly is True)):
+        if (timeInForce == 'PO') or (postOnly is True):
             if type == 'market':
                 raise InvalidOrder(self.id + ' createOrder() cannot create post-only market orders')
             request['post_only'] = True
             request['reject_post_only'] = True
             request['time_in_force'] = 'good_til_cancelled'
-        paramsOrder = self.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price'])
-        if self.is_native_deribit_credentials():
-            paramsOrder = self.omit(paramsOrder, ['reduceOnly', 'reduce_only'])
+        paramsOrder = self.omit(paramsResolved, [
+            'clientOrderId',
+            'client_order_id',
+            'postOnly',
+            'post_only',
+            'tif',
+            'timeInForce',
+            'triggerPrice',
+            'stopPrice',
+            'stop_price',
+            'reduceOnly',
+            'reduce_only',
+        ])
         await self.authenticate_v2()
-        response = None
-        if side == 'buy':
-            response = await self.privateGetBuy(self.extend(request, paramsOrder))
-        else:
-            response = await self.privateGetSell(self.extend(request, paramsOrder))
+        query = self.extend(request, paramsOrder)
+        response = await self.privateGetBuy(query) if (side == 'buy') else await self.privateGetSell(query)
         #
         #     {
         #         "id": 6130,
@@ -2293,7 +2569,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         lastUpdateTimestamp = self.safe_integer(order, 'last_update_timestamp')
         filled = self.safe_number(order, 'filled_amount')
         amount = self.safe_number(order, 'amount')
-        if self.is_native_deribit_credentials() and (self.safe_bool(marketResolved, 'contract', False)):
+        if marketResolved['contract']:
             contractSize = self.safe_string(marketResolved, 'contractSize')
             amount = self.parse_number(self.safe_string(order, 'contracts', Precise.string_div(self.safe_string(order, 'amount'), contractSize)))
             filled = self.parse_number(Precise.string_div(self.safe_string(order, 'filled_amount'), contractSize))
@@ -2307,24 +2583,17 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         cost = None
         if (filledString is not None) and (averageString is not None):
             cost = self.parse_number(Precise.string_mul(filledString, averageString))
-            if self.is_native_deribit_credentials() and (self.safe_bool(marketResolved, 'inverse', False)) and (not self.safe_bool(marketResolved, 'option', False)):
+            if (marketResolved['inverse']) and (not marketResolved['option']):
                 cost = self.parse_number(Precise.string_div(filledString, averageString))
-        lastTradeTimestamp = lastUpdateTimestamp
-        nativeLastUpdateTimestamp = None
-        orderType = self.safe_string_lower(order, 'order_type')
-        reduceOnly = False
-        fee = {}
-        if self.is_native_deribit_credentials():
-            lastTradeTimestamp = None
-            if (filled is not None) and (filled > 0):
-                lastTradeTimestamp = lastUpdateTimestamp
-            nativeLastUpdateTimestamp = lastUpdateTimestamp
-            orderType = self.safe_string_lower_2(order, 'original_order_type', 'order_type')
-            reduceOnly = self.safe_bool(order, 'reduce_only', False)
-            fee = {
-                'cost': self.safe_number(order, 'commission'),
-                'currency': self.safe_string(marketResolved, 'settle', self.safe_string(marketResolved, 'quote')),
-            }
+        lastTradeTimestamp = None
+        if (filled is not None) and (filled > 0):
+            lastTradeTimestamp = lastUpdateTimestamp
+        orderType = self.safe_string_lower_2(order, 'original_order_type', 'order_type')
+        reduceOnly = self.safe_bool(order, 'reduce_only', False)
+        fee = {
+            'cost': self.safe_number(order, 'commission'),
+            'currency': self.safe_string(marketResolved, 'settle', self.safe_string(marketResolved, 'quote')),
+        }
         return self.safe_order({
             'info': order,
             'id': self.safe_string(order, 'order_id'),
@@ -2332,7 +2601,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
-            'lastUpdateTimestamp': nativeLastUpdateTimestamp,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
             'symbol': marketResolved['symbol'],
             'type': self.parse_order_type(orderType),
             'timeInForce': self.parse_time_in_force(self.safe_string(order, 'time_in_force')),
@@ -2351,7 +2620,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'trades': self.safe_list(order, 'trades'),
         }, marketResolved)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'good_til_cancelled': 'GTC',
             'fill_or_kill': 'FOK',
@@ -2377,7 +2646,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'stop_market': 'market',
             'take_market': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2389,7 +2658,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: not used by cancelOrder()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('cancelOrder', params)
@@ -2443,24 +2712,20 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         https://docs.deribit.com/api-reference/trading/private-cancel_all
         https://docs.deribit.com/api-reference/trading/private-cancel_all_by_instrument
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('cancelAllOrders', params)
         if self.markets is None:
             await self.load_markets()
         await self.authenticate_v2()
-        response = None
+        request = {}
         if symbol is not None:
             market = self.market(symbol)
-            request = {
-                'instrument_name': market['id'],
-            }
-            response = await self.privateGetCancelAllByInstrument(self.extend(request, paramsResolved))
-        else:
-            response = await self.privateGetCancelAll(paramsResolved)
+            request['instrument_name'] = market['id']
+        response = await self.privateGetCancelAllByInstrument(self.extend(request, paramsResolved)) if (symbol is not None) else await self.privateGetCancelAll(paramsResolved)
         #
         #     {
         #         "id": 47,
@@ -2468,7 +2733,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         #         "result": 4
         #     }
         #
-        order = self.safe_order({'info': response})
+        order = self.safe_order({
+            'info': response,
+        })
         return [order]
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -2482,16 +2749,16 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: number of contracts for native Deribit derivatives, otherwise the exchange order amount(base currency for spot)
+        :param float amount: number of contracts for derivatives, the base currency amount for spot
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param float [params.triggerPrice]: price to trigger stop orders
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('editOrder', params)
-        if self.is_native_deribit_credentials() and (amount is None) and (self.safe_number(paramsResolved, 'contracts') is None):
-            raise ArgumentsRequired(self.id + ' editOrder() requires amount or params.contracts on Deribit')
+        if (amount is None) and (self.safe_number(paramsResolved, 'contracts') is None):
+            raise ArgumentsRequired(self.id + ' editOrder() requires amount or params.contracts')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -2504,7 +2771,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             request['price'] = self.price_to_precision(symbol, price)
         triggerPrice = self.safe_number_n(paramsResolved, ['stopPrice', 'stop_price', 'triggerPrice'])
         if triggerPrice is not None:
-            request['trigger_price'] = triggerPrice
+            request['trigger_price'] = self.number_to_string(triggerPrice)
         paramsOrder = self.omit(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
         await self.authenticate_v2()
         response = await self.privateGetEdit(self.extend(request, paramsOrder))
@@ -2578,7 +2845,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str id: the order id
         :param str symbol: unified market symbol that the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchOrder', params)
@@ -2633,19 +2900,16 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order, default is None
         :param int [limit]: the maximum number of open order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
-        :param boolean [params.paginate]: native Deribit pagination is not supported
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
+        :param boolean [params.paginate]: pagination is not supported
         :param int [params.offset]: offset
         :param str [params.event_type]: The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchOpenOrders', params)
-        paramsPaginate = paramsResolved
-        if self.is_native_deribit_credentials():
-            paginate, paramsFinal = self.handle_option_bool_and_params(paramsResolved, 'fetchOpenOrders', 'paginate', False)
-            if paginate:
-                raise NotSupported(self.id + ' fetchOpenOrders() does not support pagination')
-            paramsPaginate = paramsFinal
+        paginate, paramsPaginate = self.handle_option_bool_and_params(paramsResolved, 'fetchOpenOrders', 'paginate', False)
+        if paginate:
+            raise NotSupported(self.id + ' fetchOpenOrders() does not support pagination')
         if self.markets is None:
             await self.load_markets()
         if symbol is None:
@@ -2654,8 +2918,6 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         request = {
             'instrument_name': market['id'],
         }
-        if not self.is_native_deribit_credentials() and (limit is not None):
-            request['count'] = limit
         await self.authenticate_v2()
         response = await self.privateGetGetOpenOrdersByInstrument(self.extend(request, paramsPaginate))
         #
@@ -2695,6 +2957,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         fetch all trades made by the user
 
         https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+        https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
         https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
         https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
 
@@ -2702,46 +2965,39 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order, default is None
         :param int [limit]: the maximum number of trade structures to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :param boolean [params.historical]: native Deribit indexed history, excludes recent trades
-        :param int [params.until]: native Deribit latest time in ms to fetch trades for
-        :param boolean [params.paginate]: native Deribit automatic pagination is not supported
+        :param int [params.until]: latest time in ms to fetch trades for
+        :param boolean [params.paginate]: automatic pagination is not supported
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchMyTrades', params)
-        paramsPaginate = paramsResolved
-        if self.is_native_deribit_credentials():
-            paginate, paramsFinal = self.handle_option_bool_and_params(paramsResolved, 'fetchMyTrades', 'paginate', False)
-            if paginate:
-                raise NotSupported(self.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters')
-            paramsPaginate = paramsFinal
+        paginate, paramsPaginate = self.handle_option_bool_and_params(paramsResolved, 'fetchMyTrades', 'paginate', False)
+        if paginate:
+            raise NotSupported(self.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters')
         if self.markets is None:
             await self.load_markets()
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument')
         market = self.market(symbol)
+        until = self.safe_integer(paramsPaginate, 'until')
+        byTime = (since is not None) or (until is not None)
         request = {
             'instrument_name': market['id'],
-            'include_old': True,
         }
+        if not byTime:
+            request['include_old'] = True
         if limit is not None:
             request['count'] = limit
-        until = self.safe_integer(paramsPaginate, 'until')
-        paramsOmitted = paramsPaginate
-        if self.is_native_deribit_credentials():
-            paramsOmitted = self.omit(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, 'until')
         await self.authenticate_v2()
-        response = None
-        if self.is_native_deribit_credentials() and ((since is not None) or (until is not None)):
+        if byTime:
             request['start_timestamp'] = since if (since is not None) else 0
             request['end_timestamp'] = until if (until is not None) else self.milliseconds()
-            if self.is_native_deribit_credentials():
-                del request['include_old']
-            response = await self.privateGetGetUserTradesByInstrumentAndTime(self.extend(request, paramsOmitted))
-            # Documentation example, shared result envelope with get_user_trades_by_instrument.
-            # { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
-        else:
-            response = await self.privateGetGetUserTradesByInstrument(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.privateGetGetUserTradesByInstrumentAndTime(query) if byTime else await self.privateGetGetUserTradesByInstrument(query)
+        # Documentation example, shared result envelope with get_user_trades_by_instrument.
+        # { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
         #
         #     {
         #         "id": 9292,
@@ -2856,13 +3112,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         price = self.safe_number(trade, 'price')
         amount = self.safe_number(trade, 'amount')
         amountString = self.safe_string(trade, 'amount')
-        if self.is_native_deribit_credentials() and (self.safe_bool(marketResolved, 'contract', False)):
+        if marketResolved['contract']:
             amount = self.parse_number(self.safe_string(trade, 'contracts', Precise.string_div(amountString, self.safe_string(marketResolved, 'contractSize'))))
         priceString = self.safe_string(trade, 'price')
         cost = None
         if (amountString is not None) and (priceString is not None):
             cost = self.parse_number(Precise.string_mul(amountString, priceString))
-            if self.is_native_deribit_credentials() and (self.safe_bool(marketResolved, 'inverse', False)) and (not self.safe_bool(marketResolved, 'option', False)):
+            if (marketResolved['inverse']) and (not marketResolved['option']):
                 cost = self.parse_number(Precise.string_div(amountString, priceString))
         feeCurrencyId = self.safe_string(trade, 'fee_currency')
         feeCurrency = self.safe_currency_code(feeCurrencyId)
@@ -2870,10 +3126,11 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'cost': self.safe_number(trade, 'fee'),
             'currency': feeCurrency,
         }
-        takerOrMaker = None
-        if self.is_native_deribit_credentials():
-            liquidities = {'M': 'maker', 'T': 'taker'}
-            takerOrMaker = self.safe_string(liquidities, self.safe_string(trade, 'liquidity'))
+        liquidities = {
+            'M': 'maker',
+            'T': 'taker',
+        }
+        takerOrMaker = self.safe_string(liquidities, self.safe_string(trade, 'liquidity'))
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string(trade, 'trade_id'),
@@ -2898,7 +3155,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route; native route throws NotSupported; get_leverage is gateway-only
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route; native route throws NotSupported; get_leverage is gateway-only
         :param boolean [params.isolated]: set to True for isolated margin
         :param int [params.subaccount_id]: The user id for the subaccount, available to retail broker callers, defaults to the authenticated account
         :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
@@ -2950,7 +3207,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route; native route throws NotSupported; set_leverage is gateway-only
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route; native route throws NotSupported; set_leverage is gateway-only
         :param boolean [params.isolated]: set to True for isolated margin
         :param int [params.subaccount_id]: The user id for the subaccount, available to retail broker callers, defaults to the authenticated account
         :returns dict: response from the exchange
@@ -2978,9 +3235,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         #
         return response
 
-    def create_auth_token(self, seconds: Int, method: Str = None, url: Str = None, useEddsa: bool = False):
+    def create_auth_token(self, seconds: Int, method: Str = None, url: Str = None, useEddsa: bool = False) -> str:
         """
- @ignore
+        @ignore
         signs a short-lived CDP JWT that public/auth exchanges for a gateway access token
 
         https://docs.cdp.coinbase.com/api-reference/v2/authentication
@@ -3001,10 +3258,12 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         """
         uri = None
         if (url is not None) and (method is not None):
-            uri = method + ' ' + url.replace('https://', '')
-            quesPos = uri.find('?')
+            fullUri = method + ' ' + url.replace('https://', '')
+            quesPos = fullUri.find('?')
             if quesPos > 0:
-                uri = uri[0:quesPos]
+                uri = fullUri[0:quesPos]
+            else:
+                uri = fullUri
         nonce = self.random_bytes(16)
         aud = 'retail_rest_api_proxy'
         if useEddsa:
@@ -3027,13 +3286,21 @@ class coinbaseinternational(Exchange, ImplicitAPI):
                 request['uris'] = [uri]
         if useEddsa:
             byteArray = self.base64_to_binary(self.secret)
-            seed = self.array_slice(byteArray, 0, 32)
-            return self.jwt(request, seed, 'sha256', False, {'kid': self.apiKey, 'nonce': nonce, 'alg': 'EdDSA'})
-        return self.jwt(request, self.encode(self.secret), 'sha256', False, {'kid': self.apiKey, 'nonce': nonce, 'alg': 'ES256'})
+            seed = byteArray[0:32]
+            return self.jwt(request, seed, 'sha256', False, {
+                'kid': self.apiKey,
+                'nonce': nonce,
+                'alg': 'EdDSA',
+            })
+        return self.jwt(request, self.encode(self.secret), 'sha256', False, {
+            'kid': self.apiKey,
+            'nonce': nonce,
+            'alg': 'ES256',
+        })
 
     async def authenticate_v2(self, params: dict = {}) -> Str:
         """
- @ignore
+        @ignore
         exchanges a CDP JWT for a Deribit gateway access token
 
         https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/technical#authentication
@@ -3079,12 +3346,12 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         tokenRefreshInMilliseconds = self.parse_to_int(expiresIn * 1000 * refreshRatio)
         self.token = accessToken
         self.options['v2AccessToken'] = accessToken
-        self.options['v2TokenExpires'] = self.sum(now, tokenRefreshInMilliseconds)
+        self.options['v2TokenExpires'] = (now + tokenRefreshInMilliseconds)
         return accessToken
 
     def get_v2_access_token(self) -> Str:
         """
- @ignore
+        @ignore
         the cached gateway access token, options.v2AccessToken takes precedence over exchange.token
         :returns str|None: the access token
         """
@@ -3095,7 +3362,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         rpcMethod = access + '/' + path
         requestParams = self.handle_route_and_params('sign', params)
         isNativeDeribit = self.is_native_deribit_credentials()
-        baseApiUrl = self.safe_string(self.urls['api'], 'rest', '')
+        baseApiUrl = self.urls['api']['rest']
         if isNativeDeribit:
             baseApiUrl = 'https://www.deribit.com/api/v2'
         url = baseApiUrl + '/' + rpcMethod
@@ -3122,8 +3389,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             signedRequest = '/' + 'api/' + self.version + '/' + access + '/' + path
             if len(requestParams) > 0:
                 signedRequest += '?' + self.urlencode(requestParams)
-            requestData = method + "\n" + signedRequest + "\n" + "\n"  # eslint-disable-line quotes
-            auth = timestamp + "\n" + nonce + "\n" + requestData  # eslint-disable-line quotes
+            requestData = method + '\n' + signedRequest + '\n' + '\n'  # eslint-disable-line quotes
+            auth = timestamp + '\n' + nonce + '\n' + requestData  # eslint-disable-line quotes
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
             requestHeaders = {
                 'Content-Type': 'application/json',
@@ -3141,7 +3408,12 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             requestUrl = url
             if len(requestParams) > 0:
                 requestUrl += '?' + self.urlencode(requestParams)
-            return {'url': requestUrl, 'method': method, 'body': None, 'headers': requestHeaders}
+            return {
+                'url': requestUrl,
+                'method': method,
+                'body': None,
+                'headers': requestHeaders,
+            }
         request = {
             'jsonrpc': '2.0',
             'id': self.nonce(),
@@ -3149,28 +3421,35 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'params': requestParams,
         }
         requestBody = self.json(request)
-        requestHeaders = self.extend({'Content-Type': 'application/json'}, requestHeaders)
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        requestHeaders = self.extend({
+            'Content-Type': 'application/json',
+        }, requestHeaders)
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
     def is_eddsa_secret(self) -> bool:
         """
- @ignore
-        whether the configured secret is an Ed25519(EdDSA) CDP key rather than an ECDSA PEM key
+        @ignore
+        whether the configured secret is an Ed25519 (EdDSA) CDP key rather than an ECDSA PEM key
         :returns boolean: True for Ed25519 keys
         """
         secretIsPem = self.secret.find('BEGIN') >= 0
         if secretIsPem:
             return False
         useV2CloudApiKey = self.safe_bool(self.options, 'v2CloudAPiKey', False)
-        return(len(self.secret) == 88) or useV2CloudApiKey or self.secret.endswith('=')
+        return (len(self.secret) == 88) or useV2CloudApiKey or self.secret.endswith('=')
 
     def handle_route_and_params(self, methodName: str, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         selects a backend before market loading or authentication and removes routing parameters
         :param str methodName: unified REST or Pro method name
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
+        :param str [params.route]: auto (default), deribit, or coinbase; overrides options.route
         :returns dict: cleaned parameters; options.route persists the selection for nested calls and Pro
         """
         route, paramsResolved = self.handle_option_string_and_params(params, methodName, 'route', 'auto')
@@ -3196,17 +3475,17 @@ class coinbaseinternational(Exchange, ImplicitAPI):
 
     def is_native_deribit_credentials(self) -> bool:
         """
- @ignore
+        @ignore
         reads the selected backend or resolves the configured automatic or explicit route
         :returns boolean: True for the native Deribit route
         """
-        return self.resolve_route(self.options['route'])
+        return self.resolve_route(self.safe_string(self.options, 'route'))
 
-    def resolve_route(self, route: object = None) -> bool:
+    def resolve_route(self, route: Str = None) -> bool:
         """
- @ignore
+        @ignore
         resolves a backend override or conservatively detects the known native Deribit credential format
-        :param str [route]: auto(default), deribit, or coinbase
+        :param str [route]: auto (default), deribit, or coinbase
         :returns boolean: True for native Deribit, False for Coinbase
         """
         if route == 'deribit':
@@ -3219,9 +3498,9 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             return False
         if (self.apiKey.find('organizations/') >= 0) or (self.secret.find('BEGIN') >= 0) or self.is_eddsa_secret():
             return False
-        return(len(self.apiKey) == 8) and (len(self.secret) == 43)
+        return (len(self.apiKey) == 8) and (len(self.secret) == 43)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         #     { "jsonrpc": "2.0", "id": 1, "error": { "code": 13004, "message": "invalid_credentials" } }
         #

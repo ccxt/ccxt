@@ -6,13 +6,13 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.coinone import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currencies, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -23,7 +23,7 @@ class coinone(Exchange, ImplicitAPI):
         return self.deep_extend(super(coinone, self).describe(), {
             'id': 'coinone',
             'name': 'CoinOne',
-            'countries': ['KR'],  # Korea
+            'countries': ['KR'],
             'rateLimit': 50,
             'version': 'v2',
             'pro': False,
@@ -57,7 +57,7 @@ class coinone(Exchange, ImplicitAPI):
                 'fetchBorrowRateHistory': False,
                 'fetchBorrowRates': False,
                 'fetchBorrowRatesPerSymbol': False,
-                'fetchClosedOrders': False,  # the endpoint that should return closed orders actually returns trades, https://github.com/ccxt/ccxt/pull/7067
+                'fetchClosedOrders': False,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': True,
@@ -140,87 +140,217 @@ class coinone(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'orderbook': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'ticker_utc': {'cost': 1},
-                        'trades': {'cost': 1},
+                        'orderbook': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'ticker_utc': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2Public': {
                     'get': {
-                        'range_units': {'cost': 1},
-                        'markets/{quote_currency}': {'cost': 1},
-                        'markets/{quote_currency}/{target_currency}': {'cost': 1},
-                        'orderbook/{quote_currency}/{target_currency}': {'cost': 1},
-                        'trades/{quote_currency}/{target_currency}': {'cost': 1},
-                        'ticker_new/{quote_currency}': {'cost': 1},
-                        'ticker_new/{quote_currency}/{target_currency}': {'cost': 1},
-                        'ticker_utc_new/{quote_currency}': {'cost': 1},
-                        'ticker_utc_new/{quote_currency}/{target_currency}': {'cost': 1},
-                        'currencies': {'cost': 1},
-                        'currencies/{currency}': {'cost': 1},
-                        'chart/{quote_currency}/{target_currency}': {'cost': 1},
+                        'range_units': {
+                            'cost': 1,
+                        },
+                        'markets/{quote_currency}': {
+                            'cost': 1,
+                        },
+                        'markets/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
+                        'orderbook/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
+                        'trades/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
+                        'ticker_new/{quote_currency}': {
+                            'cost': 1,
+                        },
+                        'ticker_new/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
+                        'ticker_utc_new/{quote_currency}': {
+                            'cost': 1,
+                        },
+                        'ticker_utc_new/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
+                        'currencies': {
+                            'cost': 1,
+                        },
+                        'currencies/{currency}': {
+                            'cost': 1,
+                        },
+                        'chart/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'account/deposit_address': {'cost': 1},
-                        'account/btc_deposit_address': {'cost': 1},
-                        'account/balance': {'cost': 1},
-                        'account/daily_balance': {'cost': 1},
-                        'account/user_info': {'cost': 1},
-                        'account/virtual_account': {'cost': 1},
-                        'order/cancel_all': {'cost': 1},
-                        'order/cancel': {'cost': 1},
-                        'order/limit_buy': {'cost': 1},
-                        'order/limit_sell': {'cost': 1},
-                        'order/complete_orders': {'cost': 1},
-                        'order/limit_orders': {'cost': 1},
-                        'order/order_info': {'cost': 1},
-                        'transaction/auth_number': {'cost': 1},
-                        'transaction/history': {'cost': 1},
-                        'transaction/krw/history': {'cost': 1},
-                        'transaction/btc': {'cost': 1},
-                        'transaction/coin': {'cost': 1},
+                        'account/deposit_address': {
+                            'cost': 1,
+                        },
+                        'account/btc_deposit_address': {
+                            'cost': 1,
+                        },
+                        'account/balance': {
+                            'cost': 1,
+                        },
+                        'account/daily_balance': {
+                            'cost': 1,
+                        },
+                        'account/user_info': {
+                            'cost': 1,
+                        },
+                        'account/virtual_account': {
+                            'cost': 1,
+                        },
+                        'order/cancel_all': {
+                            'cost': 1,
+                        },
+                        'order/cancel': {
+                            'cost': 1,
+                        },
+                        'order/limit_buy': {
+                            'cost': 1,
+                        },
+                        'order/limit_sell': {
+                            'cost': 1,
+                        },
+                        'order/complete_orders': {
+                            'cost': 1,
+                        },
+                        'order/limit_orders': {
+                            'cost': 1,
+                        },
+                        'order/order_info': {
+                            'cost': 1,
+                        },
+                        'transaction/auth_number': {
+                            'cost': 1,
+                        },
+                        'transaction/history': {
+                            'cost': 1,
+                        },
+                        'transaction/krw/history': {
+                            'cost': 1,
+                        },
+                        'transaction/btc': {
+                            'cost': 1,
+                        },
+                        'transaction/coin': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2Private': {
                     'post': {
-                        'account/balance': {'cost': 1},
-                        'account/deposit_address': {'cost': 1},
-                        'account/user_info': {'cost': 1},
-                        'account/virtual_account': {'cost': 1},
-                        'order/cancel': {'cost': 1},
-                        'order/limit_buy': {'cost': 1},
-                        'order/limit_sell': {'cost': 1},
-                        'order/limit_orders': {'cost': 1},
-                        'order/complete_orders': {'cost': 1},
-                        'order/query_order': {'cost': 1},
-                        'transaction/auth_number': {'cost': 1},
-                        'transaction/btc': {'cost': 1},
-                        'transaction/history': {'cost': 1},
-                        'transaction/krw/history': {'cost': 1},
+                        'account/balance': {
+                            'cost': 1,
+                        },
+                        'account/deposit_address': {
+                            'cost': 1,
+                        },
+                        'account/user_info': {
+                            'cost': 1,
+                        },
+                        'account/virtual_account': {
+                            'cost': 1,
+                        },
+                        'order/cancel': {
+                            'cost': 1,
+                        },
+                        'order/limit_buy': {
+                            'cost': 1,
+                        },
+                        'order/limit_sell': {
+                            'cost': 1,
+                        },
+                        'order/limit_orders': {
+                            'cost': 1,
+                        },
+                        'order/complete_orders': {
+                            'cost': 1,
+                        },
+                        'order/query_order': {
+                            'cost': 1,
+                        },
+                        'transaction/auth_number': {
+                            'cost': 1,
+                        },
+                        'transaction/btc': {
+                            'cost': 1,
+                        },
+                        'transaction/history': {
+                            'cost': 1,
+                        },
+                        'transaction/krw/history': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2_1Private': {
                     'post': {
-                        'account/balance/all': {'cost': 1},
-                        'account/balance': {'cost': 1},
-                        'account/trade_fee': {'cost': 1},
-                        'account/trade_fee/{quote_currency}/{target_currency}': {'cost': 1},
-                        'order/limit': {'cost': 1},
-                        'order/cancel': {'cost': 1},
-                        'order/cancel/all': {'cost': 1},
-                        'order/open_orders': {'cost': 1},
-                        'order/open_orders/all': {'cost': 1},
-                        'order/complete_orders': {'cost': 1},
-                        'order/complete_orders/all': {'cost': 1},
-                        'order/info': {'cost': 1},
-                        'transaction/krw/history': {'cost': 1},
-                        'transaction/coin/history': {'cost': 1},
-                        'transaction/coin/withdrawal/limit': {'cost': 1},
-                        'event/order-reward/programs': {'cost': 1},
-                        'event/order-reward/history': {'cost': 1},
+                        'account/balance/all': {
+                            'cost': 1,
+                        },
+                        'account/balance': {
+                            'cost': 1,
+                        },
+                        'account/trade_fee': {
+                            'cost': 1,
+                        },
+                        'account/trade_fee/{quote_currency}/{target_currency}': {
+                            'cost': 1,
+                        },
+                        'order/limit': {
+                            'cost': 1,
+                        },
+                        'order/cancel': {
+                            'cost': 1,
+                        },
+                        'order/cancel/all': {
+                            'cost': 1,
+                        },
+                        'order/open_orders': {
+                            'cost': 1,
+                        },
+                        'order/open_orders/all': {
+                            'cost': 1,
+                        },
+                        'order/complete_orders': {
+                            'cost': 1,
+                        },
+                        'order/complete_orders/all': {
+                            'cost': 1,
+                        },
+                        'order/info': {
+                            'cost': 1,
+                        },
+                        'transaction/krw/history': {
+                            'cost': 1,
+                        },
+                        'transaction/coin/history': {
+                            'cost': 1,
+                        },
+                        'transaction/coin/withdrawal/limit': {
+                            'cost': 1,
+                        },
+                        'event/order-reward/programs': {
+                            'cost': 1,
+                        },
+                        'event/order-reward/history': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -260,9 +390,9 @@ class coinone(Exchange, ImplicitAPI):
                     'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
-                        'limit': 100,  # todo implement
-                        'daysBack': 100000,  # todo implement
-                        'untilDays': 100000,  # todo implement
+                        'limit': 100,
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -279,8 +409,8 @@ class coinone(Exchange, ImplicitAPI):
                         'symbolRequired': True,
                     },
                     'fetchOrders': None,
-                    'fetchClosedOrders': None,  # todo implement
-                    'fetchOHLCV': None,  # todo implement
+                    'fetchClosedOrders': None,
+                    'fetchOHLCV': None,
                 },
                 'swap': {
                     'linear': None,
@@ -417,7 +547,7 @@ class coinone(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'tickers', [])
         result = []
         for i in range(0, len(tickers)):
-            entry = self.safe_dict(tickers, i)
+            entry = self.safe_dict(tickers, i, {})
             id = self.safe_string(entry, 'id')
             baseId = self.safe_string_upper(entry, 'target_currency')
             quoteId = self.safe_string_upper(entry, 'quote_currency')
@@ -478,12 +608,10 @@ class coinone(Exchange, ImplicitAPI):
         return result
 
     def parse_balance(self, response: dict) -> Balances:
-        result = {'info': response}
-        balances = self.omit(response, [
-            'errorCode',
-            'result',
-            'normalWallets',
-        ])
+        result = {
+            'info': response,
+        }
+        balances = self.omit(response, ['errorCode', 'result', 'normalWallets'])
         currencyIds = list(balances.keys())
         for i in range(0, len(currencyIds)):
             currencyId = currencyIds[i]
@@ -512,7 +640,7 @@ class coinone(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.coinone.co.kr/v1.0/reference/orderbook
 
@@ -575,15 +703,13 @@ class coinone(Exchange, ImplicitAPI):
             'quote_currency': 'KRW',
         }
         market = None
-        response = None
         if symbolsNormalized is not None:
             first = self.safe_string(symbolsNormalized, 0)
             market = self.market(first)
             request['quote_currency'] = market['quote']
             request['target_currency'] = market['base']
-            response = self.v2PublicGetTickerNewQuoteCurrencyTargetCurrency(self.extend(request, params))
-        else:
-            response = self.v2PublicGetTickerNewQuoteCurrency(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = self.v2PublicGetTickerNewQuoteCurrencyTargetCurrency(requestParams) if (symbolsNormalized is not None) else self.v2PublicGetTickerNewQuoteCurrency(requestParams)
         #
         #     {
         #         "result": "success",
@@ -858,8 +984,8 @@ class coinone(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        orderType = type.upper()  # unified lowercase order types, uppercase exchange-specific overrides accepted as-is
-        orderSide = side.upper()  # unified lowercase order sides, same override rule
+        orderType = (type).upper()  # unified lowercase order types, uppercase exchange-specific overrides accepted as-is
+        orderSide = (side).upper()  # unified lowercase order sides, same override rule
         if orderType != 'LIMIT':
             raise ExchangeError(self.id + ' createOrder() allows limit orders only')
         if price is None:
@@ -937,7 +1063,7 @@ class coinone(Exchange, ImplicitAPI):
             'filled': 'closed',
             'canceled': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1138,12 +1264,12 @@ class coinone(Exchange, ImplicitAPI):
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
-            raise ArgumentsRequired(self.id + " cancelOrder() requires a symbol argument. To cancel the order, pass a symbol argument and {'price': 12345, 'qty': 1.2345, 'is_ask': 0} in the params argument of cancelOrder.")
+            raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument. To cancel the order, pass a symbol argument and {\'price\': 12345, \'qty\': 1.2345, \'is_ask\': 0} in the params argument of cancelOrder.')
         price = self.safe_number(params, 'price')
         qty = self.safe_number(params, 'qty')
         isAsk = self.safe_integer(params, 'is_ask')
         if (price is None) or (qty is None) or (isAsk is None):
-            raise ArgumentsRequired(self.id + " cancelOrder() requires {'price': 12345, 'qty': 1.2345, 'is_ask': 0} in the params argument.")
+            raise ArgumentsRequired(self.id + ' cancelOrder() requires {\'price\': 12345, \'qty\': 1.2345, \'is_ask\': 0} in the params argument.')
         if self.markets is None:
             self.load_markets()
         request = {
@@ -1198,45 +1324,49 @@ class coinone(Exchange, ImplicitAPI):
             currencyId = self.safe_string(parts, 0)
             secondPart = self.safe_string(parts, 1)
             code = self.safe_currency_code(currencyId)
-            address = self.safe_string(self.safe_value(result, code), 'address', value)
+            address = self.safe_string(self.safe_dict(result, code), 'address', value)
             self.check_address(address)
             depositAddress = {
                 'info': address,
                 'currency': code,
                 'network': None,
                 'address': address,
-                'tag': self.safe_string(self.safe_value(result, code), 'tag'),
+                'tag': self.safe_string(self.safe_dict(result, code), 'tag'),
             }
             if (secondPart == 'tag' or secondPart == 'memo'):
                 depositAddress['tag'] = value
                 depositAddress['info'] = [address, value]
             if code is not None:
                 result[code] = depositAddress
-        return self.to_array(result)
+        addresses = []
+        currencyCodes = list(result.keys())
+        for i in range(0, len(currencyCodes)):
+            addresses.append(self.safe_dict(result, currencyCodes[i], {}))
+        return addresses
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         request = self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/'
         isPublic = (apiName == 'public') or (apiName == 'v2Public')
         if apiName == 'v2Public':
-            apiUrl2 = self.safe_string(self.urls['api'], 'v2Public')
+            apiUrl2 = self.urls['api']['v2Public']
             if apiUrl2 is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = apiUrl2 + '/'
         elif apiName == 'v2Private':
-            apiUrl3 = self.safe_string(self.urls['api'], 'v2Private')
+            apiUrl3 = self.urls['api']['v2Private']
             if apiUrl3 is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = apiUrl3 + '/'
         elif apiName == 'v2_1Private':
-            apiUrl4 = self.safe_string(self.urls['api'], 'v2_1Private')
+            apiUrl4 = self.urls['api']['v2_1Private']
             if apiUrl4 is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = apiUrl4 + '/'
         requestBody = None
         requestHeaders = None
@@ -1259,8 +1389,7 @@ class coinone(Exchange, ImplicitAPI):
             }, params))
             payload = self.string_to_base64(json)
             requestBody = payload
-            secret = self.secret.upper()
-            signature = self.hmac(self.encode(payload), self.encode(secret), hashlib.sha512)
+            signature = self.hmac(self.encode(payload), self.encode(self.secret.upper()), hashlib.sha512)
             requestHeaders = {
                 'Content-Type': 'application/json',
                 'X-COINONE-PAYLOAD': payload,
@@ -1268,9 +1397,14 @@ class coinone(Exchange, ImplicitAPI):
             }
         bodyResolved = requestBody
         headersResolved = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

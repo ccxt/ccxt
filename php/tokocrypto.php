@@ -13,7 +13,7 @@ class tokocrypto extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'tokocrypto',
             'name' => 'Tokocrypto',
-            'countries' => array( 'ID' ), // Indonesia
+            'countries' => array('ID'),
             'certified' => false,
             'pro' => false,
             'version' => 'v1',
@@ -168,58 +168,138 @@ class tokocrypto extends Exchange {
             'api' => array(
                 'binance' => array(
                     'get' => array(
-                        'ping' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
-                        'depth' => array( 'cost' => 1, 'byLimit' => array( array( 100, 1 ), array( 500, 5 ), array( 1000, 10 ), array( 5000, 50 ) ) ),
-                        'trades' => array( 'cost' => 1 ),
-                        'aggTrades' => array( 'cost' => 1 ),
-                        'historicalTrades' => array( 'cost' => 5 ),
-                        'klines' => array( 'cost' => 1 ),
-                        'ticker/24hr' => array( 'cost' => 1, 'noSymbol' => 40 ),
-                        'ticker/price' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'ticker/bookTicker' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'exchangeInfo' => array( 'cost' => 10 ),
-                        'executionRules' => array( 'cost' => 2, 'noSymbol' => 40 ),
+                        'ping' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'depth' => array(
+                            'cost' => 1,
+                            'byLimit' => array(
+                                array(100, 1),
+                                array(500, 5),
+                                array(1000, 10),
+                                array(5000, 50),
+                            ),
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'aggTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'historicalTrades' => array(
+                            'cost' => 5,
+                        ),
+                        'klines' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/24hr' => array(
+                            'cost' => 1,
+                            'noSymbol' => 40,
+                        ),
+                        'ticker/price' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'ticker/bookTicker' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'exchangeInfo' => array(
+                            'cost' => 10,
+                        ),
+                        'executionRules' => array(
+                            'cost' => 2,
+                            'noSymbol' => 40,
+                        ),
                     ),
                     'put' => array(
-                        'userDataStream' => array( 'cost' => 1 ),
+                        'userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'userDataStream' => array( 'cost' => 1 ),
+                        'userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'userDataStream' => array( 'cost' => 1 ),
+                        'userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
                     'get' => array(
-                        'open/v1/common/time' => array( 'cost' => 1 ),
-                        'open/v1/common/symbols' => array( 'cost' => 1 ),
+                        'open/v1/common/time' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/common/symbols' => array(
+                            'cost' => 1,
+                        ),
                         // all the actual symbols are type 1
-                        'open/v1/market/depth' => array( 'cost' => 1 ), // when symbol type is not 1
-                        'open/v1/market/trades' => array( 'cost' => 1 ), // when symbol type is not 1
-                        'open/v1/market/agg-trades' => array( 'cost' => 1 ), // when symbol type is not 1
-                        'open/v1/market/klines' => array( 'cost' => 1 ), // when symbol type is not 1
+                        'open/v1/market/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/market/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/market/agg-trades' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/market/klines' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'open/v1/orders/detail' => array( 'cost' => 1 ),
-                        'open/v1/orders' => array( 'cost' => 1 ),
-                        'open/v1/account/spot' => array( 'cost' => 1 ),
-                        'open/v1/account/spot/asset' => array( 'cost' => 1 ),
-                        'open/v1/orders/trades' => array( 'cost' => 1 ),
-                        'open/v1/withdraws' => array( 'cost' => 1 ),
-                        'open/v1/deposits' => array( 'cost' => 1 ),
-                        'open/v1/deposits/address' => array( 'cost' => 1 ),
+                        'open/v1/orders/detail' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/account/spot' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/account/spot/asset' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/orders/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/withdraws' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/deposits' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/deposits/address' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'open/v1/orders' => array( 'cost' => 1 ),
-                        'open/v1/orders/cancel' => array( 'cost' => 1 ),
-                        'open/v1/orders/oco' => array( 'cost' => 1 ),
-                        'open/v1/withdraws' => array( 'cost' => 1 ),
-                        'open/v1/user-data-stream' => array( 'cost' => 1 ),
-                        'open/v1/user-listen-token' => array( 'cost' => 1 ),
+                        'open/v1/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/orders/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/orders/oco' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/withdraws' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/user-data-stream' => array(
+                            'cost' => 1,
+                        ),
+                        'open/v1/user-listen-token' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -227,27 +307,27 @@ class tokocrypto extends Exchange {
                 'trading' => array(
                     'tierBased' => true,
                     'percentage' => true,
-                    'taker' => $this->parse_number('0.0075'), // 0.1% trading fee, zero fees for all trading pairs before November 1
-                    'maker' => $this->parse_number('0.0075'), // 0.1% trading fee, zero fees for all trading pairs before November 1
+                    'taker' => $this->parse_number('0.0075'),
+                    'maker' => $this->parse_number('0.0075'),
                 ),
             ),
             'precisionMode' => TICK_SIZE,
             'options' => array(
                 // 'fetchTradesMethod': 'binanceGetTrades', // binanceGetTrades, binanceGetAggTrades
                 'createMarketBuyOrderRequiresPrice' => true,
-                'defaultTimeInForce' => 'GTC', // 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
+                'defaultTimeInForce' => 'GTC',
                 // 'defaultType': 'spot', // 'spot', 'margin', 'swap', 'future'
                 'hasAlreadyAuthenticatedSuccessfully' => false,
                 'warnOnFetchOpenOrdersWithoutSymbol' => true,
                 // 'fetchPositions': 'positionRisk', // or 'account'
-                'recvWindow' => 5 * 1000, // 5 sec, binance default
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'recvWindow' => 5 * 1000,
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'newOrderRespType' => array(
-                    'market' => 'FULL', // 'ACK' for order id, 'RESULT' for full order or 'FULL' for order with fills
-                    'limit' => 'FULL', // we change it from 'ACK' by default to 'FULL' (returns immediately if limit is not hit)
+                    'market' => 'FULL',
+                    'limit' => 'FULL',
                 ),
-                'quoteOrderQty' => false, // whether market orders support amounts in quote currency
+                'quoteOrderQty' => false,
                 'networks' => array(
                     'ERC20' => 'ETH',
                     'TRC20' => 'TRX',
@@ -352,8 +432,12 @@ class tokocrypto extends Exchange {
                     'explorer.zensystem.io' => 'ZEN',
                 ),
                 'impliedNetworks' => array(
-                    'ETH' => array( 'ERC20' => 'ETH' ),
-                    'TRX' => array( 'TRC20' => 'TRX' ),
+                    'ETH' => array(
+                        'ERC20' => 'ETH',
+                    ),
+                    'TRX' => array(
+                        'TRC20' => 'TRX',
+                    ),
                 ),
                 'legalMoney' => array(
                     'MXN' => true,
@@ -393,228 +477,228 @@ class tokocrypto extends Exchange {
             // https://binance-docs.github.io/apidocs/spot/en/#error-codes-2
             'exceptions' => array(
                 'exact' => array(
-                    'System is under maintenance.' => '\\ccxt\\OnMaintenance', // {"code":1,"msg":"System is under maintenance."}
-                    'System abnormality' => '\\ccxt\\ExchangeError', // {"code":-1000,"msg":"System abnormality"}
-                    'You are not authorized to execute this request.' => '\\ccxt\\PermissionDenied', // {"msg":"You are not authorized to execute this request."}
+                    'System is under maintenance.' => '\\ccxt\\OnMaintenance',
+                    'System abnormality' => '\\ccxt\\ExchangeError',
+                    'You are not authorized to execute this request.' => '\\ccxt\\PermissionDenied',
                     'API key does not exist' => '\\ccxt\\AuthenticationError',
                     'Order would trigger immediately.' => '\\ccxt\\OrderImmediatelyFillable',
-                    'Stop price would trigger immediately.' => '\\ccxt\\OrderImmediatelyFillable', // {"code":-2010,"msg":"Stop price would trigger immediately."}
-                    'Order would immediately match and take.' => '\\ccxt\\OrderImmediatelyFillable', // {"code":-2010,"msg":"Order would immediately match and take."}
+                    'Stop price would trigger immediately.' => '\\ccxt\\OrderImmediatelyFillable',
+                    'Order would immediately match and take.' => '\\ccxt\\OrderImmediatelyFillable',
                     'Account has insufficient balance for requested action.' => '\\ccxt\\InsufficientFunds',
                     'Rest API trading is not enabled.' => '\\ccxt\\ExchangeNotAvailable',
-                    "You don't have permission." => '\\ccxt\\PermissionDenied', // {"msg":"You don't have permission.","success":false}
-                    'Market is closed.' => '\\ccxt\\ExchangeNotAvailable', // {"code":-1013,"msg":"Market is closed."}
-                    'Too many requests. Please try again later.' => '\\ccxt\\DDoSProtection', // {"msg":"Too many requests. Please try again later.","success":false}
-                    'This action disabled is on this account.' => '\\ccxt\\AccountSuspended', // {"code":-2010,"msg":"This action disabled is on this account."}
-                    '-1000' => '\\ccxt\\ExchangeNotAvailable', // {"code":-1000,"msg":"An unknown error occured while processing the request."}
-                    '-1001' => '\\ccxt\\ExchangeNotAvailable', // {"code":-1001,"msg":"'Internal error; unable to process your request. Please try again.'"}
-                    '-1002' => '\\ccxt\\AuthenticationError', // {"code":-1002,"msg":"'You are not authorized to execute this request.'"}
-                    '-1003' => '\\ccxt\\RateLimitExceeded', // {"code":-1003,"msg":"Too much request weight used, current limit is 1200 request weight per 1 MINUTE. Please use the websocket for live updates to avoid polling the API."}
-                    '-1004' => '\\ccxt\\DDoSProtection', // {"code":-1004,"msg":"Server is busy, please wait and try again"}
-                    '-1005' => '\\ccxt\\PermissionDenied', // {"code":-1005,"msg":"No such IP has been white listed"}
-                    '-1006' => '\\ccxt\\BadResponse', // {"code":-1006,"msg":"An unexpected response was received from the message bus. Execution status unknown."}
-                    '-1007' => '\\ccxt\\RequestTimeout', // {"code":-1007,"msg":"Timeout waiting for response from backend server. Send status unknown; execution status unknown."}
-                    '-1010' => '\\ccxt\\BadResponse', // {"code":-1010,"msg":"ERROR_MSG_RECEIVED."}
-                    '-1011' => '\\ccxt\\PermissionDenied', // {"code":-1011,"msg":"This IP cannot access this route."}
-                    '-1013' => '\\ccxt\\InvalidOrder', // {"code":-1013,"msg":"createOrder -> 'invalid quantity'/'invalid price'/MIN_NOTIONAL"}
-                    '-1014' => '\\ccxt\\InvalidOrder', // {"code":-1014,"msg":"Unsupported order combination."}
-                    '-1015' => '\\ccxt\\RateLimitExceeded', // {"code":-1015,"msg":"'Too many new orders; current limit is %s orders per %s.'"}
-                    '-1016' => '\\ccxt\\ExchangeNotAvailable', // {"code":-1016,"msg":"'This service is no longer available.',"}
-                    '-1020' => '\\ccxt\\BadRequest', // {"code":-1020,"msg":"'This operation is not supported.'"}
-                    '-1021' => '\\ccxt\\InvalidNonce', // {"code":-1021,"msg":"'your time is ahead of server'"}
-                    '-1022' => '\\ccxt\\AuthenticationError', // {"code":-1022,"msg":"Signature for this request is not valid."}
-                    '-1023' => '\\ccxt\\BadRequest', // {"code":-1023,"msg":"Start time is greater than end time."}
-                    '-1099' => '\\ccxt\\AuthenticationError', // {"code":-1099,"msg":"Not found, authenticated, or authorized"}
-                    '-1100' => '\\ccxt\\BadRequest', // {"code":-1100,"msg":"createOrder(symbol, 1, asdf) -> 'Illegal characters found in parameter 'price'"}
-                    '-1101' => '\\ccxt\\BadRequest', // {"code":-1101,"msg":"Too many parameters; expected %s and received %s."}
-                    '-1102' => '\\ccxt\\BadRequest', // {"code":-1102,"msg":"Param %s or %s must be sent, but both were empty"}
-                    '-1103' => '\\ccxt\\BadRequest', // {"code":-1103,"msg":"An unknown parameter was sent."}
-                    '-1104' => '\\ccxt\\BadRequest', // {"code":-1104,"msg":"Not all sent parameters were read, read 8 parameters but was sent 9"}
-                    '-1105' => '\\ccxt\\BadRequest', // {"code":-1105,"msg":"Parameter %s was empty."}
-                    '-1106' => '\\ccxt\\BadRequest', // {"code":-1106,"msg":"Parameter %s sent when not required."}
-                    '-1108' => '\\ccxt\\BadRequest', // {"code":-1108,"msg":"Invalid asset."}
-                    '-1109' => '\\ccxt\\AuthenticationError', // {"code":-1109,"msg":"Invalid account."}
-                    '-1110' => '\\ccxt\\BadRequest', // {"code":-1110,"msg":"Invalid symbolType."}
-                    '-1111' => '\\ccxt\\BadRequest', // {"code":-1111,"msg":"Precision is over the maximum defined for this asset."}
-                    '-1112' => '\\ccxt\\InvalidOrder', // {"code":-1112,"msg":"No orders on book for symbol."}
-                    '-1113' => '\\ccxt\\BadRequest', // {"code":-1113,"msg":"Withdrawal amount must be negative."}
-                    '-1114' => '\\ccxt\\BadRequest', // {"code":-1114,"msg":"TimeInForce parameter sent when not required."}
-                    '-1115' => '\\ccxt\\BadRequest', // {"code":-1115,"msg":"Invalid timeInForce."}
-                    '-1116' => '\\ccxt\\BadRequest', // {"code":-1116,"msg":"Invalid orderType."}
-                    '-1117' => '\\ccxt\\BadRequest', // {"code":-1117,"msg":"Invalid side."}
-                    '-1118' => '\\ccxt\\BadRequest', // {"code":-1118,"msg":"New client order ID was empty."}
-                    '-1119' => '\\ccxt\\BadRequest', // {"code":-1119,"msg":"Original client order ID was empty."}
-                    '-1120' => '\\ccxt\\BadRequest', // {"code":-1120,"msg":"Invalid interval."}
-                    '-1121' => '\\ccxt\\BadSymbol', // {"code":-1121,"msg":"Invalid symbol."}
-                    '-1125' => '\\ccxt\\AuthenticationError', // {"code":-1125,"msg":"This listenKey does not exist."}
-                    '-1127' => '\\ccxt\\BadRequest', // {"code":-1127,"msg":"More than %s hours between startTime and endTime."}
-                    '-1128' => '\\ccxt\\BadRequest', // {"code":-1128,"msg":"{"code":-1128,"msg":"Combination of optional parameters invalid."}"}
-                    '-1130' => '\\ccxt\\BadRequest', // {"code":-1130,"msg":"Data sent for paramter %s is not valid."}
-                    '-1131' => '\\ccxt\\BadRequest', // {"code":-1131,"msg":"recvWindow must be less than 60000"}
-                    '-1136' => '\\ccxt\\BadRequest', // {"code":-1136,"msg":"Invalid newOrderRespType"}
-                    '-2008' => '\\ccxt\\AuthenticationError', // {"code":-2008,"msg":"Invalid Api-Key ID."}
-                    '-2010' => '\\ccxt\\ExchangeError', // {"code":-2010,"msg":"generic error code for createOrder -> 'Account has insufficient balance for requested action.', {"code":-2010,"msg":"Rest API trading is not enabled."}, etc..."}
-                    '-2011' => '\\ccxt\\OrderNotFound', // {"code":-2011,"msg":"cancelOrder(1, 'BTC/USDT') -> 'UNKNOWN_ORDER'"}
-                    '-2013' => '\\ccxt\\OrderNotFound', // {"code":-2013,"msg":"fetchOrder (1, 'BTC/USDT') -> 'Order does not exist'"}
-                    '-2014' => '\\ccxt\\AuthenticationError', // {"code":-2014,"msg":"API-key format invalid."}
-                    '-2015' => '\\ccxt\\AuthenticationError', // {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
-                    '-2016' => '\\ccxt\\BadRequest', // {"code":-2016,"msg":"No trading window could be found for the symbol. Try ticker/24hrs instead."}
-                    '-2018' => '\\ccxt\\InsufficientFunds', // {"code":-2018,"msg":"Balance is insufficient"}
-                    '-2019' => '\\ccxt\\InsufficientFunds', // {"code":-2019,"msg":"Margin is insufficient."}
-                    '-2020' => '\\ccxt\\OrderNotFillable', // {"code":-2020,"msg":"Unable to fill."}
-                    '-2021' => '\\ccxt\\OrderImmediatelyFillable', // {"code":-2021,"msg":"Order would immediately trigger."}
-                    '-2022' => '\\ccxt\\InvalidOrder', // {"code":-2022,"msg":"ReduceOnly Order is rejected."}
-                    '-2023' => '\\ccxt\\InsufficientFunds', // {"code":-2023,"msg":"User in liquidation mode now."}
-                    '-2024' => '\\ccxt\\InsufficientFunds', // {"code":-2024,"msg":"Position is not sufficient."}
-                    '-2025' => '\\ccxt\\InvalidOrder', // {"code":-2025,"msg":"Reach max open order limit."}
-                    '-2026' => '\\ccxt\\InvalidOrder', // {"code":-2026,"msg":"This OrderType is not supported when reduceOnly."}
-                    '-2027' => '\\ccxt\\InvalidOrder', // {"code":-2027,"msg":"Exceeded the maximum allowable position at current leverage."}
-                    '-2028' => '\\ccxt\\InsufficientFunds', // {"code":-2028,"msg":"Leverage is smaller than permitted: insufficient margin balance"}
-                    '-3000' => '\\ccxt\\ExchangeError', // {"code":-3000,"msg":"Internal server error."}
-                    '-3001' => '\\ccxt\\AuthenticationError', // {"code":-3001,"msg":"Please enable 2FA first."}
-                    '-3002' => '\\ccxt\\BadSymbol', // {"code":-3002,"msg":"We don't have this asset."}
-                    '-3003' => '\\ccxt\\BadRequest', // {"code":-3003,"msg":"Margin account does not exist."}
-                    '-3004' => '\\ccxt\\ExchangeError', // {"code":-3004,"msg":"Trade not allowed."}
-                    '-3005' => '\\ccxt\\InsufficientFunds', // {"code":-3005,"msg":"Transferring out not allowed. Transfer out amount exceeds max amount."}
-                    '-3006' => '\\ccxt\\InsufficientFunds', // {"code":-3006,"msg":"Your borrow amount has exceed maximum borrow amount."}
-                    '-3007' => '\\ccxt\\ExchangeError', // {"code":-3007,"msg":"You have pending transaction, please try again later.."}
-                    '-3008' => '\\ccxt\\InsufficientFunds', // {"code":-3008,"msg":"Borrow not allowed. Your borrow amount has exceed maximum borrow amount."}
-                    '-3009' => '\\ccxt\\BadRequest', // {"code":-3009,"msg":"This asset are not allowed to transfer into margin account currently."}
-                    '-3010' => '\\ccxt\\ExchangeError', // {"code":-3010,"msg":"Repay not allowed. Repay amount exceeds borrow amount."}
-                    '-3011' => '\\ccxt\\BadRequest', // {"code":-3011,"msg":"Your input date is invalid."}
-                    '-3012' => '\\ccxt\\ExchangeError', // {"code":-3012,"msg":"Borrow is banned for this asset."}
-                    '-3013' => '\\ccxt\\BadRequest', // {"code":-3013,"msg":"Borrow amount less than minimum borrow amount."}
-                    '-3014' => '\\ccxt\\AccountSuspended', // {"code":-3014,"msg":"Borrow is banned for this account."}
-                    '-3015' => '\\ccxt\\ExchangeError', // {"code":-3015,"msg":"Repay amount exceeds borrow amount."}
-                    '-3016' => '\\ccxt\\BadRequest', // {"code":-3016,"msg":"Repay amount less than minimum repay amount."}
-                    '-3017' => '\\ccxt\\ExchangeError', // {"code":-3017,"msg":"This asset are not allowed to transfer into margin account currently."}
-                    '-3018' => '\\ccxt\\AccountSuspended', // {"code":-3018,"msg":"Transferring in has been banned for this account."}
-                    '-3019' => '\\ccxt\\AccountSuspended', // {"code":-3019,"msg":"Transferring out has been banned for this account."}
-                    '-3020' => '\\ccxt\\InsufficientFunds', // {"code":-3020,"msg":"Transfer out amount exceeds max amount."}
-                    '-3021' => '\\ccxt\\BadRequest', // {"code":-3021,"msg":"Margin account are not allowed to trade this trading pair."}
-                    '-3022' => '\\ccxt\\AccountSuspended', // {"code":-3022,"msg":"You account's trading is banned."}
-                    '-3023' => '\\ccxt\\BadRequest', // {"code":-3023,"msg":"You can't transfer out/place order under current margin level."}
-                    '-3024' => '\\ccxt\\ExchangeError', // {"code":-3024,"msg":"The unpaid debt is too small after this repayment."}
-                    '-3025' => '\\ccxt\\BadRequest', // {"code":-3025,"msg":"Your input date is invalid."}
-                    '-3026' => '\\ccxt\\BadRequest', // {"code":-3026,"msg":"Your input param is invalid."}
-                    '-3027' => '\\ccxt\\BadSymbol', // {"code":-3027,"msg":"Not a valid margin asset."}
-                    '-3028' => '\\ccxt\\BadSymbol', // {"code":-3028,"msg":"Not a valid margin pair."}
-                    '-3029' => '\\ccxt\\ExchangeError', // {"code":-3029,"msg":"Transfer failed."}
-                    '-3036' => '\\ccxt\\AccountSuspended', // {"code":-3036,"msg":"This account is not allowed to repay."}
-                    '-3037' => '\\ccxt\\ExchangeError', // {"code":-3037,"msg":"PNL is clearing. Wait a second."}
-                    '-3038' => '\\ccxt\\BadRequest', // {"code":-3038,"msg":"Listen key not found."}
-                    '-3041' => '\\ccxt\\InsufficientFunds', // {"code":-3041,"msg":"Balance is not enough"}
-                    '-3042' => '\\ccxt\\BadRequest', // {"code":-3042,"msg":"PriceIndex not available for this margin pair."}
-                    '-3043' => '\\ccxt\\BadRequest', // {"code":-3043,"msg":"Transferring in not allowed."}
-                    '-3044' => '\\ccxt\\DDoSProtection', // {"code":-3044,"msg":"System busy."}
-                    '-3045' => '\\ccxt\\ExchangeError', // {"code":-3045,"msg":"The system doesn't have enough asset now."}
-                    '-3999' => '\\ccxt\\ExchangeError', // {"code":-3999,"msg":"This function is only available for invited users."}
-                    '-4001' => '\\ccxt\\BadRequest', // {"code":-4001 ,"msg":"Invalid operation."}
-                    '-4002' => '\\ccxt\\BadRequest', // {"code":-4002 ,"msg":"Invalid get."}
-                    '-4003' => '\\ccxt\\BadRequest', // {"code":-4003 ,"msg":"Your input email is invalid."}
-                    '-4004' => '\\ccxt\\AuthenticationError', // {"code":-4004,"msg":"You don't login or auth."}
-                    '-4005' => '\\ccxt\\RateLimitExceeded', // {"code":-4005 ,"msg":"Too many new requests."}
-                    '-4006' => '\\ccxt\\BadRequest', // {"code":-4006 ,"msg":"Support main account only."}
-                    '-4007' => '\\ccxt\\BadRequest', // {"code":-4007 ,"msg":"Address validation is not passed."}
-                    '-4008' => '\\ccxt\\BadRequest', // {"code":-4008 ,"msg":"Address tag validation is not passed."}
-                    '-4010' => '\\ccxt\\BadRequest', // {"code":-4010 ,"msg":"White list mail has been confirmed."} // [TODO] possible bug: it should probably be "has not been confirmed"
-                    '-4011' => '\\ccxt\\BadRequest', // {"code":-4011 ,"msg":"White list mail is invalid."}
-                    '-4012' => '\\ccxt\\BadRequest', // {"code":-4012 ,"msg":"White list is not opened."}
-                    '-4013' => '\\ccxt\\AuthenticationError', // {"code":-4013 ,"msg":"2FA is not opened."}
-                    '-4014' => '\\ccxt\\PermissionDenied', // {"code":-4014 ,"msg":"Withdraw is not allowed within 2 min login."}
-                    '-4015' => '\\ccxt\\ExchangeError', // {"code":-4015 ,"msg":"Withdraw is limited."}
-                    '-4016' => '\\ccxt\\PermissionDenied', // {"code":-4016 ,"msg":"Within 24 hours after password modification, withdrawal is prohibited."}
-                    '-4017' => '\\ccxt\\PermissionDenied', // {"code":-4017 ,"msg":"Within 24 hours after the release of 2FA, withdrawal is prohibited."}
-                    '-4018' => '\\ccxt\\BadSymbol', // {"code":-4018,"msg":"We don't have this asset."}
-                    '-4019' => '\\ccxt\\BadSymbol', // {"code":-4019,"msg":"Current asset is not open for withdrawal."}
-                    '-4021' => '\\ccxt\\BadRequest', // {"code":-4021,"msg":"Asset withdrawal must be an %s multiple of %s."}
-                    '-4022' => '\\ccxt\\BadRequest', // {"code":-4022,"msg":"Not less than the minimum pick-up quantity %s."}
-                    '-4023' => '\\ccxt\\ExchangeError', // {"code":-4023,"msg":"Within 24 hours, the withdrawal exceeds the maximum amount."}
-                    '-4024' => '\\ccxt\\InsufficientFunds', // {"code":-4024,"msg":"You don't have this asset."}
-                    '-4025' => '\\ccxt\\InsufficientFunds', // {"code":-4025,"msg":"The number of hold asset is less than zero."}
-                    '-4026' => '\\ccxt\\InsufficientFunds', // {"code":-4026,"msg":"You have insufficient balance."}
-                    '-4027' => '\\ccxt\\ExchangeError', // {"code":-4027,"msg":"Failed to obtain tranId."}
-                    '-4028' => '\\ccxt\\BadRequest', // {"code":-4028,"msg":"The amount of withdrawal must be greater than the Commission."}
-                    '-4029' => '\\ccxt\\BadRequest', // {"code":-4029,"msg":"The withdrawal record does not exist."}
-                    '-4030' => '\\ccxt\\ExchangeError', // {"code":-4030,"msg":"Confirmation of successful asset withdrawal. [TODO] possible bug in docs"}
-                    '-4031' => '\\ccxt\\ExchangeError', // {"code":-4031,"msg":"Cancellation failed."}
-                    '-4032' => '\\ccxt\\ExchangeError', // {"code":-4032,"msg":"Withdraw verification exception."}
-                    '-4033' => '\\ccxt\\BadRequest', // {"code":-4033,"msg":"Illegal address."}
-                    '-4034' => '\\ccxt\\ExchangeError', // {"code":-4034,"msg":"The address is suspected of fake."}
-                    '-4035' => '\\ccxt\\PermissionDenied', // {"code":-4035,"msg":"This address is not on the whitelist. Please join and try again."}
-                    '-4036' => '\\ccxt\\BadRequest', // {"code":-4036,"msg":"The new address needs to be withdrawn in {0} hours."}
-                    '-4037' => '\\ccxt\\ExchangeError', // {"code":-4037,"msg":"Re-sending Mail failed."}
-                    '-4038' => '\\ccxt\\ExchangeError', // {"code":-4038,"msg":"Please try again in 5 minutes."}
-                    '-4039' => '\\ccxt\\BadRequest', // {"code":-4039,"msg":"The user does not exist."}
-                    '-4040' => '\\ccxt\\BadRequest', // {"code":-4040,"msg":"This address not charged."}
-                    '-4041' => '\\ccxt\\ExchangeError', // {"code":-4041,"msg":"Please try again in one minute."}
-                    '-4042' => '\\ccxt\\ExchangeError', // {"code":-4042,"msg":"This asset cannot get deposit address again."}
-                    '-4043' => '\\ccxt\\BadRequest', // {"code":-4043,"msg":"More than 100 recharge addresses were used in 24 hours."}
-                    '-4044' => '\\ccxt\\BadRequest', // {"code":-4044,"msg":"This is a blacklist country."}
-                    '-4045' => '\\ccxt\\ExchangeError', // {"code":-4045,"msg":"Failure to acquire assets."}
-                    '-4046' => '\\ccxt\\AuthenticationError', // {"code":-4046,"msg":"Agreement not confirmed."}
-                    '-4047' => '\\ccxt\\BadRequest', // {"code":-4047,"msg":"Time interval must be within 0-90 days"}
-                    '-5001' => '\\ccxt\\BadRequest', // {"code":-5001,"msg":"Don't allow transfer to micro assets."}
-                    '-5002' => '\\ccxt\\InsufficientFunds', // {"code":-5002,"msg":"You have insufficient balance."}
-                    '-5003' => '\\ccxt\\InsufficientFunds', // {"code":-5003,"msg":"You don't have this asset."}
-                    '-5004' => '\\ccxt\\BadRequest', // {"code":-5004,"msg":"The residual balances of %s have exceeded 0.001BTC, Please re-choose."}
-                    '-5005' => '\\ccxt\\InsufficientFunds', // {"code":-5005,"msg":"The residual balances of %s is too low, Please re-choose."}
-                    '-5006' => '\\ccxt\\BadRequest', // {"code":-5006,"msg":"Only transfer once in 24 hours."}
-                    '-5007' => '\\ccxt\\BadRequest', // {"code":-5007,"msg":"Quantity must be greater than zero."}
-                    '-5008' => '\\ccxt\\InsufficientFunds', // {"code":-5008,"msg":"Insufficient amount of returnable assets."}
-                    '-5009' => '\\ccxt\\BadRequest', // {"code":-5009,"msg":"Product does not exist."}
-                    '-5010' => '\\ccxt\\ExchangeError', // {"code":-5010,"msg":"Asset transfer fail."}
-                    '-5011' => '\\ccxt\\BadRequest', // {"code":-5011,"msg":"future account not exists."}
-                    '-5012' => '\\ccxt\\ExchangeError', // {"code":-5012,"msg":"Asset transfer is in pending."}
-                    '-5013' => '\\ccxt\\InsufficientFunds', // {"code":-5013,"msg":"Asset transfer failed: insufficient balance""} // undocumented
-                    '-5021' => '\\ccxt\\BadRequest', // {"code":-5021,"msg":"This parent sub have no relation"}
-                    '-6001' => '\\ccxt\\BadRequest', // {"code":-6001,"msg":"Daily product not exists."}
-                    '-6003' => '\\ccxt\\BadRequest', // {"code":-6003,"msg":"Product not exist or you don't have permission"}
-                    '-6004' => '\\ccxt\\ExchangeError', // {"code":-6004,"msg":"Product not in purchase status"}
-                    '-6005' => '\\ccxt\\InvalidOrder', // {"code":-6005,"msg":"Smaller than min purchase limit"}
-                    '-6006' => '\\ccxt\\BadRequest', // {"code":-6006,"msg":"Redeem amount error"}
-                    '-6007' => '\\ccxt\\BadRequest', // {"code":-6007,"msg":"Not in redeem time"}
-                    '-6008' => '\\ccxt\\BadRequest', // {"code":-6008,"msg":"Product not in redeem status"}
-                    '-6009' => '\\ccxt\\RateLimitExceeded', // {"code":-6009,"msg":"Request frequency too high"}
-                    '-6011' => '\\ccxt\\BadRequest', // {"code":-6011,"msg":"Exceeding the maximum num allowed to purchase per user"}
-                    '-6012' => '\\ccxt\\InsufficientFunds', // {"code":-6012,"msg":"Balance not enough"}
-                    '-6013' => '\\ccxt\\ExchangeError', // {"code":-6013,"msg":"Purchasing failed"}
-                    '-6014' => '\\ccxt\\BadRequest', // {"code":-6014,"msg":"Exceed up-limit allowed to purchased"}
-                    '-6015' => '\\ccxt\\BadRequest', // {"code":-6015,"msg":"Empty request body"}
-                    '-6016' => '\\ccxt\\BadRequest', // {"code":-6016,"msg":"Parameter err"}
-                    '-6017' => '\\ccxt\\BadRequest', // {"code":-6017,"msg":"Not in whitelist"}
-                    '-6018' => '\\ccxt\\BadRequest', // {"code":-6018,"msg":"Asset not enough"}
-                    '-6019' => '\\ccxt\\AuthenticationError', // {"code":-6019,"msg":"Need confirm"}
-                    '-6020' => '\\ccxt\\BadRequest', // {"code":-6020,"msg":"Project not exists"}
-                    '-7001' => '\\ccxt\\BadRequest', // {"code":-7001,"msg":"Date range is not supported."}
-                    '-7002' => '\\ccxt\\BadRequest', // {"code":-7002,"msg":"Data request type is not supported."}
-                    '-9000' => '\\ccxt\\InsufficientFunds', // {"code":-9000,"msg":"user have no avaliable amount"}"
-                    '-10017' => '\\ccxt\\BadRequest', // {"code":-10017,"msg":"Repay amount should not be larger than liability."}
-                    '-11008' => '\\ccxt\\InsufficientFunds', // {"code":-11008,"msg":"Exceeding the account's maximum borrowable limit."} // undocumented
-                    '-12014' => '\\ccxt\\RateLimitExceeded', // {"code":-12014,"msg":"More than 1 request in 3 seconds"}
-                    '-13000' => '\\ccxt\\BadRequest', // {"code":-13000,"msg":"Redeption of the token is forbiden now"}
-                    '-13001' => '\\ccxt\\BadRequest', // {"code":-13001,"msg":"Exceeds individual 24h redemption limit of the token"}
-                    '-13002' => '\\ccxt\\BadRequest', // {"code":-13002,"msg":"Exceeds total 24h redemption limit of the token"}
-                    '-13003' => '\\ccxt\\BadRequest', // {"code":-13003,"msg":"Subscription of the token is forbiden now"}
-                    '-13004' => '\\ccxt\\BadRequest', // {"code":-13004,"msg":"Exceeds individual 24h subscription limit of the token"}
-                    '-13005' => '\\ccxt\\BadRequest', // {"code":-13005,"msg":"Exceeds total 24h subscription limit of the token"}
-                    '-13006' => '\\ccxt\\InvalidOrder', // {"code":-13006,"msg":"Subscription amount is too small"}
-                    '-13007' => '\\ccxt\\AuthenticationError', // {"code":-13007,"msg":"The Agreement is not signed"}
-                    '-21001' => '\\ccxt\\BadRequest', // {"code":-21001,"msg":"USER_IS_NOT_UNIACCOUNT"}
-                    '-21002' => '\\ccxt\\BadRequest', // {"code":-21002,"msg":"UNI_ACCOUNT_CANT_TRANSFER_FUTURE"}
-                    '-21003' => '\\ccxt\\BadRequest', // {"code":-21003,"msg":"NET_ASSET_MUST_LTE_RATIO"}
-                    '100001003' => '\\ccxt\\BadRequest', // {"code":100001003,"msg":"Verification failed"} // undocumented
-                    '2202' => '\\ccxt\\InsufficientFunds', // {"code":2202,"msg":"Insufficient balance","data":{"code":-2010,"msg":"Account has insufficient balance for requested action."},"timestamp":1662733681161}
-                    '3210' => '\\ccxt\\InvalidOrder', // {"code":3210,"msg":"The total volume is too low","data":{"code":-1013,"msg":"Filter failure: MIN_NOTIONAL"},"timestamp":1662734704462}
-                    '3203' => '\\ccxt\\InvalidOrder', // {"code":3203,"msg":"Incorrect Order Quantity","timestamp":1662734809758}
-                    '3211' => '\\ccxt\\InvalidOrder', // {"code":3211,"msg":"The total volume must be greater than 10","timestamp":1662739358179}
-                    '3207' => '\\ccxt\\InvalidOrder', // {"code":3207,"msg":"The price cannot be lower than 12.18","timestamp":1662739502856}
-                    '3218' => '\\ccxt\\OrderNotFound', // {"code":3218,"msg":"Order does not exist","timestamp":1662739749275}
-                    '1106' => '\\ccxt\\BadRequest', // {"code":1106,"msg":"Incorrect Page number"} — an order book limit outside the 5, 10, 20, 50, 100, 500, 1000 ladder
+                    'You don\'t have permission.' => '\\ccxt\\PermissionDenied',
+                    'Market is closed.' => '\\ccxt\\ExchangeNotAvailable',
+                    'Too many requests. Please try again later.' => '\\ccxt\\DDoSProtection',
+                    'This action disabled is on this account.' => '\\ccxt\\AccountSuspended',
+                    '-1000' => '\\ccxt\\ExchangeNotAvailable',
+                    '-1001' => '\\ccxt\\ExchangeNotAvailable',
+                    '-1002' => '\\ccxt\\AuthenticationError',
+                    '-1003' => '\\ccxt\\RateLimitExceeded',
+                    '-1004' => '\\ccxt\\DDoSProtection',
+                    '-1005' => '\\ccxt\\PermissionDenied',
+                    '-1006' => '\\ccxt\\BadResponse',
+                    '-1007' => '\\ccxt\\RequestTimeout',
+                    '-1010' => '\\ccxt\\BadResponse',
+                    '-1011' => '\\ccxt\\PermissionDenied',
+                    '-1013' => '\\ccxt\\InvalidOrder',
+                    '-1014' => '\\ccxt\\InvalidOrder',
+                    '-1015' => '\\ccxt\\RateLimitExceeded',
+                    '-1016' => '\\ccxt\\ExchangeNotAvailable',
+                    '-1020' => '\\ccxt\\BadRequest',
+                    '-1021' => '\\ccxt\\InvalidNonce',
+                    '-1022' => '\\ccxt\\AuthenticationError',
+                    '-1023' => '\\ccxt\\BadRequest',
+                    '-1099' => '\\ccxt\\AuthenticationError',
+                    '-1100' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\BadRequest',
+                    '-1102' => '\\ccxt\\BadRequest',
+                    '-1103' => '\\ccxt\\BadRequest',
+                    '-1104' => '\\ccxt\\BadRequest',
+                    '-1105' => '\\ccxt\\BadRequest',
+                    '-1106' => '\\ccxt\\BadRequest',
+                    '-1108' => '\\ccxt\\BadRequest',
+                    '-1109' => '\\ccxt\\AuthenticationError',
+                    '-1110' => '\\ccxt\\BadRequest',
+                    '-1111' => '\\ccxt\\BadRequest',
+                    '-1112' => '\\ccxt\\InvalidOrder',
+                    '-1113' => '\\ccxt\\BadRequest',
+                    '-1114' => '\\ccxt\\BadRequest',
+                    '-1115' => '\\ccxt\\BadRequest',
+                    '-1116' => '\\ccxt\\BadRequest',
+                    '-1117' => '\\ccxt\\BadRequest',
+                    '-1118' => '\\ccxt\\BadRequest',
+                    '-1119' => '\\ccxt\\BadRequest',
+                    '-1120' => '\\ccxt\\BadRequest',
+                    '-1121' => '\\ccxt\\BadSymbol',
+                    '-1125' => '\\ccxt\\AuthenticationError',
+                    '-1127' => '\\ccxt\\BadRequest',
+                    '-1128' => '\\ccxt\\BadRequest',
+                    '-1130' => '\\ccxt\\BadRequest',
+                    '-1131' => '\\ccxt\\BadRequest',
+                    '-1136' => '\\ccxt\\BadRequest',
+                    '-2008' => '\\ccxt\\AuthenticationError',
+                    '-2010' => '\\ccxt\\ExchangeError',
+                    '-2011' => '\\ccxt\\OrderNotFound',
+                    '-2013' => '\\ccxt\\OrderNotFound',
+                    '-2014' => '\\ccxt\\AuthenticationError',
+                    '-2015' => '\\ccxt\\AuthenticationError',
+                    '-2016' => '\\ccxt\\BadRequest',
+                    '-2018' => '\\ccxt\\InsufficientFunds',
+                    '-2019' => '\\ccxt\\InsufficientFunds',
+                    '-2020' => '\\ccxt\\OrderNotFillable',
+                    '-2021' => '\\ccxt\\OrderImmediatelyFillable',
+                    '-2022' => '\\ccxt\\InvalidOrder',
+                    '-2023' => '\\ccxt\\InsufficientFunds',
+                    '-2024' => '\\ccxt\\InsufficientFunds',
+                    '-2025' => '\\ccxt\\InvalidOrder',
+                    '-2026' => '\\ccxt\\InvalidOrder',
+                    '-2027' => '\\ccxt\\InvalidOrder',
+                    '-2028' => '\\ccxt\\InsufficientFunds',
+                    '-3000' => '\\ccxt\\ExchangeError',
+                    '-3001' => '\\ccxt\\AuthenticationError',
+                    '-3002' => '\\ccxt\\BadSymbol',
+                    '-3003' => '\\ccxt\\BadRequest',
+                    '-3004' => '\\ccxt\\ExchangeError',
+                    '-3005' => '\\ccxt\\InsufficientFunds',
+                    '-3006' => '\\ccxt\\InsufficientFunds',
+                    '-3007' => '\\ccxt\\ExchangeError',
+                    '-3008' => '\\ccxt\\InsufficientFunds',
+                    '-3009' => '\\ccxt\\BadRequest',
+                    '-3010' => '\\ccxt\\ExchangeError',
+                    '-3011' => '\\ccxt\\BadRequest',
+                    '-3012' => '\\ccxt\\ExchangeError',
+                    '-3013' => '\\ccxt\\BadRequest',
+                    '-3014' => '\\ccxt\\AccountSuspended',
+                    '-3015' => '\\ccxt\\ExchangeError',
+                    '-3016' => '\\ccxt\\BadRequest',
+                    '-3017' => '\\ccxt\\ExchangeError',
+                    '-3018' => '\\ccxt\\AccountSuspended',
+                    '-3019' => '\\ccxt\\AccountSuspended',
+                    '-3020' => '\\ccxt\\InsufficientFunds',
+                    '-3021' => '\\ccxt\\BadRequest',
+                    '-3022' => '\\ccxt\\AccountSuspended',
+                    '-3023' => '\\ccxt\\BadRequest',
+                    '-3024' => '\\ccxt\\ExchangeError',
+                    '-3025' => '\\ccxt\\BadRequest',
+                    '-3026' => '\\ccxt\\BadRequest',
+                    '-3027' => '\\ccxt\\BadSymbol',
+                    '-3028' => '\\ccxt\\BadSymbol',
+                    '-3029' => '\\ccxt\\ExchangeError',
+                    '-3036' => '\\ccxt\\AccountSuspended',
+                    '-3037' => '\\ccxt\\ExchangeError',
+                    '-3038' => '\\ccxt\\BadRequest',
+                    '-3041' => '\\ccxt\\InsufficientFunds',
+                    '-3042' => '\\ccxt\\BadRequest',
+                    '-3043' => '\\ccxt\\BadRequest',
+                    '-3044' => '\\ccxt\\DDoSProtection',
+                    '-3045' => '\\ccxt\\ExchangeError',
+                    '-3999' => '\\ccxt\\ExchangeError',
+                    '-4001' => '\\ccxt\\BadRequest',
+                    '-4002' => '\\ccxt\\BadRequest',
+                    '-4003' => '\\ccxt\\BadRequest',
+                    '-4004' => '\\ccxt\\AuthenticationError',
+                    '-4005' => '\\ccxt\\RateLimitExceeded',
+                    '-4006' => '\\ccxt\\BadRequest',
+                    '-4007' => '\\ccxt\\BadRequest',
+                    '-4008' => '\\ccxt\\BadRequest',
+                    '-4010' => '\\ccxt\\BadRequest',
+                    '-4011' => '\\ccxt\\BadRequest',
+                    '-4012' => '\\ccxt\\BadRequest',
+                    '-4013' => '\\ccxt\\AuthenticationError',
+                    '-4014' => '\\ccxt\\PermissionDenied',
+                    '-4015' => '\\ccxt\\ExchangeError',
+                    '-4016' => '\\ccxt\\PermissionDenied',
+                    '-4017' => '\\ccxt\\PermissionDenied',
+                    '-4018' => '\\ccxt\\BadSymbol',
+                    '-4019' => '\\ccxt\\BadSymbol',
+                    '-4021' => '\\ccxt\\BadRequest',
+                    '-4022' => '\\ccxt\\BadRequest',
+                    '-4023' => '\\ccxt\\ExchangeError',
+                    '-4024' => '\\ccxt\\InsufficientFunds',
+                    '-4025' => '\\ccxt\\InsufficientFunds',
+                    '-4026' => '\\ccxt\\InsufficientFunds',
+                    '-4027' => '\\ccxt\\ExchangeError',
+                    '-4028' => '\\ccxt\\BadRequest',
+                    '-4029' => '\\ccxt\\BadRequest',
+                    '-4030' => '\\ccxt\\ExchangeError',
+                    '-4031' => '\\ccxt\\ExchangeError',
+                    '-4032' => '\\ccxt\\ExchangeError',
+                    '-4033' => '\\ccxt\\BadRequest',
+                    '-4034' => '\\ccxt\\ExchangeError',
+                    '-4035' => '\\ccxt\\PermissionDenied',
+                    '-4036' => '\\ccxt\\BadRequest',
+                    '-4037' => '\\ccxt\\ExchangeError',
+                    '-4038' => '\\ccxt\\ExchangeError',
+                    '-4039' => '\\ccxt\\BadRequest',
+                    '-4040' => '\\ccxt\\BadRequest',
+                    '-4041' => '\\ccxt\\ExchangeError',
+                    '-4042' => '\\ccxt\\ExchangeError',
+                    '-4043' => '\\ccxt\\BadRequest',
+                    '-4044' => '\\ccxt\\BadRequest',
+                    '-4045' => '\\ccxt\\ExchangeError',
+                    '-4046' => '\\ccxt\\AuthenticationError',
+                    '-4047' => '\\ccxt\\BadRequest',
+                    '-5001' => '\\ccxt\\BadRequest',
+                    '-5002' => '\\ccxt\\InsufficientFunds',
+                    '-5003' => '\\ccxt\\InsufficientFunds',
+                    '-5004' => '\\ccxt\\BadRequest',
+                    '-5005' => '\\ccxt\\InsufficientFunds',
+                    '-5006' => '\\ccxt\\BadRequest',
+                    '-5007' => '\\ccxt\\BadRequest',
+                    '-5008' => '\\ccxt\\InsufficientFunds',
+                    '-5009' => '\\ccxt\\BadRequest',
+                    '-5010' => '\\ccxt\\ExchangeError',
+                    '-5011' => '\\ccxt\\BadRequest',
+                    '-5012' => '\\ccxt\\ExchangeError',
+                    '-5013' => '\\ccxt\\InsufficientFunds',
+                    '-5021' => '\\ccxt\\BadRequest',
+                    '-6001' => '\\ccxt\\BadRequest',
+                    '-6003' => '\\ccxt\\BadRequest',
+                    '-6004' => '\\ccxt\\ExchangeError',
+                    '-6005' => '\\ccxt\\InvalidOrder',
+                    '-6006' => '\\ccxt\\BadRequest',
+                    '-6007' => '\\ccxt\\BadRequest',
+                    '-6008' => '\\ccxt\\BadRequest',
+                    '-6009' => '\\ccxt\\RateLimitExceeded',
+                    '-6011' => '\\ccxt\\BadRequest',
+                    '-6012' => '\\ccxt\\InsufficientFunds',
+                    '-6013' => '\\ccxt\\ExchangeError',
+                    '-6014' => '\\ccxt\\BadRequest',
+                    '-6015' => '\\ccxt\\BadRequest',
+                    '-6016' => '\\ccxt\\BadRequest',
+                    '-6017' => '\\ccxt\\BadRequest',
+                    '-6018' => '\\ccxt\\BadRequest',
+                    '-6019' => '\\ccxt\\AuthenticationError',
+                    '-6020' => '\\ccxt\\BadRequest',
+                    '-7001' => '\\ccxt\\BadRequest',
+                    '-7002' => '\\ccxt\\BadRequest',
+                    '-9000' => '\\ccxt\\InsufficientFunds',
+                    '-10017' => '\\ccxt\\BadRequest',
+                    '-11008' => '\\ccxt\\InsufficientFunds',
+                    '-12014' => '\\ccxt\\RateLimitExceeded',
+                    '-13000' => '\\ccxt\\BadRequest',
+                    '-13001' => '\\ccxt\\BadRequest',
+                    '-13002' => '\\ccxt\\BadRequest',
+                    '-13003' => '\\ccxt\\BadRequest',
+                    '-13004' => '\\ccxt\\BadRequest',
+                    '-13005' => '\\ccxt\\BadRequest',
+                    '-13006' => '\\ccxt\\InvalidOrder',
+                    '-13007' => '\\ccxt\\AuthenticationError',
+                    '-21001' => '\\ccxt\\BadRequest',
+                    '-21002' => '\\ccxt\\BadRequest',
+                    '-21003' => '\\ccxt\\BadRequest',
+                    '100001003' => '\\ccxt\\BadRequest',
+                    '2202' => '\\ccxt\\InsufficientFunds',
+                    '3210' => '\\ccxt\\InvalidOrder',
+                    '3203' => '\\ccxt\\InvalidOrder',
+                    '3211' => '\\ccxt\\InvalidOrder',
+                    '3207' => '\\ccxt\\InvalidOrder',
+                    '3218' => '\\ccxt\\OrderNotFound',
+                    '1106' => '\\ccxt\\BadRequest',
                 ),
                 'broad' => array(
                     'has no operation privilege' => '\\ccxt\\PermissionDenied',
-                    'MAX_POSITION' => '\\ccxt\\InvalidOrder', // {"code":-2010,"msg":"Filter failure: MAX_POSITION"}
+                    'MAX_POSITION' => '\\ccxt\\InvalidOrder',
                 ),
             ),
             'features' => array(
@@ -625,8 +709,8 @@ class tokocrypto extends Exchange {
                         'triggerPrice' => true,
                         'triggerDirection' => false,
                         'triggerPriceType' => null,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -639,15 +723,15 @@ class tokocrypto extends Exchange {
                         'leverage' => false,
                         'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => true,
-                        'selfTradePrevention' => true, // todo
-                        'iceberg' => true, // todo
+                        'selfTradePrevention' => true,
+                        'iceberg' => true,
                     ),
                     'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                         'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
@@ -675,9 +759,9 @@ class tokocrypto extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
-                        'daysBackCanceled' => 1, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'daysBackCanceled' => 1,
+                        'untilDays' => 100000,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => true,
@@ -704,7 +788,6 @@ class tokocrypto extends Exchange {
 
     public function fetch_time($params = array()): ?int {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#check-server-time
          *
          * fetches the current integer timestamp in milliseconds from the exchange server
@@ -725,12 +808,11 @@ class tokocrypto extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
+         * @see https://www.tokocrypto.com/apidocs/#get-all-supported-trading-symbol
          *
-         * @see https://www.tokocrypto.com/apidocs/#get-all-supported-trading-$symbol
-         *
-         * retrieves $data on all markets for tokocrypto
+         * retrieves data on all markets for tokocrypto
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetOpenV1CommonSymbols($params);
         //
@@ -774,134 +856,132 @@ class tokocrypto extends Exchange {
         }
         $data = $this->safe_dict($response, 'data', array());
         $list = $this->safe_list($data, 'list', array());
-        $result = array();
-        for ($i = 0; $i < count($list); $i++) {
-            $market = $list[$i];
-            $baseId = $this->safe_string($market, 'baseAsset');
-            $quoteId = $this->safe_string($market, 'quoteAsset');
-            $id = $this->safe_string($market, 'symbol');
-            $lowercaseId = $this->safe_string_lower($market, 'symbol');
-            $settleId = $this->safe_string($market, 'marginAsset');
-            $base = $this->safe_currency_code($baseId);
-            $quote = $this->safe_currency_code($quoteId);
-            if (($base === null) || ($quote === null)) {
-                continue;
-            }
-            $settle = $this->safe_currency_code($settleId);
-            $symbol = $base . '/' . $quote;
-            $filters = $this->safe_list($market, 'filters', array());
-            $filtersByType = $this->index_by($filters, 'filterType');
-            $status = $this->safe_string($market, 'spotTradingEnable');
-            $active = ($status === '1');
-            $permissions = $this->safe_list($market, 'permissions', array());
-            for ($j = 0; $j < count($permissions); $j++) {
-                if ($this->safe_string($permissions, $j) === 'TRD_GRP_003') {
-                    $active = false;
-                    break;
-                }
-            }
-            $marginTradingEnable = $this->safe_string($market, 'marginTradingEnable');
-            $costMin = null;
-            $precision = array(
-                'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quantityPrecision'))),
-                'price' => $this->parse_number($this->parse_precision($this->safe_string($market, 'pricePrecision'))),
-                'base' => $this->parse_number($this->parse_precision($this->safe_string($market, 'basePrecision'))),
-                'quote' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quotePrecision'))),
-            );
-            $limits = array(
-                'leverage' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'amount' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'price' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'cost' => array(
-                    'min' => $costMin,
-                    'max' => null,
-                ),
-            );
-            if (is_array($filtersByType) && array_key_exists('PRICE_FILTER' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'PRICE_FILTER', array());
-                // PRICE_FILTER reports zero values for maxPrice
-                // since they updated filter types in November 2018
-                // https://github.com/ccxt/ccxt/issues/4286
-                // therefore limits['price']['max'] doesn't have any meaningful value except undefined
-                $limits['price'] = array(
-                    'min' => $this->safe_number($filter, 'minPrice'),
-                    'max' => $this->safe_number($filter, 'maxPrice'),
-                );
-                $precision['price'] = $filter['tickSize'];
-            }
-            if (is_array($filtersByType) && array_key_exists('LOT_SIZE' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'LOT_SIZE', array());
-                $precision['amount'] = $this->safe_number($filter, 'stepSize');
-                $limits['amount'] = array(
-                    'min' => $this->safe_number($filter, 'minQty'),
-                    'max' => $this->safe_number($filter, 'maxQty'),
-                );
-            }
-            if (is_array($filtersByType) && array_key_exists('MARKET_LOT_SIZE' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'MARKET_LOT_SIZE', array());
-                $limits['market'] = array(
-                    'min' => $this->safe_number($filter, 'minQty'),
-                    'max' => $this->safe_number($filter, 'maxQty'),
-                );
-            }
-            $entry = array(
-                'id' => $id,
-                'lowercaseId' => $lowercaseId,
-                'symbol' => $symbol,
-                'base' => $base,
-                'quote' => $quote,
-                'settle' => $settle,
-                'baseId' => $baseId,
-                'quoteId' => $quoteId,
-                'settleId' => $settleId,
-                'type' => 'spot',
-                'spot' => true,
-                'margin' => ($marginTradingEnable === '1'),
-                'swap' => false,
-                'future' => false,
-                'option' => false,
-                'active' => $active,
-                'contract' => false,
-                'linear' => null,
-                'inverse' => null,
-                'contractSize' => null,
-                'expiry' => null,
-                'expiryDatetime' => null,
-                'strike' => null,
-                'optionType' => null,
-                'precision' => $precision,
-                'limits' => $limits,
-                'created' => null,
-                'info' => $market,
-            );
-            if (is_array($filtersByType) && array_key_exists('MIN_NOTIONAL' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'MIN_NOTIONAL', array());
-                $costMin = $this->safe_number_2($filter, 'minNotional', 'notional');
-            }
-            $result[] = $entry;
+        return $this->parse_markets($list);
+    }
+
+    public function parse_market(array $market): ?array {
+        $baseId = $this->safe_string($market, 'baseAsset');
+        $quoteId = $this->safe_string($market, 'quoteAsset');
+        $id = $this->safe_string($market, 'symbol');
+        $lowercaseId = $this->safe_string_lower($market, 'symbol');
+        $settleId = $this->safe_string($market, 'marginAsset');
+        $base = $this->safe_currency_code($baseId);
+        $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
         }
-        return $result;
+        $settle = $this->safe_currency_code($settleId);
+        $symbol = $base . '/' . $quote;
+        $filters = $this->safe_list($market, 'filters', array());
+        $filtersByType = $this->index_by($filters, 'filterType');
+        $status = $this->safe_string($market, 'spotTradingEnable');
+        $active = ($status === '1');
+        $permissions = $this->safe_list($market, 'permissions', array());
+        for ($j = 0; $j < count($permissions); $j++) {
+            if ($this->safe_string($permissions, $j) === 'TRD_GRP_003') {
+                $active = false;
+                break;
+            }
+        }
+        $marginTradingEnable = $this->safe_string($market, 'marginTradingEnable');
+        $costMin = null;
+        $precision = array(
+            'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quantityPrecision'))),
+            'price' => $this->parse_number($this->parse_precision($this->safe_string($market, 'pricePrecision'))),
+            'base' => $this->parse_number($this->parse_precision($this->safe_string($market, 'basePrecision'))),
+            'quote' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quotePrecision'))),
+        );
+        $limits = array(
+            'leverage' => array(
+                'min' => null,
+                'max' => null,
+            ),
+            'amount' => array(
+                'min' => null,
+                'max' => null,
+            ),
+            'price' => array(
+                'min' => null,
+                'max' => null,
+            ),
+            'cost' => array(
+                'min' => $costMin,
+                'max' => null,
+            ),
+        );
+        if (is_array($filtersByType) && array_key_exists('PRICE_FILTER', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'PRICE_FILTER', array());
+            // PRICE_FILTER reports zero values for maxPrice
+            // since they updated filter types in November 2018
+            // https://github.com/ccxt/ccxt/issues/4286
+            // therefore limits['price']['max'] doesn't have any meaningful value except undefined
+            $limits['price'] = array(
+                'min' => $this->safe_number($filter, 'minPrice'),
+                'max' => $this->safe_number($filter, 'maxPrice'),
+            );
+            $precision['price'] = $filter['tickSize'];
+        }
+        if (is_array($filtersByType) && array_key_exists('LOT_SIZE', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'LOT_SIZE', array());
+            $precision['amount'] = $this->safe_number($filter, 'stepSize');
+            $limits['amount'] = array(
+                'min' => $this->safe_number($filter, 'minQty'),
+                'max' => $this->safe_number($filter, 'maxQty'),
+            );
+        }
+        if (is_array($filtersByType) && array_key_exists('MARKET_LOT_SIZE', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'MARKET_LOT_SIZE', array());
+            $limits['market'] = array(
+                'min' => $this->safe_number($filter, 'minQty'),
+                'max' => $this->safe_number($filter, 'maxQty'),
+            );
+        }
+        $entry = array(
+            'id' => $id,
+            'lowercaseId' => $lowercaseId,
+            'symbol' => $symbol,
+            'base' => $base,
+            'quote' => $quote,
+            'settle' => $settle,
+            'baseId' => $baseId,
+            'quoteId' => $quoteId,
+            'settleId' => $settleId,
+            'type' => 'spot',
+            'spot' => true,
+            'margin' => ($marginTradingEnable === '1'),
+            'swap' => false,
+            'future' => false,
+            'option' => false,
+            'active' => $active,
+            'contract' => false,
+            'linear' => null,
+            'inverse' => null,
+            'contractSize' => null,
+            'expiry' => null,
+            'expiryDatetime' => null,
+            'strike' => null,
+            'optionType' => null,
+            'precision' => $precision,
+            'limits' => $limits,
+            'created' => null,
+            'info' => $market,
+        );
+        if (is_array($filtersByType) && array_key_exists('MIN_NOTIONAL', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'MIN_NOTIONAL', array());
+            $costMin = $this->safe_number_2($filter, 'minNotional', 'notional');
+        }
+        return $entry;
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#order-book
          *
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-         * @param {int} [$limit] the maximum amount of order book entries to return, $symbol type 3 markets accept 5, 10, 20, 50, 100, 500 or 1000 only
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return, symbol type 3 markets accept 5, 10, 20, 50, 100, 500 or 1000 only
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -913,11 +993,8 @@ class tokocrypto extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
         }
-        if ($this->is_native_market($market)) {
-            $response = $this->publicGetOpenV1MarketDepth($this->extend($request, $params));
-        } else {
-            $response = $this->binanceGetDepth($this->extend($request, $params));
-        }
+        $query = $this->extend($request, $params);
+        $response = ($this->is_native_market($market)) ? $this->publicGetOpenV1MarketDepth($query) : $this->binanceGetDepth($query);
         //
         // future
         //
@@ -1051,7 +1128,7 @@ class tokocrypto extends Exchange {
         $timestamp = $this->safe_integer_2($trade, 'T', 'time');
         $price = $this->safe_string_2($trade, 'p', 'price');
         $amount = $this->safe_string_2($trade, 'q', 'qty');
-        $cost = $this->safe_string_2($trade, 'quoteQty', 'baseQty');  // inverse futures
+        $cost = $this->safe_string_2($trade, 'quoteQty', 'baseQty'); // inverse futures
         $marketId = $this->safe_string($trade, 'symbol');
         $symbol = $this->safe_symbol($marketId, $market);
         $id = $this->safe_string_2($trade, 't', 'a');
@@ -1065,10 +1142,8 @@ class tokocrypto extends Exchange {
             $takerOrMaker = 'taker';
         } elseif ($this->safe_string($trade, 'side') !== null) {
             $side = $this->safe_string_lower($trade, 'side');
-        } else {
-            if ($this->safe_string($trade, 'isBuyer') !== null) {
-                $side = ($this->safe_bool($trade, 'isBuyer', false)) ? 'buy' : 'sell'; // this is a true side
-            }
+        } elseif ($this->safe_string($trade, 'isBuyer') !== null) {
+            $side = ($this->safe_bool($trade, 'isBuyer', false)) ? 'buy' : 'sell'; // this is a true side
         }
         $fee = null;
         if ($this->safe_string($trade, 'commission') !== null) {
@@ -1102,27 +1177,21 @@ class tokocrypto extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
+         * @see https://www.tokocrypto.com/apidocs/#recent-trades-list
+         * @see https://www.tokocrypto.com/apidocs/#compressedaggregate-trades-list
          *
-         * @see https://www.tokocrypto.com/apidocs/#recent-trades-$list
-         * @see https://www.tokocrypto.com/apidocs/#compressedaggregate-trades-$list
-         *
-         * get the $list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a $list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $request = array(
-            // 'fromId': 123,    // ID to get aggregate trades from INCLUSIVE.
-            // 'startTime': 456, // Timestamp in ms to get aggregate trades from INCLUSIVE.
-            // 'endTime': 789,   // Timestamp in ms to get aggregate trades until INCLUSIVE.
-            // 'limit': 500,     // default = 500, maximum = 1000
-        );
+        $request = array();
         // the venue routes market data by the symbol type reported by fetchMarkets,
         // not by the quote currency: type 1 markets are served by the binance host
         // with the underscore-less id, every other type by open/v1 with the raw id
@@ -1161,18 +1230,7 @@ class tokocrypto extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // default = 500, maximum = 1000
         }
-        $defaultMethod = 'binanceGetTrades';
-        $method = $this->safe_string($this->options, 'fetchTradesMethod', $defaultMethod);
-        $response = null;
-        if (($method === 'binanceGetAggTrades') && ($since !== null)) {
-            $request['startTime'] = $since;
-            // https://github.com/ccxt/ccxt/issues/6400
-            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            $request['endTime'] = $this->sum($since, 3600000);
-            $response = $this->binanceGetAggTrades($this->extend($request, $params));
-        } else {
-            $response = $this->binanceGetTrades($this->extend($request, $params));
-        }
+        $response = $this->fetch_binance_trades($request, $since, $params);
         //
         // Caveats:
         // - default limit (500) applies only if no other parameters set, trades up
@@ -1213,6 +1271,21 @@ class tokocrypto extends Exchange {
         //
         $responseList = $this->to_array($response);
         return $this->parse_trades($responseList, $market, $since, $limit);
+    }
+
+    public function fetch_binance_trades(array $request, ?int $since, $params = array()): array {
+        $method = $this->safe_string($this->options, 'fetchTradesMethod', 'binanceGetTrades');
+        if (($method === 'binanceGetAggTrades') && ($since !== null)) {
+            // https://github.com/ccxt/ccxt/issues/6400
+            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
+            $timeRange = array(
+                'startTime' => $since,
+                'endTime' => ($since + 3600000),
+            );
+            $rangedRequest = $this->extend($request, $timeRange);
+            return $this->binanceGetAggTrades($this->extend($rangedRequest, $params));
+        }
+        return $this->binanceGetTrades($this->extend($request, $params));
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1290,7 +1363,7 @@ class tokocrypto extends Exchange {
             'open' => $this->safe_string($ticker, 'openPrice'),
             'close' => $last,
             'last' => $last,
-            'previousClose' => $this->safe_string($ticker, 'prevClosePrice'), // previous day close
+            'previousClose' => $this->safe_string($ticker, 'prevClosePrice'),
             'change' => $this->safe_string($ticker, 'priceChange'),
             'percentage' => $this->safe_string($ticker, 'priceChangePercent'),
             'average' => null,
@@ -1302,13 +1375,12 @@ class tokocrypto extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         *
          * @see https://binance-docs.github.io/apidocs/spot/en/#24hr-ticker-price-change-statistics
          *
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1317,21 +1389,23 @@ class tokocrypto extends Exchange {
         // result omits the native markets instead of raising for them, unlike
         // the single symbol fetchTicker
         $response = $this->binanceGetTicker24hr($params);
-        if ((gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
-            // a user-supplied symbol param makes the endpoint answer a single
-            // ticker object, the unified fetchTickers contract returns a
-            // symbol-keyed dict either way
-            return $this->parse_tickers(array( $response ), $symbols);
-        }
-        return $this->parse_tickers($response, $symbols);
+        return $this->parse_tickers($this->parse_ticker_rows($response), $symbols);
     }
 
-    public function is_native_market(array $market): bool {
+    public function parse_ticker_rows(mixed $response): array {
+        // a user-supplied symbol param makes the endpoint answer a single
+        // ticker object, the unified fetchTickers contract returns a
+        // symbol-keyed dict either way
+        $rows = ((gettype($response) === 'array' && array_is_list($response))) ? $response : array($response);
+        return $rows;
+    }
+
+    public function is_native_market(?array $market): bool {
         /**
          * @ignore
-         * whether a $market is served by the tokocrypto native endpoints instead of the binance backed host
-         * @param {array} $market a unified $market structure
-         * @return {boolean} true when the symbol type of the $market is known and is not 1
+         * whether a market is served by the tokocrypto native endpoints instead of the binance backed host
+         * @param {array} $market a unified market structure
+         * @return {boolean} true when the symbol type of the market is known and is not 1
          */
         $marketInfo = $this->safe_dict($market, 'info', array());
         $symbolType = $this->safe_string($marketInfo, 'type');
@@ -1342,12 +1416,12 @@ class tokocrypto extends Exchange {
         return ($symbolType !== null) && ($symbolType !== '1');
     }
 
-    public function get_market_id_by_type(array $market): ?string {
+    public function get_market_id_by_type(?array $market): ?string {
         /**
          * @ignore
-         * the $market id spelling expected by the host that serves the $market
-         * @param {array} $market a unified $market structure
-         * @return {string} the raw $market id for native markets, the id without the underscore separator otherwise
+         * the market id spelling expected by the host that serves the market
+         * @param {array} $market a unified market structure
+         * @return {string} the raw market id for native markets, the id without the underscore separator otherwise
          */
         if ($this->is_native_market($market)) {
             return $this->safe_string($market, 'id');
@@ -1357,13 +1431,12 @@ class tokocrypto extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         *
          * @see https://binance-docs.github.io/apidocs/spot/en/#24hr-ticker-price-change-statistics
          *
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1376,22 +1449,25 @@ class tokocrypto extends Exchange {
             'symbol' => $this->get_market_id_by_type($market),
         );
         $response = $this->binanceGetTicker24hr($this->extend($request, $params));
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        return $this->parse_ticker_response($response, $market);
+    }
+
+    public function parse_ticker_response(mixed $response, ?array $market): array {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $firstTicker = $this->safe_dict($response, 0, array());
             return $this->parse_ticker($firstTicker, $market);
         }
-        return $this->parse_ticker($response, $market);
+        return $this->parse_ticker($this->extend(array(), $response), $market);
     }
 
     public function fetch_bids_asks(?array $symbols = null, $params = array()): array {
         /**
-         *
          * @see https://binance-docs.github.io/apidocs/spot/en/#symbol-order-book-ticker
          *
          * fetches the bid and ask price and volume for multiple markets
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1447,17 +1523,16 @@ class tokocrypto extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
+         * @see https://binance-docs.github.io/apidocs/spot/en/#kline-candlestick-data
          *
-         * @see https://binance-docs.github.io/apidocs/spot/en/#kline-candlestick-$data
-         *
-         * fetches historical candlestick $data containing the open, high, low, and close $price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->price] "mark" or "index" for mark $price and index $price candles
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.price] "mark" or "index" for mark price and index price candles
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1470,7 +1545,7 @@ class tokocrypto extends Exchange {
         $maxLimit = 1500;
         $price = $this->safe_string($params, 'price');
         $until = $this->safe_integer($params, 'until');
-        $paramsOmitted = $this->omit($params, array( 'price', 'until' ));
+        $paramsOmitted = $this->omit($params, array('price', 'until'));
         $limitValue = $defaultLimit;
         if ($limit !== null) {
             $limitValue = min($limit, $maxLimit);
@@ -1480,7 +1555,7 @@ class tokocrypto extends Exchange {
             'limit' => $limitValue,
         );
         if ($price === 'index') {
-            $request['pair'] = $market['id'];   // Index price takes this argument instead of symbol
+            $request['pair'] = $market['id']; // Index price takes this argument instead of symbol
         } else {
             $request['symbol'] = $this->get_market_id_by_type($market);
         }
@@ -1490,12 +1565,6 @@ class tokocrypto extends Exchange {
         }
         if ($until !== null) {
             $request['endTime'] = $until;
-        }
-        $response = null;
-        if ($this->is_native_market($market)) {
-            $response = $this->publicGetOpenV1MarketKlines($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->binanceGetKlines($this->extend($request, $paramsOmitted));
         }
         //
         // binanceGetKlines
@@ -1530,32 +1599,33 @@ class tokocrypto extends Exchange {
         //         "timestamp": 1659492212507
         //     }
         //
-        $data = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $data = $response;
-        } else {
-            $dataList = $this->safe_list($response, 'data');
-            if ($dataList !== null) {
-                $data = $dataList;
-            } else {
-                $dataDict = $this->safe_dict($response, 'data', array());
-                $data = $this->safe_list($dataDict, 'list', array());
-            }
+        if ($this->is_native_market($market)) {
+            $response = $this->publicGetOpenV1MarketKlines($this->extend($request, $paramsOmitted));
+            return $this->parse_ohlcvs($this->parse_market_klines($response), $market, $timeframe, $since, $limitValue);
         }
+        $data = $this->binanceGetKlines($this->extend($request, $paramsOmitted));
         return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitValue);
+    }
+
+    public function parse_market_klines(array $response): array {
+        $dataList = $this->safe_list($response, 'data');
+        if ($dataList !== null) {
+            return $dataList;
+        }
+        $dataDict = $this->safe_dict($response, 'data', array());
+        return $this->safe_list($dataDict, 'list', array());
     }
 
     public function fetch_balance($params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#account-information-signed
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot', 'margin', 'swap', 'future', 'savings' or 'funding'
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', for margin trading, uses $this->options.defaultMarginMode if not passed, defaults to null/None/null
-         * @param {string[]|null} [$params->symbols] unified market symbols, only used in isolated margin mode
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] 'spot', 'margin', 'swap', 'future', 'savings' or 'funding'
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
+         * @param {string[]|undefined} [$params.symbols] unified market symbols, only used in isolated margin mode
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1619,18 +1689,18 @@ class tokocrypto extends Exchange {
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
             '-2' => 'open',
-            '0' => 'open', // NEW
-            '1' => 'open', // PARTIALLY_FILLED
-            '2' => 'closed', // FILLED
-            '3' => 'canceled', // CANCELED
-            '4' => 'canceling', // PENDING_CANCEL (currently unused)
-            '5' => 'rejected', // REJECTED
-            '6' => 'expired', // EXPIRED
+            '0' => 'open',
+            '1' => 'open',
+            '2' => 'closed',
+            '3' => 'canceled',
+            '4' => 'canceling',
+            '5' => 'rejected',
+            '6' => 'expired',
             'NEW' => 'open',
             'PARTIALLY_FILLED' => 'open',
             'FILLED' => 'closed',
             'CANCELED' => 'canceled',
-            'PENDING_CANCEL' => 'canceling', // currently unused
+            'PENDING_CANCEL' => 'canceling',
             'REJECTED' => 'rejected',
             'EXPIRED' => 'expired',
         );
@@ -1746,7 +1816,7 @@ class tokocrypto extends Exchange {
         $amount = $this->safe_string($order, 'origQty');
         // - Spot/Margin market: cummulativeQuoteQty
         //   Note this is not the actual cost, since Binance futures uses leverage to calculate margins.
-        $cost = $this->safe_string_n($order, array( 'cummulativeQuoteQty', 'cumQuote', 'executedQuoteQty', 'cumBase' ));
+        $cost = $this->safe_string_n($order, array('cummulativeQuoteQty', 'cumQuote', 'executedQuoteQty', 'cumBase'));
         $id = $this->safe_string($order, 'orderId');
         $rawOrderType = $this->safe_string_lower($order, 'type');
         $type = $this->parse_order_type($rawOrderType);
@@ -1795,7 +1865,7 @@ class tokocrypto extends Exchange {
             '1' => 'GTC',
             '2' => 'IOC',
             '3' => 'FOK',
-            '4' => 'PO', // GTX, good till crossing, the venue spelling of post only
+            '4' => 'PO',
             'GTX' => 'PO',
         );
         return $this->safe_string($timeInForces, $timeInForce, $timeInForce);
@@ -1817,17 +1887,17 @@ class tokocrypto extends Exchange {
          *
          * @see https://www.tokocrypto.com/apidocs/#new-order--signed
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order would be triggered
-         * @param {float} [$params->cost] for spot $market buy orders, the quote quantity that can be used as an alternative for the $amount
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC' or 'FOK', defaults to the $defaultTimeInForce option on the order types that rest on the book, $market orders accept 'IOC' as a no-op and reject the rest
-         * @param {bool} [$params->postOnly] true for a post only order, the 'PO' and 'GTX' $timeInForce spellings do the same
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.triggerPrice] the price at which a trigger order would be triggered
+         * @param {float} [$params.cost] for spot market buy orders, the quote quantity that can be used as an alternative for the amount
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC' or 'FOK', defaults to the defaultTimeInForce option on the order types that rest on the book, market orders accept 'IOC' as a no-op and reject the rest
+         * @param {bool} [$params.postOnly] true for a post only order, the 'PO' and 'GTX' timeInForce spellings do the same
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1852,10 +1922,10 @@ class tokocrypto extends Exchange {
         }
         $initialUppercaseType = strtoupper($typeResolved);
         $uppercaseType = $initialUppercaseType;
-        $triggerPrice = $this->safe_value_2($params, 'triggerPrice', 'stopPrice');
-        $paramsRequest = $this->omit($paramsPostOnly, array( 'clientId', 'clientOrderId', 'timeInForce' ));
+        $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
+        $paramsRequest = $this->omit($paramsPostOnly, array('clientId', 'clientOrderId', 'timeInForce'));
         if ($triggerPrice !== null) {
-            $paramsRequest = $this->omit($paramsRequest, array( 'triggerPrice', 'stopPrice' ));
+            $paramsRequest = $this->omit($paramsRequest, array('triggerPrice', 'stopPrice'));
             if ($postOnly) {
                 throw new InvalidOrder($this->id . ' createOrder() does not support post only trigger orders, the venue has no post only trigger order type');
             }
@@ -1865,8 +1935,8 @@ class tokocrypto extends Exchange {
                 $uppercaseType = 'STOP_LOSS_LIMIT';
             }
         }
-        $validOrderTypes = $this->safe_value($market['info'], 'orderTypes');
-        if (!$this->in_array($uppercaseType, $validOrderTypes)) {
+        $validOrderTypes = $this->safe_list($market['info'], 'orderTypes', array());
+        if (!in_array($uppercaseType, $validOrderTypes, true)) {
             if ($initialUppercaseType !== $uppercaseType) {
                 throw new InvalidOrder($this->id . ' triggerPrice parameter is not allowed for ' . $symbol . ' ' . $typeResolved . ' orders');
             } else {
@@ -1928,7 +1998,7 @@ class tokocrypto extends Exchange {
                 $createMarketBuyOrderRequiresPrice = true;
                 list($createMarketBuyOrderRequiresPrice, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
                 $cost = $this->safe_number_2($paramsRequest, 'cost', 'quoteOrderQty');
-                $paramsRequest = $this->omit($paramsRequest, array( 'cost', 'quoteOrderQty' ));
+                $paramsRequest = $this->omit($paramsRequest, array('cost', 'quoteOrderQty'));
                 if ($cost !== null) {
                     $quoteAmount = $cost;
                 } elseif ($createMarketBuyOrderRequiresPrice) {
@@ -1953,7 +2023,7 @@ class tokocrypto extends Exchange {
         } elseif (($uppercaseType === 'STOP_LOSS') || ($uppercaseType === 'TAKE_PROFIT')) {
             $triggerPriceIsRequired = true;
             $quantityIsRequired = true;
-            if (($this->safe_bool($market, 'linear', false)) || ($this->safe_bool($market, 'inverse', false))) {
+            if (($market['linear']) || ($market['inverse'])) {
                 $priceIsRequired = true;
             }
         } elseif (($uppercaseType === 'STOP_LOSS_LIMIT') || ($uppercaseType === 'TAKE_PROFIT_LIMIT')) {
@@ -2043,14 +2113,13 @@ class tokocrypto extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#query-order-signed
          *
          * fetches information on an order made by the user
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'orderId' => $id,
@@ -2094,15 +2163,14 @@ class tokocrypto extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
+         * @see https://www.tokocrypto.com/apidocs/#all-orders-signed
          *
-         * @see https://www.tokocrypto.com/apidocs/#all-$orders-signed
-         *
-         * fetches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * fetches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -2113,13 +2181,6 @@ class tokocrypto extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'type': -1, // -1 = all, 1 = open, 2 = closed
-            // 'side': 1, // or 2
-            // 'startTime': since,
-            // 'endTime': this.milliseconds (),
-            // 'fromId': 'starting order ID', // if defined, the "direct" field becomes mandatory
-            // 'direct': 'prev', // prev, next
-            // 'limit': 500, // default 500, max 1000
         );
         if ($since !== null) {
             $request['startTime'] = $since;
@@ -2168,46 +2229,47 @@ class tokocrypto extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#all-orders-signed
          *
          * fetch all unfilled currently open orders
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $request = array( 'type' => 1 ); // -1 = all, 1 = open, 2 = closed
+        $request = array(
+            'type' => 1,
+        ); // -1 = all, 1 = open, 2 = closed
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params));
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#all-orders-signed
          *
          * fetches information on multiple closed orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $request = array( 'type' => 2 ); // -1 = all, 1 = open, 2 = closed
+        $request = array(
+            'type' => 2,
+        ); // -1 = all, 1 = open, 2 = closed
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params));
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#cancel-order-signed
          *
          * cancels an open order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = array(
             'orderId' => $id,
@@ -2246,15 +2308,14 @@ class tokocrypto extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#account-trade-list-signed
          *
-         * fetch all $trades made by the user
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * fetch all trades made by the user
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -2270,7 +2331,7 @@ class tokocrypto extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
-        $paramsOmitted = ($endTime !== null) ? $this->omit($params, array( 'endTime', 'until' )) : $params;
+        $paramsOmitted = ($endTime !== null) ? $this->omit($params, array('endTime', 'until')) : $params;
         if ($endTime !== null) {
             $request['endTime'] = $endTime;
         }
@@ -2310,13 +2371,13 @@ class tokocrypto extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://www.tokocrypto.com/apidocs/#deposit-$address-signed
+         * @see https://www.tokocrypto.com/apidocs/#deposit-address-signed
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2324,9 +2385,8 @@ class tokocrypto extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'asset' => $currency['id'],
-            // 'network': 'ETH', // 'BSC', 'XMR', you can get network and isDefault in networkList in the response of sapiGetCapitalConfigDetail
         );
-        $networks = $this->safe_dict($this->options, 'networks', array());
+        $networks = $this->options['networks'];
         $network = $this->safe_string_upper($params, 'network'); // this line allows the user to specify either ERC20 or ETH
         $network = $this->safe_string($networks, $network, $network); // handle ERC20>ETH alias
         $paramsOmitted = ($network !== null) ? $this->omit($params, 'network') : $params;
@@ -2354,7 +2414,7 @@ class tokocrypto extends Exchange {
         $data = $this->safe_dict($response, 'data', array());
         $address = $this->safe_string($data, 'address');
         $tag = $this->safe_string($data, 'addressTag', '');
-        if (strlen($tag) === 0) {
+        if (mb_strlen($tag) === 0) {
             $tag = null;
         }
         $this->check_address($address);
@@ -2369,16 +2429,15 @@ class tokocrypto extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#deposit-history-signed
          *
-         * fetch all $deposits made to an account
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * fetch all deposits made to an account
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $deposits for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch deposits for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2393,7 +2452,7 @@ class tokocrypto extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
             // max 3 months range https://github.com/ccxt/ccxt/issues/6495
-            $endTime = $this->sum($since, 7776000000);
+            $endTime = ($since + 7776000000);
             if ($until !== null) {
                 $endTime = min($endTime, $until);
             }
@@ -2433,15 +2492,14 @@ class tokocrypto extends Exchange {
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#withdraw-signed
          *
-         * fetch all $withdrawals made from an account
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $withdrawals for
-         * @param {int} [$limit] the maximum number of $withdrawals structures to retrieve
+         * fetch all withdrawals made from an account
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch withdrawals for
+         * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2455,7 +2513,7 @@ class tokocrypto extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
             // max 3 months range https://github.com/ccxt/ccxt/issues/6495
-            $request['endTime'] = $this->sum($since, 7776000000);
+            $request['endTime'] = ($since + 7776000000);
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
@@ -2498,13 +2556,13 @@ class tokocrypto extends Exchange {
                 '1' => 'ok',
             ),
             'withdrawal' => array(
-                '0' => 'pending', // Email Sent
-                '1' => 'canceled', // Cancelled (different from 1 = ok in deposits)
-                '2' => 'pending', // Awaiting Approval
-                '3' => 'failed', // Rejected
-                '4' => 'pending', // Processing
-                '5' => 'failed', // Failure
-                '10' => 'ok', // Completed
+                '0' => 'pending',
+                '1' => 'canceled',
+                '2' => 'pending',
+                '3' => 'failed',
+                '4' => 'pending',
+                '5' => 'failed',
+                '10' => 'ok',
             ),
         );
         $statuses = $this->safe_dict($statusesByType, $type, array());
@@ -2559,7 +2617,7 @@ class tokocrypto extends Exchange {
         $address = $this->safe_string($transaction, 'address');
         $tag = $this->safe_string($transaction, 'addressTag'); // set but unused
         if ($tag !== null) {
-            if (strlen($tag) < 1) {
+            if (mb_strlen($tag) < 1) {
                 $tag = null;
             }
         }
@@ -2567,8 +2625,7 @@ class tokocrypto extends Exchange {
         if (($txid !== null) && (mb_strpos($txid, 'Internal transfer ') !== false)) {
             $txid = mb_substr($txid, 18);
         }
-        $currencyId = $this->safe_string_2($transaction, 'coin', 'fiatCurrency');
-        $code = $this->safe_currency_code($currencyId, $currency);
+        $code = $this->safe_currency_code($this->safe_string_2($transaction, 'coin', 'fiatCurrency'), $currency);
         $timestamp = null;
         $insertTime = $this->safe_integer($transaction, 'insertTime');
         $createTime = $this->safe_integer_2($transaction, 'createTime', 'timestamp');
@@ -2599,8 +2656,7 @@ class tokocrypto extends Exchange {
         }
         $id = $this->safe_string($transaction, 'id');
         if ($id === null) {
-            $data = $this->safe_dict($transaction, 'data', array());
-            $id = $this->safe_string($data, 'withdrawId');
+            $id = $this->safe_string($this->safe_dict($transaction, 'data', array()), 'withdrawId');
             $type = 'withdrawal';
         }
         return array(
@@ -2629,16 +2685,15 @@ class tokocrypto extends Exchange {
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
-         *
          * @see https://www.tokocrypto.com/apidocs/#withdraw-signed
          *
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -2699,7 +2754,12 @@ class tokocrypto extends Exchange {
                     'Content-Type' => 'application/x-www-form-urlencoded',
                 );
                 $bodyStream = ($method !== 'GET') ? $this->urlencode($params) : null;
-                return array( 'url' => $url, 'method' => $method, 'body' => $bodyStream, 'headers' => $headersStream );
+                return array(
+                    'url' => $url,
+                    'method' => $method,
+                    'body' => $bodyStream,
+                    'headers' => $headersStream,
+                );
             } else {
                 throw new AuthenticationError($this->id . ' userDataStream endpoint requires `apiKey` credential');
             }
@@ -2737,18 +2797,26 @@ class tokocrypto extends Exchange {
                 $bodySigned = $query;
                 $headersSigned['Content-Type'] = 'application/x-www-form-urlencoded';
             }
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodySigned, 'headers' => $headersSigned );
-        } else {
-            if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
-            }
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodySigned,
+                'headers' => $headersSigned,
+            );
+        } elseif (count($params) > 0) {
+            $url .= '?' . $this->urlencode($params);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($code === 418) || ($code === 429)) {
-            throw new DDoSProtection($this->id . ' ' . (string) $code . ' ' . $reason . ' ' . $body);
+            throw new DDoSProtection($this->id . ' ' . ((string) $code) . ' ' . $reason . ' ' . $body);
         }
         // error response in a form: { "code": -1013, "msg": "Invalid quantity." }
         // following block contains legacy checks against message patterns in "msg" property
@@ -2761,7 +2829,7 @@ class tokocrypto extends Exchange {
                 throw new InvalidOrder($this->id . ' order amount should be evenly divisible by lot size ' . $body);
             }
             if (mb_strpos($body, 'PRICE_FILTER') !== false) {
-                throw new InvalidOrder($this->id . ' order price is invalid, i.e. exceeds allowed price precision, exceeds min price or max price limits or is invalid value in general, use $this->price_to_precision(symbol, amount) ' . $body);
+                throw new InvalidOrder($this->id . ' order price is invalid, i.e. exceeds allowed price precision, exceeds min price or max price limits or is invalid value in general, use this.priceToPrecision (symbol, amount) ' . $body);
             }
         }
         if ($response === null) {
@@ -2819,16 +2887,16 @@ class tokocrypto extends Exchange {
         return null;
     }
 
-    public function calculate_rate_limiter_cost(array $api, string $method, string $path, mixed $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): ?int {
         $paramsDict = $this->extend(array(), $params);
         $byLimit = $this->safe_list($config, 'byLimit', array());
-        if ((is_array($paramsDict) && array_key_exists('noCoin' ?? '', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('coin' ?? '', $paramsDict))) {
+        if ((is_array($paramsDict) && array_key_exists('noCoin', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('coin', $paramsDict))) {
             return $this->safe_integer($config, 'noCoin');
-        } elseif ((is_array($paramsDict) && array_key_exists('noSymbol' ?? '', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('symbol' ?? '', $paramsDict))) {
+        } elseif ((is_array($paramsDict) && array_key_exists('noSymbol', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('symbol', $paramsDict))) {
             return $this->safe_integer($config, 'noSymbol');
-        } elseif ((is_array($paramsDict) && array_key_exists('noPoolId' ?? '', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('poolId' ?? '', $paramsDict))) {
+        } elseif ((is_array($paramsDict) && array_key_exists('noPoolId', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('poolId', $paramsDict))) {
             return $this->safe_integer($config, 'noPoolId');
-        } elseif (is_array($paramsDict) && array_key_exists('limit' ?? '', $paramsDict)) {
+        } elseif (is_array($paramsDict) && array_key_exists('limit', $paramsDict)) {
             $limit = $this->safe_integer($paramsDict, 'limit');
             for ($i = 0; $i < count($byLimit); $i++) {
                 $entry = $byLimit[$i];

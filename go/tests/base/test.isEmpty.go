@@ -8,24 +8,15 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestIsEmpty() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	assert(exchange.IsEmpty(nil), "undefined should be empty")
-	assert(exchange.IsEmpty(nil), "null should be empty")
-	assert(exchange.IsEmpty(map[string]any{}), "empty object should be empty")
-	assert(exchange.IsEmpty([]any{}), "empty array should be empty")
-	assert(!ccxt.EvalTruthy(exchange.IsEmpty(map[string]any{
-		"foo": 1,
-	})), "non-empty object should not be empty")
-	assert(!ccxt.EvalTruthy(exchange.IsEmpty([]any{1, 2})), "non-empty array should not be empty")
-	// below are scalars, so they are not checked.
-	// @ts-expect-error
-	assert(!ccxt.EvalTruthy(exchange.IsEmpty("")), "empty string should return false")
-	// @ts-expect-error
-	assert(!ccxt.EvalTruthy(exchange.IsEmpty(0)), "zero should return false")
-	// @ts-expect-error
-	assert(!ccxt.EvalTruthy(exchange.IsEmpty(false)), "false should return false")
-	// @ts-expect-error
-	assert(!ccxt.EvalTruthy(exchange.IsEmpty("non-empty string")), "non-empty string should not be empty")
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.IsEmpty(nil), "undefined should be empty")
+	Assert(exchange.IsEmpty(nil), "null should be empty")
+	Assert(exchange.IsEmpty(map[string]any{}), "empty object should be empty")
+	Assert(exchange.IsEmpty([]any{}), "empty array should be empty")
+	Assert(!exchange.IsEmpty(map[string]any{"foo": 1}), "non-empty object should not be empty")
+	Assert(!exchange.IsEmpty([]any{1, 2}), "non-empty array should not be empty")
+	Assert(!exchange.IsEmpty(""), "empty string should return false")
+	Assert(!exchange.IsEmpty(0), "zero should return false")
+	Assert(!exchange.IsEmpty(false), "false should return false")
+	Assert(!exchange.IsEmpty("non-empty string"), "non-empty string should not be empty")
 }

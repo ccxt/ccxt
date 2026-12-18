@@ -39,18 +39,21 @@ class upbit extends \ccxt\async\upbit {
         ));
     }
 
-    public function watch_public_multiple(?array $symbols, ?string $channel, $params = array()) {
+    public function watch_public_multiple(?array $symbols, string $channel, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public_multiple(...))($symbols, $channel, $params);
     }
 
-    private function do_watch_public_multiple(?array $symbols, ?string $channel, $params = array()) {
+    private function do_watch_public_multiple(?array $symbols, string $channel, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsRequested = ($symbols === null) ? $this->symbols : $symbols;
-        $symbolsNormalized = $this->market_symbols($symbolsRequested);
+        $symbolsNormalized = $this->symbols;
+        $requestedSymbols = $this->market_symbols($symbols);
+        if ($requestedSymbols !== null) {
+            $symbolsNormalized = $requestedSymbols;
+        }
         $marketIds = $this->market_ids($symbolsNormalized);
-        $url = $this->implode_params($this->safe_string($this->urls['api'], 'ws'), array(
+        $url = $this->implode_params($this->urls['api']['ws'], array(
             'hostname' => $this->hostname,
         ));
         $client = $this->client($url);
@@ -68,7 +71,7 @@ class upbit extends \ccxt\async\upbit {
             if (!(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
                 $subscriptions[$messageHash] = array(
                     'type' => $channel,
-                    'codes' => array( $marketId ),
+                    'codes' => array($marketId),
                 );
             }
         }
@@ -77,7 +80,8 @@ class upbit extends \ccxt\async\upbit {
                 'ticket' => $this->uuid(),
             ),
         );
-        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $channelsByHash = $this->extend(array(), $subscriptions);
+        $channelKeys = (is_array($channelsByHash) ? array_keys($channelsByHash) : array());
         for ($i = 0; $i < count($channelKeys); $i++) {
             $key = $channelKeys[$i];
             $finalMessage[] = $subscriptions[$key];
@@ -86,16 +90,20 @@ class upbit extends \ccxt\async\upbit {
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_watch_ticker(string $symbol, $params = array()) {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://global-docs.upbit.com/reference/websocket-ticker
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return $this->watch_public_multiple(array( $symbol ), 'ticker');
+        return Async\await($this->watch_public_multiple(array($symbol), 'ticker'));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -110,7 +118,7 @@ class upbit extends \ccxt\async\upbit {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $newTickers = Async\await($this->watch_public_multiple($symbols, 'ticker'));
         if ($this->newUpdates) {
@@ -121,22 +129,27 @@ class upbit extends \ccxt\async\upbit {
             }
             return $tickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        $tickerSymbols = $this->market_symbols($symbols);
+        return $this->filter_by_array($this->tickers, 'symbol', $tickerSymbols);
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://global-docs.upbit.com/reference/websocket-trade
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return $this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params);
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -145,15 +158,15 @@ class upbit extends \ccxt\async\upbit {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://global-docs.upbit.com/reference/websocket-trade
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $trades = Async\await($this->watch_public_multiple($symbols, 'trade'));
         $first = $this->safe_dict($trades, 0);
@@ -173,14 +186,14 @@ class upbit extends \ccxt\async\upbit {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://global-docs.upbit.com/reference/websocket-$orderbook
+         * @see https://global-docs.upbit.com/reference/websocket-orderbook
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
-        $orderbook = Async\await($this->watch_public_multiple(array( $symbol ), 'orderbook'));
+        $orderbook = Async\await($this->watch_public_multiple(array($symbol), 'orderbook'));
         return $orderbook->limit();
     }
 
@@ -195,21 +208,21 @@ class upbit extends \ccxt\async\upbit {
          * @see https://docs.upbit.com/kr/reference/websocket-candle for Upbit KR
          * @see https://global-docs.upbit.com/reference/websocket-candle for Upbit Global
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {string} $timeframe specifies the OHLCV candle interval to watch. As of now, Upbit only supports 1s candles.
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {OHLCV[]} a list of ~@link https://docs.ccxt.com/?id=ohlcv-structure OHLCV structures~
+         * @return {OHLCV[]} a list of {@link https://docs.ccxt.com/?id=ohlcv-structure OHLCV structures}
          */
         if ($timeframe !== '1s') {
             throw new NotSupported($this->id . ' watchOHLCV does not support' . $timeframe . ' candle.');
         }
         $timeFrameOHLCV = 'candle.' . $timeframe;
-        return Async\await($this->watch_public_multiple(array( $symbol ), $timeFrameOHLCV));
+        return Async\await($this->watch_public_multiple(array($symbol), $timeFrameOHLCV));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         // 2020-03-17T23:07:36.511Z "onMessage" <Buffer 7b 22 74 79 70 65 22 3a 22 74 69 63 6b 65 72 22 2c 22 63 6f 64 65 22 3a 22 42 54 43 2d 45 54 48 22 2c 22 6f 70 65 6e 69 6e 67 5f 70 72 69 63 65 22 3a ... >
         // { type: "ticker",
         //   "code": "BTC-ETH",
@@ -250,12 +263,12 @@ class upbit extends \ccxt\async\upbit {
         $symbol = $ticker['symbol'];
         if ($symbol !== null) {
             $this->tickers[$symbol] = $ticker;
+            $messageHash = 'ticker:' . $symbol;
+            $client->resolve($ticker, $messageHash);
         }
-        $messageHash = 'ticker:' . $symbol;
-        $client->resolve($ticker, $messageHash);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         // { type: "orderbook",
         //   "code": "BTC-ETH",
         //   "timestamp": 1584486737444,
@@ -277,13 +290,8 @@ class upbit extends \ccxt\async\upbit {
         //   "stream_type": "SNAPSHOT" }
         $marketId = $this->safe_string($message, 'code');
         $symbol = $this->safe_symbol($marketId, null, '-');
-        $type = $this->safe_string($message, 'stream_type');
         $options = $this->safe_dict($this->options, 'watchOrderBook', array());
         $limit = $this->safe_integer($options, 'limit', 15);
-        if (($type === 'SNAPSHOT') && !(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
-        }
-        $orderbook = $this->orderbooks[$symbol];
         // upbit always returns a snapshot of 15 topmost entries
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
@@ -299,19 +307,23 @@ class upbit extends \ccxt\async\upbit {
             $askPrice = $this->safe_number($entry, 'ask_price');
             $askSize = $this->safe_number($entry, 'ask_size');
             if (($bidPrice !== null) && ($bidSize !== null)) {
-                $bidsSnapshot[] = array( $bidPrice, $bidSize );
+                $bidsSnapshot[] = array($bidPrice, $bidSize);
             }
             if (($askPrice !== null) && ($askSize !== null)) {
-                $asksSnapshot[] = array( $askPrice, $askSize );
+                $asksSnapshot[] = array($askPrice, $askSize);
             }
         }
-        $snapshot = $this->parse_order_book(array( 'bids' => $bidsSnapshot, 'asks' => $asksSnapshot ), $symbol, $timestamp);
-        $orderbook->reset($snapshot);
+        $snapshot = $this->parse_order_book(array(
+            'bids' => $bidsSnapshot,
+            'asks' => $asksSnapshot,
+        ), $symbol, $timestamp);
+        $orderbook = $this->order_book($snapshot, $limit);
+        $this->orderbooks[$symbol] = $orderbook;
         $messageHash = 'orderbook:' . $symbol;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         // { type: "trade",
         //   "code": "KRW-BTC",
         //   "timestamp": 1584508285812,
@@ -331,18 +343,17 @@ class upbit extends \ccxt\async\upbit {
         if ($symbol === null) {
             return;
         }
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $stored->append($trade);
         $messageHash = 'trade:' . $symbol;
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         // {
         //     type: 'candle.1s',
         //     code: 'KRW-USDT',
@@ -364,7 +375,7 @@ class upbit extends \ccxt\async\upbit {
         $client->resolve($ohlcv, $messageHash);
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): void {
         $this->check_required_credentials();
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
         $authenticated = $this->safe_string($wsOptions, 'token');
@@ -384,7 +395,7 @@ class upbit extends \ccxt\async\upbit {
         }
     }
 
-    public function watch_private(?string $symbol, string $channel, string $messageHash, $params = array()) {
+    public function watch_private(?string $symbol, string $channel, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($symbol, $channel, $messageHash, $params);
     }
 
@@ -398,12 +409,12 @@ class upbit extends \ccxt\async\upbit {
         if ($symbol !== null) {
             Async\await($this->load_markets());
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol', '');
-            $request['codes'] = $this->market_ids(array( $symbolResolved ));
+            $symbolResolved = $market['symbol'];
+            $request['codes'] = $this->market_ids(array($symbolResolved));
             $messageHashResolved = $messageHash . ':' . $symbolResolved;
             $channelKey = $channel . ':' . $symbolResolved;
         }
-        $url = $this->implode_params($this->safe_string($this->urls['api'], 'ws'), array(
+        $url = $this->implode_params($this->urls['api']['ws'], array(
             'hostname' => $this->hostname,
         )) . '/private';
         $client = $this->client($url);
@@ -424,9 +435,11 @@ class upbit extends \ccxt\async\upbit {
                 'ticket' => $this->uuid(),
             ),
         );
-        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $channelsByKey = $this->extend(array(), $subscriptions);
+        $channelKeys = (is_array($channelsByKey) ? array_keys($channelsByKey) : array());
         for ($i = 0; $i < count($channelKeys); $i++) {
-            $message[] = $subscriptions[$channelKeys[$i]];
+            $storedKey = $channelKeys[$i];
+            $message[] = $subscriptions[$storedKey];
         }
         return Async\await($this->watch($url, $messageHashResolved, $message, $messageHashResolved));
     }
@@ -437,15 +450,15 @@ class upbit extends \ccxt\async\upbit {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://global-docs.upbit.com/reference/websocket-myorder
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -466,15 +479,15 @@ class upbit extends \ccxt\async\upbit {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://global-docs.upbit.com/reference/websocket-myorder
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -494,7 +507,7 @@ class upbit extends \ccxt\async\upbit {
             'wait' => 'open',
             'done' => 'closed',
             'cancel' => 'canceled',
-            'watch' => 'open', // not sure what this status means
+            'watch' => 'open',
             'trade' => 'open',
         );
         if ($status === null) {
@@ -637,7 +650,7 @@ class upbit extends \ccxt\async\upbit {
         ), $marketResolved);
     }
 
-    public function handle_my_order(Client $client, array $message) {
+    public function handle_my_order(Client $client, array $message): void {
         // see: parseWsOrder
         $tradeId = $this->safe_string($message, 'trade_uuid');
         if ($tradeId !== null) {
@@ -646,7 +659,7 @@ class upbit extends \ccxt\async\upbit {
         $this->handle_order($client, $message);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         // see: parseWsOrder
         if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -660,10 +673,10 @@ class upbit extends \ccxt\async\upbit {
         $client->resolve($myTrades, 'myTrades:' . $this->safe_string($trade, 'symbol', ''));
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         $parsed = $this->parse_ws_order($message);
-        $symbol = $this->safe_string($parsed, 'symbol');
-        $orderId = $this->safe_string($parsed, 'id');
+        $symbol = $parsed['symbol'];
+        $orderId = $parsed['id'];
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
@@ -675,7 +688,7 @@ class upbit extends \ccxt\async\upbit {
             // paid_fee is cumulative, so the cached fee is only a fallback
             $parsedFee = $this->safe_dict($parsed, 'fee');
             if ($parsedFee === null) {
-                $fee = $this->safe_value($order, 'fee');
+                $fee = $this->safe_dict($order, 'fee');
                 if ($fee !== null) {
                     $parsed['fee'] = $fee;
                 }
@@ -684,7 +697,7 @@ class upbit extends \ccxt\async\upbit {
                     $parsed['fees'] = $fees;
                 }
             }
-            $parsed['trades'] = $this->safe_value($order, 'trades');
+            $parsed['trades'] = $this->safe_list($order, 'trades');
             $lastTradeTimestamp = $this->safe_integer($parsed, 'lastTradeTimestamp');
             if ($lastTradeTimestamp === null) {
                 $parsed['lastTradeTimestamp'] = $this->safe_integer($order, 'lastTradeTimestamp');
@@ -719,12 +732,11 @@ class upbit extends \ccxt\async\upbit {
 
     private function do_watch_balance($params = array()) {
         /**
-         *
          * @see https://global-docs.upbit.com/reference/websocket-myasset
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -734,7 +746,7 @@ class upbit extends \ccxt\async\upbit {
         return Async\await($this->watch_private(null, $channel, $messageHash));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // {
         //     "type": "myAsset",
@@ -773,7 +785,7 @@ class upbit extends \ccxt\async\upbit {
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $methods = array(
             'ticker' => array($this, 'handle_ticker'),
             'orderbook' => array($this, 'handle_order_book'),
@@ -783,8 +795,8 @@ class upbit extends \ccxt\async\upbit {
             'candle.1s' => array($this, 'handle_ohlcv'),
         );
         $methodName = $this->safe_string($message, 'type');
-        $method = $this->safe_value($methods, $methodName);
-        if ($method !== null) {
+        if (($methodName !== null) && (is_array($methods) && array_key_exists($methodName ?? '', $methods))) {
+            $method = $methods[$methodName];
             $method($client, $message);
         }
     }

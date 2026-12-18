@@ -2,52 +2,48 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testExtractParams() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // Test 1: Single param
-    let mut result1: Value = exchange.extract_params(Value::Str("/users/{id}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result1.clone(), Value::from(vec![Value::Str("id".into())]).clone()]);
-    // Test 2: Multiple params
-    let mut result2: Value = exchange.extract_params(Value::Str("/users/{user_id}/orders/{order_id}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result2.clone(), Value::from(vec![Value::Str("user_id".into()), Value::Str("order_id".into())]).clone()]);
-    // Test 3: No params
-    let mut result3: Value = exchange.extract_params(Value::Str("/api/health".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result3.clone(), Value::from(vec![]).clone()]);
-    // Test 4: Params with hyphens
-    let mut result4: Value = exchange.extract_params(Value::Str("/api/{resource-name}/{resource-id}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result4.clone(), Value::from(vec![Value::Str("resource-name".into()), Value::Str("resource-id".into())]).clone()]);
-    // Test 5: Mixed path and params
-    let mut result5: Value = exchange.extract_params(Value::Str("/v1/{version}/users/{user_id}/profile".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result5.clone(), Value::from(vec![Value::Str("version".into()), Value::Str("user_id".into())]).clone()]);
-    // Test 6: Empty string
-    let mut result6: Value = exchange.extract_params(Value::Str("".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result6.clone(), Value::from(vec![]).clone()]);
-    // Test 7: Multiple params in longer URL
-    let mut result7: Value = exchange.extract_params(Value::Str("/api/{org}/{repo}/pulls/{pull_number}/comments/{comment_id}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result7.clone(), Value::from(vec![Value::Str("org".into()), Value::Str("repo".into()), Value::Str("pull_number".into()), Value::Str("comment_id".into())]).clone()]);
-    // Test 8: Param at start and end
-    let mut result8: Value = exchange.extract_params(Value::Str("{start}/middle/{end}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result8.clone(), Value::from(vec![Value::Str("start".into()), Value::Str("end".into())]).clone()]);
-    // Test 9: Adjacent params
-    let mut result9: Value = exchange.extract_params(Value::Str("{a}{b}{c}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result9.clone(), Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]).clone()]);
-    // Test 10: Param with underscores
-    let mut result10: Value = exchange.extract_params(Value::Str("/api/{my_param_name}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result10.clone(), Value::from(vec![Value::Str("my_param_name".into())]).clone()]);
-    // Test 11: Single character param
-    let mut result11: Value = exchange.extract_params(Value::Str("/api/{x}".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result11.clone(), Value::from(vec![Value::Str("x".into())]).clone()]);
-    // Test 12: Only static path
-    let mut result12: Value = exchange.extract_params(Value::Str("/api/v1/users/orders/items".into()));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testExtractParams".into()).clone(), result12.clone(), Value::from(vec![]).clone()]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let result1 = exchange.extract_params(Value::Str("/users/{id}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result1, Value::Array(vec![Value::Str("id".into())])]);
+    let result2 = exchange.extract_params(Value::Str("/users/{user_id}/orders/{order_id}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result2, Value::Array(vec![Value::Str("user_id".into()), Value::Str("order_id".into())])]);
+    let result3 = exchange.extract_params(Value::Str("/api/health".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result3, Value::Array(Vec::<Value>::new())]);
+    let result4 = exchange.extract_params(Value::Str("/api/{resource-name}/{resource-id}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result4, Value::Array(vec![Value::Str("resource-name".into()), Value::Str("resource-id".into())])]);
+    let result5 = exchange.extract_params(Value::Str("/v1/{version}/users/{user_id}/profile".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result5, Value::Array(vec![Value::Str("version".into()), Value::Str("user_id".into())])]);
+    let result6 = exchange.extract_params(Value::Str("".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result6, Value::Array(Vec::<Value>::new())]);
+    let result7 = exchange.extract_params(Value::Str("/api/{org}/{repo}/pulls/{pull_number}/comments/{comment_id}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result7, Value::Array(vec![Value::Str("org".into()), Value::Str("repo".into()), Value::Str("pull_number".into()), Value::Str("comment_id".into())])]);
+    let result8 = exchange.extract_params(Value::Str("{start}/middle/{end}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result8, Value::Array(vec![Value::Str("start".into()), Value::Str("end".into())])]);
+    let result9 = exchange.extract_params(Value::Str("{a}{b}{c}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result9, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
+    let result10 = exchange.extract_params(Value::Str("/api/{my_param_name}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result10, Value::Array(vec![Value::Str("my_param_name".into())])]);
+    let result11 = exchange.extract_params(Value::Str("/api/{x}".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result11, Value::Array(vec![Value::Str("x".into())])]);
+    let result12 = exchange.extract_params(Value::Str("/api/v1/users/orders/items".into()));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testExtractParams".into()), result12, Value::Array(Vec::<Value>::new())]);
 }

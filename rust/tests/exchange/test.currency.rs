@@ -2,137 +2,93 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    if (entry == Value::Null) {
+pub fn testCurrency(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>) {
+    if entry.is_none() {
         return;
     }
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("btc".into()));
-            m.insert("code".to_string(), Value::Str("BTC".into()));
-        m
-    });
-    // todo: remove fee from empty
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("name".into()), Value::Str("fee".into())]);
-    // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-    let mut isNative: bool = (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null) != Value::Null) && (get_value(&exchange,
-        &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_bool() != Some(false)) && (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_str() != Some("emulated"));
-    let mut currencyType: Value = exchange.safe_string(entry.clone(), Value::Str("type".into()), &[]);
+    let mut format = Arc::new(IndexMap::from([("id".to_string(), Value::Str("btc".into())), ("code".to_string(), Value::Str("BTC".into()))]));
+    let mut emptyAllowedFor = Arc::new(vec![Value::Str("name".into()), Value::Str("fee".into())]);
+    let isNative = ((!matches!(&exchange.has().key_read("fetchCurrencies"), Value::Null) && (exchange.has().key_read("fetchCurrencies") != Value::Bool(false))) && (exchange.has().key_read("fetchCurrencies") != Value::Str("emulated".into())));
+    let currencyType = exchange.safe_string_opt(entry, "type", &[]);
     if isNative {
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("info".into(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})); }
-        // todo: 'name': 'Bitcoin', // uppercase string, base currency, 2 or more letters
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("withdraw".into(), Value::Bool(true)); }; // withdraw enabled
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("deposit".into(), Value::Bool(true)); }; // deposit enabled
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("precision".into(), exchange.parse_number(Value::Str("0.0001".into()), &[])); }; // in case of SIGNIFICANT_DIGITS it will be 4 - number of digits "after the dot"
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("fee".into(), exchange.parse_number(Value::Str("0.001".into()), &[])); }
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("networks".into(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})); }
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("limits".into(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[]));
-        m.insert("max".to_string(), exchange.parse_number(Value::Str("1000".into()), &[]));
-    m
-}));
-        m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[]));
-        m.insert("max".to_string(), exchange.parse_number(Value::Str("1000".into()), &[]));
-    m
-}));
-    m
-})); }
-        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("crypto".into())); }; // crypto, fiat, leverage, other
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()).clone(), Value::from(vec![Value::Str("fiat".into()), Value::Str("crypto".into()), Value::Str("leveraged".into()), Value::Str("other".into()), Value::Null]).clone()]); // todo: remove undefined
-        // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-        if (currencyType.as_str() != Some("crypto")) && (in_op(&skippedProperties, &Value::Str("depositForNonCrypto".into()))) {
-            append_to_array(&mut emptyAllowedFor, Value::Str("deposit".into()));
+        { let __k = "info".to_string(); let __v = Value::Map(IndexMap::new()); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "withdraw".to_string(); let __v = Value::Bool(true); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "deposit".to_string(); let __v = Value::Bool(true); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "precision".to_string(); let __v = exchange.parse_number("0.0001", &[]); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "fee".to_string(); let __v = exchange.parse_number("0.001", &[]); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "networks".to_string(); let __v = Value::Map(IndexMap::new()); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "limits".to_string(); let __v = Value::Map(IndexMap::from([("withdraw".to_string(), Value::Map(IndexMap::from([("min".to_string(), exchange.parse_number("0.01", &[])), ("max".to_string(), exchange.parse_number("1000", &[]))]))), ("deposit".to_string(), Value::Map(IndexMap::from([("min".to_string(), exchange.parse_number("0.01", &[])), ("max".to_string(), exchange.parse_number("1000", &[]))])))])); Arc::make_mut(&mut format).insert(__k, __v); };
+        { let __k = "type".to_string(); let __v = Value::Str("crypto".into()); Arc::make_mut(&mut format).insert(__k, __v); };
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("type".into()), Value::Array(vec![Value::Str("fiat".into()), Value::Str("crypto".into()), Value::Str("leveraged".into()), Value::Str("other".into()), Value::Null])]);
+        if ((currencyType.as_deref() != Some("crypto")) && skippedProperties.is_some_and(|d| d.contains_key("depositForNonCrypto"))) {
+            { let item = Value::Str("deposit".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
         }
-        if (currencyType.as_str() != Some("crypto")) && (in_op(&skippedProperties, &Value::Str("withdrawForNonCrypto".into()))) {
-            append_to_array(&mut emptyAllowedFor, Value::Str("withdraw".into()));
+        if ((currencyType.as_deref() != Some("crypto")) && skippedProperties.is_some_and(|d| d.contains_key("withdrawForNonCrypto"))) {
+            { let item = Value::Str("withdraw".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
         }
-        if (currencyType.as_str() == Some("leveraged")) || (currencyType.as_str() == Some("other")) {
-            append_to_array(&mut emptyAllowedFor, Value::Str("precision".into()));
+        if ((currencyType.as_deref() == Some("leveraged")) || (currencyType.as_deref() == Some("other"))) {
+            { let item = Value::Str("precision".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
         }
     }
-    //
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null).clone()]);
-    // check if empty networks should be skipped
-    let mut networks: Value = exchange.safe_dict(entry.clone(), Value::Str("networks".into()), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
-        m
-    })]);
-    let mut networkKeys: Value = object_keys(&networks);
-    let mut networkKeysLength: Value = Value::Int(networkKeys.len() as i64);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1551: bool = true;
-        while { if !__for_first_1551 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1551 = false; i.as_f64().unwrap_or(f64::NAN) < networkKeysLength.as_f64().unwrap_or(f64::NAN) } {
-        crate::tests_support::shared::assert_unified_network_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), networkKeys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null).clone()]);
+    shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("code")]);
+    let networks = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("networks".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    let networkKeys = Arc::new(Some(networks.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let networkKeysLength = (networkKeys.len() as i64);
+    for i in 0i64..networkKeysLength {
+        shared::assert_unified_network_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::from(networkKeys.get(i as usize).and_then(Value::as_str))]);
     }
-    }
-    if (networkKeysLength.as_f64() == Some(0.0)) && (in_op(&skippedProperties, &Value::Str("skipCurrenciesWithoutNetworks".into()))) {
+    if ((networkKeysLength == 0i64) && skippedProperties.is_some_and(|d| d.contains_key("skipCurrenciesWithoutNetworks"))) {
         return;
     }
-    let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-     #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-        let mut message: Value = exchange.exception_message(e.clone());
-        // check structure if key is numeric, not string
-        if message.as_str().unwrap_or("").contains("\"id\" key") {
-            // @ts-ignore
-            if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("id".into(), Value::Int(123)); }
-            crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-        }  else {
-            assert!(ccxt::runtime::is_true(&((message.as_str() == Some("")))));
+    let __result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::from(&format), Value::from(&emptyAllowedFor)]);
+    }));
+    if let Err(__panic) = __result {
+        let e = CaughtError::from_panic(__panic);
+        let message = exchange.exception_message(Value::from(e));
+        if (message.as_str().unwrap_or_default().find("\"id\" key").map_or(-1i64, |i| i as i64) >= 0i64) {
+            { let __k = "id".to_string(); let __v = Value::Int(123i64); Arc::make_mut(&mut format).insert(__k, __v); };
+            shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+        } else {
+            assert!((message.as_str() == Some("")));
         }
     }
-    //
-    crate::tests_support::shared::check_precision_accuracy(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("precision".into()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into()).clone(), Value::Str("0".into()).clone()]);
-    if !(in_op(&skippedProperties, &Value::Str("limits".into()))) {
-        let mut limits: Value = exchange.safe_value(entry.clone(), Value::Str("limits".into()), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut withdrawLimits: Value = exchange.safe_value(limits.clone(), Value::Str("withdraw".into()), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut depositLimits: Value = exchange.safe_value(limits.clone(), Value::Str("deposit".into()), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), withdrawLimits.clone(), Value::Str("min".into()).clone(), Value::Str("0".into()).clone()]);
-        crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), withdrawLimits.clone(), Value::Str("max".into()).clone(), Value::Str("0".into()).clone()]);
-        crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), depositLimits.clone(), Value::Str("min".into()).clone(), Value::Str("0".into()).clone()]);
-        crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), depositLimits.clone(), Value::Str("max".into()).clone(), Value::Str("0".into()).clone()]);
-        // max should be more than min (withdrawal limits)
-        let mut minStringWithdrawal: Value = exchange.safe_string(withdrawLimits.clone(), Value::Str("min".into()), &[]);
-        if (minStringWithdrawal != Value::Null) {
-            crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), withdrawLimits.clone(), Value::Str("max".into()).clone(), minStringWithdrawal.clone()]);
+    shared::check_precision_accuracy(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("precision".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fee".into()), Value::Str("0".into())]);
+    if !(skippedProperties.is_some_and(|d| d.contains_key("limits"))) {
+        let limits = exchange.safe_value(entry, "limits", &[Value::Map(IndexMap::new())]);
+        let withdrawLimits = exchange.safe_value(&limits, "withdraw", &[Value::Map(IndexMap::new())]);
+        let depositLimits = exchange.safe_value(&limits, "deposit", &[Value::Map(IndexMap::new())]);
+        shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), withdrawLimits.clone(), Value::Str("min".into()), Value::Str("0".into())]);
+        shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), withdrawLimits.clone(), Value::Str("max".into()), Value::Str("0".into())]);
+        shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), depositLimits.clone(), Value::Str("min".into()), Value::Str("0".into())]);
+        shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), depositLimits.clone(), Value::Str("max".into()), Value::Str("0".into())]);
+        let minStringWithdrawal = exchange.safe_string_opt(&withdrawLimits, "min", &[]);
+        if minStringWithdrawal.is_some() {
+            shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), withdrawLimits, Value::Str("max".into()), Value::from(minStringWithdrawal)]);
         }
-        // max should be more than min (deposit limits)
-        let mut minStringDeposit: Value = exchange.safe_string(depositLimits.clone(), Value::Str("min".into()), &[]);
-        if (minStringDeposit != Value::Null) {
-            crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), depositLimits.clone(), Value::Str("max".into()).clone(), minStringDeposit.clone()]);
+        let minStringDeposit = exchange.safe_string_opt(&depositLimits, "min", &[]);
+        if minStringDeposit.is_some() {
+            shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), depositLimits, Value::Str("max".into()), Value::from(minStringDeposit)]);
         }
-        // check valid ID & CODE
-        crate::tests_support::shared::assert_valid_currency_id_and_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null).clone(), entry.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null).clone()]);
+        shared::assert_valid_currency_id_and_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("id"), entry.key_read("code")]);
     }
 }

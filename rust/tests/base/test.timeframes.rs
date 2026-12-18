@@ -2,65 +2,69 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testRoundTimeframe() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut testDate: Value = exchange.parse8601(Value::Str("2019-08-12 13:22:08".into()));
-    if (testDate == Value::Null) {
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let testDate = exchange.parse8601("2019-08-12 13:22:08");
+    if testDate.is_none() {
         return;
     }
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("5m".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 13:20:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("10m".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 13:20:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("30m".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 13:00:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1d".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 00:00:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("5m".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 13:25:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("10m".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 13:30:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("30m".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 13:30:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1h".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2019-08-12 14:00:00".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1d".into()), testDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2019-08-13 00:00:00".into())).as_f64()))));
-    let mut calendarDate: Value = exchange.parse8601(Value::Str("2026-09-02T00:00:00Z".into()));
-    if (calendarDate == Value::Null) {
+    assert!((exchange.round_timeframe(Value::Str("5m".into()), Value::from(testDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2019-08-12 13:20:00"))));
+    assert!((exchange.round_timeframe(Value::Str("10m".into()), Value::from(testDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2019-08-12 13:20:00"))));
+    assert!((exchange.round_timeframe(Value::Str("30m".into()), Value::from(testDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2019-08-12 13:00:00"))));
+    assert!((exchange.round_timeframe(Value::Str("1d".into()), Value::from(testDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2019-08-12 00:00:00"))));
+    assert!((exchange.round_timeframe(Value::Str("5m".into()), Value::from(testDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2019-08-12 13:25:00"))));
+    assert!((exchange.round_timeframe(Value::Str("10m".into()), Value::from(testDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2019-08-12 13:30:00"))));
+    assert!((exchange.round_timeframe(Value::Str("30m".into()), Value::from(testDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2019-08-12 13:30:00"))));
+    assert!((exchange.round_timeframe(Value::Str("1h".into()), Value::from(testDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2019-08-12 14:00:00"))));
+    assert!((exchange.round_timeframe(Value::Str("1d".into()), Value::from(testDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2019-08-13 00:00:00"))));
+    let calendarDate = exchange.parse8601("2026-09-02T00:00:00Z");
+    if calendarDate.is_none() {
         return;
     }
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1w".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2026-08-31T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1M".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2026-09-01T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1y".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2026-01-01T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1w".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2026-09-07T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1M".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2026-10-01T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("1y".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2027-01-01T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("2w".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2026-08-31T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("3M".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("2026-07-01T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("2w".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2026-09-14T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("3M".into()), calendarDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("2026-10-01T00:00:00Z".into())).as_f64()))));
-    let mut preEpochDate: Value = exchange.parse8601(Value::Str("1960-06-15T00:00:00Z".into()));
-    if (preEpochDate == Value::Null) {
+    assert!((exchange.round_timeframe(Value::Str("1w".into()), Value::from(calendarDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2026-08-31T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("1M".into()), Value::from(calendarDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2026-09-01T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("1y".into()), Value::from(calendarDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2026-01-01T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("1w".into()), Value::from(calendarDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2026-09-07T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("1M".into()), Value::from(calendarDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2026-10-01T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("1y".into()), Value::from(calendarDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2027-01-01T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("2w".into()), Value::from(calendarDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2026-08-31T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("3M".into()), Value::from(calendarDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("2026-07-01T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("2w".into()), Value::from(calendarDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2026-09-14T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("3M".into()), Value::from(calendarDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("2026-10-01T00:00:00Z"))));
+    let preEpochDate = exchange.parse8601("1960-06-15T00:00:00Z");
+    if preEpochDate.is_none() {
         return;
     }
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("2w".into()), preEpochDate.clone(), Value::Int(ccxt::runtime::ROUND_DOWN)).as_f64() == exchange.parse8601(Value::Str("1960-06-06T00:00:00Z".into())).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.round_timeframe(Value::Str("2w".into()), preEpochDate.clone(), Value::Int(ccxt::runtime::ROUND_UP)).as_f64() == exchange.parse8601(Value::Str("1960-06-20T00:00:00Z".into())).as_f64()))));
+    assert!((exchange.round_timeframe(Value::Str("2w".into()), Value::from(preEpochDate), Value::Int(ROUND_DOWN)) == Value::from(exchange.parse8601("1960-06-06T00:00:00Z"))));
+    assert!((exchange.round_timeframe(Value::Str("2w".into()), Value::from(preEpochDate), Value::Int(ROUND_UP)) == Value::from(exchange.parse8601("1960-06-20T00:00:00Z"))));
 }
 pub fn testParseTimeframe() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("1m".into())).as_f64() == Some(60.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("5m".into())).as_f64() == Some(300.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("1h".into())).as_f64() == Some(3600.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("1d".into())).as_f64() == Some(86400.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("1w".into())).as_f64() == Some(604800.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("1M".into())).as_f64() == Some(2592000.0))))); // todo: just approx
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.parse_timeframe(Value::Str("1y".into())).as_f64() == Some(31536000.0))))); // todo: just approx
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((exchange.parse_timeframe("1m") == 60i64));
+    assert!((exchange.parse_timeframe("5m") == 300i64));
+    assert!((exchange.parse_timeframe("1h") == 3600i64));
+    assert!((exchange.parse_timeframe("1d") == 86400i64));
+    assert!((exchange.parse_timeframe("1w") == 604800i64));
+    assert!((exchange.parse_timeframe("1M") == 2592000i64));
+    assert!((exchange.parse_timeframe("1y") == 31536000i64));
 }
 pub fn testTimeframes() {
     testRoundTimeframe();

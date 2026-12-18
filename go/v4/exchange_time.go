@@ -4,6 +4,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"strconv"
 	"time"
 )
 
@@ -99,26 +100,48 @@ func Iso8601(ts2 any) any {
 	// numeric conversion: non-numeric strings (e.g. "123abc" or ""), NaN/±Inf and
 	// out-of-range float magnitudes. int64(NaN)/int64(±Inf) is implementation
 	// -defined in Go, so guarding here keeps the result identical across archs.
-	// A plain-integer string like "1755432123456" still falls through to ParseInt.
+	// A plain-integer string like "1755432123456" is read as base-10 milliseconds.
+	var ts int64
 	switch v := ts2.(type) {
+	case int64:
+		ts = v
+	case int:
+		ts = int64(v)
 	case string:
 		if !iso8601PlainIntegerRegex.MatchString(v) {
 			return nil
 		}
+		parsed, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return nil
+		}
+		ts = parsed
 	case float64:
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 8640000000000000 {
 			return nil
 		}
+		ts = int64(v)
 	case float32:
 		f := float64(v)
 		if math.IsNaN(f) || math.IsInf(f, 0) || f < 0 || f > 8640000000000000 {
 			return nil
 		}
-	}
-
-	ts := ParseInt(ts2)
-
-	if ts == math.MinInt64 {
+		ts = int64(f)
+	case int32:
+		ts = int64(v)
+	case int16:
+		ts = int64(v)
+	case int8:
+		ts = int64(v)
+	case uint:
+		ts = int64(v)
+	case uint32:
+		ts = int64(v)
+	case uint16:
+		ts = int64(v)
+	case uint8:
+		ts = int64(v)
+	default:
 		return nil
 	}
 	// negative values and anything past 8.64e15 ms are outside the supported range
@@ -158,8 +181,7 @@ func (this *BaseExchange) Iso8601(ts any) *string {
 // 	return date.Format("2006-01-02" + infix.(string) + "15:04:05")
 // }
 
-func (this *BaseExchange) Ymdhms(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Ymdhms(ts *int64, args ...any) string {
 	infix := GetArg(args, 0, nil)
 	if infix == nil {
 		infix = " "
@@ -167,14 +189,13 @@ func (this *BaseExchange) Ymdhms(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("2006-01-02" + infix.(string) + "15:04:05")
 }
 
 // yyyymmdd converts a timestamp to a formatted date string "yyyy-MM-dd".
-func (this *BaseExchange) Yyyymmdd(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Yyyymmdd(ts *int64, args ...any) string {
 	infix := GetArg(args, 0, nil)
 	if infix == nil {
 		infix = "-"
@@ -182,14 +203,13 @@ func (this *BaseExchange) Yyyymmdd(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("2006" + infix.(string) + "01" + infix.(string) + "02")
 }
 
 // yymmdd converts a timestamp to a formatted date string "yy-MM-dd".
-func (this *BaseExchange) Yymmdd(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Yymmdd(ts *int64, args ...any) string {
 	infix := GetArg(args, 0, nil)
 	if infix == nil {
 		infix = ""
@@ -197,14 +217,13 @@ func (this *BaseExchange) Yymmdd(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("06" + infix.(string) + "01" + infix.(string) + "02")
 }
 
 // ymd converts a timestamp to a formatted date string "yyyy-MM-dd".
-func (this *BaseExchange) Ymd(ts any, args ...any) string {
-	ts = derefScalar(ts) // generated callers may pass *int64 (e.g. from Parse8601); typed nil is absent
+func (this *BaseExchange) Ymd(ts *int64, args ...any) string {
 	infix := GetArg(args, 1, nil)
 	if infix == nil {
 		infix = "-"
@@ -212,7 +231,7 @@ func (this *BaseExchange) Ymd(ts any, args ...any) string {
 	if ts == nil {
 		return ""
 	}
-	startdatetime := ParseInt(ts)
+	startdatetime := *ts
 	date := time.Unix(0, startdatetime*int64(time.Millisecond)).UTC()
 	return date.Format("2006" + infix.(string) + "01" + infix.(string) + "02")
 }

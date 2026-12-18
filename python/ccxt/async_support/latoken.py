@@ -6,20 +6,20 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.latoken import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -30,7 +30,7 @@ class latoken(Exchange, ImplicitAPI):
         return self.deep_extend(super(latoken, self).describe(), {
             'id': 'latoken',
             'name': 'Latoken',
-            'countries': ['KY'],  # Cayman Islands
+            'countries': ['KY'],
             'version': 'v2',
             'rateLimit': 1000,
             'has': {
@@ -142,77 +142,187 @@ class latoken(Exchange, ImplicitAPI):
                     'rest': 'https://api.latoken.com',
                 },
                 'www': 'https://latoken.com',
-                'doc': [
-                    'https://api.latoken.com',
-                ],
+                'doc': ['https://api.latoken.com'],
                 'fees': 'https://latoken.com/fees',
                 'referral': 'https://latoken.com/invite?r=mvgp2djk',
             },
             'api': {
                 'public': {
                     'get': {
-                        'book/{currency}/{quote}': {'cost': 1},
-                        'chart/week': {'cost': 1},
-                        'chart/week/{currency}/{quote}': {'cost': 1},
-                        'currency': {'cost': 1},
-                        'currency/available': {'cost': 1},
-                        'currency/quotes': {'cost': 1},
-                        'currency/{currency}': {'cost': 1},
-                        'pair': {'cost': 1},
-                        'pair/available': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'ticker/{base}/{quote}': {'cost': 1},
-                        'time': {'cost': 1},
-                        'trade/history/{currency}/{quote}': {'cost': 1},
-                        'trade/fee/{currency}/{quote}': {'cost': 1},
-                        'trade/feeLevels': {'cost': 1},
-                        'transaction/bindings': {'cost': 1},
+                        'book/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'chart/week': {
+                            'cost': 1,
+                        },
+                        'chart/week/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'currency': {
+                            'cost': 1,
+                        },
+                        'currency/available': {
+                            'cost': 1,
+                        },
+                        'currency/quotes': {
+                            'cost': 1,
+                        },
+                        'currency/{currency}': {
+                            'cost': 1,
+                        },
+                        'pair': {
+                            'cost': 1,
+                        },
+                        'pair/available': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'ticker/{base}/{quote}': {
+                            'cost': 1,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
+                        'trade/history/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'trade/fee/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'trade/feeLevels': {
+                            'cost': 1,
+                        },
+                        'transaction/bindings': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'auth/account': {'cost': 1},
-                        'auth/account/currency/{currency}/{type}': {'cost': 1},
-                        'auth/account/filtered': {'cost': 1},
-                        'auth/order': {'cost': 1},
-                        'auth/order/active': {'cost': 1},
-                        'auth/order/getOrder/{id}': {'cost': 1},
-                        'auth/order/pair/{currency}/{quote}': {'cost': 1},
-                        'auth/order/pair/{currency}/{quote}/active': {'cost': 1},
-                        'auth/stopOrder': {'cost': 1},
-                        'auth/stopOrder/getOrder/{id}': {'cost': 1},
-                        'auth/stopOrder/pair/{currency}/{quote}': {'cost': 1},
-                        'auth/stopOrder/pair/{currency}/{quote}/active': {'cost': 1},
-                        'auth/trade': {'cost': 1},
-                        'auth/trade/pair/{currency}/{quote}': {'cost': 1},
-                        'auth/trade/fee/{currency}/{quote}': {'cost': 1},
-                        'auth/transaction': {'cost': 1},
-                        'auth/transaction/bindings': {'cost': 1},
-                        'auth/transaction/bindings/{currency}': {'cost': 1},
-                        'auth/transaction/{id}': {'cost': 1},
-                        'auth/transfer': {'cost': 1},
+                        'auth/account': {
+                            'cost': 1,
+                        },
+                        'auth/account/currency/{currency}/{type}': {
+                            'cost': 1,
+                        },
+                        'auth/account/filtered': {
+                            'cost': 1,
+                        },
+                        'auth/order': {
+                            'cost': 1,
+                        },
+                        'auth/order/active': {
+                            'cost': 1,
+                        },
+                        'auth/order/getOrder/{id}': {
+                            'cost': 1,
+                        },
+                        'auth/order/pair/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'auth/order/pair/{currency}/{quote}/active': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/getOrder/{id}': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/pair/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/pair/{currency}/{quote}/active': {
+                            'cost': 1,
+                        },
+                        'auth/trade': {
+                            'cost': 1,
+                        },
+                        'auth/trade/pair/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'auth/trade/fee/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'auth/transaction': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/bindings': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/bindings/{currency}': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/{id}': {
+                            'cost': 1,
+                        },
+                        'auth/transfer': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'auth/order/cancel': {'cost': 1},
-                        'auth/order/cancelAll': {'cost': 1},
-                        'auth/order/cancelAll/{currency}/{quote}': {'cost': 1},
-                        'auth/order/cancelBulk': {'cost': 1},
-                        'auth/order/place': {'cost': 1},
-                        'auth/order/placeBulk': {'cost': 1},
-                        'auth/spot/deposit': {'cost': 1},
-                        'auth/spot/withdraw': {'cost': 1},
-                        'auth/stopOrder/cancel': {'cost': 1},
-                        'auth/stopOrder/cancelAll': {'cost': 1},
-                        'auth/stopOrder/cancelAll/{currency}/{quote}': {'cost': 1},
-                        'auth/stopOrder/place': {'cost': 1},
-                        'auth/transaction/depositAddress': {'cost': 1},
-                        'auth/transaction/withdraw': {'cost': 1},
-                        'auth/transaction/withdraw/cancel': {'cost': 1},
-                        'auth/transaction/withdraw/confirm': {'cost': 1},
-                        'auth/transaction/withdraw/resendCode': {'cost': 1},
-                        'auth/transfer/email': {'cost': 1},
-                        'auth/transfer/id': {'cost': 1},
-                        'auth/transfer/phone': {'cost': 1},
+                        'auth/order/cancel': {
+                            'cost': 1,
+                        },
+                        'auth/order/cancelAll': {
+                            'cost': 1,
+                        },
+                        'auth/order/cancelAll/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'auth/order/cancelBulk': {
+                            'cost': 1,
+                        },
+                        'auth/order/place': {
+                            'cost': 1,
+                        },
+                        'auth/order/placeBulk': {
+                            'cost': 1,
+                        },
+                        'auth/spot/deposit': {
+                            'cost': 1,
+                        },
+                        'auth/spot/withdraw': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/cancel': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/cancelAll': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/cancelAll/{currency}/{quote}': {
+                            'cost': 1,
+                        },
+                        'auth/stopOrder/place': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/depositAddress': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/withdraw': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/withdraw/cancel': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/withdraw/confirm': {
+                            'cost': 1,
+                        },
+                        'auth/transaction/withdraw/resendCode': {
+                            'cost': 1,
+                        },
+                        'auth/transfer/email': {
+                            'cost': 1,
+                        },
+                        'auth/transfer/id': {
+                            'cost': 1,
+                        },
+                        'auth/transfer/phone': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -246,40 +356,40 @@ class latoken(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    'INTERNAL_ERROR': ExchangeError,  # internal server error. You can contact our support to solve this problem. {"message":"Internal Server Error","error":"INTERNAL_ERROR","status":"FAILURE"}
-                    'SERVICE_UNAVAILABLE': ExchangeNotAvailable,  # requested information currently not available. You can contact our support to solve this problem or retry later.
-                    'NOT_AUTHORIZED': AuthenticationError,  # user's query not authorized. Check if you are logged in.
-                    'UNAUTHORIZED': AuthenticationError,  # {"result":false,"message":"user must be authenticated","error":"UNAUTHORIZED","status":"FAILURE"}
-                    'FORBIDDEN': PermissionDenied,  # you don't have enough access rights.
-                    'BAD_REQUEST': BadRequest,  # some bad request, for example bad fields values or something else. Read response message for more information.
-                    'NOT_FOUND': ExchangeError,  # entity not found. Read message for more information.
-                    'ACCESS_DENIED': PermissionDenied,  # access is denied. Probably you don't have enough access rights, you contact our support.
-                    'REQUEST_REJECTED': ExchangeError,  # user's request rejected for some reasons. Check error message.
-                    'HTTP_MEDIA_TYPE_NOT_SUPPORTED': BadRequest,  # http media type not supported.
-                    'MEDIA_TYPE_NOT_ACCEPTABLE': BadRequest,  # media type not acceptable
-                    'METHOD_ARGUMENT_NOT_VALID': BadRequest,  # one of method argument is invalid. Check argument types and error message for more information.
-                    'VALIDATION_ERROR': BadRequest,  # check errors field to get reasons.
-                    'ACCOUNT_EXPIRED': AccountSuspended,  # restore your account or create a new one.
-                    'BAD_CREDENTIALS': AuthenticationError,  # invalid username or password.
-                    'COOKIE_THEFT': AuthenticationError,  # cookie has been stolen. Let's try reset your cookies.
-                    'CREDENTIALS_EXPIRED': AccountSuspended,  # credentials expired.
-                    'INSUFFICIENT_AUTHENTICATION': AuthenticationError,  # for example, 2FA required.
-                    'UNKNOWN_LOCATION': AuthenticationError,  # user logged from unusual location, email confirmation required.
-                    'TOO_MANY_REQUESTS': RateLimitExceeded,  # too many requests at the time. A response header X-Rate-Limit-Remaining indicates the number of allowed request per a period.
-                    'INSUFFICIENT_FUNDS': InsufficientFunds,  # {"message":"not enough balance on the spot account for currency (USDT), need (20.000)","error":"INSUFFICIENT_FUNDS","status":"FAILURE"}
-                    'ORDER_VALIDATION': InvalidOrder,  # {"message":"Quantity (0) is not positive","error":"ORDER_VALIDATION","status":"FAILURE"}
-                    'BAD_TICKS': InvalidOrder,  # {"status":"FAILURE","message":"Quantity (1.4) does not match quantity tick (10)","error":"BAD_TICKS","errors":null,"result":false}
+                    'INTERNAL_ERROR': ExchangeError,
+                    'SERVICE_UNAVAILABLE': ExchangeNotAvailable,
+                    'NOT_AUTHORIZED': AuthenticationError,
+                    'UNAUTHORIZED': AuthenticationError,
+                    'FORBIDDEN': PermissionDenied,
+                    'BAD_REQUEST': BadRequest,
+                    'NOT_FOUND': ExchangeError,
+                    'ACCESS_DENIED': PermissionDenied,
+                    'REQUEST_REJECTED': ExchangeError,
+                    'HTTP_MEDIA_TYPE_NOT_SUPPORTED': BadRequest,
+                    'MEDIA_TYPE_NOT_ACCEPTABLE': BadRequest,
+                    'METHOD_ARGUMENT_NOT_VALID': BadRequest,
+                    'VALIDATION_ERROR': BadRequest,
+                    'ACCOUNT_EXPIRED': AccountSuspended,
+                    'BAD_CREDENTIALS': AuthenticationError,
+                    'COOKIE_THEFT': AuthenticationError,
+                    'CREDENTIALS_EXPIRED': AccountSuspended,
+                    'INSUFFICIENT_AUTHENTICATION': AuthenticationError,
+                    'UNKNOWN_LOCATION': AuthenticationError,
+                    'TOO_MANY_REQUESTS': RateLimitExceeded,
+                    'INSUFFICIENT_FUNDS': InsufficientFunds,
+                    'ORDER_VALIDATION': InvalidOrder,
+                    'BAD_TICKS': InvalidOrder,
                 },
                 'broad': {
-                    'invalid API key, signature or digest': AuthenticationError,  # {"result":false,"message":"invalid API key, signature or digest","error":"BAD_REQUEST","status":"FAILURE"}
-                    'Invalid API key specified': AuthenticationError,  # {"result":false,"message":"Invalid API key specified","error":"NOT_FOUND","status":"FAILURE"}
-                    'The API key was revoked': AuthenticationError,  # {"result":false,"message":"The API key was revoked","error":"BAD_REQUEST","status":"FAILURE"}
-                    'request expired or bad': InvalidNonce,  # {"result":false,"message":"request expired or bad <timeAlive>/<timestamp> format","error":"BAD_REQUEST","status":"FAILURE"}
-                    'For input string': BadRequest,  # {"result":false,"message":"Internal error","error":"For input string: \"NaN\"","status":"FAILURE"}
-                    'Unable to resolve currency by tag': BadSymbol,  # {"message":"Unable to resolve currency by tag (undefined)","error":"NOT_FOUND","status":"FAILURE"}
-                    "Can't find currency with tag": BadSymbol,  # {"status":"FAILURE","message":"Can't find currency with tag = undefined","error":"NOT_FOUND","errors":null,"result":false}
-                    'Unable to place order because pair is in inactive state': BadSymbol,  # {"message":"Unable to place order because pair is in inactive state (PAIR_STATUS_INACTIVE)","error":"ORDER_VALIDATION","status":"FAILURE"}
-                    'API keys are not available for': AccountSuspended,  # {"result":false,"message":"API keys are not available for FROZEN user","error":"BAD_REQUEST","status":"FAILURE"}
+                    'invalid API key, signature or digest': AuthenticationError,
+                    'Invalid API key specified': AuthenticationError,
+                    'The API key was revoked': AuthenticationError,
+                    'request expired or bad': InvalidNonce,
+                    'For input string': BadRequest,
+                    'Unable to resolve currency by tag': BadSymbol,
+                    'Can\'t find currency with tag': BadSymbol,
+                    'Unable to place order because pair is in inactive state': BadSymbol,
+                    'API keys are not available for': AccountSuspended,
                 },
             },
             'options': {
@@ -318,13 +428,13 @@ class latoken(Exchange, ImplicitAPI):
                     'XRP': 'XRP_TOKEN',
                 },
                 'networksById': {
-                    'BSC': 'BEP20',  # second provider id for the same chain
+                    'BSC': 'BEP20',
                 },
                 'fetchTradingFee': {
-                    'method': 'fetchPrivateTradingFee',  # or 'fetchPublicTradingFee'
+                    'method': 'fetchPrivateTradingFee',
                 },
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': True,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': True,
             },
             'features': {
                 'spot': {
@@ -334,11 +444,11 @@ class latoken(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
-                            'IOC': True,  # todo: for non-trigger orders
+                            'IOC': True,
                             'FOK': True,
                             'PO': False,
                             'GTD': False,
@@ -355,7 +465,7 @@ class latoken(Exchange, ImplicitAPI):
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
+                        'daysBack': 100000,
                         'untilDays': None,
                         'symbolRequired': False,
                     },
@@ -384,7 +494,7 @@ class latoken(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
+                        'daysBack': 100000,
                         'daysBackCanceled': 1,
                         'untilDays': None,
                         'trigger': True,
@@ -464,7 +574,7 @@ class latoken(Exchange, ImplicitAPI):
         result = []
         rawMarkets = self.to_array(response)
         for i in range(0, len(rawMarkets)):
-            market = self.safe_value(rawMarkets, i)
+            market = self.safe_dict(rawMarkets, i, {})
             id = self.safe_string(market, 'id')
             # the exchange shows them inverted
             baseId = self.safe_string(market, 'baseCurrency')
@@ -496,7 +606,7 @@ class latoken(Exchange, ImplicitAPI):
                     'swap': False,
                     'future': False,
                     'option': False,
-                    'active': (status == 'PAIR_STATUS_ACTIVE'),  # assuming true
+                    'active': (status == 'PAIR_STATUS_ACTIVE'),
                     'contract': False,
                     'linear': None,
                     'inverse': None,
@@ -602,12 +712,14 @@ class latoken(Exchange, ImplicitAPI):
         rawCurrencies = self.to_array(response)
         merged = []
         for i in range(0, len(rawCurrencies)):
-            rawCurrency = self.safe_value(rawCurrencies, i)
+            rawCurrency = self.safe_dict(rawCurrencies, i)
             bindingEntry = self.safe_dict(bindingsById, self.safe_string(rawCurrency, 'id'))
             bindings = self.safe_list(bindingEntry, 'bindings')
             mergedCurrency = rawCurrency
             if bindings is not None:
-                mergedCurrency = self.extend(rawCurrency, {'bindings': bindings})
+                mergedCurrency = self.extend(rawCurrency, {
+                    'bindings': bindings,
+                })
             merged.append(mergedCurrency)
         return self.parse_currencies(merged)
 
@@ -651,12 +763,13 @@ class latoken(Exchange, ImplicitAPI):
                         },
                     },
                 }
+        currencyTypeValue = 'crypto' if isCrypto else 'other'
         return self.safe_currency_structure({
             'id': id,
             'code': code,
             'info': currency,
             'name': self.safe_string(currency, 'name'),
-            'type': 'crypto' if isCrypto else 'other',
+            'type': currencyTypeValue,
             'active': self.safe_string(currency, 'status') == 'CURRENCY_STATUS_ACTIVE',
             'deposit': None,
             'withdraw': None,
@@ -717,7 +830,7 @@ class latoken(Exchange, ImplicitAPI):
             'timestamp': None,
             'datetime': None,
         }
-        types = self.safe_dict(self.options, 'types', {})
+        types = self.options['types']
         accountType = self.safe_string(types, type, type)
         balancesByType = self.group_by(response, 'type')
         balances = self.safe_list(balancesByType, accountType, [])
@@ -742,7 +855,7 @@ class latoken(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.latoken.com/doc/v2/#tag/Order-Book/operation/getOrderBook
 
@@ -799,7 +912,10 @@ class latoken(Exchange, ImplicitAPI):
             bidQuantity = self.safe_string(bidEntry, 'quantity')
             if Precise.string_gt(bidQuantity, '0'):
                 bids.append(bidEntry)
-        filtered = {'ask': asks, 'bid': bids}
+        filtered = {
+            'ask': asks,
+            'bid': bids,
+        }
         return self.parse_order_book(filtered, symbol, None, 'bid', 'ask', 'price', 'quantity')
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -833,9 +949,10 @@ class latoken(Exchange, ImplicitAPI):
         symbol = None
         marketResolved = market
         if (base is not None) and (quote is not None):
-            symbol = base + '/' + quote
-            if (self.markets is not None) and (symbol in self.markets):
-                marketResolved = self.market(symbol)
+            knownSymbol = base + '/' + quote
+            if (self.markets is not None) and (knownSymbol in self.markets):
+                marketResolved = self.market(knownSymbol)
+            symbol = knownSymbol
         last = self.safe_string(ticker, 'lastPrice')
         timestamp = self.safe_integer_omit_zero(ticker, 'updateTimestamp')  # sometimes latoken provided '0' ts from /ticker endpoint
         # during venue incidents a deleted level leaks a signed aggregate into the
@@ -979,7 +1096,6 @@ class latoken(Exchange, ImplicitAPI):
         #         "makerBuyer":false
         #     }
         #
-        type = None
         timestamp = self.safe_integer(trade, 'timestamp')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'quantity')
@@ -988,11 +1104,10 @@ class latoken(Exchange, ImplicitAPI):
         side = self.safe_string(trade, 'direction')
         if side is None:
             side = 'sell' if makerBuyer else 'buy'
-        else:
-            if side == 'TRADE_DIRECTION_BUY':
-                side = 'buy'
-            elif side == 'TRADE_DIRECTION_SELL':
-                side = 'sell'
+        elif side == 'TRADE_DIRECTION_BUY':
+            side = 'buy'
+        elif side == 'TRADE_DIRECTION_SELL':
+            side = 'sell'
         isBuy = (side == 'buy')
         isMaker = makerBuyer and isBuy
         takerOrMaker = 'maker' if isMaker else 'taker'
@@ -1003,9 +1118,10 @@ class latoken(Exchange, ImplicitAPI):
         symbol = None
         marketResolved = market
         if (base is not None) and (quote is not None):
-            symbol = base + '/' + quote
-            if (self.markets is not None) and (symbol in self.markets):
-                marketResolved = self.market(symbol)
+            knownSymbol = base + '/' + quote
+            if (self.markets is not None) and (knownSymbol in self.markets):
+                marketResolved = self.market(knownSymbol)
+            symbol = knownSymbol
         id = self.safe_string(trade, 'id')
         orderId = self.safe_string(trade, 'order')
         feeCost = self.safe_string(trade, 'fee')
@@ -1022,7 +1138,7 @@ class latoken(Exchange, ImplicitAPI):
             'symbol': symbol,
             'id': id,
             'order': orderId,
-            'type': type,
+            'type': None,
             'takerOrMaker': takerOrMaker,
             'side': side,
             'price': priceString,
@@ -1049,8 +1165,6 @@ class latoken(Exchange, ImplicitAPI):
         request = {
             'currency': market['baseId'],
             'quote': market['quoteId'],
-            # 'from': since.toString (), // milliseconds
-            # 'limit': limit, // default 100, limit 100
         }
         if limit is not None:
             request['limit'] = min(limit, 100)  # default 100, limit 100
@@ -1075,7 +1189,7 @@ class latoken(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `fee structure <https://docs.ccxt.com/?id=fee-structure>`
         """
-        options = self.safe_dict(self.options, 'fetchTradingFee', {})
+        options = self.options['fetchTradingFee']
         defaultMethod = self.safe_string(options, 'method', 'fetchPrivateTradingFee')
         method = self.safe_string(params, 'method', defaultMethod)
         paramsOmitted = self.omit(params, 'method')
@@ -1084,7 +1198,7 @@ class latoken(Exchange, ImplicitAPI):
         elif method == 'fetchPublicTradingFee':
             return await self.fetch_public_trading_fee(symbol, paramsOmitted)
         else:
-            raise NotSupported(self.id + ' not support self method')
+            raise NotSupported(self.id + ' not support this method')
 
     async def fetch_public_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         if self.markets is None:
@@ -1153,23 +1267,16 @@ class latoken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'currency': market['baseId'],
-            # 'quote': market['quoteId'],
-            # 'from': this.milliseconds (),
-            # 'limit': limit, // default '100'
-        }
+        request = {}
         market = None
         if limit is not None:
             request['limit'] = limit  # default 100
-        response = []
         if symbol is not None:
             market = self.market(symbol)
             request['currency'] = market['baseId']
             request['quote'] = market['quoteId']
-            response = await self.privateGetAuthTradePairCurrencyQuote(self.extend(request, params))
-        else:
-            response = await self.privateGetAuthTrade(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = await self.privateGetAuthTradePairCurrencyQuote(requestParams) if (symbol is not None) else await self.privateGetAuthTrade(requestParams)
         #
         #     [
         #         {
@@ -1264,12 +1371,12 @@ class latoken(Exchange, ImplicitAPI):
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         symbol = None
-        if (base is not None) and (quote is not None):
-            symbol = base + '/' + quote
-        symbolKnown = (symbol is not None) and (self.markets is not None) and (symbol in self.markets)
         marketResolved = market
-        if symbolKnown:
-            marketResolved = self.market(symbol)
+        if (base is not None) and (quote is not None):
+            knownSymbol = base + '/' + quote
+            if (self.markets is not None) and (knownSymbol in self.markets):
+                marketResolved = self.market(knownSymbol)
+            symbol = knownSymbol
         orderSide = self.safe_string(order, 'side')
         side = None
         if orderSide is not None:
@@ -1319,7 +1426,7 @@ class latoken(Exchange, ImplicitAPI):
         fetch all unfilled currently open orders
 
         https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrdersByPair
-        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyActiveStopOrdersByPair  # stop
+        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyActiveStopOrdersByPair  // stop
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
@@ -1332,7 +1439,6 @@ class latoken(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOpenOrders() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
-        response: dict
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         # privateGetAuthOrderActive doesn't work even though its listed at https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrders
@@ -1341,10 +1447,8 @@ class latoken(Exchange, ImplicitAPI):
             'currency': market['baseId'],
             'quote': market['quoteId'],
         }
-        if isTrigger is True:
-            response = await self.privateGetAuthStopOrderPairCurrencyQuoteActive(self.extend(request, paramsOmitted))
-        else:
-            response = await self.privateGetAuthOrderPairCurrencyQuoteActive(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = await self.privateGetAuthStopOrderPairCurrencyQuoteActive(requestParams) if (isTrigger is True) else await self.privateGetAuthOrderPairCurrencyQuoteActive(requestParams)
         #
         #     [
         #         {
@@ -1375,8 +1479,8 @@ class latoken(Exchange, ImplicitAPI):
 
         https://api.latoken.com/doc/v2/#tag/Order/operation/getMyOrders
         https://api.latoken.com/doc/v2/#tag/Order/operation/getMyOrdersByPair
-        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyStopOrders       # stop
-        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyStopOrdersByPair  # stop
+        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyStopOrders       // stop
+        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyStopOrdersByPair // stop
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1387,54 +1491,23 @@ class latoken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'currency': market['baseId'],
-            # 'quote': market['quoteId'],
-            # 'from': this.milliseconds (),
-            # 'limit': limit, // default '100'
-        }
+        request = {}
         market = None
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         if limit is not None:
             request['limit'] = limit  # default 100
-        response: dict
         if symbol is not None:
             market = self.market(symbol)
             request['currency'] = market['baseId']
             request['quote'] = market['quoteId']
-            if isTrigger is True:
-                response = await self.privateGetAuthStopOrderPairCurrencyQuote(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privateGetAuthOrderPairCurrencyQuote(self.extend(request, paramsOmitted))
+            requestParams = self.extend(request, paramsOmitted)
+            response = await self.privateGetAuthStopOrderPairCurrencyQuote(requestParams) if (isTrigger is True) else await self.privateGetAuthOrderPairCurrencyQuote(requestParams)
+            return self.parse_orders(response, market, since, limit)
         else:
-            if isTrigger is True:
-                response = await self.privateGetAuthStopOrder(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privateGetAuthOrder(self.extend(request, paramsOmitted))
-        #
-        #     [
-        #         {
-        #             "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
-        #             "status":"ORDER_STATUS_PLACED",
-        #             "side":"ORDER_SIDE_BUY",
-        #             "condition":"ORDER_CONDITION_GOOD_TILL_CANCELLED",
-        #             "type":"ORDER_TYPE_LIMIT",
-        #             "baseCurrency":"620f2019-33c0-423b-8a9d-cde4d7f8ef7f",
-        #             "quoteCurrency":"0c3a106d-bde3-4c13-a26e-3fd2394529e5",
-        #             "clientOrderId":"web-macos_chrome_1a6a6659-6f7c-4fac-be0b-d1d7ac06d",
-        #             "price":"4000.00",
-        #             "quantity":"0.01000",
-        #             "cost":"40.00",
-        #             "filled":"0.00000",
-        #             "trader":"7244bb3a-b6b2-446a-ac78-fa4bce5b59a9",
-        #             "creator":"USER",
-        #             "creatorId":"",
-        #             "timestamp":1635920767648
-        #         }
-        #     ]
-        #
-        return self.parse_orders(response, market, since, limit)
+            requestParams = self.extend(request, paramsOmitted)
+            response = await self.privateGetAuthStopOrder(requestParams) if (isTrigger is True) else await self.privateGetAuthOrder(requestParams)
+            return self.parse_orders(response, market, since, limit)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1456,11 +1529,8 @@ class latoken(Exchange, ImplicitAPI):
         }
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
-        response: dict
-        if isTrigger is True:
-            response = await self.privateGetAuthStopOrderGetOrderId(self.extend(request, paramsOmitted))
-        else:
-            response = await self.privateGetAuthOrderGetOrderId(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = await self.privateGetAuthStopOrderGetOrderId(requestParams) if (isTrigger is True) else await self.privateGetAuthOrderGetOrderId(requestParams)
         #
         #     {
         #         "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
@@ -1488,7 +1558,7 @@ class latoken(Exchange, ImplicitAPI):
         create a trade order
 
         https://api.latoken.com/doc/v2/#tag/Order/operation/placeOrder
-        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/placeStopOrder  # stop
+        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/placeStopOrder  // stop
 
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -1498,9 +1568,9 @@ class latoken(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: the price at which a trigger order is triggered at
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str [params.condition]: "GTC", "IOC", or  "FOK"
-        :param str [params.clientOrderId]: [0 .. 50] characters, client's custom order id (free field for your convenience)
+        :param str [params.clientOrderId]: [ 0 .. 50 ] characters, client's custom order id (free field for your convenience)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1511,10 +1581,10 @@ class latoken(Exchange, ImplicitAPI):
         request = {
             'baseCurrency': market['baseId'],
             'quoteCurrency': market['quoteId'],
-            'side': side.upper(),  # "BUY", "BID", "SELL", "ASK"
-            'condition': 'GTC',  # "GTC", "GOOD_TILL_CANCELLED", "IOC", "IMMEDIATE_OR_CANCEL", "FOK", "FILL_OR_KILL"
-            'type': uppercaseType,  # "LIMIT", "MARKET"
-            'clientOrderId': self.uuid(),  # 50 characters max
+            'side': side.upper(),
+            'condition': 'GTC',
+            'type': uppercaseType,
+            'clientOrderId': self.uuid(),
             # 'price': this.priceToPrecision (symbol, price),
             # 'quantity': this.amountToPrecision (symbol, amount),
             'quantity': self.amount_to_precision(symbol, amount),
@@ -1524,12 +1594,10 @@ class latoken(Exchange, ImplicitAPI):
             request['price'] = self.price_to_precision(symbol, price)
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
         paramsOmitted = self.omit(params, ['triggerPrice', 'stopPrice'])
-        response: dict
         if triggerPrice is not None:
             request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
-            response = await self.privatePostAuthStopOrderPlace(self.extend(request, paramsOmitted))
-        else:
-            response = await self.privatePostAuthOrderPlace(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = await self.privatePostAuthStopOrderPlace(requestParams) if (triggerPrice is not None) else await self.privatePostAuthOrderPlace(requestParams)
         #
         #    {
         #        "baseCurrency": "f7dac554-8139-4ff6-841f-0e586a5984a0",
@@ -1549,10 +1617,10 @@ class latoken(Exchange, ImplicitAPI):
         cancels an open order
 
         https://api.latoken.com/doc/v2/#tag/Order/operation/cancelOrder
-        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/cancelStopOrder  # stop
+        https://api.latoken.com/doc/v2/#tag/StopOrder/operation/cancelStopOrder  // stop
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.trigger]: True if cancelling a trigger order
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -1564,11 +1632,8 @@ class latoken(Exchange, ImplicitAPI):
         }
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
-        response: dict
-        if isTrigger is True:
-            response = await self.privatePostAuthStopOrderCancel(self.extend(request, paramsOmitted))
-        else:
-            response = await self.privatePostAuthOrderCancel(self.extend(request, paramsOmitted))
+        requestParams = self.extend(request, paramsOmitted)
+        response = await self.privatePostAuthStopOrderCancel(requestParams) if (isTrigger is True) else await self.privatePostAuthOrderCancel(requestParams)
         #
         #     {
         #         "id": "12345678-1234-1244-1244-123456789012",
@@ -1594,42 +1659,33 @@ class latoken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'currency': market['baseId'],
-            # 'quote': market['quoteId'],
-        }
+        request = {}
         market = None
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
-        response: dict
         if symbol is not None:
             market = self.market(symbol)
             request['currency'] = market['baseId']
             request['quote'] = market['quoteId']
-            if isTrigger is True:
-                response = await self.privatePostAuthStopOrderCancelAllCurrencyQuote(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privatePostAuthOrderCancelAllCurrencyQuote(self.extend(request, paramsOmitted))
+            requestParams = self.extend(request, paramsOmitted)
+            response = await self.privatePostAuthStopOrderCancelAllCurrencyQuote(requestParams) if (isTrigger is True) else await self.privatePostAuthOrderCancelAllCurrencyQuote(requestParams)
+            return [
+                self.safe_order({
+                    'info': response,
+                }),
+            ]
         else:
-            if isTrigger is True:
-                response = await self.privatePostAuthStopOrderCancelAll(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privatePostAuthOrderCancelAll(self.extend(request, paramsOmitted))
-        #
-        #     {
-        #         "message":"cancellation request successfully submitted",
-        #         "status":"SUCCESS"
-        #     }
-        #
-        return [
-            self.safe_order({
-                'info': response,
-            }),
-        ]
+            requestParams = self.extend(request, paramsOmitted)
+            response = await self.privatePostAuthStopOrderCancelAll(requestParams) if (isTrigger is True) else await self.privatePostAuthOrderCancelAll(requestParams)
+            return [
+                self.safe_order({
+                    'info': response,
+                }),
+            ]
 
     async def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
- @deprecated
+        @deprecated
         use fetchDepositsWithdrawals instead
 
         https://api.latoken.com/doc/v2/#tag/Transaction/operation/getUserTransactions
@@ -1642,10 +1698,7 @@ class latoken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'page': '1',
-            # 'size': 100,
-        }
+        request = {}
         response = await self.privateGetAuthTransaction(self.extend(request, params))
         #
         #     {
@@ -1757,7 +1810,7 @@ class latoken(Exchange, ImplicitAPI):
             'TRANSACTION_TYPE_DEPOSIT': 'deposit',
             'TRANSACTION_TYPE_WITHDRAWAL': 'withdrawal',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
         """
@@ -1832,36 +1885,15 @@ class latoken(Exchange, ImplicitAPI):
             'recipient': toAccount,
             'value': self.currency_to_precision(code, amount),
         }
-        response: dict
         if toAccount.find('@') >= 0:
             response = await self.privatePostAuthTransferEmail(self.extend(request, params))
+            return self.parse_transfer(response)
         elif len(toAccount) == 36:
             response = await self.privatePostAuthTransferId(self.extend(request, params))
+            return self.parse_transfer(response)
         else:
             response = await self.privatePostAuthTransferPhone(self.extend(request, params))
-        #
-        #     {
-        #         "id": "e6fc4ace-7750-44e4-b7e9-6af038ac7107",
-        #         "status": "TRANSFER_STATUS_COMPLETED",
-        #         "type": "TRANSFER_TYPE_DEPOSIT_SPOT",
-        #         "fromAccount": "3bf61015-bf32-47a6-b237-c9f70df772ad",
-        #         "toAccount": "355eb279-7c7e-4515-814a-575a49dc0325",
-        #         "transferringFunds": "500000.000000000000000000",
-        #         "usdValue": "0.000000000000000000",
-        #         "rejectReason": "",
-        #         "timestamp": 1576844438402,
-        #         "direction": "INTERNAL",
-        #         "method": "TRANSFER_METHOD_UNKNOWN",
-        #         "recipient": "",
-        #         "sender": "",
-        #         "currency": "40af7879-a8cc-4576-a42d-7d2749821b58",
-        #         "codeRequired": false,
-        #         "fromUser": "cd555555-666d-46fb-9ae6-487f66738073",
-        #         "toUser": "cd555555-666d-46fb-9ae6-487f66738073",
-        #         "fee": 0
-        #     }
-        #
-        return self.parse_transfer(response)
+            return self.parse_transfer(response)
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -1929,18 +1961,23 @@ class latoken(Exchange, ImplicitAPI):
             requestHeaders = {
                 'X-LA-APIKEY': self.apiKey,
                 'X-LA-SIGNATURE': signature,
-                'X-LA-DIGEST': 'HMAC-SHA512',  # HMAC-SHA384, HMAC-SHA512, optional
+                'X-LA-DIGEST': 'HMAC-SHA512',
             }
             if method == 'POST':
                 requestHeaders['Content-Type'] = 'application/json'
                 requestBody = self.json(query)
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + requestString
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

@@ -6,13 +6,13 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.btcmarkets import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -23,8 +23,8 @@ class btcmarkets(Exchange, ImplicitAPI):
         return self.deep_extend(super(btcmarkets, self).describe(), {
             'id': 'btcmarkets',
             'name': 'BTC Markets',
-            'countries': ['AU'],  # Australia
-            'rateLimit': 1000,  # market data cached for 1 second (trades cached for 2 seconds)
+            'countries': ['AU'],
+            'rateLimit': 1000,
             'version': 'v3',
             'has': {
                 'CORS': None,
@@ -133,59 +133,126 @@ class btcmarkets(Exchange, ImplicitAPI):
                     'private': 'https://api.btcmarkets.net',
                 },
                 'www': 'https://btcmarkets.net',
-                'doc': [
-                    'https://api.btcmarkets.net/doc/v3',
-                    'https://github.com/BTCMarkets/API',
-                ],
+                'doc': ['https://api.btcmarkets.net/doc/v3', 'https://github.com/BTCMarkets/API'],
             },
             'api': {
                 'public': {
                     'get': {
-                        'markets': {'cost': 1},
-                        'markets/{marketId}/ticker': {'cost': 1},
-                        'markets/{marketId}/trades': {'cost': 1},
-                        'markets/{marketId}/orderbook': {'cost': 1},
-                        'markets/{marketId}/candles': {'cost': 1},
-                        'markets/tickers': {'cost': 1},
-                        'markets/orderbooks': {'cost': 1},
-                        'time': {'cost': 1},
+                        'markets': {
+                            'cost': 1,
+                        },
+                        'markets/{marketId}/ticker': {
+                            'cost': 1,
+                        },
+                        'markets/{marketId}/trades': {
+                            'cost': 1,
+                        },
+                        'markets/{marketId}/orderbook': {
+                            'cost': 1,
+                        },
+                        'markets/{marketId}/candles': {
+                            'cost': 1,
+                        },
+                        'markets/tickers': {
+                            'cost': 1,
+                        },
+                        'markets/orderbooks': {
+                            'cost': 1,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'orders': {'cost': 1},
-                        'orders/{id}': {'cost': 1},
-                        'batchorders/{ids}': {'cost': 1},
-                        'trades': {'cost': 1},
-                        'trades/{id}': {'cost': 1},
-                        'withdrawals': {'cost': 1},
-                        'withdrawals/{id}': {'cost': 1},
-                        'deposits': {'cost': 1},
-                        'deposits/{id}': {'cost': 1},
-                        'transfers': {'cost': 1},
-                        'transfers/{id}': {'cost': 1},
-                        'addresses': {'cost': 1},
-                        'withdrawal-fees': {'cost': 1},
-                        'assets': {'cost': 1},
-                        'accounts/me/trading-fees': {'cost': 1},
-                        'accounts/me/withdrawal-limits': {'cost': 1},
-                        'accounts/me/balances': {'cost': 1},
-                        'accounts/me/transactions': {'cost': 1},
-                        'reports/{id}': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{id}': {
+                            'cost': 1,
+                        },
+                        'batchorders/{ids}': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'trades/{id}': {
+                            'cost': 1,
+                        },
+                        'withdrawals': {
+                            'cost': 1,
+                        },
+                        'withdrawals/{id}': {
+                            'cost': 1,
+                        },
+                        'deposits': {
+                            'cost': 1,
+                        },
+                        'deposits/{id}': {
+                            'cost': 1,
+                        },
+                        'transfers': {
+                            'cost': 1,
+                        },
+                        'transfers/{id}': {
+                            'cost': 1,
+                        },
+                        'addresses': {
+                            'cost': 1,
+                        },
+                        'withdrawal-fees': {
+                            'cost': 1,
+                        },
+                        'assets': {
+                            'cost': 1,
+                        },
+                        'accounts/me/trading-fees': {
+                            'cost': 1,
+                        },
+                        'accounts/me/withdrawal-limits': {
+                            'cost': 1,
+                        },
+                        'accounts/me/balances': {
+                            'cost': 1,
+                        },
+                        'accounts/me/transactions': {
+                            'cost': 1,
+                        },
+                        'reports/{id}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'orders': {'cost': 1},
-                        'batchorders': {'cost': 1},
-                        'withdrawals': {'cost': 1},
-                        'reports': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'batchorders': {
+                            'cost': 1,
+                        },
+                        'withdrawals': {
+                            'cost': 1,
+                        },
+                        'reports': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'orders': {'cost': 1},
-                        'orders/{id}': {'cost': 1},
-                        'batchorders/{ids}': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/{id}': {
+                            'cost': 1,
+                        },
+                        'batchorders/{ids}': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'orders/{id}': {'cost': 1},
+                        'orders/{id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -199,7 +266,7 @@ class btcmarkets(Exchange, ImplicitAPI):
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,  # todo: check
+                        'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
                         'stopLossPrice': False,
@@ -215,7 +282,7 @@ class btcmarkets(Exchange, ImplicitAPI):
                         'leverage': False,
                         'marketBuyRequiresPrice': False,
                         'marketBuyByCost': False,
-                        'selfTradePrevention': True,  # todo: check
+                        'selfTradePrevention': True,
                         'trailing': False,
                         'iceberg': False,
                     },
@@ -284,8 +351,7 @@ class btcmarkets(Exchange, ImplicitAPI):
                     'OrderStatusIsFinal': InvalidOrder,
                     'InvalidPaginationParameter': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'fees': {
                 'percentage': True,
@@ -314,14 +380,16 @@ class btcmarkets(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-        response = None
-        if method == 'privateGetTransfers':
-            response = await self.privateGetTransfers(self.extend(request, params))
-        elif method == 'privateGetDeposits':
-            response = await self.privateGetDeposits(self.extend(request, params))
-        else:
-            response = await self.privateGetWithdrawals(self.extend(request, params))
+        response = await self.fetch_transfer_history(method, self.extend(request, params))
         return self.parse_transactions(response, currency, since, limit)
+
+    async def fetch_transfer_history(self, method: str, request: dict) -> list:
+        if method == 'privateGetTransfers':
+            return await self.privateGetTransfers(request)
+        elif method == 'privateGetDeposits':
+            return await self.privateGetDeposits(request)
+        else:
+            return await self.privateGetWithdrawals(request)
 
     async def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -380,7 +448,7 @@ class btcmarkets(Exchange, ImplicitAPI):
             'Withdraw': 'withdrawal',
             'Deposit': 'deposit',
         }
-        return self.safe_string(statuses, type, type)
+        return self.safe_string(statuses, (type), type)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -515,7 +583,7 @@ class btcmarkets(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         symbol = base + '/' + quote
-        fees = self.safe_dict(self.safe_dict(self.options, 'fees', {}), quote, self.fees)
+        fees = self.safe_dict(self.options['fees'], quote, self.fees)
         pricePrecision = self.parse_number(self.parse_precision(self.safe_string(market, 'priceDecimals')))
         minAmount = self.safe_number(market, 'minOrderAmount')
         maxAmount = self.safe_number(market, 'maxOrderAmount')
@@ -593,7 +661,9 @@ class btcmarkets(Exchange, ImplicitAPI):
         return self.parse8601(self.safe_string(response, 'timestamp'))
 
     def parse_balance_list(self, response: list[dict]) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(response)):
             balance = self.safe_dict(response, i)
             currencyId = self.safe_string(balance, 'assetName')
@@ -619,7 +689,7 @@ class btcmarkets(Exchange, ImplicitAPI):
         response = await self.privateGetAccountsMeBalances(params)
         return self.parse_balance_list(response)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "2020-09-12T18:30:00.000000Z",
@@ -632,11 +702,11 @@ class btcmarkets(Exchange, ImplicitAPI):
         #
         return [
             self.parse8601(self.safe_string(ohlcv, 0)),
-            self.safe_number(ohlcv, 1),  # open
-            self.safe_number(ohlcv, 2),  # high
-            self.safe_number(ohlcv, 3),  # low
-            self.safe_number(ohlcv, 4),  # close
-            self.safe_number(ohlcv, 5),  # volume
+            self.safe_number(ohlcv, 1),
+            self.safe_number(ohlcv, 2),
+            self.safe_number(ohlcv, 3),
+            self.safe_number(ohlcv, 4),
+            self.safe_number(ohlcv, 5),
         ]
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -658,11 +728,6 @@ class btcmarkets(Exchange, ImplicitAPI):
         request = {
             'marketId': market['id'],
             'timeWindow': self.safe_string(self.timeframes, timeframe, timeframe),
-            # 'from': this.iso8601 (since),
-            # 'to': this.iso8601 (this.milliseconds ()),
-            # 'before': 1234567890123,
-            # 'after': 1234567890123,
-            # 'limit': limit, // default 10, max 200
         }
         if since is not None:
             request['from'] = self.iso8601(since)
@@ -680,7 +745,7 @@ class btcmarkets(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.btcmarkets.net/v3/#tag/Market-Data-APIs/paths/~1v3~1markets~1{marketId}~1orderbook/get
 
@@ -842,9 +907,9 @@ class btcmarkets(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId, market, '-')
         feeCurrencyCode = None
         if marketResolved['quote'] == 'AUD':
-            feeCurrencyCode = marketResolved['quote']
+            feeCurrencyCode = self.safe_string(marketResolved, 'quote')
         else:
-            feeCurrencyCode = marketResolved['base']
+            feeCurrencyCode = self.safe_string(marketResolved, 'base')
         side = self.safe_string(trade, 'side')
         if side == 'Bid':
             side = 'buy'
@@ -925,18 +990,13 @@ class btcmarkets(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        sideValue = 'Bid' if (side == 'buy') else 'Ask'
         request = {
             'marketId': market['id'],
             # 'price': this.priceToPrecision (symbol, price),
             'amount': self.amount_to_precision(symbol, amount),
             # 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side': 'Bid' if (side == 'buy') else 'Ask',
-            # 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
-            # 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
-            # 'timeInForce': 'GTC', // GTC, FOK, IOC
-            # 'postOnly': false, // boolean if this is a post-only order
-            # 'selfTrade': 'A', // A = allow, P = prevent
-            # 'clientOrderId': this.uuid (),
+            'side': sideValue,
         }
         lowercaseType = type.lower()
         orderTypes = self.safe_dict(self.options, 'orderTypes', {
@@ -951,9 +1011,6 @@ class btcmarkets(Exchange, ImplicitAPI):
         triggerPriceIsRequired = False
         if lowercaseType == 'limit':
             priceIsRequired = True
-        # } else if (lowercaseType === 'market') {
-        #     ...
-        # }
         elif lowercaseType == 'stop limit':
             triggerPriceIsRequired = True
             priceIsRequired = True
@@ -977,7 +1034,7 @@ class btcmarkets(Exchange, ImplicitAPI):
             request['clientOrderId'] = clientOrderId
         paramsTriggerPrice = params
         if triggerPriceIsRequired:
-            paramsTriggerPrice = self.omit(params, 'triggerPrice')
+            paramsTriggerPrice = self.omit(paramsTriggerPrice, 'triggerPrice')
         paramsOmitted = self.omit(paramsTriggerPrice, 'clientOrderId')
         response = await self.privatePostOrders(self.extend(request, paramsOmitted))
         #
@@ -1008,7 +1065,7 @@ class btcmarkets(Exchange, ImplicitAPI):
         https://docs.btcmarkets.net/v3/#tag/Batch-Order-APIs/paths/~1v3~1batchorders~1{ids}/delete
 
         :param str[] ids: order ids
-        :param str symbol: not used by cancelOrders()
+        :param str symbol: not used by cancelOrders ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1042,7 +1099,7 @@ class btcmarkets(Exchange, ImplicitAPI):
         #
         cancelOrders = self.safe_list(response, 'cancelOrders', [])
         unprocessedRequests = self.safe_list(response, 'unprocessedRequests', [])
-        orders = self.array_concat(cancelOrders, unprocessedRequests)
+        orders = (cancelOrders + unprocessedRequests)
         return self.parse_orders(orders)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -1052,7 +1109,7 @@ class btcmarkets(Exchange, ImplicitAPI):
         https://docs.btcmarkets.net/v3/#operation/cancelOrder
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1070,7 +1127,7 @@ class btcmarkets(Exchange, ImplicitAPI):
         #
         return self.parse_order(response)
 
-    def calculate_fee(self, symbol: str, type: str, side: str, amount: float, price: float, takerOrMaker: object = 'taker', params: dict = {}):
+    def calculate_fee(self, symbol: str, type: str, side: str, amount: float, price: float, takerOrMaker: object = 'taker', params: dict = {}) -> dict:
         """
         calculates the presumptive fee that would be charged for an order
         :param str symbol: unified market symbol
@@ -1086,12 +1143,12 @@ class btcmarkets(Exchange, ImplicitAPI):
         currency = None
         cost = None
         if market['quote'] == 'AUD':
-            currency = self.safe_string(market, 'quote')
+            currency = market['quote']
             cost = self.cost_to_precision(symbol, Precise.string_mul(self.number_to_string(amount), self.number_to_string(price)))
         else:
-            currency = self.safe_string(market, 'base')
+            currency = market['base']
             cost = self.amount_to_precision(symbol, amount)
-        rate = self.safe_value(market, takerOrMaker)
+        rate = self.safe_number(market, takerOrMaker)
         rateCost = Precise.string_mul(self.number_to_string(rate), cost)
         feeCost = self.fee_to_precision(symbol, rateCost)
         if feeCost is None:
@@ -1237,7 +1294,9 @@ class btcmarkets(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        request = {'status': 'open'}
+        request = {
+            'status': 'open',
+        }
         return await self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1389,13 +1448,18 @@ class btcmarkets(Exchange, ImplicitAPI):
                 request += '?' + self.urlencode(query)
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + request
         headersResult = requestHeaders
         bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

@@ -376,11 +376,12 @@ export default class bitopro extends Exchange {
         const deposit = this.safeBool(rawCurrency, 'deposit');
         const withdraw = this.safeBool(rawCurrency, 'withdraw');
         const isFiat = this.inArray(code, fiatCurrencies);
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'id': currencyId,
             'code': code,
             'info': rawCurrency,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'name': undefined,
             'active': ((deposit === true) && (withdraw === true)),
             'deposit': deposit,
@@ -899,8 +900,12 @@ export default class bitopro extends Exchange {
         };
         // we need to have a limit argument because "to" and "from" are required
         // supports slightly more than 75k candles atm, but limit here to avoid errors
-        const limitResolved = this.parseToInt((limit === undefined) ? 500 : Math.min(limit, 75000));
+        let limitResolved = 500;
+        if (limit !== undefined) {
+            limitResolved = this.parseToInt(Math.min(limit, 75000));
+        }
         const timeframeInSeconds = this.parseTimeframe(timeframe);
+        const timeframeInMilliseconds = timeframeInSeconds * 1000;
         let alignedSince = undefined;
         if (since === undefined) {
             const toSeconds = this.seconds();
@@ -908,7 +913,6 @@ export default class bitopro extends Exchange {
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds);
         }
         else {
-            const timeframeInMilliseconds = timeframeInSeconds * 1000;
             alignedSince = this.parseToInt(Math.floor(since / timeframeInMilliseconds)) * timeframeInMilliseconds;
             const fromSeconds = Math.floor(since / 1000);
             request['from'] = fromSeconds;
@@ -931,7 +935,7 @@ export default class bitopro extends Exchange {
         //     }
         //
         const sparse = this.parseOHLCVs(data, market, timeframe, since, limitResolved);
-        return this.insertMissingCandles(sparse, timeframeInSeconds * 1000, alignedSince, limitResolved);
+        return this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved);
     }
     insertMissingCandles(candles, distanceInMs, since, limit) {
         // the exchange doesn't send zero volume candles so we emulate them instead
@@ -943,30 +947,35 @@ export default class bitopro extends Exchange {
         const result = [];
         const firstCandle = this.safeList(candles, 0, []);
         let copyFrom = firstCandle;
-        let timestamp = undefined;
+        let timestamp = 0;
         if (since === undefined) {
-            timestamp = this.safeValue(firstCandle, 0);
+            const firstTimestamp = this.safeInteger(firstCandle, 0);
+            if (firstTimestamp === undefined) {
+                return candles;
+            }
+            timestamp = this.parseToInt(firstTimestamp);
         }
         else {
-            timestamp = since;
+            timestamp = this.parseToInt(since);
         }
         let i = 0;
         const candleLength = candles.length;
         let resultLength = 0;
         while ((resultLength < limit) && (i < candleLength)) {
             const candle = this.safeList(candles, i, []);
-            if (candle[0] === timestamp) {
+            const candleTimestamp = this.safeInteger(candle, 0);
+            if (candleTimestamp === timestamp) {
                 result.push(candle);
-                i = this.sum(i, 1);
+                i = i + 1;
             }
             else {
                 // set open, high, low to close
-                const closeValue = this.safeValue(copyFrom, 4);
+                const closeValue = this.safeNumber(copyFrom, 4);
                 result.push([timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber('0')]);
             }
-            timestamp = this.sum(timestamp, distanceInMs);
+            timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = result.length;
-            copyFrom = this.safeValue(result, resultLength - 1);
+            copyFrom = this.safeList(result, resultLength - 1, []);
         }
         return result;
     }
@@ -1039,7 +1048,10 @@ export default class bitopro extends Exchange {
             '4': 'canceled',
             '6': 'canceled',
         };
-        return (status === undefined) ? undefined : this.safeString(statuses, status);
+        if (status === undefined) {
+            return undefined;
+        }
+        return this.safeString(statuses, status);
     }
     parseOrder(order, market = undefined) {
         //
@@ -1180,7 +1192,7 @@ export default class bitopro extends Exchange {
             }
         }
         const paramsOmitted = (orderType === 'STOP_LIMIT') ? this.omit(params, ['triggerPrice', 'stopPrice']) : params;
-        const postOnly = this.isPostOnly(orderType === 'MARKET', undefined, paramsOmitted);
+        const postOnly = this.isPostOnly(orderType === 'MARKET', false, paramsOmitted);
         if (postOnly) {
             request['timeInForce'] = 'POST_ONLY';
         }
@@ -1300,15 +1312,14 @@ export default class bitopro extends Exchange {
         const request = {
         // 'pair': market['id'], // optional
         };
-        let response = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
             request['pair'] = market['id'];
-            response = await this.privateDeleteOrdersPair(this.extend(request, params));
+            const pairResponse = await this.privateDeleteOrdersPair(this.extend(request, params));
+            const pairOrders = this.safeDict(pairResponse, 'data', {});
+            return this.parseCancelOrders(pairOrders);
         }
-        else {
-            response = await this.privateDeleteOrdersAll(this.extend(request, params));
-        }
+        const response = await this.privateDeleteOrdersAll(this.extend(request, params));
         const data = this.safeDict(response, 'data', {});
         //
         //     {
@@ -1797,11 +1808,12 @@ export default class bitopro extends Exchange {
             paramsOmitted = this.omit(paramsWithdrawTag, ['network']);
         }
         if (hasNetwork) {
-            const networks = this.safeDict(this.options, 'networks', {});
+            const networks = this.options['networks'];
             const requestedNetwork = this.safeStringUpper(paramsWithdrawTag, 'network');
             const networkId = (requestedNetwork === undefined) ? undefined : this.safeString(networks, this.safeString(this.networkAliases, requestedNetwork, requestedNetwork));
             if (networkId === undefined) {
-                throw new ExchangeError(this.id + ' invalid network ' + requestedNetwork);
+                const networkText = (requestedNetwork !== undefined) ? requestedNetwork : '';
+                throw new ExchangeError(this.id + ' invalid network ' + networkText);
             }
             request['protocol'] = networkId;
         }
@@ -1927,7 +1939,7 @@ export default class bitopro extends Exchange {
                 url += '?' + this.urlencode(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

@@ -13,7 +13,7 @@ class nado extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'nado',
             'name' => 'Nado',
-            'countries' => array( 'KY' ), // Cayman Islands
+            'countries' => array('KY'),
             'rateLimit' => 25,
             'version' => 'v1',
             'precisionMode' => TICK_SIZE,
@@ -82,7 +82,9 @@ class nado extends Exchange {
                 'gateway' => array(
                     'public' => array(
                         'get' => array(
-                            'symbols' => array( 'cost' => 2 ),
+                            'symbols' => array(
+                                'cost' => 2,
+                            ),
                             'query' => array(
                                 'cost' => 2,
                                 'byType' => array(
@@ -93,7 +95,9 @@ class nado extends Exchange {
                                     'subaccount_info' => 2,
                                 ),
                             ),
-                            'edge/query' => array( 'cost' => 1 ),
+                            'edge/query' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
                             'query' => array(
@@ -106,21 +110,31 @@ class nado extends Exchange {
                                     'subaccount_info' => 2,
                                 ),
                             ),
-                            'edge/query' => array( 'cost' => 1 ),
+                            'edge/query' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
-                            'execute' => array( 'cost' => 1 ),
+                            'execute' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'gatewayV2' => array(
                     'public' => array(
                         'get' => array(
-                            'assets' => array( 'cost' => 2 ),
-                            'pairs' => array( 'cost' => 2 ),
-                            'orderbook' => array( 'cost' => 1 ),
+                            'assets' => array(
+                                'cost' => 2,
+                            ),
+                            'pairs' => array(
+                                'cost' => 2,
+                            ),
+                            'orderbook' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -130,11 +144,11 @@ class nado extends Exchange {
                             'cost' => 2,
                             // [ base weight, rows per extra weight unit ]
                             'byQuery' => array(
-                                'candlesticks' => array( 2, 100 ),
-                                'events' => array( 2, 10 ),
-                                'matches' => array( 2, 10 ),
-                                'orders' => array( 2, 20 ),
-                                'interest_and_funding' => array( 5 ),
+                                'candlesticks' => array(2, 100),
+                                'events' => array(2, 10),
+                                'matches' => array(2, 10),
+                                'orders' => array(2, 20),
+                                'interest_and_funding' => array(5),
                             ),
                         ),
                     ),
@@ -142,18 +156,31 @@ class nado extends Exchange {
                 'archiveV2' => array(
                     'public' => array(
                         'get' => array(
-                            'tickers' => array( 'cost' => 2 ),
-                            'contracts' => array( 'cost' => 2 ),
-                            'trades' => array( 'cost' => 4, 'byRows' => array( 2, 50 ) ),
-                            'symbols' => array( 'cost' => 2 ),
+                            'tickers' => array(
+                                'cost' => 2,
+                            ),
+                            'contracts' => array(
+                                'cost' => 2,
+                            ),
+                            'trades' => array(
+                                'cost' => 4,
+                                'byRows' => array(2, 50),
+                            ),
+                            'symbols' => array(
+                                'cost' => 2,
+                            ),
                         ),
                     ),
                 ),
                 'trigger' => array(
                     'private' => array(
                         'post' => array(
-                            'execute' => array( 'cost' => 1 ),
-                            'query' => array( 'cost' => 1 ),
+                            'execute' => array(
+                                'cost' => 1,
+                            ),
+                            'query' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -440,38 +467,33 @@ class nado extends Exchange {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/place-order
          * @see https://docs.nado.xyz/developer-resources/api/trigger/executes/place-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string|int} [$params->expiration] order expiration timestamp in seconds, defaults to 4294967295
-         * @param {string|int} [$params->appendix] pre-encoded order appendix
-         * @param {boolean} [$params->reduceOnly] true if the order should only reduce position
-         * @param {boolean} [$params->postOnly] true to create a post-only order
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
-         * @param {boolean} [$params->spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias $params->spot_leverage
-         * @param {float} [$params->triggerPrice] *swap only* The $price at which a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] *swap only* The $price at which a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] *swap only* The $price at which a take profit order is triggered at
-         * @param {string} [$params->triggerDirection] the direction of the trigger $price, 'ascending' or 'descending', also accepts the 'above'/'up' and 'below'/'down' aliases
-         * @param {int} [$params->id] client-provided $request id, returned by the exchange in the $response
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=order-structure order structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string|int} [$params.expiration] order expiration timestamp in seconds, defaults to 4294967295
+         * @param {string|int} [$params.appendix] pre-encoded order appendix
+         * @param {boolean} [$params.reduceOnly] true if the order should only reduce position
+         * @param {boolean} [$params.postOnly] true to create a post-only order
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
+         * @param {boolean} [$params.spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias params.spot_leverage
+         * @param {float} [$params.triggerPrice] *swap only* The price at which a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] *swap only* The price at which a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] *swap only* The price at which a take profit order is triggered at
+         * @param {string} [$params.triggerDirection] the direction of the trigger price, 'ascending' or 'descending', also accepts the 'above'/'up' and 'below'/'down' aliases
+         * @param {int} [$params.id] client-provided request id, returned by the exchange in the response
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->check_required_credentials();
         $this->load_markets();
         $market = $this->market($symbol);
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
         $placeOrder = $this->safe_dict($request, 'place_order', array());
-        $isTriggerOrder = (is_array($placeOrder) && array_key_exists('trigger' ?? '', $placeOrder));
-        $response = null;
-        if ($isTriggerOrder) {
-            $response = $this->triggerPrivatePostExecute($request);
-        } else {
-            $response = $this->gatewayPrivatePostExecute($request);
-        }
+        $isTriggerOrder = (is_array($placeOrder) && array_key_exists('trigger', $placeOrder));
+        $response = $this->execute_order_request($request, $isTriggerOrder);
         //
         //     {
         //         "status": "success",
@@ -483,20 +505,29 @@ class nado extends Exchange {
         //         "id": 100
         //     }
         //
-        return $this->parse_order($this->extend(array( 'place_order' => $placeOrder ), $response), $market);
+        return $this->parse_order($this->extend(array(
+            'place_order' => $placeOrder,
+        ), $response), $market);
+    }
+
+    public function execute_order_request(array $request, bool $trigger): array {
+        if ($trigger === true) {
+            return $this->triggerPrivatePostExecute($request);
+        }
+        return $this->gatewayPrivatePostExecute($request);
     }
 
     public function create_order_request(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
          * @ignore
          * build and sign the place_order execute payload
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the $request payload for the place_order execute
+         * @return {array} the request payload for the place_order execute
          */
         $market = $this->market($symbol);
         if ($type !== 'limit') {
@@ -546,14 +577,15 @@ class nado extends Exchange {
         $isTriggerOrder = $isStopOrder || $isStopLossOrder || $isTakeProfitOrder;
         if ($isStopOrder) {
             // the final omit drops triggerDirection from the request
-            $triggerDirection = $this->safe_string($this->handle_trigger_direction_and_params($paramsRecvWindow), 0);
+            list($triggerDirection) = $this->handle_trigger_direction_and_params($paramsRecvWindow);
             $directionSuffix = 'below';
             if ($triggerDirection === 'ascending') {
                 $directionSuffix = 'above';
             }
             $triggerPriceX18 = $this->convert_to_x18($triggerPrice);
             $priceRequirement = array();
-            $priceRequirement['oracle_price_' . $directionSuffix] = $triggerPriceX18;
+            $oracleKey = 'oracle_price_' . $directionSuffix;
+            $priceRequirement[$oracleKey] = $triggerPriceX18;
             $trigger = array(
                 'price_trigger' => array(
                     'price_requirement' => $priceRequirement,
@@ -574,7 +606,8 @@ class nado extends Exchange {
             }
             $triggerPriceX18 = $this->convert_to_x18($triggerPrice);
             $priceRequirement = array();
-            $priceRequirement['oracle_price_' . $oracleSide] = $triggerPriceX18;
+            $oracleKey = 'oracle_price_' . $oracleSide;
+            $priceRequirement[$oracleKey] = $triggerPriceX18;
             $trigger = array(
                 'price_trigger' => array(
                     'price_requirement' => $priceRequirement,
@@ -593,7 +626,22 @@ class nado extends Exchange {
         $signature = $this->sign_order($order, $productId, $chainId);
         $placeOrder['order'] = $order;
         $placeOrder['signature'] = $signature;
-        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array(
+            'expiration',
+            'nonce',
+            'appendix',
+            'reduceOnly',
+            'postOnly',
+            'timeInForce',
+            'id',
+            'spotLeverage',
+            'spot_leverage',
+            'triggerPrice',
+            'stopPrice',
+            'triggerDirection',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ));
         $request = array(
             'place_order' => $placeOrder,
         );
@@ -606,24 +654,24 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-and-place
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string|int} [$params->expiration] order expiration timestamp in seconds, defaults to 4294967295
-         * @param {string|int} [$params->appendix] pre-encoded order appendix
-         * @param {boolean} [$params->reduceOnly] true if the order should only reduce position
-         * @param {boolean} [$params->postOnly] true to create a post-only order
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
-         * @param {boolean} [$params->spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias $params->spot_leverage
-         * @param {boolean} [$params->placeRequiresUnfilled] when true, aborts the new order if the canceled order had partial fills or the cancel failed, exchange-specific alias $params->place_requires_unfilled, defaults to true
-         * @param {int} [$params->id] client-provided $request $id, returned by the exchange in the $response
-         * @param {float} [$params->triggerPrice] not supported, editing trigger orders throws NotSupported, the same applies to $params->stopPrice, $params->stopLossPrice and $params->takeProfitPrice
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string|int} [$params.expiration] order expiration timestamp in seconds, defaults to 4294967295
+         * @param {string|int} [$params.appendix] pre-encoded order appendix
+         * @param {boolean} [$params.reduceOnly] true if the order should only reduce position
+         * @param {boolean} [$params.postOnly] true to create a post-only order
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
+         * @param {boolean} [$params.spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias params.spot_leverage
+         * @param {boolean} [$params.placeRequiresUnfilled] when true, aborts the new order if the canceled order had partial fills or the cancel failed, exchange-specific alias params.place_requires_unfilled, defaults to true
+         * @param {int} [$params.id] client-provided request id, returned by the exchange in the response
+         * @param {float} [$params.triggerPrice] not supported, editing trigger orders throws NotSupported, the same applies to params.stopPrice, params.stopLossPrice and params.takeProfitPrice
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->check_required_credentials();
         $this->load_markets();
@@ -642,27 +690,29 @@ class nado extends Exchange {
         //
         $cancelAndPlace = $this->safe_dict($request, 'cancel_and_place', array());
         $placeOrder = $this->safe_dict($cancelAndPlace, 'place_order', array());
-        return $this->parse_order($this->extend(array( 'place_order' => $placeOrder ), $response), $market);
+        return $this->parse_order($this->extend(array(
+            'place_order' => $placeOrder,
+        ), $response), $market);
     }
 
     public function edit_order_request(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
          * @ignore
          * build and sign the cancel_and_place execute payload
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an $order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the $request payload for the cancel_and_place execute
+         * @return {array} the request payload for the cancel_and_place execute
          */
         $market = $this->market($symbol);
         if ($type !== 'limit') {
             throw new InvalidOrder($this->id . ' editOrder() supports limit orders only');
         }
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice'));
         if ($triggerPrice !== null) {
             throw new NotSupported($this->id . ' editOrder() and editOrderWs() do not support trigger orders, cancel the trigger order and create a new one instead');
         }
@@ -680,7 +730,7 @@ class nado extends Exchange {
         if ($side === 'sell') {
             $amountX18 = Precise::string_mul($amountX18, '-1');
         }
-        $editOrderOptions = $this->safe_dict($this->options, 'editOrder', array());
+        $editOrderOptions = $this->options['editOrder'];
         list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'editOrder', 'subaccount', 'default');
         list($expiration, $paramsExpiration) = $this->handle_option_string_and_params($paramsSubaccount, 'editOrder', 'expiration', '4294967295');
         list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsExpiration, 'editOrder', 'recvWindow', 5000);
@@ -694,12 +744,24 @@ class nado extends Exchange {
         $requestId = $this->safe_integer($paramsRecvWindow, 'id');
         $spotLeverage = $this->safe_bool_2($paramsRecvWindow, 'spotLeverage', 'spot_leverage');
         $placeRequiresUnfilled = $this->safe_bool_2($paramsRecvWindow, 'placeRequiresUnfilled', 'place_requires_unfilled', $this->safe_bool($editOrderOptions, 'placeRequiresUnfilled', true));
-        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled' ));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array(
+            'expiration',
+            'nonce',
+            'appendix',
+            'reduceOnly',
+            'postOnly',
+            'timeInForce',
+            'id',
+            'spotLeverage',
+            'spot_leverage',
+            'placeRequiresUnfilled',
+            'place_requires_unfilled',
+        ));
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
         $cancelTx = array(
             'sender' => $sender,
-            'productIds' => array( $productId ),
-            'digests' => array( $id ),
+            'productIds' => array($productId),
+            'digests' => array($id),
             'nonce' => $cancelNonce,
         );
         $order = array(
@@ -745,17 +807,17 @@ class nado extends Exchange {
         /**
          * cancels an open order
          *
-         * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-$orders
+         * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-orders
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string} [$params->requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias $params->required_unfilled_amount
-         * @param {int} [$params->id] client-provided request $id, returned by the exchange in the response
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string} [$params.requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
+         * @param {int} [$params.id] client-provided request id, returned by the exchange in the response
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
-        $orders = $this->cancel_orders(array( $id ), $symbol, $params);
+        $orders = $this->cancel_orders(array($id), $symbol, $params);
         $canceled = $this->safe_dict($orders, 0);
         return $canceled;
     }
@@ -766,12 +828,12 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-product-orders
          *
-         * @param {string} [$symbol] unified $market $symbol, when null all orders for all products are canceled
+         * @param {string} [$symbol] unified market symbol, when undefined all orders for all products are canceled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {int} [$params->id] client-provided $request id, returned by the exchange in the $response
-         * @param {boolean} [$params->trigger] set to true if you would like to fetch portfolio margin account $trigger or conditional orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {int} [$params.id] client-provided request id, returned by the exchange in the response
+         * @param {boolean} [$params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         $this->load_markets();
@@ -780,51 +842,17 @@ class nado extends Exchange {
             $market = $this->market($symbol);
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $request = $this->cancel_all_orders_request($symbol, $paramsOmitted);
-        $response = null;
-        if ($trigger === true) {
-            $response = $this->triggerPrivatePostExecute($request);
-            //
-            // {
-            //     "status": "success",
-            //     "signature": {signature},
-            //     "request_type": "execute_cancel_product_orders"
-            // }
-            //
-        } else {
-            $response = $this->gatewayPrivatePostExecute($request);
-            //
-            //     {
-            //         "status": "success",
-            //         "signature": "0x...",
-            //         "data": {
-            //             "cancelled_orders": [
-            //                 {
-            //                     "product_id": 2,
-            //                     "sender": "0x...",
-            //                     "price_x18": "20000000000000000000000",
-            //                     "amount": "-100000000000000000",
-            //                     "expiration": "1686332748",
-            //                     "order_type": "post_only",
-            //                     "nonce": "1768248100142339392",
-            //                     "unfilled_amount": "-100000000000000000",
-            //                     "digest": "0x...",
-            //                     "appendix": "1537",
-            //                     "placed_at": 1686332708
-            //                 }
-            //             ]
-            //         },
-            //         "request_type": "execute_cancel_product_orders",
-            //         "id": 100
-            //     }
-            //
-        }
+        $response = $this->execute_order_request($request, $trigger === true);
+        // Same response as cancelOrders, with request_type "execute_cancel_product_orders".
         $data = $this->safe_dict($response, 'data', array());
         $cancelledOrders = $this->safe_list($data, 'cancelled_orders', array());
         $result = array();
         for ($i = 0; $i < count($cancelledOrders); $i++) {
-            $result[] = $this->parse_order($this->extend(array( 'status' => 'canceled' ), $cancelledOrders[$i]), $market);
+            $result[] = $this->parse_order($this->extend(array(
+                'status' => 'canceled',
+            ), $cancelledOrders[$i]), $market);
         }
         return $result;
     }
@@ -833,9 +861,9 @@ class nado extends Exchange {
         /**
          * @ignore
          * build and sign the cancel_product_orders execute payload
-         * @param {string} [$symbol] unified $market $symbol, when null all orders for all products are canceled
+         * @param {string} [$symbol] unified market symbol, when undefined all orders for all products are canceled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the $request payload for the cancel_product_orders execute
+         * @return {array} the request payload for the cancel_product_orders execute
          */
         $productIds = array();
         if ($symbol !== null) {
@@ -859,7 +887,7 @@ class nado extends Exchange {
         }
         $signature = $this->sign_cancellation_products($tx, $chainId, $endpointAddress);
         $requestId = $this->safe_integer($paramsRecvWindow, 'id');
-        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'id' ));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array('id'));
         $cancelProductOrders = array(
             'tx' => $tx,
             'signature' => $signature,
@@ -879,14 +907,14 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-orders
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string} [$params->requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias $params->required_unfilled_amount
-         * @param {int} [$params->id] client-provided $request id, returned by the exchange in the $response
-         * @param {boolean} [$params->trigger] set to true if you would like to fetch portfolio margin account $trigger or conditional orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string} [$params.requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
+         * @param {int} [$params.id] client-provided request id, returned by the exchange in the response
+         * @param {boolean} [$params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         if ($symbol === null) {
@@ -895,51 +923,47 @@ class nado extends Exchange {
         $this->load_markets();
         $market = $this->market($symbol);
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $request = $this->cancel_orders_request($ids, $symbol, $paramsOmitted);
-        $response = null;
-        if ($trigger === true) {
-            $response = $this->triggerPrivatePostExecute($request);
-            //
-            // {
-            //     "status": "success",
-            //     "signature": {signature},
-            //     "request_type": "execute_cancel_orders"
-            // }
-            //
-        } else {
-            $response = $this->gatewayPrivatePostExecute($request);
-            //
-            //     {
-            //         "status": "success",
-            //         "signature": "0x...",
-            //         "data": {
-            //             "cancelled_orders": [
-            //                 {
-            //                     "product_id": 2,
-            //                     "sender": "0x...",
-            //                     "price_x18": "20000000000000000000000",
-            //                     "amount": "-100000000000000000",
-            //                     "expiration": "1686332748",
-            //                     "order_type": "post_only",
-            //                     "nonce": "1768248100142339392",
-            //                     "unfilled_amount": "-100000000000000000",
-            //                     "digest": "0x...",
-            //                     "appendix": "1537",
-            //                     "placed_at": 1686332708
-            //                 }
-            //             ]
-            //         },
-            //         "request_type": "execute_cancel_orders",
-            //         "id": 100
-            //     }
-            //
-        }
+        $response = $this->execute_order_request($request, $trigger === true);
+        // trigger
+        // {
+        //     "status": "success",
+        //     "signature": {signature},
+        //     "request_type": "execute_cancel_orders"
+        // }
+        //
+        //     {
+        //         "status": "success",
+        //         "signature": "0x...",
+        //         "data": {
+        //             "cancelled_orders": [
+        //                 {
+        //                     "product_id": 2,
+        //                     "sender": "0x...",
+        //                     "price_x18": "20000000000000000000000",
+        //                     "amount": "-100000000000000000",
+        //                     "expiration": "1686332748",
+        //                     "order_type": "post_only",
+        //                     "nonce": "1768248100142339392",
+        //                     "unfilled_amount": "-100000000000000000",
+        //                     "digest": "0x...",
+        //                     "appendix": "1537",
+        //                     "placed_at": 1686332708
+        //                 }
+        //             ]
+        //         },
+        //         "request_type": "execute_cancel_orders",
+        //         "id": 100
+        //     }
+        //
         $data = $this->safe_dict($response, 'data', array());
         $cancelledOrders = $this->safe_list($data, 'cancelled_orders', array());
         $result = array();
         for ($i = 0; $i < count($cancelledOrders); $i++) {
-            $result[] = $this->parse_order($this->extend(array( 'status' => 'canceled' ), $cancelledOrders[$i]), $market);
+            $result[] = $this->parse_order($this->extend(array(
+                'status' => 'canceled',
+            ), $cancelledOrders[$i]), $market);
         }
         return $result;
     }
@@ -948,10 +972,10 @@ class nado extends Exchange {
         /**
          * @ignore
          * build and sign the cancel_orders execute payload
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the $request payload for the cancel_orders execute
+         * @return {array} the request payload for the cancel_orders execute
          */
         $market = $this->market($symbol);
         $productId = $this->parse_to_int($market['id']);
@@ -979,7 +1003,7 @@ class nado extends Exchange {
         $requestId = $this->safe_integer($paramsRecvWindow, 'id');
         $requiredUnfilledAmountRaw = $this->safe_string($paramsRecvWindow, 'required_unfilled_amount');
         $requiredUnfilledAmount = $this->safe_string($paramsRecvWindow, 'requiredUnfilledAmount');
-        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'id', 'requiredUnfilledAmount', 'required_unfilled_amount' ));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array('id', 'requiredUnfilledAmount', 'required_unfilled_amount'));
         $cancelOrders = array(
             'tx' => $tx,
             'signature' => $signature,
@@ -1004,10 +1028,10 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -1045,36 +1069,36 @@ class nado extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/orders
-         * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-$trigger-$orders
+         * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, max 500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] set to true if you would like to fetch portfolio margin account $trigger or conditional $orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets();
         $productIds = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $productIds[] = $this->parse_to_int($this->safe_string($market, 'id'));
+            $productIds[] = $this->parse_to_int($market['id']);
         }
         list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchOrders', 'subaccount', 'default');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
         $trigger = $this->safe_bool_2($paramsSubaccount, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($paramsSubaccount, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsSubaccount, array('stop', 'trigger'));
         if ($trigger !== true) {
             throw new NotSupported($this->id . ' fetchOrders only support trigger');
         }
         list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsOmitted, 'fetchOrders', 'recvWindow', 5000);
         $tx = array(
             'sender' => $sender,
-            'recvTime' => $this->number_to_string($this->sum($this->milliseconds(), $recvWindow)),
+            'recvTime' => $this->number_to_string(($this->milliseconds() + $recvWindow)),
         );
         $request = array(
             'tx' => $tx,
@@ -1126,18 +1150,18 @@ class nado extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/orders
-         * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-$trigger-$orders
+         * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte $subaccount identifier, defaults to 'default'
-         * @param {boolean} [$params->trigger] whether the order is a $trigger order
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {boolean} [$params.trigger] whether the order is a trigger order
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires walletAddress');
@@ -1148,9 +1172,7 @@ class nado extends Exchange {
         $trigger = $this->safe_bool_2($paramsSubaccount, 'stop', 'trigger');
         if ($trigger === true) {
             return $this->fetch_orders($symbol, $since, $limit, $this->extend($paramsSubaccount, array(
-                'status_types' => array(
-                    'waiting_price', 'waiting_dependency',
-                ),
+                'status_types' => array('waiting_price', 'waiting_dependency'),
             )));
         }
         if ($symbol === null) {
@@ -1192,24 +1214,26 @@ class nado extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $orders = $this->safe_list($data, 'orders', array());
-        return $this->parse_orders($orders, $market, $since, $limit, array( 'status' => 'open' ));
+        return $this->parse_orders($orders, $market, $since, $limit, array(
+            'status' => 'open',
+        ));
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/orders
-         * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-$trigger-$orders
+         * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] timestamp in ms of the earliest $order
-         * @param {int} [$limit] the maximum number of $orders structures to retrieve
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] timestamp in ms of the earliest order
+         * @param {int} [$limit] the maximum number of orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte $subaccount identifier, defaults to 'default'
-         * @param {int} [$params->until] timestamp in ms of the latest $order to fetch
-         * @param {boolean} [$params->trigger] whether the $order is a $trigger $order
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/#/?id=$order-structure $order structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {int} [$params.until] timestamp in ms of the latest order to fetch
+         * @param {boolean} [$params.trigger] whether the order is a trigger order
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires walletAddress');
@@ -1224,18 +1248,14 @@ class nado extends Exchange {
         $trigger = $this->safe_bool_2($paramsSubaccount, 'stop', 'trigger');
         if ($trigger === true) {
             return $this->fetch_orders($symbol, $since, $limit, $this->extend($paramsSubaccount, array(
-                'status_types' => array(
-                    'triggered', 'triggering', 'twap_executing', 'twap_completed',
-                ),
+                'status_types' => array('triggered', 'triggering', 'twap_executing', 'twap_completed'),
             )));
         }
         $ordersRequest = array(
-            'subaccounts' => array(
-                $sender,
-            ),
+            'subaccounts' => array($sender),
         );
         if ($market !== null) {
-            $ordersRequest['product_ids'] = array( $this->parse_to_int($this->safe_string($market, 'id')) );
+            $ordersRequest['product_ids'] = array($this->parse_to_int($market['id']));
         }
         if ($limit !== null) {
             $ordersRequest['limit'] = min($limit, 500);
@@ -1269,7 +1289,9 @@ class nado extends Exchange {
         for ($i = 0; $i < count($orders); $i++) {
             $order = $orders[$i];
             if ($this->is_archive_order_closed($order)) {
-                $closedOrders[] = $this->extend(array( 'status' => 'closed' ), $order);
+                $closedOrders[] = $this->extend(array(
+                    'status' => 'closed',
+                ), $order);
             }
         }
         return $this->parse_orders($closedOrders, $market, $since, $limit);
@@ -1281,17 +1303,15 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
          *
-         * @param {string} $symbol unified market $symbol of the market the orders were made in
+         * @param {string} $symbol unified market symbol of the market the orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, max 500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($params, array(
             'trigger' => true,
-            'status_types' => array(
-                'cancelled', 'internal_error',
-            ),
+            'status_types' => array('cancelled', 'internal_error'),
         )));
     }
 
@@ -1301,33 +1321,31 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/trigger/queries/list-trigger-orders
          *
-         * @param {string} $symbol unified market $symbol of the market the orders were made in
+         * @param {string} $symbol unified market symbol of the market the orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, max 500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders($symbol, $since, $limit, $this->extend($params, array(
             'trigger' => true,
-            'status_types' => array(
-                'cancelled', 'internal_error', 'triggered', 'triggering', 'twap_executing', 'twap_completed',
-            ),
+            'status_types' => array('cancelled', 'internal_error', 'triggered', 'triggering', 'twap_executing', 'twap_completed'),
         )));
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/matches
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest trade
-         * @param {int} [$limit] the maximum number of $trades to retrieve
+         * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte $subaccount identifier, defaults to 'default'
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/#/?id=trade-structure trade structures}
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires walletAddress');
@@ -1339,12 +1357,10 @@ class nado extends Exchange {
         }
         list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchMyTrades', 'subaccount', 'default');
         $matchesRequest = array(
-            'subaccounts' => array(
-                $this->create_subaccount($this->walletAddress, $subaccount),
-            ),
+            'subaccounts' => array($this->create_subaccount($this->walletAddress, $subaccount)),
         );
         if ($market !== null) {
-            $matchesRequest['product_ids'] = array( $this->parse_to_int($this->safe_string($market, 'id')) );
+            $matchesRequest['product_ids'] = array($this->parse_to_int($market['id']));
         }
         if ($limit !== null) {
             $matchesRequest['limit'] = min($limit, 500);
@@ -1402,8 +1418,8 @@ class nado extends Exchange {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/subaccount-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte $subaccount identifier, defaults to 'default'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchBalance() requires walletAddress');
@@ -1444,13 +1460,13 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/events
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {int} [$params->until] timestamp in ms of the latest deposit to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {int} [$params.until] timestamp in ms of the latest deposit to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
         return $this->query_transactions_by_event_type('deposit_collateral', 'deposit', 'fetchDeposits', $code, $since, $limit, $params);
     }
@@ -1461,13 +1477,13 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/events
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {int} [$params->until] timestamp in ms of the latest withdrawal to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {int} [$params.until] timestamp in ms of the latest withdrawal to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
         return $this->query_transactions_by_event_type('withdraw_collateral', 'withdrawal', 'fetchWithdrawals', $code, $since, $limit, $params);
     }
@@ -1489,18 +1505,12 @@ class nado extends Exchange {
             $limitRequest['raw'] = min($limit, 500);
         }
         $eventsRequest = array(
-            'subaccounts' => array(
-                $this->create_subaccount($this->walletAddress, $subaccount),
-            ),
-            'event_types' => array(
-                $eventType,
-            ),
+            'subaccounts' => array($this->create_subaccount($this->walletAddress, $subaccount)),
+            'event_types' => array($eventType),
             'limit' => $limitRequest,
         );
         if ($currency !== null) {
-            $eventsRequest['product_ids'] = array(
-                $this->parse_to_int($currency['id']),
-            );
+            $eventsRequest['product_ids'] = array($this->parse_to_int($currency['id']));
         }
         list($eventsRequestUntil, $paramsUntil) = $this->handle_until_option('max_time', $eventsRequest, $paramsSubaccount, 0.001);
         $request = array(
@@ -1547,10 +1557,9 @@ class nado extends Exchange {
             $submissionIdx = $this->safe_string($event, 'submission_idx');
             $tx = array();
             for ($j = 0; $j < count($txs); $j++) {
-                $rawTx = $txs[$j];
-                $txSubmissionIdx = $this->safe_string($rawTx, 'submission_idx');
+                $txSubmissionIdx = $this->safe_string($txs[$j], 'submission_idx');
                 if ($txSubmissionIdx === $submissionIdx) {
-                    $tx = $rawTx;
+                    $tx = $txs[$j];
                     break;
                 }
             }
@@ -1564,14 +1573,14 @@ class nado extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/subaccount-info
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte $subaccount identifier, defaults to 'default'
-         * @return {Position[]} a list of ~@link https://docs.ccxt.com/#/?id=$position-structure $position structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @return {Position[]} a list of {@link https://docs.ccxt.com/#/?id=position-structure position structures}
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchPositions() requires walletAddress');
@@ -1625,14 +1634,15 @@ class nado extends Exchange {
             $productId = $this->safe_string($position, 'product_id');
             $product = array();
             for ($j = 0; $j < count($products); $j++) {
-                $rawProduct = $products[$j];
-                $rawProductId = $this->safe_string($rawProduct, 'product_id');
+                $rawProductId = $this->safe_string($products[$j], 'product_id');
                 if ($rawProductId === $productId) {
-                    $product = $rawProduct;
+                    $product = $products[$j];
                     break;
                 }
             }
-            $result[] = $this->parse_position($this->extend(array( 'product' => $product ), $position));
+            $result[] = $this->parse_position($this->extend(array(
+                'product' => $product,
+            ), $position));
         }
         return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
     }
@@ -1668,7 +1678,7 @@ class nado extends Exchange {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $request = array(
             'type' => 'status',
@@ -1682,8 +1692,9 @@ class nado extends Exchange {
         //     }
         //
         $status = $this->safe_string($response, 'data');
+        $statusValue = ($status === 'active') ? 'ok' : 'error';
         return array(
-            'status' => ($status === 'active') ? 'ok' : 'error',
+            'status' => $statusValue,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -1693,19 +1704,19 @@ class nado extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for nado
+         * retrieves data on all markets for nado
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/queries/symbols
          * @see https://docs.nado.xyz/developer-resources/api/v2/pairs
          * @see https://docs.nado.xyz/developer-resources/api/v2/assets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $symbolsRequest = $this->gatewayPublicGetSymbols($params);
         $pairsRequest = $this->gatewayV2PublicGetPairs($params);
         $assetsRequest = $this->gatewayV2PublicGetAssets($params);
-        $responses = array( $symbolsRequest, $pairsRequest, $assetsRequest );
+        $responses = array($symbolsRequest, $pairsRequest, $assetsRequest);
         $symbols = $this->safe_list($responses, 0, array());
         $pairs = $this->safe_list($responses, 1, array());
         $assets = $this->safe_list($responses, 2, array());
@@ -1786,7 +1797,7 @@ class nado extends Exchange {
             $priceIncrement = $this->parse_x18($this->safe_string($market, 'price_increment_x18'));
             $amountIncrement = $this->parse_x18($this->safe_string($market, 'size_increment'));
             $minCost = $this->parse_x18($this->safe_string($market, 'min_size'));
-            $markets[] = $this->safe_market_structure(array(
+            $marketEntry = array(
                 'id' => $id,
                 'lowercaseId' => null,
                 'symbol' => $symbol,
@@ -1804,11 +1815,11 @@ class nado extends Exchange {
                 'option' => false,
                 'active' => $active,
                 'contract' => $contract,
-                'linear' => $contract ? true : null,
-                'inverse' => $contract ? false : null,
+                'linear' => null,
+                'inverse' => null,
                 'taker' => $this->parse_x18($this->safe_string($market, 'taker_fee_rate_x18')),
                 'maker' => $this->parse_x18($this->safe_string($market, 'maker_fee_rate_x18')),
-                'contractSize' => $contract ? 1 : null,
+                'contractSize' => null,
                 'expiry' => null,
                 'expiryDatetime' => null,
                 'strike' => null,
@@ -1842,7 +1853,13 @@ class nado extends Exchange {
                     'v2Pair' => $pair,
                     'v2Asset' => $asset,
                 )),
-            ));
+            );
+            if ($contract) {
+                $marketEntry['linear'] = true;
+                $marketEntry['inverse'] = false;
+                $marketEntry['contractSize'] = 1;
+            }
+            $markets[] = $this->safe_market_structure($marketEntry);
         }
         return $markets;
     }
@@ -1860,7 +1877,7 @@ class nado extends Exchange {
         $result = array();
         $assets = $this->to_array($response);
         for ($i = 0; $i < count($assets); $i++) {
-            $currency = $this->safe_value($assets, $i);
+            $currency = $this->safe_dict($assets, $i, array());
             $parsed = $this->parse_currency($currency);
             $code = $this->safe_string($parsed, 'code');
             if ($code === null) {
@@ -1884,13 +1901,13 @@ class nado extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -1915,18 +1932,18 @@ class nado extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/tickers
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        $tickers = $this->fetch_tickers(array( $symbolValue ), $params);
+        $symbolValue = $market['symbol'];
+        $tickers = $this->fetch_tickers(array($symbolValue), $params);
         $ticker = $this->safe_dict($tickers, $symbolValue);
         if ($ticker === null) {
             throw new BadSymbol($this->id . ' fetchTicker() ticker not found for ' . $symbolValue);
@@ -1940,14 +1957,14 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @param {boolean} [$params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $tickerId = $this->safe_string($market['info'], 'ticker_id');
@@ -1985,12 +2002,12 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/interest-and-funding-payments
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte $subaccount identifier, defaults to 'default'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-history-structure funding history structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
@@ -2000,15 +2017,13 @@ class nado extends Exchange {
         }
         $this->load_markets();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingHistory() supports swap contracts only');
         }
         list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchFundingHistory', 'subaccount', 'default');
         $fundingRequest = array(
             'subaccount' => $this->create_subaccount($this->walletAddress, $subaccount),
-            'product_ids' => array(
-                $this->parse_to_int($market['id']),
-            ),
+            'product_ids' => array($this->parse_to_int($market['id'])),
             'limit' => 100,
         );
         if ($limit !== null) {
@@ -2050,10 +2065,10 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=funding-$rates-structure funding rate structures~, indexed by market $symbols
+         * @param {boolean} [$params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols, 'swap', true);
@@ -2081,7 +2096,7 @@ class nado extends Exchange {
         //         }
         //     }
         //
-        $tickers = is_array($response) ? array_keys($response) : array();
+        $tickers = (is_array($response) ? array_keys($response) : array());
         $rates = array();
         for ($i = 0; $i < count($tickers); $i++) {
             $ticker = $tickers[$i];
@@ -2096,14 +2111,14 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @param {boolean} [$params->edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         * @param {boolean} [$params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
+         * @return {array} an {@link https://docs.ccxt.com/?id=open-interest-structure open interest structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchOpenInterest() supports swap contracts only');
         }
         $tickerId = $this->safe_string($market['info'], 'ticker_id');
@@ -2137,14 +2152,14 @@ class nado extends Exchange {
 
     public function fetch_open_interests(?array $symbols = null, $params = array()): array {
         /**
-         * retrieves the open $interests of some currencies
+         * retrieves the open interests of some currencies
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/contracts
          *
-         * @param {string[]} [$symbols] unified CCXT market $symbols
+         * @param {string[]} [$symbols] unified CCXT market symbols
          * @param {array} [$params] exchange specific parameters
-         * @param {boolean} [$params->edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structures~
+         * @param {boolean} [$params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=open-interest-structure open interest structures}
          */
         $this->load_markets();
         $symbolsNormalized = $this->market_symbols($symbols, 'swap', true);
@@ -2172,7 +2187,7 @@ class nado extends Exchange {
         //         }
         //     }
         //
-        $tickers = is_array($response) ? array_keys($response) : array();
+        $tickers = (is_array($response) ? array_keys($response) : array());
         $interests = array();
         for ($i = 0; $i < count($tickers); $i++) {
             $ticker = $tickers[$i];
@@ -2187,17 +2202,18 @@ class nado extends Exchange {
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $this->load_markets();
         $market = $this->market($symbol);
         $tickerId = $this->safe_string($market['info'], 'ticker_id');
+        $depth = ($limit === null) ? 100 : $limit;
         $request = array(
             'ticker_id' => $tickerId,
-            'depth' => ($limit === null) ? 100 : $limit,
+            'depth' => $depth,
         );
         $response = $this->gatewayV2PublicGetOrderbook($this->extend($request, $params));
         //
@@ -2221,16 +2237,16 @@ class nado extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of the most recent trades for a particular $symbol
+         * get the list of the most recent trades for a particular symbol
          *
          * @see https://docs.nado.xyz/developer-resources/api/v2/trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->max_trade_id] max trade id to include in the result for pagination
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.max_trade_id] max trade id to include in the result for pagination
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -2261,16 +2277,16 @@ class nado extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.nado.xyz/developer-resources/api/archive-indexer/candlesticks
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch, max 500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $this->load_markets();
@@ -2449,7 +2465,7 @@ class nado extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "product_id": 1,
@@ -2496,7 +2512,7 @@ class nado extends Exchange {
         );
     }
 
-    public function parse_funding_history(array $funding, ?array $market = null) {
+    public function parse_funding_history(array $funding, ?array $market = null): array {
         //
         //     {
         //         "product_id": 2,
@@ -2585,7 +2601,7 @@ class nado extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_currency(array $rawCurrency): array {
+    public function parse_currency(array $rawCurrency): ?array {
         $canDeposit = $this->safe_bool($rawCurrency, 'can_deposit', false);
         $canWithdraw = $this->safe_bool($rawCurrency, 'can_withdraw', false);
         $id = $this->safe_string($rawCurrency, 'product_id');
@@ -2644,7 +2660,7 @@ class nado extends Exchange {
                 $code = 'USDT0';
             } elseif ($code === $currencyId) {
                 $market = $this->safe_market($currencyId, null, null, 'spot');
-                if ($this->safe_bool($market, 'spot', false)) {
+                if ($market['spot']) {
                     $code = $this->safe_string($market, 'base', $code);
                 }
             }
@@ -2903,7 +2919,9 @@ class nado extends Exchange {
             }
             $filled = $this->parse_x18(Precise::string_abs($archiveFilled));
             $costString = $this->safe_string($order, 'quote_filled');
-            $cost = ($costString === null) ? null : $this->parse_x18(Precise::string_abs($costString));
+            if ($costString !== null) {
+                $cost = $this->parse_x18(Precise::string_abs($costString));
+            }
             if (($filled !== null) && ($cost !== null)) {
                 $average = Precise::string_div($this->number_to_string($cost), $this->number_to_string($filled));
             }
@@ -3031,7 +3049,7 @@ class nado extends Exchange {
     }
 
     public function create_order_nonce(?int $recvWindow): ?string {
-        $expires = $this->sum($this->milliseconds(), $recvWindow);
+        $expires = ($this->milliseconds() + ($recvWindow ?? 0));
         $highBits = Precise::string_mul($this->number_to_string($expires), '1048576');
         // the exchange defines the nonce to be the recv time moved left by 20 bits
         // plus a random value on the low bits, otherwise two orders created
@@ -3045,7 +3063,7 @@ class nado extends Exchange {
         // | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         // | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
         $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
-        $postOnly = $this->is_post_only(false, null, $params);
+        $postOnly = $this->is_post_only(false, false, $params);
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
         $orderType = 0;
         if ($timeInForce === 'IOC') {
@@ -3083,11 +3101,11 @@ class nado extends Exchange {
         }
         $subaccountName = ($subaccount === null) ? 'default' : $subaccount;
         $address = strtolower($this->remove0x_prefix($walletAddress));
-        if (strlen($address) !== 40) {
+        if (mb_strlen($address) !== 40) {
             throw new BadRequest($this->id . ' createOrder() requires a 20-byte walletAddress');
         }
         $encoded = $this->remove0x_prefix($this->string_to_base16($subaccountName));
-        if (strlen($encoded) > 24) {
+        if (mb_strlen($encoded) > 24) {
             throw new BadRequest($this->id . ' createOrder() subaccount must fit in 12 bytes');
         }
         return '0x' . $address . $this->pad_hex($encoded, 24, false);
@@ -3109,15 +3127,16 @@ class nado extends Exchange {
         return '0x' . $this->pad_hex($this->int_to_base16($productId), 40);
     }
 
-    public function pad_hex(string $value, float $length, bool $left = true): string {
+    public function pad_hex(string $value, int $length, bool $left = true): string {
         $zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
         if ($left) {
             $paddedLeft = $zeros . $value;
-            $start = strlen($paddedLeft) - $this->parse_to_int($length);
-            return mb_substr($paddedLeft, $start, strlen($paddedLeft) - $start);
+            $start = mb_strlen($paddedLeft) - $length;
+            return mb_substr($paddedLeft, $start);
         }
         $paddedRight = $value . $zeros;
-        return mb_substr($paddedRight, 0, $length - 0);
+        $end = $this->parse_to_int($length);
+        return mb_substr($paddedRight, 0, $end);
     }
 
     public function sign_order(array $order, ?int $productId, ?string $chainId): string {
@@ -3129,12 +3148,30 @@ class nado extends Exchange {
         );
         $messageTypes = array(
             'Order' => array(
-                array( 'name' => 'sender', 'type' => 'bytes32' ),
-                array( 'name' => 'priceX18', 'type' => 'int128' ),
-                array( 'name' => 'amount', 'type' => 'int128' ),
-                array( 'name' => 'expiration', 'type' => 'uint64' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
-                array( 'name' => 'appendix', 'type' => 'uint128' ),
+                array(
+                    'name' => 'sender',
+                    'type' => 'bytes32',
+                ),
+                array(
+                    'name' => 'priceX18',
+                    'type' => 'int128',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'int128',
+                ),
+                array(
+                    'name' => 'expiration',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
+                array(
+                    'name' => 'appendix',
+                    'type' => 'uint128',
+                ),
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $order);
@@ -3150,10 +3187,22 @@ class nado extends Exchange {
         );
         $messageTypes = array(
             'Cancellation' => array(
-                array( 'name' => 'sender', 'type' => 'bytes32' ),
-                array( 'name' => 'productIds', 'type' => 'uint32[]' ),
-                array( 'name' => 'digests', 'type' => 'bytes32[]' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'sender',
+                    'type' => 'bytes32',
+                ),
+                array(
+                    'name' => 'productIds',
+                    'type' => 'uint32[]',
+                ),
+                array(
+                    'name' => 'digests',
+                    'type' => 'bytes32[]',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $cancellation);
@@ -3169,9 +3218,18 @@ class nado extends Exchange {
         );
         $messageTypes = array(
             'CancellationProducts' => array(
-                array( 'name' => 'sender', 'type' => 'bytes32' ),
-                array( 'name' => 'productIds', 'type' => 'uint32[]' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'sender',
+                    'type' => 'bytes32',
+                ),
+                array(
+                    'name' => 'productIds',
+                    'type' => 'uint32[]',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $cancellation);
@@ -3187,8 +3245,14 @@ class nado extends Exchange {
         );
         $messageTypes = array(
             'ListTriggerOrders' => array(
-                array( 'name' => 'sender', 'type' => 'bytes32' ),
-                array( 'name' => 'recvTime', 'type' => 'uint64' ),
+                array(
+                    'name' => 'sender',
+                    'type' => 'bytes32',
+                ),
+                array(
+                    'name' => 'recvTime',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $tx);
@@ -3202,7 +3266,7 @@ class nado extends Exchange {
         $signature = $this->ecdsa($hash, mb_substr($privateKey, -64), 'secp256k1', null);
         $r = $this->safe_string($signature, 'r', '');
         $s = $this->safe_string($signature, 's', '');
-        $v = strtolower($this->int_to_base16($this->sum(27, $signature['v'])));
+        $v = strtolower($this->int_to_base16(array_sum(array_filter(array(27, $signature['v']), 'is_numeric'))));
         return '0x' . $this->pad_hex($r, 64) . $this->pad_hex($s, 64) . $v;
     }
 
@@ -3211,31 +3275,34 @@ class nado extends Exchange {
             return null;
         }
         if (str_ends_with($marketId, '-PERP')) {
-            return mb_substr($marketId, 0, -5 - 0);
+            return mb_substr($marketId, 0, -5);
         }
         return $marketId;
     }
 
-    public function calculate_rate_limiter_cost(array $api, string $method, string $path, mixed $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): float {
         // the gateway weighs a query by its 'type' param, the archive by the query key of the
         // body, and every archive weight grows with the number of rows requested
-        if ((is_array($config) && array_key_exists('byType' ?? '', $config)) && (is_array($params) && array_key_exists('type' ?? '', $params))) {
-            $queryType = $params['type'];
+        if (is_array($config) && array_key_exists('byType', $config)) {
             $byType = $config['byType'];
-            if (is_array($byType) && array_key_exists($queryType ?? '', $byType)) {
-                return $byType[$queryType];
+            $queryType = $this->safe_string($params, 'type');
+            if ($queryType !== null) {
+                $typeCost = $this->safe_integer($byType, $queryType);
+                if ($typeCost !== null) {
+                    return $typeCost;
+                }
             }
         }
         $byQuery = $this->safe_dict($config, 'byQuery');
         if ($byQuery !== null) {
-            $queryNames = is_array($byQuery) ? array_keys($byQuery) : array();
+            $queryNames = (is_array($byQuery) ? array_keys($byQuery) : array());
             for ($i = 0; $i < count($queryNames); $i++) {
                 $queryName = $queryNames[$i];
                 if (is_array($params) && array_key_exists($queryName ?? '', $params)) {
                     $weights = $this->safe_list($byQuery, $queryName, array());
                     $baseWeight = $this->safe_integer($weights, 0, 2);
                     $rowsPerWeight = $this->safe_integer($weights, 1);
-                    if ($rowsPerWeight === null) {
+                    if (($rowsPerWeight === null) || ($rowsPerWeight <= 0)) {
                         return $baseWeight;
                     }
                     $query = $this->safe_dict($params, $queryName, array());
@@ -3244,7 +3311,7 @@ class nado extends Exchange {
                     if ($nestedLimit !== null) {
                         $rows = $this->safe_integer($nestedLimit, 'raw', 100);
                     }
-                    return $this->sum($baseWeight, $this->parse_to_int($rows / $rowsPerWeight));
+                    return ($baseWeight + $this->parse_to_int($rows / $rowsPerWeight));
                 }
             }
         }
@@ -3253,10 +3320,14 @@ class nado extends Exchange {
             // distinct local names: the C# emitter rejects a name already used in a sibling block
             $rowsBaseWeight = $this->safe_integer($byRows, 0, 2);
             $rowsDivisor = $this->safe_integer($byRows, 1, 50);
+            if ($rowsDivisor <= 0) {
+                return $rowsBaseWeight;
+            }
             $rowCount = $this->safe_integer($params, 'limit', 100); // the v2 default page
-            return $this->sum($rowsBaseWeight, $this->parse_to_int($rowCount / $rowsDivisor));
+            return ($rowsBaseWeight + $this->parse_to_int($rowCount / $rowsDivisor));
         }
-        return $this->safe_value($config, 'cost', 1);
+        $cost = $this->safe_float($config, 'cost');
+        return ($cost === null) ? 1 : $cost;
     }
 
     public function sign(string $path, array $api = array(), string $method = 'GET', $params = array()): array {
@@ -3285,10 +3356,15 @@ class nado extends Exchange {
             $requestBody = $this->json($query);
         }
         $bodyResult = $requestBody;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersValue,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }

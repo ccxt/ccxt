@@ -6,14 +6,14 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.deepcoin import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NullResponse
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
@@ -25,8 +25,8 @@ class deepcoin(Exchange, ImplicitAPI):
         return self.deep_extend(super(deepcoin, self).describe(), {
             'id': 'deepcoin',
             'name': 'DeepCoin',
-            'countries': ['SG'],  # Singapore
-            'rateLimit': 200,  # 5 times per second
+            'countries': ['SG'],
+            'rateLimit': 200,
             'version': 'v1',
             'certified': False,
             'pro': True,
@@ -159,81 +159,219 @@ class deepcoin(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'deepcoin/market/books': {'cost': 1},
-                        'deepcoin/market/candles': {'cost': 1},
-                        'deepcoin/market/instruments': {'cost': 1},
-                        'deepcoin/market/tickers': {'cost': 1},
-                        'deepcoin/market/index-candles': {'cost': 1},
-                        'deepcoin/market/trades': {'cost': 1},
-                        'deepcoin/market/mark-price-candles': {'cost': 1},
-                        'deepcoin/market/mark-price': {'cost': 1},
-                        'deepcoin/market/open-interest-volume': {'cost': 1},
-                        'deepcoin/market/long-short-ratio': {'cost': 1},
-                        'deepcoin/market/taker-volume': {'cost': 1},
-                        'deepcoin/market/step-margin': {'cost': 5},
-                        'deepcoin/trade/funding-rate': {'cost': 5},
-                        'deepcoin/trade/fund-rate/current-funding-rate': {'cost': 5},
-                        'deepcoin/trade/fund-rate/history': {'cost': 5},
+                        'deepcoin/market/books': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/candles': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/instruments': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/tickers': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/index-candles': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/trades': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/mark-price-candles': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/mark-price': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/open-interest-volume': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/long-short-ratio': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/taker-volume': {
+                            'cost': 1,
+                        },
+                        'deepcoin/market/step-margin': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/funding-rate': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/fund-rate/current-funding-rate': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/fund-rate/history': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'deepcoin/account/balances': {'cost': 5},
-                        'deepcoin/account/all-balances': {'cost': 5},
-                        'deepcoin/account/bills': {'cost': 5},
-                        'deepcoin/account/positions': {'cost': 5},
-                        'deepcoin/account/trade-fee': {'cost': 5},
-                        'deepcoin/account/leverage-info': {'cost': 5},
-                        'deepcoin/account/positions-history': {'cost': 5},
-                        'deepcoin/trade/fills': {'cost': 5},
-                        'deepcoin/trade/orderByID': {'cost': 5},
-                        'deepcoin/trade/order': {'cost': 5},
-                        'deepcoin/trade/finishOrderByID': {'cost': 5},
-                        'deepcoin/trade/orders-history': {'cost': 5},
-                        'deepcoin/trade/v2/orders-pending': {'cost': 5},
-                        'deepcoin/trade/trigger-orders-pending': {'cost': 5},
-                        'deepcoin/trade/trigger-orders-history': {'cost': 5},
-                        'deepcoin/copytrading/support-contracts': {'cost': 5},
-                        'deepcoin/copytrading/leader-position': {'cost': 5},
-                        'deepcoin/copytrading/estimate-profit': {'cost': 5},
-                        'deepcoin/copytrading/history-profit': {'cost': 5},
-                        'deepcoin/copytrading/follower-rank': {'cost': 5},
-                        'deepcoin/internal-transfer/support': {'cost': 5},
-                        'deepcoin/internal-transfer/history-order': {'cost': 5},
-                        'deepcoin/rebate/config': {'cost': 5},
-                        'deepcoin/agents/users': {'cost': 5},
-                        'deepcoin/agents/users/rebate-list': {'cost': 5},
-                        'deepcoin/agents/users/rebates': {'cost': 5},
-                        'deepcoin/asset/deposit-list': {'cost': 5},
-                        'deepcoin/asset/withdraw-list': {'cost': 5},
-                        'deepcoin/asset/recharge-chain-list': {'cost': 5},
-                        'deepcoin/listenkey/acquire': {'cost': 5},
-                        'deepcoin/listenkey/extend': {'cost': 5},
-                        'deepcoin/sub-account/sub-account-apikey': {'cost': 5},
+                        'deepcoin/account/balances': {
+                            'cost': 5,
+                        },
+                        'deepcoin/account/all-balances': {
+                            'cost': 5,
+                        },
+                        'deepcoin/account/bills': {
+                            'cost': 5,
+                        },
+                        'deepcoin/account/positions': {
+                            'cost': 5,
+                        },
+                        'deepcoin/account/trade-fee': {
+                            'cost': 5,
+                        },
+                        'deepcoin/account/leverage-info': {
+                            'cost': 5,
+                        },
+                        'deepcoin/account/positions-history': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/fills': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/orderByID': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/finishOrderByID': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/orders-history': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/v2/orders-pending': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/trigger-orders-pending': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/trigger-orders-history': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/support-contracts': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/leader-position': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/estimate-profit': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/history-profit': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/follower-rank': {
+                            'cost': 5,
+                        },
+                        'deepcoin/internal-transfer/support': {
+                            'cost': 5,
+                        },
+                        'deepcoin/internal-transfer/history-order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/rebate/config': {
+                            'cost': 5,
+                        },
+                        'deepcoin/agents/users': {
+                            'cost': 5,
+                        },
+                        'deepcoin/agents/users/rebate-list': {
+                            'cost': 5,
+                        },
+                        'deepcoin/agents/users/rebates': {
+                            'cost': 5,
+                        },
+                        'deepcoin/asset/deposit-list': {
+                            'cost': 5,
+                        },
+                        'deepcoin/asset/withdraw-list': {
+                            'cost': 5,
+                        },
+                        'deepcoin/asset/recharge-chain-list': {
+                            'cost': 5,
+                        },
+                        'deepcoin/listenkey/acquire': {
+                            'cost': 5,
+                        },
+                        'deepcoin/listenkey/extend': {
+                            'cost': 5,
+                        },
+                        'deepcoin/sub-account/sub-account-apikey': {
+                            'cost': 5,
+                        },
                     },
                     'post': {
-                        'deepcoin/account/set-leverage': {'cost': 5},
-                        'deepcoin/trade/order': {'cost': 5},
-                        'deepcoin/trade/replace-order': {'cost': 5},
-                        'deepcoin/trade/cancel-order': {'cost': 5},
-                        'deepcoin/trade/batch-cancel-order': {'cost': 5},
-                        'deepcoin/trade/cancel-trigger-order': {'cost': 1 / 6},
-                        'deepcoin/trade/swap/cancel-all': {'cost': 5},
-                        'deepcoin/trade/trigger-order': {'cost': 5},
-                        'deepcoin/trade/amend-trigger-order': {'cost': 5},
-                        'deepcoin/trade/batch-close-position': {'cost': 5},
-                        'deepcoin/trade/replace-order-sltp': {'cost': 5},
-                        'deepcoin/trade/close-position-by-ids': {'cost': 5},
-                        'deepcoin/trade/increase-position': {'cost': 5},
-                        'deepcoin/trade/merge-positions': {'cost': 5},
-                        'deepcoin/copytrading/leader-settings': {'cost': 5},
-                        'deepcoin/copytrading/set-contracts': {'cost': 5},
-                        'deepcoin/internal-transfer': {'cost': 5},
-                        'deepcoin/rebate/config': {'cost': 5},
-                        'deepcoin/asset/transfer': {'cost': 5},
-                        'deepcoin/sub-account/create-sub-account': {'cost': 5},
-                        'deepcoin/sub-account/sub-account-apikey': {'cost': 5},
-                        'deepcoin/sub-account/delete-sub-account-apikey': {'cost': 5},
+                        'deepcoin/account/set-leverage': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/replace-order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/cancel-order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/batch-cancel-order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/cancel-trigger-order': {
+                            'cost': 1 / 6,
+                        },
+                        'deepcoin/trade/swap/cancel-all': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/trigger-order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/amend-trigger-order': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/batch-close-position': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/replace-order-sltp': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/close-position-by-ids': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/increase-position': {
+                            'cost': 5,
+                        },
+                        'deepcoin/trade/merge-positions': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/leader-settings': {
+                            'cost': 5,
+                        },
+                        'deepcoin/copytrading/set-contracts': {
+                            'cost': 5,
+                        },
+                        'deepcoin/internal-transfer': {
+                            'cost': 5,
+                        },
+                        'deepcoin/rebate/config': {
+                            'cost': 5,
+                        },
+                        'deepcoin/asset/transfer': {
+                            'cost': 5,
+                        },
+                        'deepcoin/sub-account/create-sub-account': {
+                            'cost': 5,
+                        },
+                        'deepcoin/sub-account/sub-account-apikey': {
+                            'cost': 5,
+                        },
+                        'deepcoin/sub-account/delete-sub-account-apikey': {
+                            'cost': 5,
+                        },
                     },
                 },
             },
@@ -337,15 +475,14 @@ class deepcoin(Exchange, ImplicitAPI):
                     'BTC': 'Bitcoin',
                     'ADA': 'Cardano',
                 },
-                'networksById': {
-                },
+                'networksById': {},
                 'fetchMarkets': {
-                    'types': ['spot', 'swap'],  # spot, swap,
+                    'types': ['spot', 'swap'],
                 },
                 'timeInForce': {
-                    'GTC': 'GTC',  # Good Till Cancel
-                    'IOC': 'IOC',  # Immediate Or Cancel
-                    'PO': 'PO',   # Post Only
+                    'GTC': 'GTC',
+                    'IOC': 'IOC',
+                    'PO': 'PO',
                 },
                 'exchangeType': {
                     'spot': 'SPOT',
@@ -365,24 +502,24 @@ class deepcoin(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
-                    '24': OrderNotFound,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","sCode":"24","sMsg":"OrderNotFound:1"}}
-                    '31': InsufficientFunds,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"31","sMsg":"NotEnoughPositionToClose:Position=0"}}
-                    '36': InsufficientFunds,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"36","sMsg":"InsufficientMoney:-0.000004"}}
-                    '44': BadRequest,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"44","sMsg":"VolumeNotOnTick"}}
-                    '49': InvalidOrder,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"49","sMsg":"PriceOutOfUpperLimit:Price\u003eUpperLimitPrice[0.28422]"}}
-                    '194': InvalidOrder,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"194","sMsg":"LessThanMinVolume"}}
-                    '195': InvalidOrder,  # {"code":"0","msg":"","data":{"ordId":"","clOrdId":"","tag":"","sCode":"195","sMsg":"PositionLessThanMinVolume"}}
-                    '199': BadRequest,  # {"code":"0","msg":"","data":{"instId":"","lever":"","mgnMode":"","mrgPosition":"","sCode":"199","sMsg":"LeverageTooHigh:Amount[10000.0]\u003eLeverage[75.1880]"}}
-                    '100010': InsufficientFunds,  # {"code":"0","msg":"","data":{"retCode":100010,"retMsg":"Balance is insufficient, please deposit first.","retData":{}}}
+                    '24': OrderNotFound,
+                    '31': InsufficientFunds,
+                    '36': InsufficientFunds,
+                    '44': BadRequest,
+                    '49': InvalidOrder,
+                    '194': InvalidOrder,
+                    '195': InvalidOrder,
+                    '199': BadRequest,
+                    '100010': InsufficientFunds,
                     'unsupportedAction': BadRequest,
                     'localIDNotExist': BadRequest,
                 },
                 'broad': {
-                    'no available': NotSupported,  # orderbook does not exist: ETHUSD_0.1, no available orderbook data
-                    'field is required': ArgumentsRequired,  # {"code":"51","msg":"The productGroup field is required","data":null}
-                    'not in acceptable range': BadRequest,  # {"code":"51","msg":"The instType value `spot` is not in acceptable range: SPOT,SWAP","data":null}
+                    'no available': NotSupported,
+                    'field is required': ArgumentsRequired,
+                    'not in acceptable range': BadRequest,
                     'subscription cluster does not "exist"': BadRequest,
-                    'must be equal or lesser than': BadRequest,  # {"code":"51","msg":"The Size value `100` must be equal or lesser than 50","data":null}
+                    'must be equal or lesser than': BadRequest,
                 },
             },
         })
@@ -391,18 +528,18 @@ class deepcoin(Exchange, ImplicitAPI):
         instType = self.safe_string(params, 'instType')
         paramsOmitted = self.omit(params, 'instType')
         type = self.safe_string(paramsOmitted, 'type')
-        paramsExtended = paramsOmitted
         if (type is None) and (instType is not None):
-            paramsExtended = self.extend(paramsOmitted, {'type': instType})
-        return super(deepcoin, self).handle_market_type_and_params(methodName, market, paramsExtended, defaultValue)
+            return super(deepcoin, self).handle_market_type_and_params(methodName, market, self.extend(paramsOmitted, {
+                'type': instType,
+            }), defaultValue)
+        return super(deepcoin, self).handle_market_type_and_params(methodName, market, paramsOmitted, defaultValue)
 
     def convert_to_instrument_type(self, type: Str) -> Str:
-        exchangeTypes = self.safe_dict(self.options, 'exchangeType', {})
-        return self.safe_string(exchangeTypes, type, type)
+        exchangeTypes = self.options['exchangeType']
+        return self.safe_string(exchangeTypes, (type), type)
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://www.deepcoin.com/docs/DeepCoinMarket/getBaseInfo
 
         retrieves data on all markets for okcoin
@@ -410,7 +547,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :returns dict[]: an array of objects representing market data
         """
         types = ['spot', 'swap']
-        fetchMarketsOption = self.safe_dict(self.options, 'fetchMarkets')
+        fetchMarketsOption = self.options['fetchMarkets']
         if fetchMarketsOption is not None:
             types = self.safe_list(fetchMarketsOption, 'types', types)
         else:
@@ -421,7 +558,7 @@ class deepcoin(Exchange, ImplicitAPI):
             promises.append(self.fetch_markets_by_type(self.safe_string(types, i), params))
         responses = promises
         for i in range(0, len(responses)):
-            result = self.array_concat(result, responses[i])
+            result = (result + (responses[i] or []))
         return result
 
     def fetch_markets_by_type(self, type: Str, params: dict = {}) -> list[Market]:
@@ -523,7 +660,10 @@ class deepcoin(Exchange, ImplicitAPI):
         isLinear = None
         if swap:
             isLinear = (quoteId != 'USD')
-            settleId = quoteId if isLinear else baseId
+            if isLinear:
+                settleId = quoteId
+            else:
+                settleId = baseId
             settle = self.safe_currency_code(settleId)
             if settle is None:
                 return None
@@ -537,6 +677,7 @@ class deepcoin(Exchange, ImplicitAPI):
         state = self.safe_string(market, 'state')
         isMargin = spot and (Precise.string_gt(maxLeverage, '1'))
         isInverse = (isLinear is not True) if swap else None
+        contractSize = self.safe_number(market, 'ctVal') if swap else None
         return self.extend(fees, {
             'id': id,
             'symbol': symbol,
@@ -556,7 +697,7 @@ class deepcoin(Exchange, ImplicitAPI):
             'contract': swap,
             'linear': isLinear,
             'inverse': isInverse,
-            'contractSize': self.safe_number(market, 'ctVal') if swap else None,
+            'contractSize': contractSize,
             'expiry': None,
             'expiryDatetime': None,
             'strike': None,
@@ -587,9 +728,10 @@ class deepcoin(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def set_markets(self, markets: object, currencies: object = None):
+    def set_markets(self, markets: object, currencies: object = None) -> dict:
         result = super(deepcoin, self).set_markets(markets, currencies)
-        symbols = list(result.keys())
+        resultCopy = self.extend({}, result)
+        symbols = list(resultCopy.keys())
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.safe_dict(result, symbol, {})
@@ -602,7 +744,7 @@ class deepcoin(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.deepcoin.com/docs/DeepCoinMarket/marketBooks
 
@@ -654,7 +796,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :param str [params.price]: "mark" or "index" for mark price and index price candles
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -663,10 +805,12 @@ class deepcoin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         price = self.safe_string(paramsPaginate, 'price')
         maxLimit = 300
-        if self.safe_bool(market, 'swap', False) and price is None:
+        if market['swap'] and price is None:
             maxLimit = 1000
         if paginate:
-            paramsExtended = self.extend(paramsPaginate, {'calculateUntil': True})
+            paramsExtended = self.extend(paramsPaginate, {
+                'calculateUntil': True,
+            })
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsExtended, maxLimit)
         bar = self.safe_string(self.timeframes, timeframe, timeframe)
         request = {
@@ -679,7 +823,9 @@ class deepcoin(Exchange, ImplicitAPI):
         if until is not None:
             request['after'] = until
         calculateUntil = self.safe_bool(paramsPaginate, 'calculateUntil', False)
-        keysToOmit = ['price', 'until', 'calculateUntil'] if (calculateUntil) else ['price', 'until']
+        keysToOmit = ['price', 'until']
+        if calculateUntil:
+            keysToOmit.append('calculateUntil')
         paramsOmitted = self.omit(paramsPaginate, keysToOmit)
         if calculateUntil:
             if since is not None:
@@ -688,17 +834,21 @@ class deepcoin(Exchange, ImplicitAPI):
                 duration = self.parse_timeframe(timeframe)
                 numberOfCandles = maxLimit if (limit is None) else limit
                 endTime = self.parse_to_int(since + (duration * numberOfCandles) * 1000)
-                if until is not None:
-                    endTime = min(endTime, until)
+                if (until is not None) and (until < endTime):
+                    endTime = until
                 now = self.milliseconds()
-                request['after'] = min(endTime, now)
-        response = None
+                if now < endTime:
+                    endTime = now
+                request['after'] = endTime
         if price == 'mark':
-            response = self.publicGetDeepcoinMarketMarkPriceCandles(self.extend(request, paramsOmitted))
+            markResponse = self.publicGetDeepcoinMarketMarkPriceCandles(self.extend(request, paramsOmitted))
+            markCandles = self.safe_list(markResponse, 'data', [])
+            return self.parse_ohlcvs(markCandles, market, timeframe, since, limit)
         elif price == 'index':
-            response = self.publicGetDeepcoinMarketIndexCandles(self.extend(request, paramsOmitted))
-        else:
-            response = self.publicGetDeepcoinMarketCandles(self.extend(request, paramsOmitted))
+            indexResponse = self.publicGetDeepcoinMarketIndexCandles(self.extend(request, paramsOmitted))
+            indexCandles = self.safe_list(indexResponse, 'data', [])
+            return self.parse_ohlcvs(indexCandles, market, timeframe, since, limit)
+        response = self.publicGetDeepcoinMarketCandles(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "0",
@@ -774,12 +924,12 @@ class deepcoin(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_omit_zero(ticker, 'ts')
         marketId = self.safe_string(ticker, 'instId')
         marketResolved = self.safe_market(marketId, market, '-')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open24h')
         quoteVolume = self.safe_string(ticker, 'volCcy24h')
         baseVolume = self.safe_string(ticker, 'vol24h')
-        if (self.safe_bool(marketResolved, 'swap', False)) and (self.safe_bool(marketResolved, 'inverse', False)):
+        if (marketResolved['swap']) and (marketResolved['inverse']):
             temp = baseVolume
             baseVolume = quoteVolume
             quoteVolume = temp
@@ -818,7 +968,7 @@ class deepcoin(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(default 100, max 500)
+        :param int [limit]: the maximum amount of trades to fetch (default 100, max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
@@ -977,7 +1127,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -1013,11 +1163,11 @@ class deepcoin(Exchange, ImplicitAPI):
         https://www.deepcoin.com/docs/assets/withdraw
 
         :param str code: unified currency code of the currency transferred
-        :param int [since]: the earliest time in ms to fetch transfers for(default 24 hours ago)
-        :param int [limit]: the maximum number of transfer structures to retrieve(default 50, max 200)
+        :param int [since]: the earliest time in ms to fetch transfers for (default 24 hours ago)
+        :param int [limit]: the maximum number of transfer structures to retrieve (default 50, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms to fetch transfers for(default time now)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param int [params.until]: the latest time in ms to fetch transfers for (default time now)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -1158,7 +1308,7 @@ class deepcoin(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.deepcoin.com/docs/assets/chainlist
 
@@ -1170,8 +1320,7 @@ class deepcoin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         network = self.safe_string(params, 'network')
-        defaultNetworks = self.safe_dict(self.options, 'defaultNetworks', {})
-        defaultNetwork = self.safe_string(defaultNetworks, code)
+        defaultNetwork = self.safe_string(self.options['defaultNetworks'], code)
         if (network is None) or (network == ''):
             network = defaultNetwork
         if network is not None:
@@ -1230,7 +1379,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param int [limit]: max number of ledger entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest ledger entry
-        :param str [params.type]: 'spot' or 'swap', the market type for the ledger(default 'spot')
+        :param str [params.type]: 'spot' or 'swap', the market type for the ledger (default 'spot')
         :returns dict[]: a list of `ledger structures <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -1328,7 +1477,7 @@ class deepcoin(Exchange, ImplicitAPI):
             '4': 'transfer',
             '5': 'fee',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -1338,8 +1487,8 @@ class deepcoin(Exchange, ImplicitAPI):
 
         :param str code: unified currency code
         :param float amount: amount to transfer
-        :param str fromAccount: account to transfer from('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
-        :param str toAccount: account to transfer to('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
+        :param str fromAccount: account to transfer from ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
+        :param str toAccount: account to transfer to ('spot', 'inverse', 'linear', 'fund', 'rebate' or 'demo')
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.userId]: user id
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
@@ -1355,7 +1504,7 @@ class deepcoin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
         request = {
@@ -1428,7 +1577,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: a unique id for the order
-        :param str [params.timeInForce]: *non trigger orders only* 'GTC'(Good Till Cancel), 'IOC'(Immediate Or Cancel) or 'PO'(Post Only)
+        :param str [params.timeInForce]: *non trigger orders only* 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
         :param bool [params.postOnly]: *non trigger orders only* True to place a post only order
         :param bool [params.reduceOnly]: *non trigger orders only* a mark to reduce the position size for margin, swap and future orders
         :param float [params.triggerPrice]: the price a trigger order is triggered at
@@ -1444,10 +1593,11 @@ class deepcoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         triggerPrice = self.safe_string(params, 'triggerPrice')
         request = self.create_order_request(symbol, type, side, amount, price, params)
-        response = None
         if triggerPrice is not None:
             # trigger orders
-            response = self.privatePostDeepcoinTradeTriggerOrder(request)
+            triggerResponse = self.privatePostDeepcoinTradeTriggerOrder(request)
+            triggerData = self.safe_dict(triggerResponse, 'data', {})
+            return self.parse_order(self.extend({}, triggerData), market)
         else:
             # regular orders
             #
@@ -1464,12 +1614,12 @@ class deepcoin(Exchange, ImplicitAPI):
             #     }
             #
             response = self.privatePostDeepcoinTradeOrder(request)
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data), market)
 
     def create_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         helper function to build request
         """
         if type is None:
@@ -1482,7 +1632,7 @@ class deepcoin(Exchange, ImplicitAPI):
         isTriggerOrder = (triggerPrice is not None)
         cost = self.safe_string(params, 'cost')
         if cost is not None:
-            if (not self.safe_bool(market, 'spot', False)) or (triggerPrice is not None):
+            if (not market['spot']) or (triggerPrice is not None):
                 raise BadRequest(self.id + ' createOrder() accepts a cost parameter for spot non-trigger market orders only')
         if isTriggerOrder:
             return self.create_trigger_order_request(symbol, type, side, amount, price, params)
@@ -1491,7 +1641,7 @@ class deepcoin(Exchange, ImplicitAPI):
 
     def create_regular_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         helper function to build request
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -1501,7 +1651,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.cost]: *spot only* the cost of the order in units of the quote currency, for market orders only
         :param str [params.clientOrderId]: a unique id for the order
-        :param str [params.timeInForce]: 'GTC'(Good Till Cancel), 'IOC'(Immediate Or Cancel) or 'PO'(Post Only)
+        :param str [params.timeInForce]: 'GTC' (Good Till Cancel), 'IOC' (Immediate Or Cancel) or 'PO' (Post Only)
         :param bool [params.postOnly]: True to place a post only order
         :param bool [params.reduceOnly]: a mark to reduce the position size for margin and swap orders
         :param float [params.stopLossPrice]: the price that a stop loss order is triggered at
@@ -1522,15 +1672,6 @@ class deepcoin(Exchange, ImplicitAPI):
             # 'clOrdId': clientOrderId,
             'side': side,
             'ordType': orderType,
-            # 'sz': amount or cost
-            # 'px': price, // limit orders only
-            # 'reduceOnly': false, // a mark to reduce the position size for margin and swap orders
-            # 'tgtCcy': 'base_ccy', // spot only 'base_ccy' or 'quote_ccy', the default is 'base_ccy' for spot orders
-            # 'tpTriggerPx': takeProfitPrice, // take profit trigger price
-            # 'slTriggerPx': stopLossPrice, // stop loss trigger price
-            # 'posSide': 'long', // swap only 'long' or 'short'
-            # 'mrgPosition': 'merge', // swap only 'merge' or 'split'
-            # 'closePosId': 'id', // swap only position ID to close, required in split mode
         }
         keysToOmit = []
         clientOrderId = self.safe_string(paramsOrderType, 'clientOrderId')
@@ -1555,7 +1696,7 @@ class deepcoin(Exchange, ImplicitAPI):
         elif not isMarketOrder:
             raise BadRequest(self.id + ' createOrder() requires a price argument for limit orders')
         paramsRequest = None
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             cost = self.safe_string(paramsOrderType, 'cost')
             if cost is not None:
                 if not isMarketOrder:
@@ -1584,17 +1725,16 @@ class deepcoin(Exchange, ImplicitAPI):
                     posSide = 'short'
                 elif side == 'sell':
                     posSide = 'long'
-            else:
-                if side == 'buy':
-                    posSide = 'long'
-                elif side == 'sell':
-                    posSide = 'short'
+            elif side == 'buy':
+                posSide = 'long'
+            elif side == 'sell':
+                posSide = 'short'
             request['posSide'] = posSide
         return self.extend(request, paramsRequest)
 
     def create_trigger_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         helper function to build request
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -1619,9 +1759,6 @@ class deepcoin(Exchange, ImplicitAPI):
             # 'price': price,
             # 'isCrossMargin': 1, // 1 for cross margin, 0 for isolated margin
             'orderType': type,
-            # 'triggerPrice': triggerPrice,
-            # 'mrgPosition': 'merge', // 'merge' or 'split', the default is 'merge' - required when product type is SWAP
-            # 'tdMode': 'cash', // 'cash' for spot, 'cross' or 'isolated' for swap
         }
         triggerPrice = self.safe_string(params, 'triggerPrice')
         # const takeProfitPrice = this.safeString (params, 'takeProfitPrice');
@@ -1649,17 +1786,16 @@ class deepcoin(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(paramsMarginMode, 'reduceOnly')
         request['isCrossMargin'] = isCrossMargin
         request['tdMode'] = marginModeOption
-        if self.safe_bool(market, 'swap', False):
+        if market['swap']:
             if reduceOnly:
                 if side == 'buy':
                     request['posSide'] = 'short'
                 elif side == 'sell':
                     request['posSide'] = 'long'
-            else:
-                if side == 'buy':
-                    request['posSide'] = 'long'
-                elif side == 'sell':
-                    request['posSide'] = 'short'
+            elif side == 'buy':
+                request['posSide'] = 'long'
+            elif side == 'sell':
+                request['posSide'] = 'short'
         mrgPosition = 'merge'
         mrgPositionOption, paramsMrgPosition = self.handle_option_string_and_params(paramsOmitted, 'createOrder', 'mrgPosition', mrgPosition)
         request['mrgPosition'] = mrgPositionOption
@@ -1667,15 +1803,13 @@ class deepcoin(Exchange, ImplicitAPI):
 
     def handle_type_post_only_and_time_in_force(self, type: Str, params: dict) -> list:
         postOnly, paramsPostOnly = self.handle_post_only(type == 'market', type == 'post_only', params)
-        typePostOnly = type
-        if postOnly:
-            typePostOnly = 'post_only'
         timeInForce = self.handle_time_in_force(paramsPostOnly)
         paramsOmitted = self.omit(paramsPostOnly, 'timeInForce')
-        typeValue = typePostOnly
         if timeInForce == 'IOC':
-            typeValue = 'ioc'
-        return [typeValue, paramsOmitted]
+            return ['ioc', paramsOmitted]
+        if postOnly:
+            return ['post_only', paramsOmitted]
+        return [type, paramsOmitted]
 
     def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}) -> Order:
         """
@@ -1686,7 +1820,9 @@ class deepcoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        paramsExtended = self.extend(params, {'cost': cost})
+        paramsExtended = self.extend(params, {
+            'cost': cost,
+        })
         return self.create_order(symbol, 'market', side, 0, None, paramsExtended)
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -1697,7 +1833,9 @@ class deepcoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        paramsExtended = self.extend(params, {'cost': cost})
+        paramsExtended = self.extend(params, {
+            'cost': cost,
+        })
         return self.create_order(symbol, 'market', 'buy', 0, None, paramsExtended)
 
     def create_market_sell_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -1708,7 +1846,9 @@ class deepcoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        paramsExtended = self.extend(params, {'cost': cost})
+        paramsExtended = self.extend(params, {
+            'cost': cost,
+        })
         return self.create_order(symbol, 'market', 'sell', 0, None, paramsExtended)
 
     def fetch_closed_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -1780,7 +1920,7 @@ class deepcoin(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         entry = self.safe_dict(data, 0, {})
-        return self.parse_order(entry, market)
+        return self.parse_order(self.extend({}, entry), market)
 
     def fetch_open_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1808,11 +1948,10 @@ class deepcoin(Exchange, ImplicitAPI):
         if length == 0:
             raise OrderNotFound(self.id + ' fetchOpenOrder() could not find order id ' + id)
         entry = self.safe_dict(data, 0, {})
-        return self.parse_order(entry, market)
+        return self.parse_order(self.extend({}, entry), market)
 
     def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.deepcoin.com/docs/DeepCoinTrade/ordersHistory
         https://www.deepcoin.com/docs/DeepCoinTrade/triggerOrdersHistory
 
@@ -1821,11 +1960,11 @@ class deepcoin(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.trigger]: whether to fetch trigger/algo orders(default False)
+        :param bool [params.trigger]: whether to fetch trigger/algo orders (default False)
         :param str [params.type]: *non trigger orders only* 'spot' or 'swap', the market type for the orders
         :param str [params.state]: *non trigger orders only* 'canceled' or 'filled', the order state to filter by
         :param str [params.OrderType]: *trigger orders only* 'limit' or 'market'
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1845,7 +1984,7 @@ class deepcoin(Exchange, ImplicitAPI):
         request['instType'] = self.convert_to_instrument_type(marketType)
         if limit is not None:
             request['limit'] = limit  # default 100
-        response = None
+        # todo handle with since, until and pagination
         if trigger:
             if methodName != 'fetchCanceledAndClosedOrders':
                 raise BadRequest(self.id + ' ' + methodName + '() does not support trigger orders')
@@ -1879,7 +2018,8 @@ class deepcoin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = self.privateGetDeepcoinTradeTriggerOrdersHistory(self.extend(request, paramsOmitted))
+            triggerResponse = self.privateGetDeepcoinTradeTriggerOrdersHistory(self.extend(request, paramsOmitted))
+            return self.parse_orders(self.safe_list(triggerResponse, 'data', []), market, since, limit)
         else:
             #
             #     {
@@ -1928,9 +2068,7 @@ class deepcoin(Exchange, ImplicitAPI):
             #     }
             #
             response = self.privateGetDeepcoinTradeOrdersHistory(self.extend(request, paramsMarketType))
-        # todo handle with since, until and pagination
-        data = self.safe_list(response, 'data', [])
-        return self.parse_orders(data, market, since, limit)
+            return self.parse_orders(self.safe_list(response, 'data', []), market, since, limit)
 
     def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1946,8 +2084,12 @@ class deepcoin(Exchange, ImplicitAPI):
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         methodName = 'fetchCanceledOrders'
-        paramsExtended = self.extend(params, {'methodName': methodName})
-        paramsExtended2 = self.extend(paramsExtended, {'state': 'canceled'})
+        paramsExtended = self.extend(params, {
+            'methodName': methodName,
+        })
+        paramsExtended2 = self.extend(paramsExtended, {
+            'state': 'canceled',
+        })
         return self.fetch_canceled_and_closed_orders(symbol, since, limit, paramsExtended2)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1964,8 +2106,12 @@ class deepcoin(Exchange, ImplicitAPI):
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         methodName = 'fetchClosedOrders'
-        paramsExtended = self.extend(params, {'methodName': methodName})
-        paramsExtended2 = self.extend(paramsExtended, {'state': 'filled'})
+        paramsExtended = self.extend(params, {
+            'methodName': methodName,
+        })
+        paramsExtended2 = self.extend(paramsExtended, {
+            'state': 'filled',
+        })
         return self.fetch_canceled_and_closed_orders(symbol, since, limit, paramsExtended2)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1979,7 +2125,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.trigger]: whether to fetch trigger/algo orders(default False)
+        :param bool [params.trigger]: whether to fetch trigger/algo orders (default False)
         :param int [params.index]: *non trigger orders only* pagination index, default is 1
         :param str [params.orderType]: *trigger orders only* 'limit' or 'market'
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -1997,7 +2143,6 @@ class deepcoin(Exchange, ImplicitAPI):
             request['limit'] = limit
         trigger = self.safe_bool(params, 'trigger', False)
         paramsOmitted = self.omit(params, 'trigger')
-        response = None
         if trigger:
             request['instType'] = self.convert_to_instrument_type(market['type'])
             #
@@ -2031,7 +2176,10 @@ class deepcoin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = self.privateGetDeepcoinTradeTriggerOrdersPending(self.extend(request, paramsOmitted))
+            triggerResponse = self.privateGetDeepcoinTradeTriggerOrdersPending(self.extend(request, paramsOmitted))
+            return self.parse_orders(self.safe_list(triggerResponse, 'data', []), market, since, limit, {
+                'status': 'open',
+            })
         else:
             request['index'] = index
             #
@@ -2081,8 +2229,9 @@ class deepcoin(Exchange, ImplicitAPI):
             #     }
             #
             response = self.privateGetDeepcoinTradeV2OrdersPending(self.extend(request, params))
-        data = self.safe_list(response, 'data', [])
-        return self.parse_orders(data, market, since, limit, {'status': 'open'})
+            return self.parse_orders(self.safe_list(response, 'data', []), market, since, limit, {
+                'status': 'open',
+            })
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2093,7 +2242,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.trigger]: whether the order is a trigger/algo order(default False)
+        :param bool [params.trigger]: whether the order is a trigger/algo order (default False)
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2105,15 +2254,15 @@ class deepcoin(Exchange, ImplicitAPI):
             'instId': market['id'],
             'ordId': id,
         }
-        response = None
         trigger = self.safe_bool(params, 'trigger', False)
         if trigger:
             paramsOmitted = self.omit(params, 'trigger')
-            response = self.privatePostDeepcoinTradeCancelTriggerOrder(self.extend(request, paramsOmitted))
-        else:
-            response = self.privatePostDeepcoinTradeCancelOrder(self.extend(request, params))
+            triggerResponse = self.privatePostDeepcoinTradeCancelTriggerOrder(self.extend(request, paramsOmitted))
+            triggerData = self.safe_dict(triggerResponse, 'data', {})
+            return self.parse_order(self.extend({}, triggerData), market)
+        response = self.privatePostDeepcoinTradeCancelOrder(self.extend(request, params))
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2124,7 +2273,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol of the market to cancel orders in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: *swap only* 'cross' or 'isolated', the default is 'cash' for spot and 'cross' for swap
-        :param bool [params.merged]: *swap only* True for merged positions, False for split positions(default True)
+        :param bool [params.merged]: *swap only* True for merged positions, False for split positions (default True)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2132,7 +2281,7 @@ class deepcoin(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument')
         market = self.market(symbol)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             raise NotSupported(self.id + ' cancelAllOrders() is not supported for spot markets')
         productGroup = self.get_product_group_from_market(market)
         marginMode = self.safe_string(params, 'marginMode')
@@ -2158,9 +2307,9 @@ class deepcoin(Exchange, ImplicitAPI):
         https://www.deepcoin.com/docs/DeepCoinTrade/replaceTPSL
 
         :param str id: cancel order id
-        :param str [symbol]: unified symbol of the market to create an order in(not used in deepcoin editOrder)
-        :param str [type]: 'market' or 'limit'(not used in deepcoin editOrder)
-        :param str [side]: 'buy' or 'sell'(not used in deepcoin editOrder)
+        :param str [symbol]: unified symbol of the market to create an order in (not used in deepcoin editOrder)
+        :param str [type]: 'market' or 'limit' (not used in deepcoin editOrder)
+        :param str [side]: 'buy' or 'sell' (not used in deepcoin editOrder)
         :param float [amount]: how much of currency you want to trade in units of base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2173,26 +2322,24 @@ class deepcoin(Exchange, ImplicitAPI):
         request = {
             'OrderSysID': id,
         }
-        market = None
-        symbolResolved = None
-        if symbol is not None:
-            market = self.market(symbol)
-            if self.safe_bool(market, 'spot', False):
-                raise NotSupported(self.id + ' editOrder() is not supported for spot markets')
-            symbolResolved = market['symbol']
+        market = self.market(symbol)
+        if market['spot']:
+            raise NotSupported(self.id + ' editOrder() is not supported for spot markets')
+        symbolResolved = market['symbol']
         stopLossPrice = self.safe_number(params, 'stopLossPrice')
         takeProfitPrice = self.safe_number(params, 'takeProfitPrice')
         isTPSL = (stopLossPrice is not None) or (takeProfitPrice is not None)
-        response = None
         if isTPSL:
             if (price is not None) or (amount is not None):
                 raise BadRequest(self.id + ' editOrder() with stopLossPrice or takeProfitPrice cannot have price or amount. Either use stopLossPrice/takeProfitPrice or price/amount to edit order.')
             if stopLossPrice is not None:
-                request['slTriggerPx'] = self.price_to_precision(symbolResolved, stopLossPrice) if (symbolResolved != '') else self.number_to_string(stopLossPrice)
+                request['slTriggerPx'] = self.price_to_precision(symbolResolved, stopLossPrice) if (symbolResolved is not None) else self.number_to_string(stopLossPrice)
             if takeProfitPrice is not None:
-                request['tpTriggerPx'] = self.price_to_precision(symbolResolved, takeProfitPrice) if (symbolResolved != '') else self.number_to_string(takeProfitPrice)
+                request['tpTriggerPx'] = self.price_to_precision(symbolResolved, takeProfitPrice) if (symbolResolved is not None) else self.number_to_string(takeProfitPrice)
             paramsOmitted = self.omit(params, ['stopLossPrice', 'takeProfitPrice'])
-            response = self.privatePostDeepcoinTradeReplaceOrderSltp(self.extend(request, paramsOmitted))
+            tpslResponse = self.privatePostDeepcoinTradeReplaceOrderSltp(self.extend(request, paramsOmitted))
+            tpslData = self.safe_dict(tpslResponse, 'data', {})
+            return self.parse_order(self.extend({}, tpslData))
         else:
             if price is not None:
                 if symbolResolved is not None:
@@ -2205,8 +2352,8 @@ class deepcoin(Exchange, ImplicitAPI):
                 else:
                     request['volume'] = self.number_to_string(amount)
             response = self.privatePostDeepcoinTradeReplaceOrder(self.extend(request, params))
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_order(self.extend({}, data))
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2221,7 +2368,7 @@ class deepcoin(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 raise NotSupported(self.id + ' cancelOrders() is not supported for spot markets')
         request = {
             'OrderSysIDs': ids,
@@ -2297,8 +2444,7 @@ class deepcoin(Exchange, ImplicitAPI):
         #         "uTime": "1761814167000"
         #     }
         #
-        marketId = self.safe_string(order, 'instId')
-        marketResolved = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(self.safe_string(order, 'instId'), market)
         timestamp = self.safe_integer(order, 'cTime')
         timestampString = self.safe_string(order, 'cTime', '')
         if len(timestampString) < 13:
@@ -2316,6 +2462,7 @@ class deepcoin(Exchange, ImplicitAPI):
                 'cost': self.parse_number(feeCost),
                 'currency': self.safe_currency_code(feeCurrencyId),
             }
+        postOnly = (orderType == 'post_only') if (orderType is not None and orderType != '') else None
         return self.safe_order({
             'id': self.safe_string(order, 'ordId'),
             'clientOrderId': self.safe_string(order, 'clOrdId'),
@@ -2340,7 +2487,7 @@ class deepcoin(Exchange, ImplicitAPI):
             'trades': None,
             'fee': fee,
             'reduceOnly': None,
-            'postOnly': (orderType == 'post_only') if (orderType is not None and orderType != '') else None,
+            'postOnly': postOnly,
             'info': order,
         }, marketResolved)
 
@@ -2361,7 +2508,7 @@ class deepcoin(Exchange, ImplicitAPI):
             'ioc': 'market',
             'TPSL': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_order_time_in_force(self, type: Str) -> Str:
         timeInForces = {
@@ -2370,7 +2517,7 @@ class deepcoin(Exchange, ImplicitAPI):
             'limit': 'GTC',
             'market': 'GTC',
         }
-        return self.safe_string(timeInForces, type, type)
+        return self.safe_string(timeInForces, (type), type)
 
     def fetch_positions_for_symbol(self, symbol: str, params: dict = {}) -> list[Position]:
         """
@@ -2386,6 +2533,7 @@ class deepcoin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        marketSymbol = market['symbol']
         instrumentType = self.convert_to_instrument_type(market['type'])
         request = {
             'instType': instrumentType,
@@ -2393,7 +2541,7 @@ class deepcoin(Exchange, ImplicitAPI):
         }
         response = self.privateGetDeepcoinAccountPositions(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
-        return self.parse_positions(data, [market['symbol']])
+        return self.parse_positions(data, [marketSymbol])
 
     def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -2506,7 +2654,7 @@ class deepcoin(Exchange, ImplicitAPI):
             'info': position,
         })
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -2515,7 +2663,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.marginMode]: 'cross' or 'isolated'(default is cross)
+        :param str [params.marginMode]: 'cross' or 'isolated' (default is cross)
         :param str [params.mrgPosition]: 'merge' or 'split', default is merge
         :returns dict: response from the exchange
         """
@@ -2623,7 +2771,7 @@ class deepcoin(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise ExchangeError(self.id + ' fetchFundingRate() is only valid for swap markets')
         request = {
             'instId': market['id'],
@@ -2649,7 +2797,7 @@ class deepcoin(Exchange, ImplicitAPI):
         entry = self.safe_dict(rates, 0, {})
         return self.parse_funding_rate(entry, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "instrumentId": "ETHUSDT",
@@ -2729,7 +2877,7 @@ class deepcoin(Exchange, ImplicitAPI):
         rows = self.safe_list(data, 'rows', [])
         return self.parse_funding_rate_histories(rows, market, since, limit)
 
-    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, info: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "instrumentID": "ETHUSD",
@@ -2760,8 +2908,8 @@ class deepcoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade to fetch
-        :param str [params.type]: 'spot' or 'swap', the market type for the trades(default is 'spot')
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.type]: 'spot' or 'swap', the market type for the trades (default is 'spot')
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -2834,7 +2982,9 @@ class deepcoin(Exchange, ImplicitAPI):
         marketType = self.safe_string(params, 'type')
         if symbol is None and marketType is None:
             raise ArgumentsRequired(self.id + ' fetchOrderTrades requires a symbol argument or a market type in the params')
-        paramsExtended = self.extend({'ordId': id}, params)
+        paramsExtended = self.extend({
+            'ordId': id,
+        }, params)
         return self.fetch_my_trades(symbol, since, limit, paramsExtended)
 
     def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:
@@ -2848,7 +2998,7 @@ class deepcoin(Exchange, ImplicitAPI):
         :param str [side]: not used by deepcoin
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str|None [params.positionId]: the id of the position you would like to close
-        :param str[]|None [params.positionIds]: list of position ids to close(for batch closing)
+        :param str[]|None [params.positionIds]: list of position ids to close (for batch closing)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2861,16 +3011,16 @@ class deepcoin(Exchange, ImplicitAPI):
             'instId': market['id'],
             'productGroup': productGroup,
         }
-        response = None
         if positionId is None and positionIds is None:
-            response = self.privatePostDeepcoinTradeBatchClosePosition(self.extend(request, params))
-        else:
-            if positionId is not None:
-                request['positionIds'] = [positionId]
-            paramsOmitted = self.omit(params, 'positionId') if (positionId is not None) else params
-            response = self.privatePostDeepcoinTradeClosePositionByIds(self.extend(request, paramsOmitted))
+            batchResponse = self.privatePostDeepcoinTradeBatchClosePosition(self.extend(request, params))
+            batchData = self.safe_list(batchResponse, 'data', [])
+            return self.parse_order(self.safe_dict(batchData, 0, {}), market)
+        if positionId is not None:
+            request['positionIds'] = [positionId]
+        paramsOmitted = self.omit(params, 'positionId') if (positionId is not None) else params
+        response = self.privatePostDeepcoinTradeClosePositionByIds(self.extend(request, paramsOmitted))
         data = self.safe_list(response, 'data', [])
-        return self.parse_order(data, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
@@ -2881,12 +3031,14 @@ class deepcoin(Exchange, ImplicitAPI):
                 requestPath = path + '?' + query
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + requestPath
         if apiName == 'private':
             self.check_required_credentials()
             timestamp = self.milliseconds()
             dateTime = self.iso8601(timestamp)
+            if dateTime is None:
+                raise ExchangeError(self.id + ' sign() requires a valid timestamp')
             payload = dateTime + method + '/' + requestPath
             privateHeaders = {
                 'DC-ACCESS-KEY': self.apiKey,
@@ -2896,15 +3048,26 @@ class deepcoin(Exchange, ImplicitAPI):
             }
             requestBody = None
             if method != 'GET':
-                requestBody = self.json(params)
+                body = self.json(params)
                 privateHeaders['Content-Type'] = 'application/json'
-                payload += requestBody
+                payload += body
+                requestBody = body
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
             privateHeaders['DC-ACCESS-SIGN'] = signature
-            return {'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': requestBody,
+                'headers': privateHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         data = self.safe_dict(response, 'data', {})
         msg = self.safe_string(response, 'msg')
         messageCode = self.safe_string(response, 'code')
@@ -2913,11 +3076,10 @@ class deepcoin(Exchange, ImplicitAPI):
         errorCode = self.safe_string(data, 'errorCode')
         if (msg is not None) and (msg == '') and (sMsg is not None):
             msg = sMsg
-        errorList = self.safe_list(data, 'errorList')
-        if errorList is not None:
-            for i in range(0, len(errorList)):
-                entry = self.safe_dict(errorList, i, {})
-                errorCode = self.safe_string(entry, 'errorCode')
+        errorList = self.safe_list(data, 'errorList', [])
+        for i in range(0, len(errorList)):
+            entry = self.safe_dict(errorList, i, {})
+            errorCode = self.safe_string(entry, 'errorCode')
         feedback = self.id + ' ' + body
         if (sCode is None) and (errorCode is not None):
             sCode = errorCode

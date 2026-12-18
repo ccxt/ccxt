@@ -7,8 +7,8 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.independentreserve import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -19,7 +19,7 @@ class independentreserve(Exchange, ImplicitAPI):
         return self.deep_extend(super(independentreserve, self).describe(), {
             'id': 'independentreserve',
             'name': 'Independent Reserve',
-            'countries': ['AU', 'NZ'],  # Australia, New Zealand
+            'countries': ['AU', 'NZ'],
             'rateLimit': 1000,
             'pro': True,
             'has': {
@@ -130,56 +130,148 @@ class independentreserve(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'GetValidPrimaryCurrencyCodes': {'cost': 1},
-                        'GetValidSecondaryCurrencyCodes': {'cost': 1},
-                        'GetValidLimitOrderTypes': {'cost': 1},
-                        'GetValidMarketOrderTypes': {'cost': 1},
-                        'GetValidOrderTypes': {'cost': 1},
-                        'GetValidTransactionTypes': {'cost': 1},
-                        'GetMarketSummary': {'cost': 1},
-                        'GetOrderBook': {'cost': 1},
-                        'GetAllOrders': {'cost': 1},
-                        'GetTradeHistorySummary': {'cost': 1},
-                        'GetRecentTrades': {'cost': 1},
-                        'GetFxRates': {'cost': 1},
-                        'GetOrderMinimumVolumes': {'cost': 1},
-                        'GetDepositFees': {'cost': 1},
-                        'GetFiatWithdrawalFees': {'cost': 1},
-                        'GetCryptoWithdrawalFees': {'cost': 1},
-                        'GetCryptoWithdrawalFees2': {'cost': 1},
-                        'GetNetworks': {'cost': 1},
-                        'GetPrimaryCurrencyConfig2': {'cost': 1},
+                        'GetValidPrimaryCurrencyCodes': {
+                            'cost': 1,
+                        },
+                        'GetValidSecondaryCurrencyCodes': {
+                            'cost': 1,
+                        },
+                        'GetValidLimitOrderTypes': {
+                            'cost': 1,
+                        },
+                        'GetValidMarketOrderTypes': {
+                            'cost': 1,
+                        },
+                        'GetValidOrderTypes': {
+                            'cost': 1,
+                        },
+                        'GetValidTransactionTypes': {
+                            'cost': 1,
+                        },
+                        'GetMarketSummary': {
+                            'cost': 1,
+                        },
+                        'GetOrderBook': {
+                            'cost': 1,
+                        },
+                        'GetAllOrders': {
+                            'cost': 1,
+                        },
+                        'GetTradeHistorySummary': {
+                            'cost': 1,
+                        },
+                        'GetRecentTrades': {
+                            'cost': 1,
+                        },
+                        'GetFxRates': {
+                            'cost': 1,
+                        },
+                        'GetOrderMinimumVolumes': {
+                            'cost': 1,
+                        },
+                        'GetDepositFees': {
+                            'cost': 1,
+                        },
+                        'GetFiatWithdrawalFees': {
+                            'cost': 1,
+                        },
+                        'GetCryptoWithdrawalFees': {
+                            'cost': 1,
+                        },
+                        'GetCryptoWithdrawalFees2': {
+                            'cost': 1,
+                        },
+                        'GetNetworks': {
+                            'cost': 1,
+                        },
+                        'GetPrimaryCurrencyConfig2': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'GetOpenOrders': {'cost': 1},
-                        'GetClosedOrders': {'cost': 1},
-                        'GetClosedFilledOrders': {'cost': 1},
-                        'GetOrderDetails': {'cost': 1},
-                        'GetAccounts': {'cost': 1},
-                        'GetTransactions': {'cost': 1},
-                        'GetFiatBankAccounts': {'cost': 1},
-                        'GetDigitalCurrencyDepositAddress': {'cost': 1},
-                        'GetDigitalCurrencyDepositAddress2': {'cost': 1},
-                        'GetDigitalCurrencyDepositAddresses': {'cost': 1},
-                        'GetDigitalCurrencyDepositAddresses2': {'cost': 1},
-                        'GetTrades': {'cost': 1},
-                        'GetTradesByOrder': {'cost': 1},
-                        'GetBrokerageFees': {'cost': 1},
-                        'GetDigitalCurrencyWithdrawal': {'cost': 1},
-                        'GetFiatWithdrawal': {'cost': 1},
-                        'GetDepositLimits': {'cost': 1},
-                        'GetWithdrawalLimits': {'cost': 1},
-                        'PlaceLimitOrder': {'cost': 1},
-                        'PlaceMarketOrder': {'cost': 1},
-                        'CancelOrder': {'cost': 1},
-                        'CancelOrders': {'cost': 1},
-                        'SynchDigitalCurrencyDepositAddressWithBlockchain': {'cost': 1},
-                        'RequestFiatWithdrawal': {'cost': 1},
-                        'WithdrawFiatCurrency': {'cost': 1},
-                        'WithdrawDigitalCurrency': {'cost': 1},
-                        'WithdrawCrypto': {'cost': 1},
+                        'GetOpenOrders': {
+                            'cost': 1,
+                        },
+                        'GetClosedOrders': {
+                            'cost': 1,
+                        },
+                        'GetClosedFilledOrders': {
+                            'cost': 1,
+                        },
+                        'GetOrderDetails': {
+                            'cost': 1,
+                        },
+                        'GetAccounts': {
+                            'cost': 1,
+                        },
+                        'GetTransactions': {
+                            'cost': 1,
+                        },
+                        'GetFiatBankAccounts': {
+                            'cost': 1,
+                        },
+                        'GetDigitalCurrencyDepositAddress': {
+                            'cost': 1,
+                        },
+                        'GetDigitalCurrencyDepositAddress2': {
+                            'cost': 1,
+                        },
+                        'GetDigitalCurrencyDepositAddresses': {
+                            'cost': 1,
+                        },
+                        'GetDigitalCurrencyDepositAddresses2': {
+                            'cost': 1,
+                        },
+                        'GetTrades': {
+                            'cost': 1,
+                        },
+                        'GetTradesByOrder': {
+                            'cost': 1,
+                        },
+                        'GetBrokerageFees': {
+                            'cost': 1,
+                        },
+                        'GetDigitalCurrencyWithdrawal': {
+                            'cost': 1,
+                        },
+                        'GetFiatWithdrawal': {
+                            'cost': 1,
+                        },
+                        'GetDepositLimits': {
+                            'cost': 1,
+                        },
+                        'GetWithdrawalLimits': {
+                            'cost': 1,
+                        },
+                        'PlaceLimitOrder': {
+                            'cost': 1,
+                        },
+                        'PlaceMarketOrder': {
+                            'cost': 1,
+                        },
+                        'CancelOrder': {
+                            'cost': 1,
+                        },
+                        'CancelOrders': {
+                            'cost': 1,
+                        },
+                        'SynchDigitalCurrencyDepositAddressWithBlockchain': {
+                            'cost': 1,
+                        },
+                        'RequestFiatWithdrawal': {
+                            'cost': 1,
+                        },
+                        'WithdrawFiatCurrency': {
+                            'cost': 1,
+                        },
+                        'WithdrawDigitalCurrency': {
+                            'cost': 1,
+                        },
+                        'WithdrawCrypto': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -220,7 +312,7 @@ class independentreserve(Exchange, ImplicitAPI):
                     'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
-                        'limit': 100,  # todo
+                        'limit': 100,
                         'daysBack': None,
                         'untilDays': None,
                         'symbolRequired': False,
@@ -233,7 +325,7 @@ class independentreserve(Exchange, ImplicitAPI):
                     },
                     'fetchOpenOrders': {
                         'marginMode': False,
-                        'limit': 100,  # todo
+                        'limit': 100,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -241,7 +333,7 @@ class independentreserve(Exchange, ImplicitAPI):
                     'fetchOrders': None,
                     'fetchClosedOrders': {
                         'marginMode': False,
-                        'limit': 100,  # todo
+                        'limit': 100,
                         'daysBack': None,
                         'daysBackCanceled': None,
                         'untilDays': None,
@@ -332,7 +424,7 @@ class independentreserve(Exchange, ImplicitAPI):
         #     ['Aud', 'Usd', 'Nzd', 'Sgd']
         limitsPromise = self.publicGetGetOrderMinimumVolumes(params)
         responses = [baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise]
-        limits = self.safe_value(responses, 2)
+        limits = self.safe_dict(responses, 2)
         #
         #     {
         #         "Xbt": 0.0001,
@@ -342,8 +434,8 @@ class independentreserve(Exchange, ImplicitAPI):
         #     }
         #
         result = []
-        baseCurrencyIds = self.to_array(self.safe_value(responses, 0))
-        quoteCurrencyIds = self.to_array(self.safe_value(responses, 1))
+        baseCurrencyIds = self.to_array(self.safe_list(responses, 0))
+        quoteCurrencyIds = self.to_array(self.safe_list(responses, 1))
         for i in range(0, len(baseCurrencyIds)):
             baseId = self.safe_string(baseCurrencyIds, i, '')
             base = self.safe_currency_code(baseId)
@@ -401,12 +493,17 @@ class independentreserve(Exchange, ImplicitAPI):
                         },
                     },
                     'created': None,
-                    'info': {'primaryCurrencyCode': baseId, 'secondaryCurrencyCode': quoteId},
+                    'info': {
+                        'primaryCurrencyCode': baseId,
+                        'secondaryCurrencyCode': quoteId,
+                    },
                 })
         return result
 
     def parse_balance_list(self, response: list[dict]) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         accounts = self.to_array(response)
         for i in range(0, len(accounts)):
             balance = self.safe_dict(accounts, i)
@@ -432,7 +529,7 @@ class independentreserve(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -470,7 +567,7 @@ class independentreserve(Exchange, ImplicitAPI):
         if (baseId is not None) and (quoteId is not None):
             defaultMarketId = baseId + '/' + quoteId
         marketResolved = self.safe_market(defaultMarketId, market, '/')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'LastPrice')
         return self.safe_ticker({
             'symbol': symbol,
@@ -722,7 +819,7 @@ class independentreserve(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'Data', [])
         return self.parse_orders(data, market, since, limitResolved)
 
-    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = 50, params: dict = {}) -> list[Trade]:
+    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
         :param str symbol: unified market symbol
@@ -734,9 +831,7 @@ class independentreserve(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         pageIndex = self.safe_integer(params, 'pageIndex', 1)
-        limitResolved = limit
-        if limitResolved is None:
-            limitResolved = 50
+        limitResolved = 50 if (limit is None) else limit
         request = {
             'pageIndex': pageIndex,
             'pageSize': limitResolved,
@@ -800,7 +895,7 @@ class independentreserve(Exchange, ImplicitAPI):
         request = {
             'primaryCurrencyCode': market['baseId'],
             'secondaryCurrencyCode': market['quoteId'],
-            'numberOfRecentTradesToRetrieve': 50,  # max = 50
+            'numberOfRecentTradesToRetrieve': 50,
         }
         response = self.publicGetGetRecentTrades(self.extend(request, params))
         trades = self.safe_list(response, 'Trades', [])
@@ -841,7 +936,8 @@ class independentreserve(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.market(symbol)
-            fee = self.safe_dict(fees, market['base'], {})
+            baseCode = market['base']
+            fee = self.safe_dict(fees, baseCode, {})
             result[symbol] = {
                 'info': self.safe_dict(fee, 'info'),
                 'symbol': symbol,
@@ -873,13 +969,11 @@ class independentreserve(Exchange, ImplicitAPI):
             'secondaryCurrencyCode': market['quoteId'],
             'orderType': orderType,
         }
-        response: dict
         request['volume'] = amount
         if type == 'limit':
             request['price'] = price
-            response = self.privatePostPlaceLimitOrder(self.extend(request, params))
-        else:
-            response = self.privatePostPlaceMarketOrder(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = self.privatePostPlaceLimitOrder(requestParams) if (type == 'limit') else self.privatePostPlaceMarketOrder(requestParams)
         return self.safe_order({
             'info': response,
             'id': self.safe_string(response, 'OrderGuid'),
@@ -921,7 +1015,7 @@ class independentreserve(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.independentreserve.com/features/api#GetDigitalCurrencyDepositAddress
 
@@ -977,7 +1071,7 @@ class independentreserve(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param dict [params.comment]: withdrawal comment, should not exceed 500 characters
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
@@ -1076,7 +1170,7 @@ class independentreserve(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + path
         if apiName == 'public':
             if len(params) > 0:
@@ -1086,11 +1180,7 @@ class independentreserve(Exchange, ImplicitAPI):
             # independentreserve requires an increasing nonce
             rawNonce = self.incrementing_nonce()
             nonce = self.parse_to_int(rawNonce)
-            auth = [
-                url,
-                'apiKey=' + self.apiKey,
-                'nonce=' + str(nonce),
-            ]
+            auth = [url, 'apiKey=' + self.apiKey, 'nonce=' + str(nonce)]
             paramsDict = self.extend({}, params)
             keys = list(paramsDict.keys())
             for i in range(0, len(keys)):
@@ -1107,7 +1197,19 @@ class independentreserve(Exchange, ImplicitAPI):
                 key = keys[i]
                 query[key] = paramsDict[key]
             signedBody = self.json(query)
-            signedHeaders = {'Content-Type': 'application/json'}
-            return {'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders}
+            signedHeaders = {
+                'Content-Type': 'application/json',
+            }
+            return {
+                'url': url,
+                'method': method,
+                'body': signedBody,
+                'headers': signedHeaders,
+            }
         headers = {}
-        return {'url': url, 'method': method, 'body': None, 'headers': headers}
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': headers,
+        }

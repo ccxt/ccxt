@@ -2,55 +2,61 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("watchLiquidationsForSymbols".into());
-    // we have to skip some exchanges here due to the frequency of trading
-    let mut skippedExchanges: Value = Value::from(vec![]);
-    if is_true(&exchange.in_array(get_value(&exchange, &Value::Str("id".into())), skippedExchanges.clone())) {
-        let mut m1: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), Value::Str(" ".into())).into()), method).into()), Value::Str("() test skipped".into())).into()));
-        println_val(&m1);
+pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchLiquidationsForSymbols";
+    let skippedExchanges = List::default();
+    if { let __n = &exchange.id(); ContainerArg::any_item(&(&skippedExchanges), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) } {
+        let m1 = format!("{}{}{}{}", exchange.id(), " ", method, "() test skipped");
+        println!("{}", m1);
         return Value::Bool(false);
     }
-    if (get_value(&get_value(&exchange, &Value::Str("has".into())), &method) == Value::Null) || (get_value(&get_value(&exchange, &Value::Str("has".into())), &method).as_bool() == Some(false)) {
-        let mut m2: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), Value::Str(" does not support ".into())).into()), method).into()), Value::Str("() method".into())).into()));
-        println_val(&m2);
+    if (matches!(&exchange.has().read(&Value::from(method)), Value::Null) || (exchange.has().read(&Value::from(method)) == Value::Bool(false))) {
+        let m2 = format!("{}{}{}{}", exchange.id(), " does not support ", method, "() method");
+        println!("{}", m2);
         return Value::Bool(false);
     }
-    let mut response: Value = Value::Null;
-    let mut now: Value = date_now();
-    let mut ends: Value = (match (&(now), &(Value::Int(10000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-    while now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN) {
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::from(vec![symbol.clone()])]).await;
-            now = date_now();
-            let mut isArray: Value = Value::Bool(matches!(&response, Value::Arr(_)));
-            assert!(ccxt::runtime::is_true(&(isArray.clone())));
-            let mut m3: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), Value::Str(" ".into())).into()), method).into()), Value::Str("() returned ".into())).into()), Value::Int(response.len() as i64)).into()), Value::Str(" liquidations".into())).into()));
-            println_val(&m3);
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_1605: bool = true;
-                while { if !__for_first_1605 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                    } __for_first_1605 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), response.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), symbol.clone());
+    let mut response = Value::Null;
+    let mut now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let ends = (now + 10000i64);
+    while (now < ends) {
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![Value::from(symbol)])]).await;
+            now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+            let isArray = matches!(&response, Value::Arr(_));
+            assert!(isArray);
+            let m3 = format!("{}{}{}{}{}{}", exchange.id(), " ", method, "() returned ", (response.len() as i64), " liquidations");
+            println!("{}", m3);
+            for i in 0i64..(response.len() as i64) {
+                { let __v0 = response.read(&Value::Int(i)); testLiquidation(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol) };
             }
-            }
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !(is_instance(&e, &Value::Str("NetworkError".into()))) {
+        })).await;
+        if let Err(__panic) = __result {
+            let e = CaughtError::from_panic(__panic);
+            if !(e.is_instance_of("NetworkError")) {
                 panic!("{}", e);
             }
-            now = date_now();
+            now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
         }
     }
     return response;
-
-    Value::Null
 }
