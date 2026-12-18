@@ -354,10 +354,8 @@ public partial class bitget : Exchange
                 IDictionary<string, object> instrument = this.safeDict(spotInstruments, this.safeString(parsedMarket, "id", ""));
                 if ((instrument != null))
                 {
-                    // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    string assetType = this.safeStringLower(instrument, "symbolType");
-                    bool isReality = ((this.safeStringLower(instrument, "isReality") == "yes"));
-                    parsedMarket["stock"] = (((assetType == "stock")) || ((((assetType == null)) && isReality)));
+                    // only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    parsedMarket["stock"] = ((this.safeStringLower(instrument, "isReality") == "yes"));
                 }
             }
             result.Add(new ccxt.MarketInterface(parsedMarket));
@@ -377,11 +375,15 @@ public partial class bitget : Exchange
         string assetType = this.safeStringLower(market, "symbolType");
         string reality = this.safeStringLower(market, "isReality");
         bool isReality = ((reality == "yes"));
-        bool stock = (((assetType == "stock")) || ((((assetType == null)) && isReality)));
         string category = this.safeString(market, "category");
+        bool? stock = (((assetType == "stock")) || ((((assetType == null)) && isReality)));
+        if ((category == "SPOT"))
+        {
+            stock = isReality;
+        }
         if ((category != null))
         {
-            Dictionary<string, object> utaMarket = this.parseUtaMarket(((IDictionary<string, object>)market), stock);
+            Dictionary<string, object> utaMarket = this.parseUtaMarket(((IDictionary<string, object>)market), (stock == true));
             return this.safeMarketStructure(this.extend(new Dictionary<string, object>() {}, utaMarket));
         }
         string marketId = this.safeString(market, "symbol");
