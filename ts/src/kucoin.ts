@@ -948,7 +948,7 @@ export default class kucoin extends Exchange {
                 'timeframes': {
                     'swap': {
                         '1m': 1,
-                        '3m': undefined,
+                        '3m': 3, // undocumented but served by the venue
                         '5m': 5,
                         '15m': 15,
                         '30m': 30,
@@ -960,7 +960,7 @@ export default class kucoin extends Exchange {
                         '12h': 720,
                         '1d': 1440,
                         '1w': 10080,
-                        '1M': undefined,
+                        '1M': 43200, // undocumented but served by the venue
                     },
                 },
                 // endpoint versions
@@ -3348,7 +3348,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
      * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents, contract markets do not support 3m, 6h and 1M
+     * @param {string} timeframe the length of time each candle represents, contract markets do not support 6h
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3541,7 +3541,7 @@ export default class kucoin extends Exchange {
         const swapTimeframes = this.safeDict (timeframeOptions, 'swap', {});
         const parsedTimeframe = this.safeInteger (swapTimeframes, timeframe);
         if (parsedTimeframe === undefined) {
-            throw new BadRequest (this.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe on contract markets, supported are 1m, 5m, 15m, 30m, 1h, 2h, 4h, 8h, 12h, 1d, 1w');
+            throw new BadRequest (this.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe on contract markets, supported are 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 8h, 12h, 1d, 1w, 1M');
         }
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
