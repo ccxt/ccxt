@@ -75,6 +75,14 @@
                 "input": [
                     "ETH/USDT:USDT"
                 ]
+            },
+            {
+                "description": "spot mark price delegates to spot ticker",
+                "method": "fetchMarkPrice",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/tickers?instId=BTC-USDT&instType=SPOT",
+                "input": [
+                    "BTC/USDT"
+                ]
             }
         ],
         "fetchOrder": [
@@ -604,6 +612,16 @@
                 "input": [
                     "BTC/USDT:USDT"
                 ]
+            },
+            {
+                "description": "spot trades route to spot endpoint with instType",
+                "method": "fetchTrades",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/trades?instId=BTC-USDT&instType=SPOT&limit=5",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    5
+                ]
             }
         ],
         "fetchOrderBook": [
@@ -622,6 +640,15 @@
                 "url": "https://openapi.blofin.com/api/v1/market/books?instId=BTC-USDT&size=50",
                 "input": [
                     "BTC/USDT:USDT"
+                ]
+            },
+            {
+                "description": "spot orderbook routes to spot endpoint with instType",
+                "method": "fetchOrderBook",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/books?instId=BTC-USDT&instType=SPOT&size=5",
+                "input": [
+                    "BTC/USDT",
+                    5
                 ]
             }
         ],
@@ -655,6 +682,17 @@
                 "input": [
                     "BTC/USDT:USDT"
                 ]
+            },
+            {
+                "description": "spot ohlcv routes to spot endpoint with instType",
+                "method": "fetchOHLCV",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/candles?instId=BTC-USDT&bar=1H&limit=5&instType=SPOT",
+                "input": [
+                    "BTC/USDT",
+                    "1h",
+                    null,
+                    5
+                ]
             }
         ],
         "fetchTicker": [
@@ -672,6 +710,14 @@
                 "url": "https://openapi.blofin.com/api/v1/market/tickers?instId=BTC-USDT",
                 "input": [
                     "BTC/USDT:USDT"
+                ]
+            },
+            {
+                "description": "spot ticker routes to spot endpoint with instType",
+                "method": "fetchTicker",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/tickers?instId=BTC-USDT&instType=SPOT",
+                "input": [
+                    "BTC/USDT"
                 ]
             }
         ],
@@ -694,6 +740,27 @@
                     [
                         "BTC/USDT:USDT",
                         "ETH/USDT:USDT"
+                    ]
+                ]
+            },
+            {
+                "description": "spot tickers by type param",
+                "method": "fetchTickers",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/tickers?instType=SPOT",
+                "input": [
+                    null,
+                    {
+                        "type": "spot"
+                    }
+                ]
+            },
+            {
+                "description": "spot tickers by spot symbols",
+                "method": "fetchTickers",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/tickers?instType=SPOT",
+                "input": [
+                    [
+                        "BTC/USDT"
                     ]
                 ]
             }
