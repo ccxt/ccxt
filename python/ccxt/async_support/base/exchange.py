@@ -599,6 +599,29 @@ class BaseExchange(SyncExchange):
 
         return future
 
+    async def send_ws_message(self, url, message):
+        self.open()
+        backoff_delay = self.ws_dial_delay(url)
+        client = self.client(url)
+        _, _, socksProxy = self.check_ws_proxy_settings()
+        selected_session = self.get_socks_proxy_session(socksProxy) if socksProxy else self.session
+        connected = client.connected if client.connected.done() \
+            else asyncio.ensure_future(client.connect(selected_session, backoff_delay))
+
+        # Let earlier watch callbacks queue their sends first, even on an open connection.
+        ready = asyncio.Event()
+        connected.add_done_callback(lambda _: ready.set())
+        await ready.wait()
+        connected.result()
+        if client.retired or self.clients.get(url) is not client:
+            raise ConnectionError('Cannot Send Message: Connection closed before send')
+        if self.enableRateLimit:
+            options = self.safe_value(self.options, 'ws')
+            await client.throttle(self.safe_value(options, 'cost', 1))
+            if client.retired or self.clients.get(url) is not client:
+                raise ConnectionError('Cannot Send Message: Connection closed before send')
+        await client.send(message)
+
     def on_connected(self, client, message=None):
         # for user hooks
         # print('Connected to', client.url)

@@ -5,14 +5,21 @@
     "methods": {
         "unWatchTicker": [
             {
-                "description": "spot unsubscribe finishes without an acknowledgement",
+                "description": "spot unsubscribe matches the acknowledgement by request id",
                 "input": [
                     "BTC/USDT"
                 ],
                 "url": "wss://wbs-api.mexc.com/ws",
-                "messages": [],
+                "messages": [
+                    {
+                        "id": 1,
+                        "code": 0,
+                        "msg": "spot@public.aggre.bookTicker.v3.api.pb@100ms@BTCUSDT"
+                    }
+                ],
                 "sentMessages": [
                     {
+                        "id": 1,
                         "method": "UNSUBSCRIPTION",
                         "params": [
                             "spot@public.aggre.bookTicker.v3.api.pb@100ms@BTCUSDT"
