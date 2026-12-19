@@ -11,6 +11,7 @@ import testCalculateFee from './test.calculateFee.js';
 import testSafeBalance from './test.safeBalance.js';
 import testTypes from './test.type.js';
 import testOnJsonResponse from './test.onJsonResponse.js';
+import testDecodeProtoMsg from './test.decodeProtoMsg.js';
 import testPrecisionFromStringZero from './test.precisionFromString.js';
 import testBingxTestOrder from './test.bingxTestOrder.js';
 import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
@@ -28,6 +29,7 @@ async function testLanguageSpecific () {
     testSafeBalance ();
     testTypes ();
     testOnJsonResponse ();
+    testDecodeProtoMsg ();
     testOptionTypes ();
     testPrecisionFromStringZero ();
     await testBingxTestOrder ();
