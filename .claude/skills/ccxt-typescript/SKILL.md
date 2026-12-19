@@ -963,7 +963,7 @@ for (let i = 0; i < 100; i++) {
 
 ### Via CDN
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ccxt@4.5.98/dist/ccxt.browser.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ccxt@4.5.98/dist/ccxt.browser.min.js"></script>
 <script>
     const exchange = new ccxt.binance()
     exchange.loadMarkets().then(() => {
@@ -976,7 +976,9 @@ for (let i = 0; i < 100; i++) {
 
 ### ES Modules
 ```javascript
-import ccxt from 'https://cdn.jsdelivr.net/npm/ccxt@4.5.98/dist/ccxt.browser.js'
+import 'https://cdn.jsdelivr.net/npm/ccxt@4.5.98/dist/ccxt.browser.min.js'
+
+const ccxt = self.ccxt
 
 const exchange = new ccxt.binance()
 await exchange.loadMarkets()
