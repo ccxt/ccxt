@@ -179,6 +179,31 @@ async def test_ws_client_reset():
     await test_reset_with_a_string_payload()
     await test_reset_preserves_the_original_exception_type()
     await test_reset_with_an_unserializable_payload()
+    await test_close_during_handshake()
+
+
+async def test_close_during_handshake():
+    from unittest.mock import AsyncMock, Mock
+
+    started = asyncio.Event()
+    transport = Mock(closed=False, close=AsyncMock())
+
+    async def dial(session):
+        started.set()
+        try:
+            await asyncio.Future()
+        except asyncio.CancelledError:
+            return transport
+
+    client = make_client()
+    client.create_connection = dial
+    client.on_connected_callback = Mock()
+    client.connect(None)
+    await asyncio.wait_for(started.wait(), 1)
+    await asyncio.wait_for(client.close(), 1)
+    transport.close.assert_awaited_once()
+    client.on_connected_callback.assert_not_called()
+    assert not client.isConnected
 
 
 if __name__ == '__main__':

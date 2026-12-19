@@ -451,7 +451,7 @@ class BaseExchange(SyncExchange):
         self.open()  # ensure self.asyncio_loop is set
         self.clients = self.clients or {}
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
-        if url not in self.clients:
+        if url not in self.clients or self.clients[url].close_task:
             on_message = self.route_message
             on_error = self.on_error
             on_close = self.on_close
@@ -540,10 +540,12 @@ class BaseExchange(SyncExchange):
             # todo: decouple signing from subscriptions
             options = self.safe_value(self.options, 'ws')
             cost = self.safe_value(options, 'cost', 1)
-            if message:
+            if message and not fut.cancelled() and fut.exception() is None:
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
+                    if client.close_task or self.clients.get(url) is not client:
+                        return
                     try:
                         await client.send(message)
                     except ConnectionError as e:
@@ -583,10 +585,12 @@ class BaseExchange(SyncExchange):
             # todo: decouple signing from subscriptions
             options = self.safe_value(self.options, 'ws')
             cost = self.safe_value(options, 'cost', 1)
-            if message:
+            if message and not fut.cancelled() and fut.exception() is None:
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
+                    if client.close_task or self.clients.get(url) is not client:
+                        return
                     try:
                         await client.send(message)
                     except ConnectionError as e:
@@ -600,6 +604,29 @@ class BaseExchange(SyncExchange):
 
         return future
 
+    async def send_ws_message(self, url, message):
+        self.open()
+        backoff_delay = self.ws_dial_delay(url)
+        client = self.client(url)
+        _, _, socksProxy = self.check_ws_proxy_settings()
+        selected_session = self.get_socks_proxy_session(socksProxy) if socksProxy else self.session
+        connected = client.connected if client.connected.done() \
+            else asyncio.ensure_future(client.connect(selected_session, backoff_delay))
+
+        # Let earlier watch callbacks queue their sends first, even on an open connection.
+        ready = asyncio.Event()
+        connected.add_done_callback(lambda _: ready.set())
+        await ready.wait()
+        connected.result()
+        if client.close_task or self.clients.get(url) is not client:
+            raise ConnectionError('Cannot Send Message: Connection closed before send')
+        if self.enableRateLimit:
+            options = self.safe_value(self.options, 'ws')
+            await client.throttle(self.safe_value(options, 'cost', 1))
+            if client.close_task or self.clients.get(url) is not client:
+                raise ConnectionError('Cannot Send Message: Connection closed before send')
+        await client.send(message)
+
     def on_connected(self, client, message=None):
         # for user hooks
         # print('Connected to', client.url)
@@ -609,6 +636,8 @@ class BaseExchange(SyncExchange):
             del self.ws_dial_backoff[client.url]
 
     def on_error(self, client, error):
+        if self.clients.get(client.url) is not client:
+            return
         # only genuine dial failures feed the per-url exponential backoff so
         # that fresh clients against a dead endpoint do not hammer it at
         # full rate, first dials used to bypass the reconnect backoff
@@ -659,9 +688,8 @@ class BaseExchange(SyncExchange):
 
     async def close_ws_clients(self):
         if self.clients:
-            await asyncio.wait([asyncio.create_task(client.close()) for client in self.clients.values()], return_when=asyncio.ALL_COMPLETED)
-            for url in self.clients.copy():
-                del self.clients[url]
+            clients, self.clients = self.clients, {}
+            await asyncio.wait([asyncio.create_task(client.close()) for client in clients.values()], return_when=asyncio.ALL_COMPLETED)
 
     async def load_order_book(self, client, messageHash, symbol, limit=None, params={}):
         if symbol not in self.orderbooks:

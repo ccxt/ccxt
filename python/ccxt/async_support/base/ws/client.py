@@ -14,7 +14,7 @@ except ImportError:
     def json_dumps(message):
         return json.dumps(message, separators=(',', ':'))
 
-from asyncio import sleep, ensure_future, wait_for, TimeoutError, BaseEventLoop, Future as asyncioFuture
+from asyncio import sleep, ensure_future, wait_for, gather, shield, CancelledError, TimeoutError, BaseEventLoop, Future as asyncioFuture
 from ccxt import Exchange, NetworkError, RequestTimeout
 from ccxt.async_support.base.ws.future import Future
 from ccxt.async_support.base.ws.functions import gunzip, inflate, is_json_encoded_object
@@ -58,6 +58,8 @@ class Client(object):
     inflate = False
     throttle = None
     connecting = False
+    open_task = None
+    close_task = None
     asyncio_loop: BaseEventLoop = None
     ping_looper = None
     decompressBinary = True  # decompress binary messages by default
@@ -214,6 +216,8 @@ class Client(object):
                     # raise CancelledError inside this callback, so just stop
                     return
                 exception = resolved.exception()
+                if self.close_task:
+                    return
                 if exception is None:
                     message = resolved.result()
                     self.handle_message(message)
@@ -238,8 +242,13 @@ class Client(object):
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'connecting to', self.url, 'with timeout', self.connectionTimeout, 'ms')
         self.connectionStarted = Exchange.milliseconds()
         try:
-            coroutine = self.create_connection(session)
-            self.connection = await wait_for(coroutine, timeout=int(self.connectionTimeout / 1000))
+            # Keep ownership even when wait_for discards a late result on cancellation.
+            async def dial():
+                self.connection = await self.create_connection(session)
+
+            await wait_for(dial(), timeout=int(self.connectionTimeout / 1000))
+            if self.close_task:
+                return
             self.connecting = False
             self.connectionEstablished = Exchange.milliseconds()
             self.isConnected = True
@@ -291,27 +300,32 @@ class Client(object):
         return self.connection._conn.protocol._payload._buffer
 
     def connect(self, session, backoff_delay=0):
-        if not self.connection and not self.connecting:
+        if not self.close_task and not self.connection and not self.connecting:
             self.connecting = True
-            ensure_future(self.open(session, backoff_delay), loop=self.asyncio_loop)
+            self.open_task = ensure_future(self.open(session, backoff_delay), loop=self.asyncio_loop)
         return self.connected
 
+    def _retire(self, error=None):
+        if self.close_task is None:
+            self.connecting = self.isConnected = False
+            self.connected.reject(error or NetworkError('WebSocket client is closed'))
+            self.close_task = ensure_future(self.aiohttp_close(), loop=self.asyncio_loop)
+
     def on_error(self, error):
+        self._retire(error)
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'on_error', error)
         self.error = error
         self.reject(error)
         self.on_error_callback(self, error)
-        if not self.closed():
-            ensure_future(self.close(1006), loop=self.asyncio_loop)
 
     def on_close(self, code):
+        self._retire(self.error)
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'on_close', code)
         if not self.error:
             self.reject(NetworkError('Connection closed by remote server, closing code ' + str(code)))
         self.on_close_callback(self, code)
-        ensure_future(self.aiohttp_close(), loop=self.asyncio_loop)
 
     def log(self, *args):
         print(*args)
@@ -404,7 +418,7 @@ class Client(object):
             send_msg = message
         else:
             send_msg = json_dumps(message)
-        if self.closed():
+        if self.close_task or self.closed():
             raise ConnectionError('Cannot Send Message: Connection closed before send')
         return await self.connection.send_str(send_msg)
 
@@ -413,9 +427,16 @@ class Client(object):
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'closing', code)
         for future in self.futures.values():
             future.cancel()
-        await self.aiohttp_close()
+        self._retire(self.error)
+        try:
+            await shield(self.close_task)
+        except CancelledError:
+            await self.close_task
+            raise
 
     async def aiohttp_close(self):
+        if self.open_task and self.open_task.cancel():
+            await gather(self.open_task, return_exceptions=True)
         # cancel the keepalive before closing the transport, matching the php
         # client's teardown ordering, otherwise a ping tick during the close
         # await writes into the closing transport and raises out of the ping

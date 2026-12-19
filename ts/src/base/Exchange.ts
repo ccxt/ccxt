@@ -246,6 +246,8 @@ export class BaseExchange {
     options: Dict;
 
     isSandboxModeEnabled: boolean = false;
+    sandbox: boolean = false; // for backward-compatibility
+    testnet: boolean = false; // alias of sandbox
 
     api!: Dictionary<Dict>;
     certified: boolean = false;
@@ -1951,6 +1953,18 @@ export class BaseExchange {
             });
         }
         return future;
+    }
+
+    // Send through the watch connection and throttle without waiting for an incoming message.
+    async sendWsMessage (url: string, message: Dict): Promise<void> {
+        const client = this.client (url);
+        const backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay (url);
+        await client.connect (backoffDelay);
+        if (this.enableRateLimit && (client.throttle !== undefined)) {
+            const options = this.safeDict (this.options, 'ws');
+            await client.throttle (this.safeFloat (options, 'cost', 1));
+        }
+        await client.send (message);
     }
 
     watch (url: Str, messageHash: Str, message: unknown = undefined, subscribeHash: Str | int | boolean = undefined, subscription: unknown = undefined): FutureInterface {
@@ -4289,7 +4303,7 @@ export class BaseExchange {
             this.setSandboxMode (true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((this.safeBool (userConfig, 'sandbox', false)) || (this.safeBool (userConfig, 'testnet', false))) {
+        if (this.safeBool (userConfig, 'sandbox', false) || this.safeBool (userConfig, 'testnet', false)) {
             this.setSandboxMode (true);
         }
     }
