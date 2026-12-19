@@ -2063,8 +2063,8 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 	return this.callEndpointAsync(endpointName, args...)
 }
 
-// SendWsMessage waits for the write without registering a subscription or waiting for a reply.
-func (this *BaseExchange) SendWsMessage(url any, message map[string]any) <-chan AsyncResult[any] {
+// SendWsMessageAsync waits for the write without registering a subscription or waiting for a reply.
+func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
 	go func() {
 		defer close(ch)
@@ -2096,10 +2096,6 @@ func (this *BaseExchange) SendWsMessage(url any, message map[string]any) <-chan 
 		ch <- AsyncResult[any]{Err: err}
 	}()
 	return ch
-}
-
-func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
-	return this.SendWsMessage(url, message)
 }
 
 // returns a future (implemented as a channel) that will be resolved by client.Resolve(data, messageHash)
