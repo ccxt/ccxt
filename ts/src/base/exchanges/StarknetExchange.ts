@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 
 import { getStarkKey, ethSigToPrivate, sign as starknetCurveSign } from '@scure/starknet';
-import { Exchange } from './Exchange.js';
-import { ArgumentsRequired, NotSupported } from './errors.js';
-import * as Starknet from './functions/starknet.js';
-import type { Dict, List, Str } from './types.js';
+import { Exchange } from '../Exchange.js';
+import { ArgumentsRequired, NotSupported } from '../errors.js';
+import * as Starknet from '../functions/starknet.js';
+import type { Dict, List, Str } from '../types.js';
 
 // ----------------------------------------------------------------------------
 

@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------------------
 
 import { sha256 } from '@noble/hashes/sha2.js';
-import { Exchange } from './Exchange.js';
-import { Precise } from './Precise.js';
-import init, * as zklink from '../static_dependencies/zklink/zklink-sdk-web.js';
-import type { Dict, Str } from './types.js';
+import { Exchange } from '../Exchange.js';
+import { Precise } from '../Precise.js';
+import init, * as zklink from '../../static_dependencies/zklink/zklink-sdk-web.js';
+import type { Dict, Str } from '../types.js';
 
 // ----------------------------------------------------------------------------
 

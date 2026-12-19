@@ -1,8 +1,8 @@
 // ----------------------------------------------------------------------------
 
-import { Exchange } from './Exchange.js';
-import { decodeMexcProto } from './functions/mexcProto.js';
-import type { Dict } from './types.js';
+import { Exchange } from '../Exchange.js';
+import { decodeMexcProto } from '../functions/mexcProto.js';
+import type { Dict } from '../types.js';
 
 // ----------------------------------------------------------------------------
 

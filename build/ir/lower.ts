@@ -180,7 +180,7 @@ const MUTATING_BASE_METHODS = new Set([
     'loadFees', 'loadAccounts', 'loadTimeDifference', 'signIn', 'throttle', 'close',
 ]);
 
-// TS-only Exchange subclasses under ts/src/base/ that isolate JS runtime imports;
+// TS-only Exchange subclasses under ts/src/base/exchanges/ that isolate JS runtime imports;
 // other ports keep these methods on BaseExchange/Exchange.
 const TS_EXCHANGE_MIXIN_BASES = new Set([
     'DydxExchange', 'MexcExchange', 'StarknetExchange', 'ZklinkExchange',

@@ -1189,7 +1189,7 @@ function createTypescriptHeader(instance: Exchange, parent: string){
         if (isPrediction) {
             importParent = `import { default as _Exchange } from '${basePath}base/PredictionExchange.js';`;
         } else if (baseClass !== undefined) {
-            importParent = `import { ${baseClass} as _Exchange } from '${basePath}base/${baseClass}.js';`;
+            importParent = `import { ${baseClass} as _Exchange } from '${basePath}base/exchanges/${baseClass}.js';`;
         } else {
             importParent = `import { Exchange as _Exchange } from '${basePath}base/Exchange.js';`;
         }
