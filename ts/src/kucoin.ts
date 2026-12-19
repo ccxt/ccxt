@@ -960,6 +960,7 @@ export default class kucoin extends Exchange {
                         '12h': 720,
                         '1d': 1440,
                         '1w': 10080,
+                        '1M': undefined,
                     },
                 },
                 // endpoint versions
@@ -3347,11 +3348,12 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
      * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
+     * @param {string} timeframe the length of time each candle represents, contract markets do not support 3m, 6h and 1M
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
+     * @param {string} [params.price] *uta only* "mark", "index" or "premiumIndex" for mark price, index price and premium index candles
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -3535,6 +3537,12 @@ export default class kucoin extends Exchange {
             await this.loadMarkets ();
         }
         const maxLimit = 200;
+        const timeframeOptions: Dict = this.options['timeframes'];
+        const swapTimeframes = this.safeDict (timeframeOptions, 'swap', {});
+        const parsedTimeframe = this.safeInteger (swapTimeframes, timeframe);
+        if (parsedTimeframe === undefined) {
+            throw new BadRequest (this.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe on contract markets, supported are 1m, 5m, 15m, 30m, 1h, 2h, 4h, 8h, 12h, 1d, 1w');
+        }
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchContractOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit) as OHLCV[];
@@ -3543,14 +3551,7 @@ export default class kucoin extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        const timeframeOptions: Dict = this.options['timeframes'];
-        const swapTimeframes = this.safeDict (timeframeOptions, 'swap', {});
-        const parsedTimeframe = this.safeInteger (swapTimeframes, timeframe);
-        if (parsedTimeframe !== undefined) {
-            request['granularity'] = parsedTimeframe;
-        } else {
-            request['granularity'] = timeframe;
-        }
+        request['granularity'] = parsedTimeframe;
         const duration = this.parseTimeframe (timeframe) * 1000;
         const now = this.milliseconds (); // required param
         // For each query, the system would return at most 200 pieces of data.
