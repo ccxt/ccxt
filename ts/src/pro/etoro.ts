@@ -131,7 +131,7 @@ export default class etoro extends etoroRest {
     /**
      * @method
      * @name etoro#watchTickers
-     * @description watches price tickers for multiple markets, the spot and the swap market of an instrument share the same price feed
+     * @description watches price tickers for multiple markets, the spot and the cfd market of an instrument share the same price feed
      * @see https://api-portal.etoro.com/core/websocket/topics.md
      * @param {string[]} symbols unified symbols of the markets to fetch the ticker for, required
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -143,14 +143,31 @@ export default class etoro extends etoroRest {
             throw new ArgumentsRequired (this.id + ' watchTickers() requires a symbols argument');
         }
         const marketSymbols = this.marketSymbols (symbols, undefined, false);
-        await this.subscribeInstruments (marketSymbols, 'ticker', params);
-        return this.filterByArray (this.tickers, 'symbol', marketSymbols);
+        const update: Dict = await this.subscribeInstruments (marketSymbols, 'ticker', params);
+        const resultSymbols = this.getUpdatedTickerSymbols (update, marketSymbols);
+        return this.filterByArray (this.tickers, 'symbol', resultSymbols);
+    }
+
+    getUpdatedTickerSymbols (update: Dict, marketSymbols: string[]): string[] {
+        // with newUpdates only the watched symbols updated by the frame are returned, otherwise all watched symbols
+        if (!this.newUpdates) {
+            return marketSymbols;
+        }
+        const updatedSymbols = this.safeDict (update, 'symbols', {});
+        const result: string[] = [];
+        for (let i = 0; i < marketSymbols.length; i++) {
+            const symbol = marketSymbols[i];
+            if (symbol in updatedSymbols) {
+                result.push (symbol);
+            }
+        }
+        return result;
     }
 
     /**
      * @method
      * @name etoro#watchBidsAsks
-     * @description watches best bid & ask for symbols, the spot and the swap market of an instrument share the same price feed
+     * @description watches best bid & ask for symbols, the spot and the cfd market of an instrument share the same price feed
      * @see https://api-portal.etoro.com/core/websocket/topics.md
      * @param {string[]} symbols unified symbols of the markets to fetch the bids and asks for, required
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -162,8 +179,9 @@ export default class etoro extends etoroRest {
             throw new ArgumentsRequired (this.id + ' watchBidsAsks() requires a symbols argument');
         }
         const marketSymbols = this.marketSymbols (symbols, undefined, false);
-        await this.subscribeInstruments (marketSymbols, 'bidask', params);
-        return this.filterByArray (this.bidsasks, 'symbol', marketSymbols);
+        const update: Dict = await this.subscribeInstruments (marketSymbols, 'bidask', params);
+        const resultSymbols = this.getUpdatedTickerSymbols (update, marketSymbols);
+        return this.filterByArray (this.bidsasks, 'symbol', resultSymbols);
     }
 
     /**
@@ -174,7 +192,7 @@ export default class etoro extends etoroRest {
      * @param {string[]} marketSymbols unified market symbols
      * @param {string} prefix 'ticker' or 'bidask'
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} { symbols: the symbols updated by the instrument message }
+     * @returns {object} { symbols: a dict keyed by the symbols updated by the instrument message }
      */
     async subscribeInstruments (marketSymbols: string[], prefix: string, params: Dict = {}): Promise<Dict> {
         const url = this.getWsUrl ();
@@ -308,7 +326,7 @@ export default class etoro extends etoroRest {
         const subscriptions: Dict = client.subscriptions;
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
-            // the spot and the swap market of an instrument share the topic
+            // the spot and the cfd market of an instrument share the topic
             const marketsById = this.safeList (this.markets_by_id, marketId, []);
             let stillWatched = false;
             for (let j = 0; j < marketsById.length; j++) {
@@ -389,7 +407,7 @@ export default class etoro extends etoroRest {
         const marketId = this.safeString (parts, 1);
         const markets = this.safeList (this.markets_by_id, marketId, []);
         const subscriptions: Dict = client.subscriptions;
-        // the spot and the swap market of an instrument are updated by one message, the symbols are returned to
+        // the spot and the cfd market of an instrument are updated by one message, the symbols are returned to
         // handleMessage, that resolves the watchers once per frame
         const tickerSymbols: string[] = [];
         const bidAskSymbols: string[] = [];
@@ -429,8 +447,13 @@ export default class etoro extends etoroRest {
     resolveTickers (client: Client, prefix: string, symbols: string[]): void {
         // every watcher of the frame gets all of its updated symbols, so the result does not depend on which of the
         // raced futures settles first (threaded runtimes resolve them concurrently), they read the tickers from the caches
-        const update: Dict = { 'symbols': symbols };
+        // the updated symbols are the keys of a dict, a dict keeps its type through the typed ports (a string list does not in go)
+        const updated: Dict = {};
         const numSymbols = symbols.length;
+        for (let i = 0; i < numSymbols; i++) {
+            updated[symbols[i]] = true;
+        }
+        const update: Dict = { 'symbols': updated };
         for (let i = 0; i < numSymbols; i++) {
             const symbol: string = symbols[i];
             client.resolve (update, prefix + ':' + symbol);
@@ -906,7 +929,7 @@ export default class etoro extends etoroRest {
         if (numNewPositions === 0) {
             return;
         }
-        // symbols of swap markets contain a colon, so the symbols are collected from the positions instead of the message hashes
+        // symbols of cfd markets contain a colon, so the symbols are collected from the positions instead of the message hashes
         const symbols: string[] = [];
         for (let i = 0; i < numNewPositions; i++) {
             const symbol = this.safeString (newPositions[i], 'symbol', '');
