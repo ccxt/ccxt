@@ -124,7 +124,7 @@ export default class kraken extends krakenRest {
         });
     }
 
-    orderRequestWs (method: string, symbol: string, type: string, request: Dict, orderParams: Dict, amount: Num, price: Num = undefined, params: Dict = {}): [Dict, Dict] {
+    buildOrderParamsWs (method: string, symbol: string, type: OrderType, orderParams: Dict, price: Num, params: Dict): Dict {
         const isLimitOrder = type.endsWith ('limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         if (isLimitOrder) {
             if (price === undefined) {
@@ -283,18 +283,15 @@ export default class kraken extends krakenRest {
                 }
             }
         }
-        const isCreateOrder = (method === 'createOrderWs');
-        let paramsCreate: Dict = paramsPostOnly;
-        if (isCreateOrder) {
-            paramsCreate = this.omit (paramsPostOnly, [ 'reduceOnly', 'timeInForce' ]);
+        let exchangeParams: Dict = this.omit (paramsPostOnly, [
+            'clientOrderId', 'cost', 'postOnly', 'reduceOnly', 'timeInForce',
+            'stopLossPrice', 'takeProfitPrice',
+            'offset', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent',
+        ]);
+        if (isPresetStopLoss || isPresetTakeProfit) {
+            exchangeParams = this.omit (exchangeParams, [ 'stopLoss', 'takeProfit' ]);
         }
-        let paramsPreset: Dict = paramsCreate;
-        if (isCreateOrder && (isPresetStopLoss || isPresetTakeProfit)) {
-            paramsPreset = this.omit (paramsCreate, [ 'stopLoss', 'takeProfit' ]);
-        }
-        const paramsOmitted: Dict = this.omit (paramsPreset, [ 'clientOrderId', 'cost', 'offset', 'postOnly', 'reduceOnly', 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent' ]);
-        request['params'] = orderParams;
-        return [ request, paramsOmitted ];
+        return this.deepExtend (orderParams, exchangeParams);
     }
 
     /**
@@ -326,12 +323,10 @@ export default class kraken extends krakenRest {
         };
         const request: Dict = {
             'method': 'add_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs ('createOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [ requestValue, paramsValue ] = this.orderRequestWs ('createOrderWs', symbol, type, request, orderParams, amount, price, params);
-        requestValue['params'] = this.deepExtend (this.safeDict (requestValue, 'params', {}), paramsValue);
-        return await this.watch (url, messageHash, requestValue, messageHash);
+        return await this.watch (url, messageHash, request, messageHash);
     }
 
     handleCreateEditOrder (client: Client, message: Dict): void {
@@ -394,12 +389,10 @@ export default class kraken extends krakenRest {
         };
         const request: Dict = {
             'method': 'amend_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs ('editOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [ requestValue, paramsValue ] = this.orderRequestWs ('editOrderWs', symbol, type, request, orderParams, amount, price, params);
-        requestValue['params'] = this.deepExtend (this.safeDict (requestValue, 'params', {}), paramsValue);
-        return await this.watch (url, messageHash, requestValue, messageHash);
+        return await this.watch (url, messageHash, request, messageHash);
     }
 
     /**
