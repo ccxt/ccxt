@@ -52,6 +52,7 @@ import { totp } from './functions/totp.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
 import { dynamicImport } from './functions/dynamicImport.js';
+import { decodeMexcProto } from './functions/mexcProto.js';
 import init, * as zklink from '../static_dependencies/zklink/zklink-sdk-web.js';
 import * as Starknet from './functions/starknet.js';
 import { Long } from '../static_dependencies/dydx-v4-client/helpers.js';
@@ -174,7 +175,6 @@ type ProxyAgentConstructor = new (url: string) => LegacyAgent;
 type DydxTx = typeof import ('../static_dependencies/dydx-v4-client/cosmos/tx/v1beta1/tx.js');
 type DydxEncodedMessage = ReturnType<typeof import ('../static_dependencies/dydx-v4-client/registry.js').encodeAsAny>;
 type StreamPromises = typeof import ('node:stream/promises');
-let protobufMexc: NullableDict = undefined;
 let encodeAsAny: ((message: any) => DydxEncodedMessage) | undefined = undefined;
 let AuthInfo: DydxTx['AuthInfo'] | undefined = undefined;
 let Tx: DydxTx['Tx'] | undefined = undefined;
@@ -685,8 +685,6 @@ export class BaseExchange {
         }
         this.newUpdates = (this.options['newUpdates'] !== undefined) ? this.options['newUpdates'] : true;
         this.afterConstruct (userConfig);
-        // exchange specific libs
-        this.loadExchangeSpecificFiles ();
     }
 
     /**
@@ -697,17 +695,6 @@ export class BaseExchange {
      */
     setValidateServerSsl (validate: boolean): void {
         this.validateServerSsl = validate;
-    }
-
-    async loadExchangeSpecificFiles (): Promise<void> {
-        if (this.id === 'mexc') {
-            try {
-                const compiled = await import ('../protobuf/mexc/compiled.cjs');
-                protobufMexc = compiled.default;
-            } catch (e) {
-                // TODO: handle error
-            }
-        }
     }
 
     uuid5 (namespace: string, name: string): string {
@@ -887,37 +874,13 @@ export class BaseExchange {
     }
 
     decodeProtoMsg (data: any): Dict {
-        if (protobufMexc === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
-        }
-        // browser case: ArrayBuffer -> Uint8Array
-        let dataBytes = data;
         if (data instanceof ArrayBuffer) {
-            dataBytes = new Uint8Array (data);
+            return decodeMexcProto (new Uint8Array (data));
         }
-        if (dataBytes instanceof Uint8Array) {
-            const decoded = protobufMexc['PushDataV3ApiWrapper'].decode (dataBytes);
-            const dict = decoded.toJSON ();
-            //  {
-            //    "channel":"spot@public.kline.v3.api.pb@BTCUSDT@Min1",
-            //    "symbol":"BTCUSDT",
-            //    "symbolId":"2fb942154ef44a4ab2ef98c8afb6a4a7",
-            //    "createTime":"1754737941062",
-            //    "publicSpotKline":{
-            //       "interval":"Min1",
-            //       "windowStart":"1754737920",
-            //       "openingPrice":"117317.31",
-            //       "closingPrice":"117325.26",
-            //       "highestPrice":"117341",
-            //       "lowestPrice":"117317.3",
-            //       "volume":"3.12599854",
-            //       "amount":"366804.43",
-            //       "windowEnd":"1754737980"
-            //    }
-            // }
-            return dict;
+        if (data instanceof Uint8Array) {
+            return decodeMexcProto (data);
         }
-        return dataBytes;
+        return data;
     }
 
     /**
