@@ -6,43 +6,53 @@
             "BTC/USDT:USDT": [
                 [
                     "0",
-                    "0.004"
+                    "0.004",
+                    "0"
                 ],
                 [
                     "50000",
-                    "0.005"
+                    "0.005",
+                    "50"
                 ],
                 [
                     "250000",
-                    "0.01"
+                    "0.01",
+                    "1300"
                 ],
                 [
                     "3000000",
-                    "0.025"
+                    "0.025",
+                    "46300"
                 ],
                 [
                     "20000000",
-                    "0.05"
+                    "0.05",
+                    "546300"
                 ],
                 [
                     "40000000",
-                    "0.1"
+                    "0.1",
+                    "2546300"
                 ],
                 [
                     "100000000",
-                    "0.125"
+                    "0.125",
+                    "5046300"
                 ],
                 [
                     "120000000",
-                    "0.15"
+                    "0.15",
+                    "8046300"
                 ],
                 [
                     "200000000",
-                    "0.25"
+                    "0.25",
+                    "28046300"
                 ],
                 [
                     "300000000",
-                    "0.5"
+                    "0.5",
+                    "103046300"
                 ]
             ],
             "ETH/USDT:USDT": [
@@ -6593,6 +6603,90 @@
                         "side": null,
                         "hedged": false,
                         "percentage": null
+                    }
+                ]
+            },
+            {
+                "description": "cross position above the first bracket: maintenance margin and collateral subtract the bracket cum (10 BTCUSDT at 26000, 1% - 1300 as in the binance liquidation price faq)",
+                "method": "fetchPositions",
+                "input": [
+                    [
+                        "BTC/USDT:USDT"
+                    ]
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "positionSide": "BOTH",
+                        "positionAmt": "10.000",
+                        "entryPrice": "26000.0",
+                        "breakEvenPrice": "26010.4",
+                        "markPrice": "26000.00000000",
+                        "unRealizedProfit": "0.00000000",
+                        "liquidationPrice": "25525.25252525",
+                        "isolatedMargin": "0",
+                        "notional": "260000.00000000",
+                        "marginAsset": "USDT",
+                        "isolatedWallet": "0",
+                        "initialMargin": "5200.00000000",
+                        "maintMargin": "1300.00000000",
+                        "positionInitialMargin": "5200.00000000",
+                        "openOrderInitialMargin": "0",
+                        "adl": "1",
+                        "bidNotional": "0",
+                        "askNotional": "0",
+                        "updateTime": "1792368000000"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "positionSide": "BOTH",
+                            "positionAmt": "10.000",
+                            "entryPrice": "26000.0",
+                            "breakEvenPrice": "26010.4",
+                            "markPrice": "26000.00000000",
+                            "unRealizedProfit": "0.00000000",
+                            "liquidationPrice": "25525.25252525",
+                            "isolatedMargin": "0",
+                            "notional": "260000.00000000",
+                            "marginAsset": "USDT",
+                            "isolatedWallet": "0",
+                            "initialMargin": "5200.00000000",
+                            "maintMargin": "1300.00000000",
+                            "positionInitialMargin": "5200.00000000",
+                            "openOrderInitialMargin": "0",
+                            "adl": "1",
+                            "bidNotional": "0",
+                            "askNotional": "0",
+                            "updateTime": "1792368000000"
+                        },
+                        "id": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "contracts": 10,
+                        "contractSize": 1,
+                        "unrealizedPnl": 0,
+                        "leverage": null,
+                        "liquidationPrice": 25525.25252525,
+                        "positionMargin": null,
+                        "collateral": 6000.00000002,
+                        "notional": 260000,
+                        "markPrice": 26000,
+                        "entryPrice": 26000,
+                        "timestamp": 1792368000000,
+                        "initialMargin": 5200,
+                        "initialMarginPercentage": 0.02,
+                        "maintenanceMargin": 1300,
+                        "maintenanceMarginPercentage": 0.01,
+                        "marginRatio": 0.2167,
+                        "datetime": "2026-10-19T00:00:00.000Z",
+                        "marginMode": "cross",
+                        "side": "long",
+                        "hedged": false,
+                        "percentage": 0,
+                        "stopLossPrice": null,
+                        "takeProfitPrice": null
                     }
                 ]
             }
