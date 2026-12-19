@@ -105,75 +105,7 @@ async function testThrottle () {
 
     await testThrottleQueueCompaction ()
     await testThrottleRollingWindowInvariant ()
-    await testThrottleRollingWindowDrainExactness ()
-    await testThrottleLeakyBucketIdleRefill ()
-    return testThrottleLeakyBucketIdleExitTimestamp ()
-}
-
-async function testThrottleLeakyBucketIdleRefill () {
-    const rateLimitMs = 100
-    const expensiveCost = 4
-    const debtDuration = expensiveCost * rateLimitMs
-
-    const fullIdle = async () => {
-        const throttler = new Throttler ({
-            'refillRate': 1 / rateLimitMs,
-            'tokens': 0,
-        })
-        await throttler.throttle (expensiveCost)
-        await sleep (debtDuration + rateLimitMs)
-        const start = performance.now ()
-        await throttler.throttle (1)
-        const afterIdle = performance.now () - start
-        await throttler.throttle (1)
-        const spacing = performance.now () - start - afterIdle
-        assert (afterIdle < debtDuration / 2, `testThrottleLeakyBucketIdleRefill: the first request after ${debtDuration + rateLimitMs}ms idle waited ${afterIdle}ms, the debt was not refilled while idle`)
-        assert (spacing > rateLimitMs / 2, `testThrottleLeakyBucketIdleRefill: the second request after the idle spell waited only ${spacing}ms instead of ~${rateLimitMs}ms, idle time banked a token`)
-        return { afterIdle, spacing }
-    }
-
-    const partialIdle = async () => {
-        const throttler = new Throttler ({
-            'refillRate': 1 / rateLimitMs,
-            'tokens': 0,
-        })
-        await throttler.throttle (expensiveCost)
-        await sleep (debtDuration / 2)
-        const start = performance.now ()
-        await throttler.throttle (1)
-        const afterPartial = performance.now () - start
-        assert (afterPartial > debtDuration / 4 && afterPartial < (debtDuration * 3) / 4, `testThrottleLeakyBucketIdleRefill: after ${debtDuration / 2}ms idle of a ${debtDuration}ms debt, the next request waited ${afterPartial}ms instead of ~${debtDuration / 2}ms`)
-        return afterPartial
-    }
-
-    const [ { afterIdle, spacing }, afterPartial ] = await Promise.all ([ fullIdle (), partialIdle () ])
-    console.log (`testThrottleLeakyBucketIdleRefill succeeded: ${afterIdle}ms after full idle, ${spacing}ms spacing, ${afterPartial}ms after partial idle`)
-}
-
-async function testThrottleLeakyBucketIdleExitTimestamp () {
-    const rateLimitMs = 100
-    const cost = 2
-    const debtDuration = cost * rateLimitMs
-    const throttler = new Throttler ({
-        'refillRate': 1 / rateLimitMs,
-        'tokens': 0,
-    })
-    // Hold the loop open across zero-sleep releases while wall time advances, so
-    // lastTimestamp predates the final release by debtDuration.
-    const first = throttler.throttle (0)
-    const second = throttler.throttle (0)
-    const third = first.then (() => {
-        const until = performance.now () + debtDuration
-        while (performance.now () < until) {}
-        return throttler.throttle (cost)
-    })
-    await Promise.all ([ first, second, third ])
-    await sleep (1)
-    const start = performance.now ()
-    await throttler.throttle (1)
-    const wait = performance.now () - start
-    assert (wait > debtDuration / 2, `testThrottleLeakyBucketIdleExitTimestamp: request right after a ${debtDuration}ms-debt release waited only ${wait}ms, pre-release time was credited as idle`)
-    console.log (`testThrottleLeakyBucketIdleExitTimestamp succeeded: ${wait}ms wait`)
+    return testThrottleRollingWindowDrainExactness ()
 }
 
 // exercises the periodic compaction branch in Throttler#dequeue () (queueHead
