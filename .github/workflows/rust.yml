@@ -96,6 +96,8 @@ jobs:
         run: tsc --version
       - name: Install tsx
         run: npm install -g tsx
+      - name: Test Rust try-catch loop control
+        run: tsx build/tests/test.rust-try-loop-control.ts
       - name: export exchanges
         run: npm run export-exchanges
       - name: Generate implicit API
