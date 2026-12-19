@@ -2801,8 +2801,8 @@ export default class raydium extends Exchange {
      * @name raydium#fetchConvertQuote
      * @description fetches a Raydium swap quote for two Solana tokens
      * @see https://docs.raydium.io/api-reference/route-api-v2/overview.md
-     * @param {string} fromCode currency code or mint address to convert from
-     * @param {string} toCode currency code or mint address to convert to
+     * @param {string} fromCode currency code or mint address to convert from; SOL selects native SOL and WSOL selects wrapped SOL
+     * @param {string} toCode currency code or mint address to convert to; SOL selects native SOL and WSOL selects wrapped SOL
      * @param {float} [amount] amount of the from currency to convert, or desired output for base-out
      * @param {object} [params] exchange-specific parameters
      * @param {string} [params.tradeType] base-in or base-out
@@ -2972,15 +2972,18 @@ export default class raydium extends Exchange {
      * @see https://docs.raydium.io/api-reference/route-api-v2/overview.md
      * @see https://solana.com/docs/rpc/http/sendtransaction
      * @param {string} id quote id returned by fetchConvertQuote
-     * @param {string} fromCode currency code or mint address converted from
-     * @param {string} toCode currency code or mint address converted to
+     * @param {string} fromCode currency code or mint address converted from; SOL selects native SOL and WSOL selects wrapped SOL
+     * @param {string} toCode currency code or mint address converted to; SOL selects native SOL and WSOL selects wrapped SOL
      * @param {float} [amount] amount specified for the quote
      * @param {object} [params] exchange-specific parameters
      * @param {object} params.swapResponse full raw response from fetchConvertQuote.info
      * @param {string} [params.signedTransaction] base64-encoded transaction signed by the wallet; built and signed internally when the privateKey credential is configured
      * @param {string} [params.wallet] wallet public key that signed the transaction; defaults to the walletAddress credential
      * @param {string} [params.owner] alias for wallet
-     * @param {boolean} [params.wrapSol] wrap native SOL for the input when signing internally, default true
+     * @param {boolean} [params.wrapSol] wrap native SOL for the input when signing internally, defaults to true for SOL or the wrapped SOL mint address and false otherwise
+     * @param {boolean} [params.unwrapSol] unwrap SOL output when signing internally, default true when toCode is SOL
+     * @param {string} [params.inputAccount] source token account when building internally
+     * @param {string} [params.outputAccount] destination token account when building internally
      * @param {string} [params.referrerWallet] override the referral recipient when building internally
      * @returns {object} a [conversion structure](https://docs.ccxt.com/#/?id=conversion-structure) with the submitted signature
      */
@@ -3019,8 +3022,20 @@ export default class raydium extends Exchange {
         }
         let transaction = signedTransaction;
         if (signedTransaction === undefined) {
-            const wrapSol = this.safeBool (params, 'wrapSol', true);
+            const wrapSol = this.safeBool (params, 'wrapSol', (fromCode === 'SOL' || fromCode === 'So11111111111111111111111111111111111111112'));
             const buildParams: Dict = { 'swapResponse': swapResponse, 'wallet': wallet, 'wrapSol': wrapSol };
+            const unwrapSol = this.safeBool (params, 'unwrapSol', (toCode === 'SOL'));
+            if (unwrapSol) {
+                buildParams['unwrapSol'] = true;
+            }
+            const inputAccount = this.safeString (params, 'inputAccount');
+            if (inputAccount !== undefined) {
+                buildParams['inputAccount'] = inputAccount;
+            }
+            const outputAccount = this.safeString (params, 'outputAccount');
+            if (outputAccount !== undefined) {
+                buildParams['outputAccount'] = outputAccount;
+            }
             const referrerWallet = this.safeString (params, 'referrerWallet');
             if (referrerWallet !== undefined) {
                 buildParams['referrerWallet'] = referrerWallet;
@@ -4380,6 +4395,12 @@ export default class raydium extends Exchange {
      * @returns {object} token metadata
      */
     async lookupRaydiumCurrency (code: string): Promise<Dict> {
+        if (code === 'SOL' || code === 'WSOL') {
+            return {
+                'id': 'So11111111111111111111111111111111111111112',
+                'info': { 'decimals': 9 },
+            };
+        }
         const codeFilter = this.safeString ({ 'code': code }, 'code', '');
         const cached = this.safeDict (this.currencies, codeFilter);
         if (cached !== undefined) {
