@@ -247,7 +247,7 @@ export default class slipway extends Exchange {
         const id = this.safeString (market, 'id');
         const baseId = this.safeString (market, 'base_denom');
         const quoteId = this.safeString (this.options, 'quoteDenom', 'uusdc');
-        const base = this.safeCurrencyCode (this.safeString (market, 'symbol'));
+        const base = this.safeCurrencyCode (this.safeString (market, 'symbol')) as string;
         const quote = 'USDC';
         const status = this.safeString (market, 'status');
         return this.safeMarketStructure ({
@@ -621,7 +621,7 @@ export default class slipway extends Exchange {
         if (since !== undefined) {
             start = since;
         }
-        const candles: OHLCVC[] = this.buildOHLCVC (trades, timeframe, start);
+        const candles: OHLCVC[] = this.buildOHLCVC (trades, timeframe, start, 2147483647);
         const result: OHLCV[] = [];
         for (let i = 0; i < candles.length; i++) {
             const candle = this.safeList (candles, i, []);
@@ -1183,10 +1183,10 @@ export default class slipway extends Exchange {
         const privateKey = this.remove0xPrefix (this.privateKey);
         const digest = this.hash (this.base16ToBinary (signDoc), sha256, 'hex'); // sha256 over the sign doc bytes
         const signature = ecdsa (digest, privateKey, secp256k1, undefined);
-        const r = this.safeString (signature, 'r', '') as string;
-        const s = this.safeString (signature, 's', '') as string;
-        const rPadded = r.padStart (64, '0');
-        const sPadded = s.padStart (64, '0');
+        const sigR = this.safeString (signature, 'r', '') as string;
+        const sigS = this.safeString (signature, 's', '') as string;
+        const rPadded = sigR.padStart (64, '0');
+        const sPadded = sigS.padStart (64, '0');
         const txRaw = this.encodeSlipwayBytes (1, body) + this.encodeSlipwayBytes (2, authInfo) + this.encodeSlipwayBytes (3, rPadded + sPadded);
         const request: Dict = {
             'tx_bytes': this.binaryToBase64 (this.base16ToBinary (txRaw)),

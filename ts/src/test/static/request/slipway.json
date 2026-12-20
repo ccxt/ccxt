@@ -1,6 +1,7 @@
 {
     "exchange": "slipway",
     "skipKeys": [],
+    "disabledPHP": true,
     "outputType": "json",
     "walletAddress": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
     "privateKey": "143e108e29ad5aafa635c7c30e24bb2c97222f5d62c9aa428824b0d7ad3fa0a4",
