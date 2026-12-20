@@ -2886,8 +2886,7 @@
             },
             "fetchOrderBook": {
                 "timestamp": "not provided",
-                "spread": "bid-ask crossing",
-                "compareToNextItem": "tmp"
+                "spread": "bid-ask crossing"
             },
             "fetchCurrencies": {
                 "withdraw": "not provided",
