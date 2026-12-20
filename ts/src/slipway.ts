@@ -77,7 +77,7 @@ export default class slipway extends Exchange {
                 '1d': '1d',
             },
             'urls': {
-                'logo': 'https://slipway.exchange/brand/ccxt-logo.png',
+                'logo': 'https://slipway.exchange/slipway-logo.png',
                 'api': {
                     'public': 'https://api.slipway.exchange',
                     'private': 'https://api.slipway.exchange',

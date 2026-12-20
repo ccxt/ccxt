@@ -1180,6 +1180,7 @@ function createTypescriptHeader(instance: Exchange, parent: string){
             'extended': 'StarknetExchange',
             'apex': 'ZklinkExchange',
             'dydx': 'DydxExchange',
+            'slipway': 'DydxExchange', // secp256k1 signing helpers (Cosmos SDK chain)
             'mexc': 'MexcExchange',
         };
         const baseClass = !isPrediction ? exchangeBaseClasses[exchange] : undefined;
