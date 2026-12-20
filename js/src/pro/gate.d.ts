@@ -1,5 +1,6 @@
 import gateRest from '../gate.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Liquidation, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int } from '../base/types.js';
+import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Liquidation, List, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -166,13 +167,13 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     handleOrderBookSubscription(client: Client, message: Dict, subscription?: Dict | undefined): void;
     handleNewSpotOrderBook(client: Client, message: Dict): void;
     handleOrderBook(client: Client, message: Dict): void;
-    getCacheIndex(orderBook: NullableDict, cache: any[]): number;
-    handleBidAsks(bookSide: OrderBookSide, bidAsks: any[]): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
+    getCacheIndex(orderBook: NullableDict, cache: List): number;
+    handleBidAsks(bookSide: OrderBookSide, bidAsks: List): void;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List | undefined): void;
     /**
      * @method
      * @name gate#watchTicker
@@ -208,7 +209,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name gate#unWatchTickers
@@ -220,7 +221,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleTicker(client: Client, message: Dict): void;
     /**
      * @method
@@ -244,7 +245,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleBidAsk(client: Client, message: Dict): void;
     subscribeWatchTickersAndBidsAsks(symbols?: Strings, callerMethodName?: Str, params?: Dict): Promise<Tickers>;
     /**
@@ -260,7 +261,7 @@ export default class gate extends gateRest {
      * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
      * @returns {any} status of the unwatch request
      */
-    unSubscribeTickersAndBidsAsks(symbols: Strings, callerMethodName: string, prefix: string, topic: string, params?: Dict): Promise<any>;
+    unSubscribeTickersAndBidsAsks(symbols: Strings, callerMethodName: string, prefix: string, topic: string, params?: Dict): Promise<unknown>;
     handleTickerAndBidAsk(objectName: string, client: Client, message: Dict): void;
     /**
      * @method
@@ -300,7 +301,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name gate#unWatchTrades
@@ -309,7 +310,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -338,7 +339,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unsubscription request
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -441,16 +442,16 @@ export default class gate extends gateRest {
     handleSubscriptionStatus(client: Client, message: Dict): void;
     handleUnSubscribe(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
-    getUrlByMarket(market: any): string;
+    getUrlByMarket(market: Market): string;
     getTypeByMarket(market: Market): string;
     getUrlByMarketType(type: Str, isInverse?: Bool): Str;
     getMarketTypeByUrl(url: string): string;
     requestId(): int;
-    subscribePublic(url: Str, messageHash: string, payload: any[], channel: Str, params?: Dict, subscription?: Dict | undefined): Promise<any>;
-    subscribePublicMultiple(url: Str, messageHashes: string[], payload: any[], channel: Str, params?: Dict): Promise<any>;
-    unSubscribePublicMultiple(url: Str, topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], payload: any, channel: Str, params?: Dict): Promise<any>;
-    authenticate(url: Str, messageType: Str): Promise<any>;
+    subscribePublic(url: Str, messageHash: string, payload: List, channel: Str, params?: Dict, subscription?: Dict | undefined): Promise<WsOrderBook | ArrayCacheByTimestamp | undefined>;
+    subscribePublicMultiple(url: Str, messageHashes: string[], payload: List, channel: Str, params?: Dict): Promise<Ticker | ArrayCache>;
+    unSubscribePublicMultiple(url: Str, topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], payload: List, channel: Str, params?: Dict): Promise<unknown>;
+    authenticate(url: Str, messageType: string): Promise<unknown>;
     handleAuthenticationMessage(client: Client, message: Dict): void;
-    requestPrivate(url: Str, reqParams: Dict, channel: Str, requestId?: Str): Promise<any>;
-    subscribePrivate(url: Str, messageHash: string, payload: any, channel: Str, params: Dict, requiresUid?: Bool): Promise<any>;
+    requestPrivate(url: Str, reqParams: Dict, channel: Str, requestId?: Str): Promise<Dict | List | boolean | undefined>;
+    subscribePrivate(url: Str, messageHash: string, payload: List | undefined, channel: string, params: Dict, requiresUid?: Bool): Promise<ArrayCacheBySymbolById | Balances | Position[] | Liquidation[]>;
 }

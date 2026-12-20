@@ -124,7 +124,14 @@ declare abstract class Exchange extends _Exchange {
     dataPublicGetV1Leaderboard(params?: {}): Promise<List>;
     dataPublicGetV1MarketPositions(params?: {}): Promise<List>;
     dataPublicGetV1PositionsCombos(params?: {}): Promise<Dict>;
+    dataPublicGetV2Positions(params?: {}): Promise<Dict>;
     dataPublicGetValue(params?: {}): Promise<List>;
+    perpsPublicPostAccountInternalTransfer(params?: {}): Promise<Dict>;
+    rpcPublicPostCall(params?: {}): Promise<Dict>;
+    relayerPublicGetDeployed(params?: {}): Promise<Dict>;
+    relayerPublicGetV1AccountTransactionsParams(params?: {}): Promise<Dict>;
+    relayerPrivateGetV1AccountTransactionsId(params?: {}): Promise<Dict>;
+    relayerPrivatePostSubmit(params?: {}): Promise<Dict>;
     combosPublicGetV1RfqComboMarkets(params?: {}): Promise<Dict>;
     combosPrivatePostV1MakerConfirmations(params?: {}): Promise<Dict>;
     combosPrivatePostV1MakerQuotes(params?: {}): Promise<Dict>;

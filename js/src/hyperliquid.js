@@ -390,8 +390,9 @@ export default class hyperliquid extends Exchange {
                 const unifiedBase = this.safeCurrencyCode(unifiedBaseName);
                 if ((unifiedBase !== undefined) && (quote !== undefined)) {
                     const newSymbol = unifiedBase + '/' + quote;
-                    if (newSymbol in this.markets) {
-                        return this.markets[newSymbol];
+                    const markets = this.markets;
+                    if (newSymbol in markets) {
+                        return markets[newSymbol];
                     }
                 }
             }
@@ -416,8 +417,9 @@ export default class hyperliquid extends Exchange {
         //     }
         //
         const status = this.safeString(response, 'specialStatuses');
+        const statusValue = (status === undefined) ? 'ok' : 'maintenance';
         return {
-            'status': (status === undefined) ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': this.safeInteger(response, 'time'),
             'eta': undefined,
             'url': undefined,
@@ -621,7 +623,7 @@ export default class hyperliquid extends Exchange {
             // python transpiler collapses every for-loop bound to an exclusive
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
-            const maxIteration = this.sum(maxLimit, 1);
+            const maxIteration = maxLimit + 1;
             for (let i = 1; i < maxIteration; i++) {
                 if (i >= fetchDexesLength) {
                     break;
@@ -796,10 +798,11 @@ export default class hyperliquid extends Exchange {
             // Get the part after the decimal separator
             const decimalPart = this.safeString(priceSplitted, 1, '');
             // Count the number of leading zeros in the decimal part
-            let leadingZeros = 0;
-            while ((leadingZeros <= decimalPart.length) && (decimalPart[leadingZeros] === '0')) {
-                leadingZeros = leadingZeros + 1;
+            let remaining = decimalPart;
+            while (remaining.startsWith('0')) {
+                remaining = remaining.slice(1);
             }
+            const leadingZeros = decimalPart.length - remaining.length;
             // Calculate price precision based on leading zeros and significant digits
             pricePrecision = leadingZeros + significantDigits;
         }
@@ -900,7 +903,7 @@ export default class hyperliquid extends Exchange {
             // const marketParts = marketName.split ('/');
             // const baseName = this.safeString (marketParts, 0);
             // const quoteId = this.safeString (marketParts, 1);
-            const fees = this.safeDict(this.fees, 'spot', {});
+            const fees = this.fees['spot'];
             const taker = this.safeNumber(fees, 'taker');
             const maker = this.safeNumber(fees, 'maker');
             const tokensPos = this.safeList(market, 'tokens', []);
@@ -920,6 +923,9 @@ export default class hyperliquid extends Exchange {
             const mappedQuoteId = this.safeString(spotCurrencyMapping, quoteId, quoteId);
             const mappedBase = this.safeCurrencyCode(mappedBaseName);
             const mappedQuote = this.safeCurrencyCode(mappedQuoteId);
+            if ((mappedBase === undefined) || (mappedQuote === undefined)) {
+                continue;
+            }
             const mappedSymbol = mappedBase + '/' + mappedQuote;
             const innerBaseTokenInfo = this.safeDict(baseTokenInfo, 'spec', baseTokenInfo);
             // const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
@@ -1051,11 +1057,11 @@ export default class hyperliquid extends Exchange {
         const contract = true;
         const swap = true;
         if (contract) {
-            if (swap) {
+            if (swap && (settle !== undefined)) {
                 symbol = symbolBase + ':' + settle;
             }
         }
-        const fees = this.safeDict(this.fees, 'swap', {});
+        const fees = this.fees['swap'];
         const taker = this.safeNumber(fees, 'taker');
         const maker = this.safeNumber(fees, 'maker');
         const amountPrecisionStr = this.safeString(market, 'szDecimals');
@@ -1155,8 +1161,9 @@ export default class hyperliquid extends Exchange {
         const [isUnifiedEnabled, paramsValue] = await this.isUnifiedEnabled('fetchBalance', userAddress, shouldRefresh, paramsMarginMode);
         const dex = this.safeString(paramsValue, 'dex');
         const isSpot = ((type === 'spot') || (isUnifiedEnabled === true)) && (dex === undefined);
+        const requestType = (isSpot) ? 'spotClearinghouseState' : 'clearinghouseState';
         const request = {
-            'type': (isSpot) ? 'spotClearinghouseState' : 'clearinghouseState',
+            'type': requestType,
             'user': userAddress,
         };
         const response = await this.publicPostInfo(this.extend(request, paramsValue));
@@ -1247,9 +1254,10 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const coin = (market['swap']) ? this.safeString(market, 'baseName') : market['id'];
         const request = {
             'type': 'l2Book',
-            'coin': (this.safeBool(market, 'swap', false)) ? this.safeString(market, 'baseName') : market['id'],
+            'coin': coin,
         };
         const response = await this.publicPostInfo(this.extend(request, params));
         //
@@ -1300,7 +1308,6 @@ export default class hyperliquid extends Exchange {
         }
         const symbolsNormalized = this.marketSymbols(symbols);
         // at this stage, to get tickers data, we use fetchMarkets endpoints
-        let response = [];
         const type = this.safeString(params, 'type');
         const paramsOmitted = this.omit(params, 'type');
         const [hip3Option, paramsHip3] = this.handleOptionBoolAndParams(paramsOmitted, 'fetchTickers', 'hip3', false);
@@ -1315,27 +1322,29 @@ export default class hyperliquid extends Exchange {
                 }
             }
         }
-        if (hip3) {
-            response = await this.fetchHip3Markets(this.omit(paramsHip3, 'hip3'));
-        }
-        else if (type === 'spot') {
-            response = await this.fetchSpotMarkets(paramsHip3);
-        }
-        else if (type === 'swap') {
-            response = await this.fetchSwapMarkets(paramsHip3);
-        }
-        else {
-            response = await this.fetchMarkets(paramsHip3);
-        }
+        const response = this.toArray(await this.requestTickerMarkets(hip3, type, paramsHip3));
         // same response as under "fetchMarkets"
         const result = {};
         for (let i = 0; i < response.length; i++) {
-            const info = this.safeDict(response[i], 'info', {});
-            const ticker = this.parseTicker(info, this.extend({}, response[i]));
-            const symbol = this.safeString(ticker, 'symbol');
+            const tickerMarket = this.safeDict(response, i, {});
+            const info = this.safeDict(tickerMarket, 'info', {});
+            const ticker = this.parseTicker(info, tickerMarket);
+            const symbol = ticker['symbol'];
             result[symbol] = ticker;
         }
         return this.filterByArrayTickers(result, 'symbol', symbolsNormalized);
+    }
+    async requestTickerMarkets(hip3, type, params = {}) {
+        if (hip3 === true) {
+            return await this.fetchHip3Markets(this.omit(params, 'hip3'));
+        }
+        if (type === 'spot') {
+            return await this.fetchSpotMarkets(params);
+        }
+        if (type === 'swap') {
+            return await this.fetchSwapMarkets(params);
+        }
+        return await this.fetchMarkets(params);
     }
     /**
      * @method
@@ -1349,7 +1358,7 @@ export default class hyperliquid extends Exchange {
     async fetchFundingRate(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        const marketSymbol = this.safeString(market, 'symbol', '');
+        const marketSymbol = market['symbol'];
         const rates = await this.fetchFundingRates([marketSymbol], params);
         const rate = this.safeDict(rates, market['symbol']);
         if (rate === undefined) {
@@ -1614,7 +1623,7 @@ export default class hyperliquid extends Exchange {
             'startTime': startTime,
             'endTime': until,
         };
-        if (this.safeBool(market, 'swap', false)) {
+        if (market['swap']) {
             req['coin'] = this.safeString(market, 'baseName');
         }
         const request = {
@@ -1749,7 +1758,7 @@ export default class hyperliquid extends Exchange {
         const significantDigits = Math.max(5, integerPart.length);
         const result = this.decimalToPrecision(price, ROUND, significantDigits, SIGNIFICANT_DIGITS, this.paddingMode);
         let maxDecimals = 6;
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             maxDecimals = 8;
         }
         const subtractedValue = maxDecimals - this.precisionFromString(this.safeString(market['precision'], 'amount'));
@@ -1958,8 +1967,9 @@ export default class hyperliquid extends Exchange {
     async approveBuilderFee(builder, maxFeeRate) {
         const nonce = this.incrementingNonce();
         const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
@@ -2051,36 +2061,31 @@ export default class hyperliquid extends Exchange {
         const paramsAddress = (address !== undefined) ? params : paramsPublicAddress;
         const [enableUnifiedMarginOption, paramsEnableUnifiedMargin] = this.handleOptionBoolAndParams(paramsAddress, method, 'enableUnifiedMargin');
         let enableUnifiedMargin = enableUnifiedMarginOption;
-        if (enableUnifiedMargin === undefined || shouldRefresh) {
+        if (enableUnifiedMarginOption === undefined || shouldRefresh) {
             const request = {
                 'type': 'userAbstraction',
                 'user': userAddress,
             };
-            let response = undefined;
             try {
                 // the request keys win: a caller's own 'type' or 'user' params (e.g. transfer's
                 // type 'swap') must not overwrite the info query, which would silently fail here
-                const rawResponse = await this.publicPostInfo(this.extend(paramsEnableUnifiedMargin, request));
-                if (typeof rawResponse === 'string') {
-                    response = rawResponse;
-                }
+                enableUnifiedMargin = this.parseUserAbstraction(await this.publicPostInfo(this.extend(paramsEnableUnifiedMargin, request)), enableUnifiedMarginOption);
             }
             catch (e) {
                 if (e instanceof InvalidProxySettings) {
                     throw e; // rethrow this error since it means the user has a problem with their proxy settings that needs to be fixed
                 }
-                response = undefined; // ignore this error and assume unified margin is not enabled
-            }
-            //
-            // "unifiedAccount" | "portfolioMargin" | "disabled" | "default" | "dexAbstraction"
-            //
-            if (response !== undefined) {
-                enableUnifiedMargin = (response.replaceAll('"', '') === 'unifiedAccount');
             }
             // don't cache this result if this is a different addresss
             this.options['enableUnifiedMargin'] = enableUnifiedMargin; // cache this for future calls
         }
         return [enableUnifiedMargin, paramsEnableUnifiedMargin];
+    }
+    parseUserAbstraction(response, fallback) {
+        if (typeof response === 'string') {
+            return response.replaceAll('"', '') === 'unifiedAccount';
+        }
+        return fallback;
     }
     /**
      * @method
@@ -2097,8 +2102,9 @@ export default class hyperliquid extends Exchange {
         const nonce = this.incrementingNonce();
         const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
         const type = this.safeString(paramsPublicAddress, 'type', 'userSetAbstraction');
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'user': userAddress,
             'abstraction': abstraction,
             'nonce': nonce,
@@ -2142,8 +2148,9 @@ export default class hyperliquid extends Exchange {
         const nonce = this.incrementingNonce();
         const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
         const type = this.safeString(paramsPublicAddress, 'type', 'userDexAbstraction');
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'user': userAddress,
             'enabled': enabled,
             'nonce': nonce,
@@ -2566,7 +2573,7 @@ export default class hyperliquid extends Exchange {
             const rawOrder = this.safeDict(orders, i);
             const marketId = this.safeString(rawOrder, 'symbol');
             const market = this.market(marketId);
-            const symbol = this.safeString(market, 'symbol', '');
+            const symbol = market['symbol'];
             const type = this.safeStringUpper(rawOrder, 'type');
             const side = this.safeStringUpper(rawOrder, 'side');
             let amount = this.safeString(rawOrder, 'amount');
@@ -2636,7 +2643,10 @@ export default class hyperliquid extends Exchange {
         }
         const [vaultAddressOption] = this.handleOptionStringAndParams(params2, 'createOrder', 'vaultAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        let groupingValue = grouping;
+        const orderAction = {
+            'type': 'order',
+            'orders': orderReq,
+        };
         if (priorityFee !== undefined) {
             // the priority fee replaces the grouping, so it can't be combined with attached stopLoss/takeProfit orders
             if (grouping !== 'na') {
@@ -2659,13 +2669,11 @@ export default class hyperliquid extends Exchange {
             if (!allIoc && !allPostOnly) {
                 throw new InvalidOrder(this.id + ' createOrders() priorityFee requires every order to be IOC (market orders included) or every order to be post-only and not reduce-only');
             }
-            groupingValue = { 'p': priorityFee };
+            orderAction['grouping'] = { 'p': priorityFee };
         }
-        const orderAction = {
-            'type': 'order',
-            'orders': orderReq,
-            'grouping': groupingValue,
-        };
+        else {
+            orderAction['grouping'] = grouping;
+        }
         if (this.safeBool(this.options, 'approvedBuilderFee', false)) {
             const builder = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6';
             const wallet = this.safeStringLower(this.options, 'builder', builder.toLowerCase());
@@ -3065,7 +3073,7 @@ export default class hyperliquid extends Exchange {
             const id = this.safeString(rawOrder, 'id');
             const marketId = this.safeString(rawOrder, 'symbol');
             const market = this.market(marketId);
-            const symbol = this.safeString(market, 'symbol', '');
+            const symbol = market['symbol'];
             const type = this.safeStringUpper(rawOrder, 'type');
             const isMarket = (type === 'MARKET');
             const side = this.safeStringUpper(rawOrder, 'side');
@@ -3846,6 +3854,8 @@ export default class hyperliquid extends Exchange {
         const statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market',
         };
         return this.safeString(statuses, status, status);
@@ -4278,7 +4288,6 @@ export default class hyperliquid extends Exchange {
             size = Precise.stringAbs(size);
         }
         const rawUnrealizedPnl = this.safeString(entry, 'unrealizedPnl');
-        const absRawUnrealizedPnl = Precise.stringAbs(rawUnrealizedPnl);
         const marginUsed = this.safeString(entry, 'marginUsed');
         let initialMargin = undefined;
         if (isIsolated) {
@@ -4287,7 +4296,7 @@ export default class hyperliquid extends Exchange {
         else {
             initialMargin = marginUsed;
         }
-        const percentage = Precise.stringMul(Precise.stringDiv(absRawUnrealizedPnl, marginUsed), '100');
+        const percentage = Precise.stringMul(Precise.stringDiv(rawUnrealizedPnl, marginUsed), '100');
         const positionValueString = this.safeString(entry, 'positionValue');
         const markPriceString = Precise.stringDiv(positionValueString, size);
         let marginString = undefined;
@@ -4748,8 +4757,9 @@ export default class hyperliquid extends Exchange {
             }
             const strAmountFinal = strAmount; // java req
             const toPerp = (toAccount === 'perp') || (toAccount === 'swap');
+            const hyperliquidChain = isSandboxMode ? 'Testnet' : 'Mainnet';
             const transferPayload = {
-                'hyperliquidChain': isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChain,
                 'amount': strAmountFinal,
                 'toPerp': toPerp,
                 'nonce': nonce,
@@ -4812,8 +4822,9 @@ export default class hyperliquid extends Exchange {
             const defaultDex = ((transferType === 'swap') || (transferType === 'perp')) ? '' : 'spot';
             const sourceDex = this.safeString(paramsSendAsset, 'sourceDex', defaultDex);
             const destinationDex = this.safeString(paramsSendAsset, 'destinationDex', defaultDex);
+            const hyperliquidChainValue = isSandboxMode ? 'Testnet' : 'Mainnet';
             const sendAssetPayload = {
-                'hyperliquidChain': isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChainValue,
                 'destination': masterAddress,
                 'sourceDex': sourceDex,
                 'destinationDex': destinationDex,
@@ -4955,8 +4966,9 @@ export default class hyperliquid extends Exchange {
         }
         else {
             const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
+            const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
             const payload = {
-                'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChain,
                 'destination': address,
                 'amount': this.numberToString(amount),
                 'time': nonce,
@@ -5298,8 +5310,7 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString(record, 'type') === 'vaultDeposit') {
-                const delta = this.safeDict(record, 'delta', {});
-                const deltaVault = this.safeString(delta, 'vault', '');
+                const deltaVault = this.safeString(this.safeDict(record, 'delta', {}), 'vault', '');
                 if (deltaVault === '0x' + vaultAddress) {
                     deposits.push(record);
                 }
@@ -5365,8 +5376,7 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString(record, 'type') === 'vaultWithdraw') {
-                const delta = this.safeDict(record, 'delta', {});
-                const deltaVault = this.safeString(delta, 'vault', '');
+                const deltaVault = this.safeString(this.safeDict(record, 'delta', {}), 'vault', '');
                 if (deltaVault === '0x' + vaultAddress) {
                     withdrawals.push(record);
                 }
@@ -5560,6 +5570,69 @@ export default class hyperliquid extends Exchange {
         const response = await this.privatePostExchange(this.extend(request, params));
         return response;
     }
+    /**
+     * @method
+     * @name hyperliquid#setFundingPremiumFormulas
+     * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+     * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a response object
+     */
+    async setFundingPremiumFormulas(formulas, params = {}) {
+        await this.loadMarkets();
+        const formulaIds = {
+            'impactMid': 'm',
+            'impactSpread': 's',
+            'm': 'm',
+            's': 's',
+        };
+        const keys = Object.keys(formulas);
+        const formulasByAsset = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const formula = this.safeString(formulas, key, '');
+            const formulaId = this.safeString(formulaIds, formula);
+            if (formulaId === undefined) {
+                throw new BadRequest(this.id + ' setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ' + formula + ' for ' + key);
+            }
+            const market = this.safeDict(this.markets, key);
+            const asset = this.safeString(market, 'baseName', key);
+            formulasByAsset[asset] = formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        const assets = this.sort(Object.keys(formulasByAsset));
+        const assetsLength = assets.length;
+        if (assetsLength === 0) {
+            throw new ArgumentsRequired(this.id + ' setFundingPremiumFormulas() requires at least one asset in the formulas argument');
+        }
+        const sortedFormulas = [];
+        for (let i = 0; i < assetsLength; i++) {
+            const asset = assets[i];
+            sortedFormulas.push([asset, this.safeString(formulasByAsset, asset)]);
+        }
+        const nonce = this.incrementingNonce();
+        const request = {
+            'nonce': nonce,
+        };
+        const action = {
+            'type': 'perpDeploy',
+            'setFundingPremiumFormulas': sortedFormulas,
+        };
+        const signature = this.signL1Action(action, nonce);
+        request['action'] = action;
+        request['signature'] = signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
+        const response = await this.privatePostExchange(this.extend(request, params));
+        return response;
+    }
     buildApproveAgentSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:ApproveAgent': [
@@ -5587,10 +5660,11 @@ export default class hyperliquid extends Exchange {
         const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
         const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         // the name is always part of the signed message, it is empty for the unnamed API wallet
+        const agentNameValue = (agentName === undefined) ? '' : agentName;
         const payload = {
             'hyperliquidChain': hyperliquidChain,
             'agentAddress': agentAddress,
-            'agentName': (agentName === undefined) ? '' : agentName,
+            'agentName': agentNameValue,
             'nonce': nonce,
         };
         const sig = this.buildApproveAgentSig(payload);
@@ -6502,7 +6576,7 @@ export default class hyperliquid extends Exchange {
         const market = this.market(symbol);
         const [vaultAddressOption, params2] = this.handleOptionStringAndParams2(params, 'createOrder', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const order = {
             'symbol': symbolValue,
             'type': type,

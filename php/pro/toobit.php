@@ -6,10 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -61,31 +61,30 @@ class toobit extends \ccxt\async\toobit {
                         '1M' => '1M',
                     ),
                     'watchOrderBookForSymbols' => array(
-                        'channel' => 'depth', // depth, diffDepth
+                        'channel' => 'depth',
                     ),
-                    'listenKeyRefreshRate' => 1200000, // 20 mins
+                    'listenKeyRefreshRate' => 1200000,
                 ),
             ),
             'streaming' => array(
-                'keepAlive' => (60 - 1) * 5 * 1000, // every 5 minutes
+                'keepAlive' => (60 - 1) * 5 * 1000,
                 'ping' => array($this, 'ping'),
             ),
             'exceptions' => array(
                 'ws' => array(
-                    'exact' => array(
-                    ),
+                    'exact' => array(),
                 ),
             ),
         ));
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): array {
         return array(
             'ping' => $this->milliseconds(),
         );
     }
 
-    public function handle_list_message(Client $client, array $message) {
+    public function handle_list_message(Client $client, array $message): void {
         for ($i = 0; $i < count($message); $i++) {
             // a non-object element reads as {}, which carries no event name and is ignored
             $this->handle_list_item($client, $this->safe_dict($message, $i, array()));
@@ -94,27 +93,13 @@ class toobit extends \ccxt\async\toobit {
 
     public function handle_list_item(Client $client, array $item): void {
         // private streams
-        $methods = array(
-            'trade' => array($this, 'handle_trades'),
-            'kline' => array($this, 'handle_ohlcv'),
-            'realtimes' => array($this, 'handle_tickers'),
-            'depth' => array($this, 'handle_order_book_partial_snapshot'),
-            'diffDepth' => array($this, 'handle_order_book'),
-            'outboundAccountInfo' => array($this, 'handle_balance'),
-            'outboundContractAccountInfo' => array($this, 'handle_balance'),
-            'executionReport' => array($this, 'handle_order'),
-            'contractExecutionReport' => array($this, 'handle_order'),
-            'ticketInfo' => array($this, 'handle_my_trade'),
-            'outboundContractPositionInfo' => array($this, 'handle_positions'),
-        );
         $event = $this->safe_string($item, 'e');
-        $method = $this->safe_value($methods, $event);
-        if ($method !== null) {
-            $method($client, $item);
+        if ($event !== null) {
+            $this->handle_stream_message($client, $item, $event);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // public
         //
@@ -165,26 +150,34 @@ class toobit extends \ccxt\async\toobit {
             $this->handle_incoming_pong($client, $pongTimestamp);
             return;
         }
-        $methods = array(
-            'trade' => array($this, 'handle_trades'),
-            'kline' => array($this, 'handle_ohlcv'),
-            'realtimes' => array($this, 'handle_tickers'),
-            'depth' => array($this, 'handle_order_book_partial_snapshot'),
-            'diffDepth' => array($this, 'handle_order_book'),
-            'outboundAccountInfo' => array($this, 'handle_balance'),
-            'outboundContractAccountInfo' => array($this, 'handle_balance'),
-            'executionReport' => array($this, 'handle_order'),
-            'contractExecutionReport' => array($this, 'handle_order'),
-            'ticketInfo' => array($this, 'handle_my_trade'),
-            'outboundContractPositionInfo' => array($this, 'handle_positions'),
-        );
-        $method = $this->safe_value($methods, $topic);
-        if ($method !== null) {
-            $method($client, $message);
+        if ($topic !== null) {
+            $this->handle_stream_message($client, $message, $topic);
         }
     }
 
-    public function handle_incoming_pong(Client $client, ?int $pongTimestamp) {
+    public function handle_stream_message(Client $client, array $message, string $topic): void {
+        if ($topic === 'trade') {
+            $this->handle_trades($client, $message);
+        } elseif ($topic === 'kline') {
+            $this->handle_ohlcv($client, $message);
+        } elseif ($topic === 'realtimes') {
+            $this->handle_tickers($client, $message);
+        } elseif ($topic === 'depth') {
+            $this->handle_order_book_partial_snapshot($client, $message);
+        } elseif ($topic === 'diffDepth') {
+            $this->handle_order_book($client, $message);
+        } elseif (($topic === 'outboundAccountInfo') || ($topic === 'outboundContractAccountInfo')) {
+            $this->handle_balance($client, $message);
+        } elseif (($topic === 'executionReport') || ($topic === 'contractExecutionReport')) {
+            $this->handle_order($client, $message);
+        } elseif ($topic === 'ticketInfo') {
+            $this->handle_my_trade($client, $message);
+        } elseif ($topic === 'outboundContractPositionInfo') {
+            $this->handle_positions($client, $message);
+        }
+    }
+
+    public function handle_incoming_pong(Client $client, ?int $pongTimestamp): void {
         $client->lastPong = $pongTimestamp;
     }
 
@@ -198,13 +191,13 @@ class toobit extends \ccxt\async\toobit {
          *
          * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
          *
-         * @param {string} $symbol unified market $symbol of the market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -213,16 +206,16 @@ class toobit extends \ccxt\async\toobit {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
          * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
          *
-         * @param {string[]} $symbols unified $symbol of the market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -239,7 +232,7 @@ class toobit extends \ccxt\async\toobit {
             'topic' => 'trade',
             'event' => 'sub',
         );
-        $trades = Async\await($this->watch_multiple($this->safe_string($this->urls['api']['ws'], 'common', '') . '/quote/ws/v1', $messageHashes, $this->extend($request, $params), $messageHashes));
+        $trades = Async\await($this->watch_multiple(($this->urls['api']['ws']['common']) . '/quote/ws/v1', $messageHashes, $this->extend($request, $params), $messageHashes));
         $first = $this->safe_dict($trades, 0);
         $tradeSymbol = $this->safe_string($first, 'symbol');
         $limitResolved = $limit;
@@ -249,7 +242,7 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         symbol: "DOGEUSDT",
@@ -282,7 +275,7 @@ class toobit extends \ccxt\async\toobit {
         }
         $stored = $this->trades[$symbol];
         $data = $this->safe_list($message, 'data', array());
-        $parsedTrades = $this->array_concat($this->parse_ws_trades($data, $market), array());
+        $parsedTrades = array_merge($this->parse_ws_trades($data, $market), array());
         for ($i = 0; $i < count($parsedTrades); $i++) {
             $stored->append($parsedTrades[$i]);
         }
@@ -305,7 +298,7 @@ class toobit extends \ccxt\async\toobit {
          * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -313,23 +306,25 @@ class toobit extends \ccxt\async\toobit {
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $params['callerMethodName'] = 'watchOHLCV';
-        $result = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $since, $limit, $params));
+        $result = Async\await($this->watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $since, $limit, $params));
         $bySymbol = $result[$symbol];
         return $bySymbol[$timeframe];
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://api-docs.toobit.com/api/spot-websocket-$market-$data->html#kline-candlestick-streams
-         * @see https://api-docs.toobit.com/api/usdt-m-websocket-$market-$data->html#kline-candlestick-streams
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
          *
-         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and $timeframes to fetch OHLCV $data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -338,7 +333,7 @@ class toobit extends \ccxt\async\toobit {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->safe_string($this->urls['api']['ws'], 'common', '') . '/quote/ws/v1';
+        $url = ($this->urls['api']['ws']['common']) . '/quote/ws/v1';
         $messageHashes = array();
         $timeframes = $this->safe_dict($this->options['ws'], 'timeframes', array());
         $marketIds = array();
@@ -372,7 +367,7 @@ class toobit extends \ccxt\async\toobit {
         return $this->create_ohlcv_object($symbol, $timeframe, $filtered);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         symbol: 'DOGEUSDT',
@@ -400,28 +395,27 @@ class toobit extends \ccxt\async\toobit {
         //
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->market($marketId);
-        $symbol = $this->safe_string($market, 'symbol', '');
+        $symbol = $market['symbol'];
         $params = $this->safe_dict($message, 'params', array());
         $timeframeId = $this->safe_string($params, 'klineType');
         $timeframe = $this->find_timeframe($timeframeId);
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
+        if ($timeframe === null) {
+            return;
         }
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options['ws'], 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($timeframe !== null) {
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $parsed = $this->parse_ws_ohlcv($data[$i], $market);
             $stored->append($parsed);
         }
         $messageHash = 'ohlcv::' . $symbol . '::' . $timeframe;
-        $resolveData = array( $symbol, $timeframe, $stored );
+        $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -449,20 +443,19 @@ class toobit extends \ccxt\async\toobit {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
-         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-$symbol-ticker-streams
-         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-$symbol-ticker-streams
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $params));
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $params));
         return $tickers[$symbolValue];
     }
 
@@ -472,14 +465,13 @@ class toobit extends \ccxt\async\toobit {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
          *
-         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-$symbol-$ticker-streams
-         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-$symbol-$ticker-streams
-         *
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} $symbols unified $symbol of the market to fetch the $ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -496,7 +488,7 @@ class toobit extends \ccxt\async\toobit {
             'topic' => 'realtimes',
             'event' => 'sub',
         );
-        $ticker = Async\await($this->watch_multiple($this->safe_string($this->urls['api']['ws'], 'common', '') . '/quote/ws/v1', $messageHashes, $this->extend($request, $params), $messageHashes));
+        $ticker = Async\await($this->watch_multiple(($this->urls['api']['ws']['common']) . '/quote/ws/v1', $messageHashes, $this->extend($request, $params), $messageHashes));
         if ($this->newUpdates) {
             $result = array();
             $tickerSymbol = $this->safe_string($ticker, 'symbol');
@@ -508,7 +500,7 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_tickers(Client $client, array $message) {
+    public function handle_tickers(Client $client, array $message): void {
         //
         //    {
         //        "symbol": "DOGEUSDT",
@@ -581,12 +573,12 @@ class toobit extends \ccxt\async\toobit {
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -602,10 +594,10 @@ class toobit extends \ccxt\async\toobit {
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -618,7 +610,7 @@ class toobit extends \ccxt\async\toobit {
             $messageHashes[] = 'orderBook::' . $symbol . '::' . $channel;
         }
         $marketIds = $this->market_ids($symbolsNormalized);
-        $url = $this->safe_string($this->urls['api']['ws'], 'common', '') . '/quote/ws/v1';
+        $url = ($this->urls['api']['ws']['common']) . '/quote/ws/v1';
         $request = array(
             'symbol' => implode(',', $marketIds),
             'topic' => $channel,
@@ -628,7 +620,7 @@ class toobit extends \ccxt\async\toobit {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         symbol: 'DOGEUSDT',
@@ -678,12 +670,12 @@ class toobit extends \ccxt\async\toobit {
         }
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta);
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_order_book_partial_snapshot(Client $client, array $message) {
+    public function handle_order_book_partial_snapshot(Client $client, array $message): void {
         //
         //     {
         //         symbol: 'DOGEUSDT',
@@ -709,7 +701,7 @@ class toobit extends \ccxt\async\toobit {
         $this->set_order_book_snapshot($client, $message, 'depth');
     }
 
-    public function set_order_book_snapshot(Client $client, array $message, string $channel) {
+    public function set_order_book_snapshot(Client $client, array $message, string $channel): void {
         $data = $this->safe_list($message, 'data', array());
         $length = count($data);
         if ($length === 0) {
@@ -744,7 +736,7 @@ class toobit extends \ccxt\async\toobit {
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-account.html#event-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -775,7 +767,7 @@ class toobit extends \ccxt\async\toobit {
         return Async\await($this->watch($url, $messageHash, $paramsMarketType, $subscriptionHash));
     }
 
-    public function set_balance_cache(Client $client, ?string $marketType, ?string $subscriptionHash = null, $params = array()) {
+    public function set_balance_cache(Client $client, ?string $marketType, ?string $subscriptionHash = null, $params = array()): void {
         if (($subscriptionHash === null) || (is_array($client->subscriptions) && array_key_exists($subscriptionHash ?? '', $client->subscriptions))) {
             return;
         }
@@ -790,7 +782,7 @@ class toobit extends \ccxt\async\toobit {
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot
         //
@@ -854,12 +846,14 @@ class toobit extends \ccxt\async\toobit {
         $client->resolve($this->balance[$type], $type . ':balance');
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, ?string $marketType) {
+    public function load_balance_snapshot(Client $client, string $messageHash, ?string $marketType): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $marketType);
     }
 
     private function do_load_balance_snapshot(Client $client, string $messageHash, ?string $marketType) {
-        $response = Async\await($this->fetch_balance(array( 'type' => $marketType )));
+        $response = Async\await($this->fetch_balance(array(
+            'type' => $marketType,
+        )));
         $type = 'contract';
         if ($marketType === 'spot') {
             $type = 'spot';
@@ -880,16 +874,16 @@ class toobit extends \ccxt\async\toobit {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://api-docs.toobit.com/api/spot-websocket-account.html#payload-order-update
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-account.html#event-order
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -910,7 +904,7 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_symbol_since_limit($orders, $symbolValue, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //    {
         //        "e": "executionReport",
@@ -1007,17 +1001,17 @@ class toobit extends \ccxt\async\toobit {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://api-docs.toobit.com/api/spot-websocket-account.html#payload-ticket-push
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-account.html#event-trade-update
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1038,7 +1032,7 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //    {
         //        "e": "ticketInfo",
@@ -1099,11 +1093,10 @@ class toobit extends \ccxt\async\toobit {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://api-docs.toobit.com/api/usdt-m-websocket-account.html#event-position-update
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
@@ -1128,11 +1121,11 @@ class toobit extends \ccxt\async\toobit {
         $url = $this->get_user_stream_url();
         $client = $this->client($url);
         $this->set_positions_cache($client, $type, $symbolsNormalized);
-        $cache = $this->safe_value($this->positionsByType, $type);
-        if ($cache === null) {
+        if (!(is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType))) {
             $snapshot = Async\await($client->future($type . ':fetchPositionsSnapshot'));
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
+        $cache = $this->positionsByType[$type];
         $newPositions = Async\await($this->watch($url, $messageHash, null, $messageHash));
         if ($this->newUpdates) {
             return $newPositions;
@@ -1140,7 +1133,7 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, string $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, string $type, ?array $symbols = null): void {
         if (is_array($this->positionsByType) && array_key_exists($type ?? '', $this->positionsByType)) {
             return;
         }
@@ -1156,7 +1149,7 @@ class toobit extends \ccxt\async\toobit {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_positions_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $type);
     }
 
@@ -1179,7 +1172,7 @@ class toobit extends \ccxt\async\toobit {
         }
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         // [
         //     {
@@ -1211,7 +1204,7 @@ class toobit extends \ccxt\async\toobit {
         $cache = $this->positionsByType[$accountType];
         // handleMessage's fallback dispatches one item at a time
         $position = $this->parse_ws_position($message);
-        $newPositions = array( $position );
+        $newPositions = array($position);
         $cache->append($position);
         // no local may be named `positions` in this method: build/transpile.ts
         // appends `$` to every local name wherever it appears, string literals
@@ -1262,7 +1255,7 @@ class toobit extends \ccxt\async\toobit {
         ));
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1298,7 +1291,10 @@ class toobit extends \ccxt\async\toobit {
                     // retry rather than dial .../ws/undefined for 20 minutes
                     throw new AuthenticationError($this->id . ' authenticate() received an empty listenKey');
                 }
-                $this->set_ws_options(array( 'listenKey' => $listenKey, 'lastAuthenticatedTime' => $time ));
+                $this->set_ws_options(array(
+                    'listenKey' => $listenKey,
+                    'lastAuthenticatedTime' => $time,
+                ));
                 $this->delay($listenKeyRefreshRate, array($this, 'keep_alive_listen_key'), $params);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
@@ -1314,11 +1310,11 @@ class toobit extends \ccxt\async\toobit {
         }
     }
 
-    public function set_ws_options(array $entry) {
+    public function set_ws_options(array $entry): void {
         $this->options['ws'] = $this->extend($this->safe_dict($this->options, 'ws', array()), $entry);
     }
 
-    public function keep_alive_listen_key($params = array()) {
+    public function keep_alive_listen_key($params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($params);
     }
 
@@ -1331,16 +1327,22 @@ class toobit extends \ccxt\async\toobit {
         }
         try {
             $response = Async\await($this->privatePostApiV1UserDataStream($params));
-            $this->set_ws_options(array( 'listenKey' => $this->safe_string($response, 'listenKey'), 'lastAuthenticatedTime' => $this->milliseconds() ));
+            $this->set_ws_options(array(
+                'listenKey' => $this->safe_string($response, 'listenKey'),
+                'lastAuthenticatedTime' => $this->milliseconds(),
+            ));
         } catch (Exception $error) {
             $url = $this->get_user_stream_url();
             $client = $this->client($url);
-            $messageHashes = is_array($client->futures) ? array_keys($client->futures) : array();
+            $messageHashes = $this->find_message_hashes($client, '');
             for ($i = 0; $i < count($messageHashes); $i++) {
                 $messageHash = $messageHashes[$i];
                 $client->reject($error, $messageHash);
             }
-            $this->set_ws_options(array( 'listenKey' => null, 'lastAuthenticatedTime' => 0 ));
+            $this->set_ws_options(array(
+                'listenKey' => null,
+                'lastAuthenticatedTime' => 0,
+            ));
             return;
         }
         // whether or not to schedule another listenKey keepAlive request
@@ -1349,7 +1351,7 @@ class toobit extends \ccxt\async\toobit {
     }
 
     public function get_user_stream_url(): string {
-        $wsBaseUrl = $this->safe_string($this->urls['api']['ws'], 'common', '');
+        $wsBaseUrl = $this->urls['api']['ws']['common'];
         $listenKey = $this->safe_string($this->options['ws'], 'listenKey', '');
         return $wsBaseUrl . '/api/v1/ws/' . $listenKey;
     }
@@ -1364,7 +1366,7 @@ class toobit extends \ccxt\async\toobit {
         $code = $this->safe_string($message, 'code');
         if ($code !== null) {
             $desc = $this->safe_string($message, 'desc', '');
-            $msg = $this->id . ' code => ' . $code . ' message => ' . $desc;
+            $msg = $this->id . ' code: ' . $code . ' message: ' . $desc;
             $exception = new ExchangeError($msg); // c# fix
             $client->reject($exception);
             return true;

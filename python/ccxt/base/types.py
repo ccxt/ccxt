@@ -3,11 +3,13 @@
 
 import sys
 import types
-from typing import Type, Callable, Generic, TypeVar, Any as PythonAny
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any as PythonAny, Awaitable, Callable, Generic, Literal, Type, TypedDict, TypeVar, overload
 
-
-from typing import TypedDict, Literal
+if TYPE_CHECKING:
+    # PredictionExchange and the async REST Exchange both extend async BaseExchange.
+    from ccxt.async_support.base.exchange import BaseExchange as AsyncExchange
+    from ccxt.base.exchange import Exchange as SyncExchange
 
 if sys.version_info >= (3, 11):
     from typing import NotRequired
@@ -44,7 +46,19 @@ class Entry(Generic[_EntryReturns]):
 
         self.unbound_method = unbound_method
 
-    def __get__(self, instance, owner) -> Callable[..., _EntryReturns]:
+    @overload
+    def __get__(self, instance: 'AsyncExchange', owner: type) -> Callable[..., Awaitable[_EntryReturns]]: ...
+
+    @overload
+    def __get__(self, instance: 'SyncExchange', owner: type) -> Callable[..., _EntryReturns]: ...
+
+    @overload
+    def __get__(self, instance: None, owner: type['AsyncExchange']) -> Callable[..., Awaitable[_EntryReturns]]: ...
+
+    @overload
+    def __get__(self, instance: None, owner: type['SyncExchange']) -> Callable[..., _EntryReturns]: ...
+
+    def __get__(self, instance, owner) -> Callable[..., _EntryReturns | Awaitable[_EntryReturns]]:
         if instance is None:
             return self.unbound_method
         else:
@@ -69,9 +83,9 @@ Str = str | None
 Strings = list[str] | None
 Int = int | None
 Bool = bool | None
-MarketType = Literal['spot', 'margin', 'swap', 'future', 'option']
+MarketType = Literal['spot', 'margin', 'swap', 'cfd', 'future', 'option']
 SubType = Literal['linear', 'inverse']
-DefaultType = Literal['spot', 'margin', 'option', 'swap', 'future']
+DefaultType = Literal['spot', 'margin', 'option', 'swap', 'cfd', 'future']
 DefaultSubType = Literal['linear', 'inverse']
 
 
@@ -480,6 +494,8 @@ class MarketInterface(TypedDict):
     future: bool
     option: bool
     index: Bool
+    cfd: Bool
+    tokenized: Bool
     stock: Bool
     prediction: Bool
     contract: bool

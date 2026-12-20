@@ -734,7 +734,7 @@ func (this *BaseExchange) WatchOHLCV(symbol string, options ...WatchOHLCVOptions
 	var res []OHLCV = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchWebEndpoint(method string, endpointMethod any, returnAsJson bool, options ...FetchWebEndpointOptions) (map[string]any, error) {
+func (this *BaseExchange) FetchWebEndpoint(method string, endpointMethod string, returnAsJson bool, options ...FetchWebEndpointOptions) (map[string]any, error) {
 
 	opts := FetchWebEndpointOptionsStruct{}
 
@@ -745,7 +745,7 @@ func (this *BaseExchange) FetchWebEndpoint(method string, endpointMethod any, re
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	res, _ := r.Value.(map[string]any)
 	return res, nil
 }
 func (this *BaseExchange) Fetch2(path string, config map[string]any, options ...Fetch2Options) (map[string]any, error) {
@@ -759,7 +759,7 @@ func (this *BaseExchange) Fetch2(path string, config map[string]any, options ...
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	res, _ := r.Value.(map[string]any)
 	return res, nil
 }
 func (this *BaseExchange) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {

@@ -6,11 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestMarginMode(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any) {
-	var format map[string]any = map[string]any{
-		"info":       map[string]any{},
-		"symbol":     "BTC/USDT:USDT",
-		"marginMode": "cross",
-	}
-	var emptyAllowedFor []any = []any{"symbol"}
+	format := map[string]any{"info": map[string]any{}, "symbol": "BTC/USDT:USDT", "marginMode": "cross"}
+	emptyAllowedFor := []string{"symbol"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 }

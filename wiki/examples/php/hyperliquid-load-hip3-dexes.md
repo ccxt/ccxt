@@ -23,14 +23,14 @@ function example() {
             'options' => array(
                 'fetchMarkets' => array(
                     'hip3' => array(
-                        'dexes' => ['flx', 'xyz'],
+                        'dexes' => array('flx', 'xyz'),
                         'limit' => 10,
                     ),
                 ),
             ),
         ));
-        \React\Async\await($exchange->load_markets());
-        $markets = is_array($exchange->markets) ? array_values($exchange->markets) : array();
+        Async\await($exchange->load_markets());
+        $markets = (is_array($exchange->markets) ? array_values($exchange->markets) : array());
         for ($i = 0; $i < count($markets); $i++) {
             $market = $markets[$i];
             if ($market['info']['hip3']) {
@@ -40,7 +40,6 @@ function example() {
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

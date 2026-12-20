@@ -1,12 +1,22 @@
+import type { Dispatcher } from 'undici';
 import * as functions from './functions.js';
 import WsClient from './ws/WsClient.js';
 import type Client from './ws/Client.js';
 import { type FutureInterface } from './ws/Future.js';
 import { WsOrderBook, IndexedOrderBook, CountedOrderBook } from './ws/OrderBook.js';
-import type { Market, Trade, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFee, DepositWithdrawFees, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CancellationRequest, IsolatedBorrowRate, IsolatedBorrowRates, CrossBorrowRates, CrossBorrowRate, Dict, FundingRates, LeverageTiers, Bool, int, DepositAddress, LongShortRatio, OrderBooks, OpenInterests, ConstructorArgs, ADL, NullableDict, SubType, NestedDictionary, List, NullableList, Status, PositionModeInfo, MarginLoan, AllGreeks, DepositAddresses, OrderBookL3 } from './types.js';
+import type { Market, Trade, FeeInterface, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFee, DepositWithdrawFees, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CancellationRequest, IsolatedBorrowRate, IsolatedBorrowRates, CrossBorrowRates, CrossBorrowRate, Dict, FundingRates, LeverageTiers, Bool, int, DepositAddress, LongShortRatio, OrderBooks, OpenInterests, ConstructorArgs, ADL, NullableDict, SubType, NestedDictionary, List, NullableList, Status, PositionModeInfo, MarginLoan, AllGreeks, DepositAddresses, OrderBookL3 } from './types.js';
 import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
+declare const { isNode, isBun, selfIsDefined, deepExtend, extend, clone, unique, indexBy, sortBy, sortBy2, safeFloat2, groupBy, aggregate, uuid, unCamelCase, precisionFromString, Throttler, capitalize, now, decimalToPrecision, safeValue, safeValue2, safeString, safeString2, seconds, milliseconds, binaryToBase16, numberToBE, base16ToBinary, iso8601, omit, isJsonEncodedObject, safeInteger, sum, omitZero, implodeParams, extractParams, json, binaryConcat, hash, arrayConcat, encode, urlencode, hmac, numberToString, roundTimeframe, parseTimeframe, safeInteger2, safeStringLower, parse8601, yyyymmdd, safeStringUpper, safeTimestamp, binaryConcatArray, ymdhms, stringToBase64, decode, uuid22, safeIntegerProduct2, safeIntegerProduct, safeStringLower2, yymmdd, base58ToBinary, binaryToBase58, safeTimestamp2, rawencode, keysort, sort, inArray, isEmpty, filterBy, uuid16, safeFloat, base64ToBinary, safeStringUpper2, urlencodeWithArrayRepeat, microseconds, binaryToBase64, strip, toArray, safeFloatN, safeIntegerN, safeIntegerProductN, safeTimestampN, safeValueN, safeStringN, safeStringLowerN, safeStringUpperN, urlencodeNested, urlencodeBase64, parseDate, ymd, base64ToString, crc32, packb, TRUNCATE, ROUND, DECIMAL_PLACES, NO_PADDING, TICK_SIZE, SIGNIFICANT_DIGITS, sleep, readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows, }: typeof functions;
 export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, Bool, OrderType, OrderSide, Position, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, CrossBorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, Conversion, DepositAddress, LongShortRatio, ADL } from './types.js';
+type ProxyCallback = (url: Str, method: Str, headers: NullableDict, body: unknown) => Str;
+type LegacyAgent = {
+    options?: {
+        rejectUnauthorized?: boolean;
+    };
+    proxy?: string | URL;
+};
+type ProxyAgentConstructor = new (url: string) => LegacyAgent;
 /**
  * @class Exchange
  */
@@ -19,7 +29,7 @@ export declare class BaseExchange {
     certified: boolean;
     pro: boolean;
     countries: Strings;
-    proxy: any;
+    proxy: Str | ProxyCallback;
     proxyUrl: Str;
     proxy_url: Str;
     proxyUrlCallback: any;
@@ -53,9 +63,9 @@ export declare class BaseExchange {
     returnResponseHeaders: boolean;
     origin: string;
     MAX_VALUE: number;
-    agent: any;
-    httpAgent: any;
-    httpsAgent: any;
+    agent: LegacyAgent | undefined;
+    httpAgent: import('node:http').Agent | undefined;
+    httpsAgent: LegacyAgent | undefined;
     minFundingAddressLength: number;
     networkAliases: Dictionary<string>;
     substituteCommonCurrencyCodes: boolean;
@@ -64,14 +74,14 @@ export declare class BaseExchange {
     handleContentTypeApplicationZip: boolean;
     reduceFees: boolean;
     fetchImplementation: any;
-    AbortError: any;
-    FetchError: any;
-    fetchImplementationLoading?: Promise<any>;
+    AbortError: typeof DOMException;
+    FetchError: typeof TypeError;
+    fetchImplementationLoading?: Promise<void>;
     fetchIsNative: boolean;
     undiciModule: any;
     zlibModule: any;
     httpStatusTexts: Dict;
-    fetchDispatcher: any;
+    fetchDispatcher: Dispatcher | undefined;
     validateServerSsl: boolean;
     validateClientSsl: boolean;
     timeout: number;
@@ -127,13 +137,13 @@ export declare class BaseExchange {
     last_json_response: Dict | undefined;
     last_response_headers: Dictionary<string> | undefined;
     last_request_headers: Dictionary<string> | undefined;
-    last_request_body: any;
+    last_request_body: Str;
     last_request_url: Str;
     last_request_path: Str;
-    fetchHistoryCache: Dictionary<any>[];
+    fetchHistoryCache: Dict[];
     fetchHistoryCacheSize: number;
     id: string;
-    markets: Dictionary<any> | undefined;
+    markets: Dict | undefined;
     has: Dictionary<boolean | 'emulated' | undefined>;
     features: Dictionary<NullableDict>;
     status: {
@@ -157,11 +167,11 @@ export declare class BaseExchange {
     };
     rateLimit: Num;
     tokenBucket: Dictionary<number>;
-    throttler: any;
+    throttler: InstanceType<typeof Throttler>;
     enableRateLimit: boolean;
     rollingWindowSize: number;
     rateLimiterAlgorithm: string;
-    httpExceptions: Dictionary<any>;
+    httpExceptions: Dict;
     limits: {
         amount?: MinMax;
         cost?: MinMax;
@@ -181,8 +191,9 @@ export declare class BaseExchange {
             withdraw: {};
             deposit: {};
         };
+        [key: string]: Dict;
     };
-    markets_by_id: Dictionary<any[]> | undefined;
+    markets_by_id: Dictionary<List> | undefined;
     symbols: string[];
     ids: Strings;
     currencies: Currencies;
@@ -204,22 +215,37 @@ export declare class BaseExchange {
     name: Str;
     lastRestRequestTimestamp: int;
     targetAccount: string;
-    httpProxyAgentModule: any;
-    httpsProxyAgentModule: any;
-    socksProxyAgentModule: any;
+    httpProxyAgentModule: {
+        HttpProxyAgent: ProxyAgentConstructor;
+    } | undefined;
+    httpsProxyAgentModule: {
+        HttpsProxyAgent: ProxyAgentConstructor;
+    } | undefined;
+    socksProxyAgentModule: {
+        SocksProxyAgent: ProxyAgentConstructor;
+    } | undefined;
     socksProxyAgentModuleChecked: boolean;
-    proxyDictionaries: Dictionary<any>;
+    proxyDictionaries: Dict;
     proxyDictionariesMaxSize: number;
-    proxiesModulesLoading?: Promise<any>;
+    proxiesModulesLoading?: Promise<void>;
     alias: boolean;
     clients: Dictionary<WsClient>;
     newUpdates: boolean;
     streaming: Dictionary<Dict>;
     sleep: typeof functions.sleep;
-    deepExtend: typeof functions.deepExtend;
-    deepExtendSafe: typeof functions.deepExtend;
+    deepExtend: {
+        <T extends Dictionary<unknown>, U extends Dictionary<unknown>>(first: unknown extends T ? never : string extends keyof T ? T : never, second: unknown extends U ? never : string extends keyof U ? U : never): Dict;
+        (...args: unknown[]): any;
+    };
+    deepExtendSafe: {
+        <T extends Dictionary<unknown>, U extends Dictionary<unknown>>(first: unknown extends T ? never : string extends keyof T ? T : never, second: unknown extends U ? never : string extends keyof U ? U : never): Dict;
+        (...args: unknown[]): any;
+    };
     isNode: boolean;
-    extend: typeof functions.extend;
+    extend: {
+        <T extends Dictionary<unknown>, U extends Dictionary<unknown>>(base: string extends keyof T ? never : keyof T extends never ? never : T, params: unknown extends U ? never : string extends keyof U ? U : never): Dict & { [K in keyof T]: T[K] | U[string]; };
+        (...args: unknown[]): any;
+    };
     clone: typeof functions.clone;
     unique: typeof functions.unique;
     indexBy: typeof functions.indexBy;
@@ -241,7 +267,7 @@ export declare class BaseExchange {
     safeFloat: typeof functions.safeFloat;
     safeFloat2: typeof functions.safeFloat2;
     seconds: typeof functions.seconds;
-    milliseconds: () => number;
+    milliseconds: () => int;
     binaryToBase16: (data: Uint8Array) => string;
     numberToBE: typeof functions.numberToBE;
     base16ToBinary: (str: string) => Uint8Array;
@@ -282,7 +308,10 @@ export declare class BaseExchange {
     base64ToBinary: (str: string) => Uint8Array;
     safeTimestamp2: typeof functions.safeTimestamp2;
     rawencode: typeof functions.rawencode;
-    keysort: typeof functions.keysort;
+    keysort: {
+        <T extends Dictionary<unknown>>(x: T): { [K in keyof T as K extends string ? K : never]: T[K]; } & Dict;
+        (x: Dict | undefined, out?: Dict): Dict;
+    };
     sort: typeof functions.sort;
     inArray: typeof functions.inArray;
     safeStringLower2: typeof functions.safeStringLower2;
@@ -322,9 +351,8 @@ export declare class BaseExchange {
      * @param {boolean} validate false skips certificate and hostname verification
      */
     setValidateServerSsl(validate: boolean): void;
-    loadExchangeSpecificFiles(): Promise<void>;
     uuid5(namespace: string, name: string): string;
-    encodeURIComponent(...args: any[]): string;
+    encodeURIComponent(...args: List): string;
     /**
      * @method
      * @name Exchange#getCcxtVersion
@@ -332,19 +360,18 @@ export declare class BaseExchange {
      * @returns {string} the semver version of the ccxt library, or "unknown" when unavailable
      */
     getCcxtVersion(): string;
-    throttle(cost?: Num): any;
+    throttle(cost?: Num): Promise<unknown>;
     initThrottler(): void;
-    log(...args: any[]): void;
-    loadProxyModules(): Promise<any>;
-    setProxyAgents(httpProxy: any, httpsProxy: any, socksProxy: any): any;
-    loadHttpProxyAgent(): Promise<any>;
-    getHttpAgentIfNeeded(url: any): any;
-    addFetchCache(data: any): void;
+    log(...args: unknown[]): void;
+    loadProxyModules(): Promise<void>;
+    setProxyAgents(httpProxy: Str | null, httpsProxy: Str | null, socksProxy: Str | null): NullableDict;
+    loadHttpProxyAgent(): Promise<import('node:http').Agent>;
+    getHttpAgentIfNeeded(url: string): import('node:http').Agent | undefined;
+    addFetchCache(data: Dict): void;
     getFetchCache(): Dict[];
-    isBinaryMessage(msg: any): boolean;
-    stringToBinary(content: any): Uint8Array;
-    binaryToString(binary: any): string;
-    decodeProtoMsg(data: any): Dict;
+    isBinaryMessage(msg: unknown): boolean;
+    stringToBinary(content: string): Uint8Array;
+    binaryToString(binary: Uint8Array): string;
     /**
      * @ignore
      * @method
@@ -352,7 +379,7 @@ export declare class BaseExchange {
      * @description resolves the fetch implementation once per instance - the platform-native fetch is used everywhere (undici in node, native fetch in bun / browsers / deno), a user-supplied this.fetchImplementation always takes precedence
      * @returns {Promise<any>} a promise that resolves when the fetch client is ready
      */
-    loadFetchImplementation(): Promise<any>;
+    loadFetchImplementation(): Promise<void>;
     /**
      * @ignore
      * @method
@@ -378,7 +405,7 @@ export declare class BaseExchange {
      * @param {object} [agent] a legacy proxy-carrying agent object
      * @returns {string|undefined} the proxy url, or undefined when the agent does not carry one
      */
-    extractProxyFromAgent(agent: any): any;
+    extractProxyFromAgent(agent: NullableDict | null): Str;
     /**
      * @ignore
      * @method
@@ -388,7 +415,7 @@ export declare class BaseExchange {
      * @param {any} value an undici dispatcher or a node-style agent
      * @returns {any} the cached value
      */
-    cacheProxyDictionary(proxyUrl: any, value: any): any;
+    cacheProxyDictionary<T extends object>(proxyUrl: string, value: T): T;
     /**
      * @ignore
      * @method
@@ -396,7 +423,7 @@ export declare class BaseExchange {
      * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
      * @param {any} entry the evicted or replaced proxyDictionaries value
      */
-    releaseProxyDictionaryEntry(entry: any): void;
+    releaseProxyDictionaryEntry(entry: NullableDict | null): void;
     /**
      * @ignore
      * @method
@@ -405,7 +432,7 @@ export declare class BaseExchange {
      * @param {string} proxyUrl the proxy url, e.g. http://user:pass@host:port or socks5://host:port
      * @returns {any} an undici dispatcher
      */
-    getFetchProxyDispatcher(proxyUrl: any): any;
+    getFetchProxyDispatcher(proxyUrl: string): Dispatcher;
     /**
      * @ignore
      * @method
@@ -413,15 +440,15 @@ export declare class BaseExchange {
      * @description dispatches through the low-level undici.request api and adapts the result to the minimal fetch-Response surface that handleRestResponse consumes - profiled ~2x faster end-to-end than undici.fetch (node streams instead of the WHATWG Response/Headers/web-streams machinery)
      * @param {string} url the request url
      * @param {object} params fetch-style request params ('method', 'headers', 'body', 'signal', 'dispatcher')
+     * @param {string} params.method HTTP request method
+     * @param {object} params.headers request headers
      * @returns {Promise<object>} an object with 'status', 'statusText', 'headers' (plain object), 'text' and 'arrayBuffer' methods
      */
-    undiciRequest(url: any, params: any): Promise<{
-        status: any;
-        statusText: any;
-        headers: any;
-        text: () => Promise<any>;
-        arrayBuffer: () => Promise<any>;
-    }>;
+    undiciRequest(url: string, params: {
+        method: string;
+        headers: Dict;
+        [key: string]: unknown;
+    }): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -431,7 +458,7 @@ export declare class BaseExchange {
      * @param {boolean} [binary] true to return a Buffer, false to return a utf8 string
      * @returns {Promise<any>} the response body
      */
-    undiciBody(res: any, binary?: boolean): Promise<any>;
+    undiciBody(res: Dispatcher.ResponseData, binary?: boolean): Promise<ArrayBuffer | Buffer | string>;
     /**
      * @ignore
      * @method
@@ -442,15 +469,15 @@ export declare class BaseExchange {
      * @param {string} [httpsProxy] unified httpsProxy setting
      * @param {string} [socksProxy] unified socksProxy setting
      */
-    setFetchProxyOptions(params: any, httpProxy: any, httpsProxy: any, socksProxy: any): void;
-    fetch(url: any, method?: string, headers?: any, body?: any): Promise<any>;
-    jsonStringifyWithNull(obj: any): string;
-    hasUnsafeInteger(value: any): boolean;
+    setFetchProxyOptions(params: Dict, httpProxy: Str | null, httpsProxy: Str | null, socksProxy: Str | null): void;
+    fetch(url: any, method?: string, headers?: NullableDict, body?: any): Promise<any>;
+    jsonStringifyWithNull(obj: unknown): string;
+    hasUnsafeInteger(value: Dict | List | string | number | boolean | null | undefined): boolean;
     parseJson(jsonString: any): any;
-    getResponseHeaders(response: any): Dict;
-    handleRestResponse(response: any, url: any, method?: string, requestHeaders?: NullableDict, requestBody?: any): any;
-    onRestResponse(statusCode: any, statusText: any, url: any, method: any, responseHeaders: any, responseBody: any, requestHeaders: any, requestBody: any): any;
-    onJsonResponse(responseBody: any): any;
+    getResponseHeaders(response: Dict): Dict;
+    handleRestResponse(response: any, url: string, method?: string, requestHeaders?: NullableDict, requestBody?: Str): any;
+    onRestResponse(statusCode: int, statusText: string, url: string, method: string, responseHeaders: Dict, responseBody: string, requestHeaders: NullableDict, requestBody: unknown): string;
+    onJsonResponse(responseBody: string): string;
     loadMarketsHelper(reload?: boolean, params?: Dict): Promise<Dictionary<Market>>;
     /**
      * @method
@@ -472,17 +499,17 @@ export declare class BaseExchange {
     fetchMarkets(params?: Dict): Promise<Market[]>;
     fetchMarketsWs(params?: Dict): Promise<Market[]>;
     checkRequiredDependencies(): void;
-    parseNumber(value: any, d?: Num): number;
-    checkOrderArguments(market: any, type: any, side: any, amount: any, price: any, params: any): void;
-    handleHttpStatusCode(code: any, reason: any, url: any, method: any, body: any): void;
-    remove0xPrefix(hexData: any): string;
-    mapToSafeMap(dict: any): any;
-    safeMapToMap(dict: any): any;
-    spawn(method: any, ...args: any[]): FutureInterface;
-    delay(timeout: any, method: any, ...args: any[]): void;
-    orderBook(snapshot?: {}, depth?: number): WsOrderBook;
-    indexedOrderBook(snapshot?: {}, depth?: number): IndexedOrderBook;
-    countedOrderBook(snapshot?: {}, depth?: number): CountedOrderBook;
+    parseNumber(value: unknown, d?: Num): number;
+    checkOrderArguments(market: Market, type: OrderType, side: OrderSide, amount: number, price: Num, params: Dict): void;
+    handleHttpStatusCode(code: number | string, reason: string, url: string, method: string, body: string): void;
+    remove0xPrefix(value: any): string;
+    mapToSafeMap<T>(dict: T): T;
+    safeMapToMap<T>(dict: T): T;
+    spawn(method: (...params: List) => Promise<unknown>, ...args: List): FutureInterface;
+    delay<T extends List>(timeout: Int, method: (...params: T) => Promise<unknown>, ...args: T): void;
+    orderBook(snapshot?: Dict, depth?: int): WsOrderBook;
+    indexedOrderBook(snapshot?: Dict, depth?: int): IndexedOrderBook;
+    countedOrderBook(snapshot?: Dict, depth?: int): CountedOrderBook;
     handleMessage(client: Client, message: Dict): void;
     handleTextMessage(client: Client, message: string): void;
     handleListMessage(client: Client, message: List): void;
@@ -491,121 +518,104 @@ export declare class BaseExchange {
     ping(client: Client): Dict | Str;
     client(url: Str): WsClient;
     calculateWsBackoffDelay(url: string): number;
-    watchMultiple(url: Str, messageHashes: string[], message?: any, subscribeHashes?: Strings, subscription?: any): FutureInterface;
-    watch(url: Str, messageHash: Str, message?: any, subscribeHash?: any, subscription?: any): any;
-    onConnected(client: any, message?: any): void;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    watchMultiple(url: Str, messageHashes: string[], message?: unknown, subscribeHashes?: Strings, subscription?: unknown): FutureInterface;
+    watch(url: Str, messageHash: Str, message?: unknown, subscribeHash?: Str | int | boolean, subscription?: unknown): FutureInterface;
+    onConnected(client: Client, message?: unknown): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
     close(cleanInstanceCache?: boolean): Promise<void>;
     convertToBigInt(value: string): bigint;
     stringToCharsArray(value: string): string[];
     valueIsDefined<T>(value: T): value is NonNullable<T>;
-    arraySlice(array: any, first: any, second?: Int): any;
-    getProperty(obj: any, property: any, defaultValue?: any): any;
-    setProperty(obj: any, property: any, defaultValue?: any): void;
-    isDictionary(value: any): boolean;
+    arraySlice<T>(array: T[], first: number, second?: Int): T[];
+    arraySlice(array: List | Uint8Array | string | Dict, first: number, second?: Int): any;
+    getProperty<K extends IndexType, T>(obj: Record<K, T>, property: K, defaultValue?: T | undefined): T | undefined;
+    setProperty(obj: Dict, property: IndexType, defaultValue?: unknown): void;
+    isDictionary(value: unknown): boolean;
     exceptionMessage(exc: any, includeStack?: boolean): string;
     fixStringifiedJsonMembers(content: string): string;
-    ethAbiEncode(types: any, args: any): Uint8Array;
-    ethEncodeStructuredData(domain: any, messageTypes: any, messageData: any): Uint8Array;
+    ethAbiEncode(types: List, args: List): Uint8Array;
+    ethEncodeStructuredData(domain: Dict, messageTypes: Dict, messageData: NullableDict): Uint8Array;
     ethGetAddressFromPrivateKey(privateKey: string): string;
-    retrieveStarkAccount(signature: any, accountClassHash: any, accountProxyClassHash: any): {
-        privateKey: string;
-        publicKey: string;
-        address: string;
-    };
-    starknetEncodeStructuredData(domain: any, messageTypes: any, messageData: any, address: any): string;
-    starknetSign(msgHash: any, pri: any): string;
-    extendedStarknetSign(msgHash: any, pri: any): string;
-    extendedStarknetGetSelectorFromName(name: any): string;
-    extendedStarknetComputePoseidonHashOnElements(data: any): string;
-    getZKContractSignatureObj(seed: any, params?: Dict): Promise<any>;
-    getZKTransferSignatureObj(seed: any, params?: Dict): Promise<any>;
-    loadDydxProtos(): Promise<void>;
-    toDydxLong(numStr: Str): object;
-    retrieveDydxCredentials(privateKey: Str): object;
-    encodeDydxTxForSimulation(message: any, memo: any, sequence: any, publicKey: any): string;
-    encodeDydxTxForSigning(message: any, memo: any, chainId: any, account: any, authenticators: any, fee?: any): [string, Dict];
-    encodeDydxTxRaw(signDoc: Dict, signature: string): string;
-    initFileSystem(): Promise<any>;
-    intToBase16(elem: any): string;
+    initFileSystem(): Promise<void>;
+    intToBase16(elem: Int | bigint): string;
     extendExchangeOptions(newOptions: Dict): void;
     createSafeDictionary(isWs?: boolean): {};
-    convertToSafeDictionary(dict: any): any;
+    convertToSafeDictionary<T>(dict: T): T;
     readDhParam(path: string): string;
     modPow(base: bigint, exponent: bigint, modulus: bigint): bigint;
     bigToBytes(value: bigint): Uint8Array;
-    checkOptionString(methodName: Str, optionName: string, value: any): Str;
-    checkOptionBool(methodName: Str, optionName: string, value: any): Bool;
-    checkOptionInteger(methodName: Str, optionName: string, value: any): Int;
+    checkOptionString(methodName: Str, optionName: string, value: Str): Str;
+    checkOptionBool(methodName: Str, optionName: string, value: unknown): Bool;
+    checkOptionInteger(methodName: Str, optionName: string, value: Int): Int;
     randomBytes(length: number): string;
     randNumber(size: number): number;
     binaryLength(binary: Uint8Array): number;
-    lockId(): undefined;
-    unlockId(): undefined;
-    lockLastNonce(): undefined;
-    unlockLastNonce(): undefined;
-    loadLighterLibrary(libraryPath: any, chainId: any, privateKey: any, apiKeyIndex: any, accountIndex: any, createClient?: boolean): Promise<{}>;
-    lighterCreateClient(signer: any, chainId: any, privateKey: any, apiKeyIndex: any, accountIndex: any): any;
-    lighterSignCreateGroupedOrders(signer: any, request: any): any[];
-    lighterSignCreateOrder(signer: any, request: any): any[];
-    checkLighterSignedError(method: string, result: any, request?: any): void;
-    raiseLighterSignerError(method: string, error: any, request?: any): void;
-    lighterSignCancelOrder(signer: any, request: any): any[];
-    lighterSignWithdraw(signer: any, request: any): any[];
-    lighterSignCreateSubAccount(signer: any, request: any): any[];
-    lighterSignCancelAllOrders(signer: any, request: any): any[];
-    lighterSignModifyOrder(signer: any, request: any): any[];
-    lighterSignTransfer(signer: any, request: any): any[];
-    lighterSignUpdateLeverage(signer: any, request: any): any[];
-    lighterCreateAuthToken(signer: any, request: any): string;
-    lighterSignUpdateMargin(signer: any, request: any): any[];
-    lighterSignApproveIntegrator(signer: any, request: any): any[];
-    lighterGenerateApiKey(signer: any): any[];
-    lighterSignChangePubkey(signer: any, request: any): any[];
+    lockId(): void;
+    unlockId(): void;
+    lockLastNonce(): void;
+    unlockLastNonce(): void;
+    loadLighterLibrary(libraryPath: Str, chainId: Int, privateKey: Str, apiKeyIndex: Int, accountIndex: Int, createClient?: boolean): Promise<unknown>;
+    lighterCreateClient(signer: unknown, chainId: Int, privateKey: Str, apiKeyIndex: Int, accountIndex: Int): unknown;
+    lighterSignCreateGroupedOrders(signer: unknown, request: Dict): List;
+    lighterSignCreateOrder(signer: unknown, request: Dict): List;
+    checkLighterSignedError(method: string, result: Dict, request?: NullableDict): void;
+    raiseLighterSignerError(method: string, error: unknown, request?: NullableDict): never;
+    lighterSignCancelOrder(signer: unknown, request: Dict): List;
+    lighterSignWithdraw(signer: unknown, request: Dict): List;
+    lighterSignCreateSubAccount(signer: unknown, request: Dict): List;
+    lighterSignCancelAllOrders(signer: unknown, request: Dict): List;
+    lighterSignModifyOrder(signer: unknown, request: Dict): List;
+    lighterSignTransfer(signer: unknown, request: Dict): List;
+    lighterSignUpdateLeverage(signer: unknown, request: Dict): List;
+    lighterCreateAuthToken(signer: unknown, request: Dict): string;
+    lighterSignUpdateMargin(signer: unknown, request: Dict): List;
+    lighterSignApproveIntegrator(signer: unknown, request: Dict): List;
+    lighterGenerateApiKey(signer: unknown): [string, string];
+    lighterSignChangePubkey(signer: unknown, request: Dict): List;
     setLastRestRequestTimestamp(): void;
     setLastRequest(request: Dict): void;
     describe(): Dict;
     cleanRestData(): void;
     cleanWsData(): void;
     beforeClose(): any;
-    safeBoolN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue: boolean): boolean;
-    safeBoolN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: Bool): boolean | undefined;
-    safeBool2(dictionaryOrList: any, key1: NullableIndexType, key2: NullableIndexType, defaultValue: boolean): boolean;
-    safeBool2(dictionaryOrList: any, key1: NullableIndexType, key2: NullableIndexType, defaultValue?: Bool): boolean | undefined;
-    safeBool(dictionaryOrList: any, key: NullableIndexType, defaultValue: boolean): boolean;
-    safeBool(dictionaryOrList: any, key: NullableIndexType, defaultValue?: Bool): boolean | undefined;
-    safeDictN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue: Dictionary<any>): Dictionary<any>;
-    safeDictN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: Dictionary<any>): Dictionary<any> | undefined;
-    safeDict(dictionaryOrList: any, key: NullableIndexType, defaultValue: Dictionary<any>): Dictionary<any>;
-    safeDict(dictionaryOrList: any, key: NullableIndexType, defaultValue?: Dictionary<any>): Dictionary<any> | undefined;
-    safeDict2(dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: Dictionary<any>): Dictionary<any>;
-    safeDict2(dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue?: Dictionary<any>): Dictionary<any> | undefined;
-    safeListN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue: any[]): any[];
-    safeListN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: any[]): any[] | undefined;
-    safeList2(dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: any[]): any[];
-    safeList2(dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue?: any[]): any[] | undefined;
-    safeStringList(dictionaryOrList: any, keys: NullableIndexType[]): Strings;
-    safeList(dictionaryOrList: any, key: NullableIndexType, defaultValue: any[]): any[];
-    safeList(dictionaryOrList: any, key: NullableIndexType, defaultValue?: any[]): any[] | undefined;
-    handleDeltas(bookside: any, deltas: any[]): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleBookDeltas(orderbook: WsOrderBook, deltas: any[]): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
-    handleDeltasWithKeys(bookSide: any, deltas: any[], priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): void;
+    safeBoolN(dictionaryOrList: unknown, keys: NullableIndexType[], defaultValue: boolean): boolean;
+    safeBoolN(dictionaryOrList: unknown, keys: NullableIndexType[], defaultValue?: Bool): boolean | undefined;
+    safeBool2(dictionaryOrList: unknown, key1: NullableIndexType, key2: NullableIndexType, defaultValue: boolean): boolean;
+    safeBool2(dictionaryOrList: unknown, key1: NullableIndexType, key2: NullableIndexType, defaultValue?: Bool): boolean | undefined;
+    safeBool(dictionaryOrList: unknown, key: NullableIndexType, defaultValue: boolean): boolean;
+    safeBool(dictionaryOrList: unknown, key: NullableIndexType, defaultValue?: Bool): boolean | undefined;
+    safeDictN(dictionaryOrList: unknown, keys: NullableIndexType[], defaultValue: Dict): Dict;
+    safeDictN(dictionaryOrList: unknown, keys: NullableIndexType[], defaultValue?: Dict): Dict | undefined;
+    safeDict(dictionaryOrList: unknown, key: NullableIndexType, defaultValue: Dict): Dict;
+    safeDict(dictionaryOrList: unknown, key: NullableIndexType, defaultValue?: Dict): Dict | undefined;
+    safeDict2(dictionaryOrList: unknown, key1: NullableIndexType, key2: string, defaultValue: Dict): Dict;
+    safeDict2(dictionaryOrList: unknown, key1: NullableIndexType, key2: string, defaultValue?: Dict): Dict | undefined;
+    safeListN(dictionaryOrList: unknown, keys: NullableIndexType[], defaultValue: List): List;
+    safeListN(dictionaryOrList: unknown, keys: NullableIndexType[], defaultValue?: List): NullableList;
+    safeList2(dictionaryOrList: unknown, key1: NullableIndexType, key2: string, defaultValue: List): List;
+    safeList2(dictionaryOrList: unknown, key1: NullableIndexType, key2: string, defaultValue?: List): NullableList;
+    safeStringList(dictionaryOrList: unknown, keys: NullableIndexType[]): Strings;
+    safeList(dictionaryOrList: unknown, key: NullableIndexType, defaultValue: List): List;
+    safeList(dictionaryOrList: unknown, key: NullableIndexType, defaultValue?: List): NullableList;
+    handleDeltas(bookside: unknown, deltas: List): void;
+    handleDelta(bookside: unknown, delta: unknown): void;
+    handleBookDeltas(orderbook: WsOrderBook, deltas: List): void;
+    handleBookDelta(orderbook: WsOrderBook, delta: unknown): void;
+    handleDeltasWithKeys(bookSide: any, deltas: List, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): void;
     getCacheIndex(orderbook: NullableDict, deltas: any[]): number;
-    arraysConcat(arraysOfArrays: any[]): any[];
+    arraysConcat(arraysOfArrays: List): List;
     findTimeframe(timeframe: Str, timeframes?: NullableDict): Str;
-    checkProxyUrlSettings(url?: Str, method?: Str, headers?: any, body?: any): Str;
+    checkProxyUrlSettings(url?: Str, method?: Str, headers?: NullableDict, body?: unknown): Str;
     urlEncoderForProxyUrl(targetUrl: string): string;
-    checkProxySettings(url?: Str, method?: Str, headers?: any, body?: any): Str[];
+    checkProxySettings(url?: Str, method?: Str, headers?: NullableDict, body?: unknown): Str[];
     checkWsProxySettings(): Str[];
     checkConflictingProxies(proxyAgentSet: Str, proxyUrlSet: Str): void;
     checkAddress(address?: Str, code?: Str, tag?: Str): Str;
     findMessageHashes(client: any, element: string): string[];
-    filterByLimit(array: any[], limit?: Int, key?: IndexType, fromStart?: boolean): any[];
-    filterBySinceLimit(array: object[] | undefined, since?: Int, limit?: Int, key?: IndexType, tail?: boolean): any[];
-    filterByValueSinceLimit(array: object[] | undefined, field: IndexType, value?: Str, since?: Int, limit?: Int, key?: string, tail?: boolean): any[];
+    filterByLimit(array: List, limit?: Int, key?: IndexType, fromStart?: boolean): List;
+    filterBySinceLimit(array: object[] | undefined, since?: Int, limit?: Int, key?: IndexType, tail?: boolean): List;
+    filterByValueSinceLimit(array: object[] | undefined, field: IndexType, value?: Str, since?: Int, limit?: Int, key?: string, tail?: boolean): List;
     /**
      * @method
      * @name Exchange#setSandboxMode
@@ -691,12 +701,12 @@ export declare class BaseExchange {
     fetchOpenInterests(symbols?: Strings, params?: Dict): Promise<OpenInterests>;
     signIn(params?: Dict): Promise<{}>;
     fetchPaymentMethods(params?: Dict): Promise<Dict[]>;
-    parseToInt(number: any): number;
-    parseToNumeric(number: any): number;
+    parseToInt(number: unknown): number;
+    parseToNumeric(number: unknown): number;
     isRoundNumber(value: number): boolean;
-    isEmptyString(value: any): boolean;
-    safeNumberOmitZero(obj: any, key: NullableIndexType, defaultValue?: Num): Num;
-    safeIntegerOmitZero(obj: any, key: NullableIndexType, defaultValue?: Int): Int;
+    isEmptyString(value: unknown): boolean;
+    safeNumberOmitZero(obj: unknown, key: NullableIndexType, defaultValue?: Num): Num;
+    safeIntegerOmitZero(obj: unknown, key: NullableIndexType, defaultValue?: Int): Int;
     afterConstruct(userConfig?: Dict): void;
     hasAutocorrect(): void;
     initRestRateLimiter(): void;
@@ -705,15 +715,13 @@ export declare class BaseExchange {
     featureValue(symbol: string, methodName?: Str, paramName?: Str, defaultValue?: any): any;
     featureValueByType(marketType: string, subType: Str, methodName?: Str, paramName?: Str, defaultValue?: any): any;
     orderbookChecksumMessage(symbol: Str): string;
-    getDefaultOptions(): {
-        withdrawTagRequiredCurrencies: string[];
-    };
+    getDefaultOptions(): Dict;
     safeLedgerEntry(entry: object, currency?: Currency): LedgerEntry;
     safeCurrencyStructure(currency: Dict): CurrencyInterface;
     safeMarketStructure(market?: NullableDict): Market;
     setMarkets(markets: any, currencies?: any): Dictionary<Market>;
     setMarketsFromExchange(sourceExchange: BaseExchange): this;
-    getDescribeForExtendedWsExchange(currentRestInstance: any, parentRestInstance: any, wsBaseDescribe: Dictionary<any>): any;
+    getDescribeForExtendedWsExchange(currentRestInstance: any, parentRestInstance: any, wsBaseDescribe: Dict): Dict;
     safeBalance(balance: Dict): Balances;
     safeOrder(order: Dict, market?: Market): Order;
     parseOrders(orders: NullableList, market?: Market, since?: Int, limit?: Int, params?: Dict): Order[];
@@ -732,13 +740,13 @@ export declare class BaseExchange {
     safeLiquidation(liquidation: Dict, market?: Market): Liquidation;
     safeTrade(trade: Dict, market?: Market): Trade;
     createCcxtTradeId(timestamp?: Int, side?: Str, amount?: Str, price?: Str, takerOrMaker?: Str): Str;
-    parsedFeeAndFees(container: any): [Dict, Dict[]];
-    parseFeeNumeric(fee: any): Dict;
+    parsedFeeAndFees(container: Dict): [Dict, Dict[]];
+    parseFeeNumeric(fee: Dict): FeeInterface;
     findNearestCeiling(arr: number[], providedValue: number): number;
     addKeyInArrayItems(obj: Dict, keyName: string): Dict[];
     invertFlatStringDictionary(dict: Dict): Dict;
     stringToBase16(str: any): string;
-    reduceFeesByCurrency(fees: any): Dict[];
+    reduceFeesByCurrency(fees: List): Dict[];
     safeTicker(ticker: Dict, market?: Market): Ticker;
     fetchBorrowRate(code: string, amount: number, params?: Dict): Promise<{}>;
     repayCrossMargin(code: string, amount: number, params?: Dict): Promise<MarginLoan>;
@@ -754,7 +762,7 @@ export declare class BaseExchange {
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     convertTradingViewToOHLCV(ohlcvs: NullableDict, timestamp?: string, open?: string, high?: string, low?: string, close?: string, volume?: string, ms?: boolean): OHLCV[];
     convertOHLCVToTradingView(ohlcvs: number[][], timestamp?: string, open?: string, high?: string, low?: string, close?: string, volume?: string, ms?: boolean): Dict;
-    fetchWebEndpoint(method: string, endpointMethod: any, returnAsJson: boolean, startRegex?: Str, endRegex?: Str): Promise<any>;
+    fetchWebEndpoint(method: string, endpointMethod: string, returnAsJson: boolean, startRegex?: Str, endRegex?: Str): Promise<any>;
     marketIds(symbols: string[]): string[];
     marketIds(symbols?: Strings): Strings;
     currencyIds(codes: string[]): string[];
@@ -765,31 +773,11 @@ export declare class BaseExchange {
     marketSymbols(symbols?: Strings, type?: Str, allowEmpty?: boolean, sameTypeOnly?: boolean, sameSubTypeOnly?: boolean): Strings;
     marketCodes(codes?: Strings): Strings;
     parseOrderBookBidsAsks(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Num[][];
-    parseOrderBookBidsAsksL3(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): any[][];
-    filterByKey(objects: any[], key: IndexType, value?: Str): Dict[];
-    filterBySymbol(objects: any[], symbol?: Str): Dict[];
+    parseOrderBookBidsAsksL3(bidasks: NullableList, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): List[];
+    filterByKey(objects: List, key: IndexType, value?: Str): Dict[];
+    filterBySymbol(objects: List, symbol?: Str): Dict[];
     parseOHLCV(ohlcv: any, market?: Market): OHLCV;
-    safeNetwork(network: Dict): {
-        info: any;
-        id: Str;
-        name: Str;
-        network: Str;
-        active: boolean | undefined;
-        deposit: boolean | undefined;
-        withdraw: boolean | undefined;
-        fee: Num;
-        precision: Num;
-        limits: {
-            withdraw: {
-                min: Num;
-                max: Num;
-            };
-            deposit: {
-                min: Num;
-                max: Num;
-            };
-        };
-    };
+    safeNetwork(network: Dict): Dict;
     networkCodeToId(networkCode: Str, currencyCode?: Str): Str;
     networkIdToCode(networkId?: Str, currencyCode?: Str): Str;
     handleNetworkCodeAndParams(params: Dict): [Str, Dict];
@@ -824,7 +812,7 @@ export declare class BaseExchange {
      * @returns {int} a strictly-increasing nonce in the unit returned by nonce ()
      */
     incrementingNonce(): int;
-    setHeaders(headers: any): any;
+    setHeaders(headers: Dict): Dict;
     currencyId(code: Str): Str;
     marketId(symbol: Str): Str;
     symbol(symbol: Str): string;
@@ -836,22 +824,24 @@ export declare class BaseExchange {
     handleParamInteger2(params: object, paramName1: string, paramName2: string, defaultValue?: Int): [Int, Dict];
     handleParamBool(params: object, paramName: string, defaultValue?: Bool): [Bool, object];
     handleParamBool2(params: object, paramName1: string, paramName2: string, defaultValue?: Bool): [Bool, object];
-    resolvePath(path: any, params: any): any[];
-    getListFromObjectValues(objects: any, key: string): string[];
+    resolvePath(path: string, params: Dict): List;
+    getListFromObjectValues(objects: Dict | NullableList, key: string): string[];
     getListFromArrayIndex(rows: List, index: int): string[];
     getSymbolsForMarketType(marketType?: Str, subType?: Str, symbolWithActiveStatus?: boolean, symbolWithUnknownStatus?: boolean): string[];
-    filterByArray(objects: Dictionary<any> | object[] | undefined, key: string, values?: any, indexed?: boolean): any;
-    filterOutByArray(objects: any, key: string, values?: any, indexed?: boolean): any;
+    filterByArray<T>(objects: T[] | Dictionary<T>, key: string, values: unknown, indexed: false): T[];
+    filterByArray<T>(objects: T[] | Dictionary<T>, key: string, values?: unknown, indexed?: true): Dictionary<T>;
+    filterByArray(objects: Dict | object[] | undefined, key: string, values?: unknown, indexed?: boolean): any;
+    filterOutByArray(objects: Dict | object[] | undefined, key: string, values?: any, indexed?: boolean): any;
     fetch2(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     request(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     loadAccounts(reload?: boolean, params?: Dict): Promise<Account[]>;
     buildOHLCVC(trades: Trade[], timeframe?: string, since?: number, limit?: number): OHLCVC[];
-    parseTradingViewOHLCV(ohlcvs: any, market?: Market, timeframe?: string, since?: Int, limit?: Int): OHLCV[];
+    parseTradingViewOHLCV(ohlcvs: NullableDict, market?: Market, timeframe?: string, since?: Int, limit?: Int): OHLCV[];
     fetchBorrowInterest(code?: Str, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<BorrowInterest[]>;
     fetchLedger(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<LedgerEntry[]>;
     fetchLedgerEntry(id: string, code?: Str, params?: Dict): Promise<LedgerEntry>;
     parseOrderBookBidAsk(bidask: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Num[];
-    parseOrderBookBidAskL3(bidask: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): any[];
+    parseOrderBookBidAskL3(bidask: Dict | List, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): List;
     safeCurrency(currencyId?: Str, currency?: Currency): CurrencyInterface;
     safeMarket(marketId?: Str, market?: Market, delimiter?: Str, marketType?: Str): MarketInterface;
     marketOrNull(symbol?: Str): Market;
@@ -959,11 +949,11 @@ export declare class BaseExchange {
     priceToPrecision(symbol: Str, price: any): Str;
     amountToPrecision(symbol: Str, amount: any): Str;
     feeToPrecision(symbol: Str, fee: any): Str;
-    currencyToPrecision(code: Str, fee: any, networkCode?: Str): Str;
-    forceString(value: any): Str;
+    currencyToPrecision(code: Str, fee: Num | string, networkCode?: Str): Str;
+    forceString(value: Num | string): Str;
     isTickPrecision(): boolean;
     isSignificantPrecision(): boolean;
-    safeNumber(obj: any, key: NullableIndexType, defaultNumber?: Num): Num;
+    safeNumber(obj: unknown, key: NullableIndexType, defaultNumber?: Num): Num;
     safeNumberN(obj: object, arr: NullableIndexType[], defaultNumber?: Num): Num;
     parsePrecision(precision?: string): Str;
     integerPrecisionToAmount(precision: Str): Str;
@@ -972,10 +962,10 @@ export declare class BaseExchange {
     fetchMarketLeverageTiers(symbol: string, params?: Dict): Promise<LeverageTier[]>;
     createSubAccount(name: string, params?: Dict): Promise<{}>;
     safeCurrencyCode(currencyId: Str, currency?: Currency): Str;
-    filterBySymbolSinceLimit(array: object[] | undefined, symbol?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
-    filterByCurrencySinceLimit(array: object[] | undefined, code?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
-    filterBySymbolsSinceLimit(array: object[] | undefined, symbols?: Strings, since?: Int, limit?: Int, tail?: boolean): any[];
-    parseLastPrices(pricesData: any, symbols?: Strings, params?: Dict): LastPrices;
+    filterBySymbolSinceLimit(array: object[] | undefined, symbol?: Str, since?: Int, limit?: Int, tail?: boolean): List;
+    filterByCurrencySinceLimit(array: object[] | undefined, code?: Str, since?: Int, limit?: Int, tail?: boolean): List;
+    filterBySymbolsSinceLimit(array: object[] | undefined, symbols?: Strings, since?: Int, limit?: Int, tail?: boolean): List;
+    parseLastPrices(pricesData: Dict | Dict[], symbols?: Strings, params?: Dict): LastPrices;
     parseLastPricesList(pricesData: Dict[], symbols?: Strings, params?: Dict): LastPrices;
     parseLastPricesDict(pricesData: Dict, symbols?: Strings, params?: Dict): LastPrices;
     parseTickers(tickers: any, symbols?: Strings, params?: Dict): Tickers;
@@ -984,7 +974,7 @@ export declare class BaseExchange {
     parseDepositAddresses(addresses: List, codes?: Strings, indexed?: boolean, params?: Dict): DepositAddress[];
     parseBorrowInterests(response: List, market?: Market): BorrowInterest[];
     parseBorrowRate(info: any, currency?: Currency): Dict;
-    parseBorrowRateHistory(response: object[], code: Str, since: Int, limit: Int): any[];
+    parseBorrowRateHistory(response: object[], code: Str, since: Int, limit: Int): CrossBorrowRate[];
     parseIsolatedBorrowRates(info: List): IsolatedBorrowRates;
     parseFundingRateHistories(response: Dict[], market?: Market, since?: Int, limit?: Int): FundingRateHistory[];
     safeSymbol(marketId: Str, market?: Market, delimiter?: Str, marketType?: Str): string;
@@ -992,7 +982,7 @@ export declare class BaseExchange {
     parseFundingRates(response: Dict[], symbols?: Strings): FundingRates;
     parseLongShortRatio(info: Dict, market?: Market): LongShortRatio;
     parseLongShortRatioHistory(response: Dict[], market?: Market, since?: Int, limit?: Int): LongShortRatio[];
-    handleTriggerPricesAndParams(symbol: any, params: Dict, omitParams?: boolean): [Str, Str, Str, Dict];
+    handleTriggerPricesAndParams(symbol: Str, params: Dict, omitParams?: boolean): [Str, Str, Str, Dict];
     handleTriggerDirectionAndParams(params: Dict, exchangeSpecificKey?: Str, allowEmpty?: Bool): [Str, Dict];
     handleTriggerAndParams(params: Dict): [Bool, Dict];
     isTriggerOrder(params: Dict): [Bool, Dict];
@@ -1012,7 +1002,7 @@ export declare class BaseExchange {
     fetchPremiumIndexOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     handleTimeInForce(params?: Dict): Str;
     convertTypeToAccount(account: string): string;
-    checkRequiredArgument(methodName: string, argument: any, argumentName: string, options?: string[]): void;
+    checkRequiredArgument(methodName: string, argument: unknown, argumentName: string, options?: string[]): void;
     checkRequiredMarginArgument(methodName: string, symbol: Str, marginMode: string): void;
     parseDepositWithdrawFees(response: any, codes?: Strings, currencyIdKey?: Str): Dict;
     parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
@@ -1024,26 +1014,26 @@ export declare class BaseExchange {
     getMarketFromSymbols(symbols?: Strings): Market;
     parseWsOHLCVs(ohlcvs: object[], market?: Market, timeframe?: string, since?: Int, limit?: Int): OHLCV[];
     fetchTransactions(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
-    filterByArrayPositions(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Position[];
-    filterByArrayTickers(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Dictionary<Ticker>;
-    filterByArrayADLRanks(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): ADL[];
+    filterByArrayPositions(objects: Dict | object[] | undefined, key: string, values?: any): Position[];
+    filterByArrayTickers(objects: Dict | object[] | undefined, key: string, values?: any): Dictionary<Ticker>;
+    filterByArrayADLRanks(objects: Dict | object[] | undefined, key: string, values?: Strings): ADL[];
     createOHLCVObject(symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>>;
-    handleMaxEntriesPerRequestAndParams(method: string, maxEntriesPerRequest?: Int, params?: Dict): [Int, any];
-    fetchPaginatedCallDynamic(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, maxEntriesPerRequest?: Int, removeRepeated?: boolean): Promise<any[]>;
+    handleMaxEntriesPerRequestAndParams(method: string, maxEntriesPerRequest?: Int, params?: Dict): [Int, Dict];
+    fetchPaginatedCallDynamic(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, maxEntriesPerRequest?: Int, removeRepeated?: boolean): Promise<List>;
     safeDeterministicCall(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict): Promise<any>;
-    fetchPaginatedCallDeterministic(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict, maxEntriesPerRequest?: Int): Promise<any[]>;
-    fetchPaginatedCallCursor(method: string, symbol?: Str | Strings, since?: Int, limit?: Int, params?: Dict, cursorReceived?: Str, cursorSent?: Str, cursorIncrement?: Int, maxEntriesPerRequest?: Int): Promise<any[]>;
-    fetchPaginatedCallIncremental(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, pageKey?: Str, maxEntriesPerRequest?: Int): Promise<any[]>;
-    sortCursorPaginatedResult(result: any[]): any[];
-    removeRepeatedElementsFromArray(input: any[], fallbackToTimestamp?: boolean): any[];
-    removeRepeatedTradesFromArray(input: Dict[]): any;
+    fetchPaginatedCallDeterministic(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict, maxEntriesPerRequest?: Int): Promise<List>;
+    fetchPaginatedCallCursor(method: string, symbol?: Str | Strings, since?: Int, limit?: Int, params?: Dict, cursorReceived?: Str, cursorSent?: Str, cursorIncrement?: Int, maxEntriesPerRequest?: Int): Promise<List>;
+    fetchPaginatedCallIncremental(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, pageKey?: Str, maxEntriesPerRequest?: Int): Promise<List>;
+    sortCursorPaginatedResult(result: List): List;
+    removeRepeatedElementsFromArray(input: List, fallbackToTimestamp?: boolean): List;
+    removeRepeatedTradesFromArray(input: Dict[]): List;
     removeKeysFromDict(dict: Dict, removeKeys: string[]): Dict;
     handleUntilOption(key: string, request: Dict, params: Dict, multiplier?: number): [Dict, Dict];
     safeOpenInterest(interest: Dict, market?: Market): OpenInterest;
     parseLiquidation(liquidation: any, market?: Market): Liquidation;
     parseLiquidations(liquidations: Dict[], market?: Market, since?: Int, limit?: Int): Liquidation[];
     parseGreeks(greeks: Dict, market?: Market): Greeks;
-    parseAllGreeks(greeks: any, symbols?: Strings, params?: Dict): AllGreeks;
+    parseAllGreeks(greeks: Dict | Dict[], symbols?: Strings, params?: Dict): AllGreeks;
     parseAllGreeksList(greeks: Dict[], symbols?: Strings, params?: Dict): AllGreeks;
     parseAllGreeksDict(greeks: Dict, symbols?: Strings, params?: Dict): AllGreeks;
     parseOption(chain: Dict, currency?: Currency, market?: Market): Option;

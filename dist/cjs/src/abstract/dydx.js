@@ -2,10 +2,10 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var Exchange$1 = require('../base/Exchange.js');
+var DydxExchange = require('../base/DydxExchange.js');
 
 // ----------------------------------------------------------------------------
-class Exchange extends Exchange$1["default"] {
+class Exchange extends DydxExchange.DydxExchange {
     indexerGetAddressesAddress(params = {}) {
         return this.request('addresses/{address}', ['indexer'], 'GET', params, { 'cost': 1 });
     }

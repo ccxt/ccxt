@@ -2,10 +2,10 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var Exchange$1 = require('../base/Exchange.js');
+var ZklinkExchange = require('../base/ZklinkExchange.js');
 
 // ----------------------------------------------------------------------------
-class Exchange extends Exchange$1["default"] {
+class Exchange extends ZklinkExchange.ZklinkExchange {
     publicGetV3Symbols(params = {}) {
         return this.request('v3/symbols', ['public'], 'GET', params, { 'cost': 1 });
     }

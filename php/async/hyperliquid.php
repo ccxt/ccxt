@@ -7,21 +7,21 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\hyperliquid as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\BadSymbol;
 use ccxt\InvalidOrder;
-use ccxt\OrderNotFound;
-use ccxt\NotSupported;
 use ccxt\InvalidProxySettings;
+use ccxt\NotSupported;
+use ccxt\BadRequest;
+use ccxt\OrderNotFound;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
 use React\Promise\PromiseInterface;
 
-use const ccxt\ROUND;
 use const ccxt\DECIMAL_PLACES;
+use const ccxt\ROUND;
 use const ccxt\SIGNIFICANT_DIGITS;
 use const ccxt\TICK_SIZE;
 
@@ -32,7 +32,7 @@ class hyperliquid extends Exchange {
             'name' => 'Hyperliquid',
             'countries' => array(),
             'version' => 'v1',
-            'rateLimit' => 50, // 1200 requests per minute, 20 request per second
+            'rateLimit' => 50,
             'certified' => true,
             'pro' => true,
             'dex' => true,
@@ -183,7 +183,9 @@ class hyperliquid extends Exchange {
                 ),
                 'private' => array(
                     'post' => array(
-                        'exchange' => array( 'cost' => 1 ),
+                        'exchange' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -204,8 +206,7 @@ class hyperliquid extends Exchange {
                 'privateKey' => true,
             ),
             'exceptions' => array(
-                'exact' => array(
-                ),
+                'exact' => array(),
                 'broad' => array(
                     'Price must be divisible by tick size.' => '\\ccxt\\InvalidOrder',
                     'Order must have minimum value of $10' => '\\ccxt\\InvalidOrder',
@@ -223,21 +224,20 @@ class hyperliquid extends Exchange {
                     'Insufficient spot balance asset' => '\\ccxt\\InsufficientFunds',
                     'Insufficient balance for withdrawal' => '\\ccxt\\InsufficientFunds',
                     'Insufficient balance for token transfer' => '\\ccxt\\InsufficientFunds',
-                    'Insufficient delegatable balance for priority order' => '\\ccxt\\InsufficientFunds', // priorityFee is paid in HYPE from the undelegated staking balance
+                    'Insufficient delegatable balance for priority order' => '\\ccxt\\InsufficientFunds',
                     'TWAP order value too small. Min is $1200, which is $10 per minute.' => '\\ccxt\\InvalidOrder',
                     'TWAP was never placed, already canceled, or filled.' => '\\ccxt\\OrderNotFound',
-                    'Too many cumulative requests sent' => '\\ccxt\\RateLimitExceeded', // {"status":"err","response":"Too many cumulative requests sent (37986 > 10436) for cumulative volume traded $437.92. Place taker orders to free up 1 request per USDC traded."}
+                    'Too many cumulative requests sent' => '\\ccxt\\RateLimitExceeded',
                 ),
             ),
             'precisionMode' => TICK_SIZE,
-            'commonCurrencies' => array(
-            ),
+            'commonCurrencies' => array(),
             'options' => array(
                 'defaultType' => 'swap',
                 'sandboxMode' => false,
                 'builderFee' => true,
                 'defaultSlippage' => 0.05,
-                'marketHelperProps' => array( 'hip3TokensByName', 'cachedCurrenciesById' ),
+                'marketHelperProps' => array('hip3TokensByName', 'cachedCurrenciesById'),
                 'zeroAddress' => '0x0000000000000000000000000000000000000000',
                 // below will be filled automatically
                 'spotCurrencyMapping' => array(
@@ -255,10 +255,10 @@ class hyperliquid extends Exchange {
                     'UXPL' => 'XPL',
                 ),
                 'fetchMarkets' => array(
-                    'types' => array( 'spot', 'swap', 'hip3' ), // 'spot', 'swap', 'hip3'
+                    'types' => array('spot', 'swap', 'hip3'),
                     'hip3' => array(
                         'limit' => 10,
-                        'dexes' => array(), // list of dexes eg flx, xyz, etc
+                        'dexes' => array(),
                     ),
                 ),
             ),
@@ -350,7 +350,7 @@ class hyperliquid extends Exchange {
                     'createOrder' => array(
                         'stopLossPrice' => true,
                         'takeProfitPrice' => true,
-                        'attachedStopLossTakeProfit' => null, // todo, in two orders
+                        'attachedStopLossTakeProfit' => null,
                         'trailing' => true,
                     ),
                 ),
@@ -371,11 +371,11 @@ class hyperliquid extends Exchange {
                     ),
                 ),
             ),
-            'rollingWindowSize' => 0.0,
+            'rollingWindowSize' => 0,
         ));
     }
 
-    public function set_sandbox_mode(bool $enabled) {
+    public function set_sandbox_mode(bool $enabled): void {
         parent::set_sandbox_mode($enabled);
         $this->options['sandboxMode'] = $enabled;
     }
@@ -397,14 +397,15 @@ class hyperliquid extends Exchange {
             $symbolParts = explode('/', $symbol);
             $baseName = $this->safe_string($symbolParts, 0);
             $spotCurrencyMapping = $this->safe_dict($this->options, 'spotCurrencyMapping', array());
-            if (is_array($spotCurrencyMapping) && array_key_exists($baseName ?? '', $spotCurrencyMapping)) {
+            if (is_array($spotCurrencyMapping) && array_key_exists(($baseName) ?? '', $spotCurrencyMapping)) {
                 $unifiedBaseName = $this->safe_string($spotCurrencyMapping, $baseName);
                 $quote = $this->safe_string($symbolParts, 1);
                 $unifiedBase = $this->safe_currency_code($unifiedBaseName);
                 if (($unifiedBase !== null) && ($quote !== null)) {
                     $newSymbol = $unifiedBase . '/' . $quote;
-                    if (is_array($this->markets) && array_key_exists($newSymbol ?? '', $this->markets)) {
-                        return $this->markets[$newSymbol];
+                    $markets = $this->markets;
+                    if (is_array($markets) && array_key_exists($newSymbol ?? '', $markets)) {
+                        return $markets[$newSymbol];
                     }
                 }
             }
@@ -420,7 +421,7 @@ class hyperliquid extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $request = array(
             'type' => 'exchangeStatus',
@@ -432,8 +433,9 @@ class hyperliquid extends Exchange {
         //     }
         //
         $status = $this->safe_string($response, 'specialStatuses');
+        $statusValue = ($status === null) ? 'ok' : 'maintenance';
         return array(
-            'status' => ($status === null) ? 'ok' : 'maintenance',
+            'status' => $statusValue,
             'updated' => $this->safe_integer($response, 'time'),
             'eta' => null,
             'url' => null,
@@ -509,7 +511,7 @@ class hyperliquid extends Exchange {
         $name = $this->safe_string($rawCurrency, 'name');
         $code = $this->safe_currency_code($name);
         $cachedCurrenciesByIdDict1 = $this->safe_dict($this->options, 'cachedCurrenciesById', array());
-        $cachedCurrenciesByIdDict1[$id] = $name;
+        $cachedCurrenciesByIdDict1[($id)] = $name;
         $this->options['cachedCurrenciesById'] = $cachedCurrenciesByIdDict1;
         $result = $this->safe_currency_structure(array(
             'id' => $id,
@@ -585,7 +587,7 @@ class hyperliquid extends Exchange {
         $promises = Async\await(Promise\all($rawPromises));
         $result = array();
         for ($i = 0; $i < count($promises); $i++) {
-            $result = $this->array_concat($result, $this->safe_list($promises, $i, array()));
+            $result = array_merge($result, $this->safe_list($promises, $i, array()));
         }
         return $result;
     }
@@ -596,13 +598,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_hip3_markets($params = array()) {
         /**
-         * retrieves $data on all $hip3 $markets for hyperliquid
+         * retrieves data on all hip3 markets for hyperliquid
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-all-perpetual-dexs
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $fetchDexesResponse = Async\await($this->publicPostInfo(array(
             'type' => 'perpDexs',
@@ -631,14 +633,14 @@ class hyperliquid extends Exchange {
         for ($i = 1; $i < $dexesCount; $i++) {
             // builder-deployed perp dexs start at 110000
             $secondPart = $i * 10000 - 10000;
-            $offset = $this->sum(110000, $secondPart);
+            $offset = (110000 + $secondPart);
             $dexKey = $this->safe_string($this->safe_dict($fetchDexes, $i), 'name', '');
             $perpDexesOffset[$dexKey] = $offset;
         }
         $fetchDexesList = array();
         $options = $this->safe_dict($this->options, 'fetchMarkets', array());
         $hip3 = $this->safe_dict($options, 'hip3', array());
-        $dexesProvided = $this->safe_string_list($hip3, array( 'dexes' )); // let users provide their own list of dexes to load
+        $dexesProvided = $this->safe_string_list($hip3, array('dexes')); // let users provide their own list of dexes to load
         $maxLimit = $this->safe_integer($hip3, 'limit', 10);
         $userProvidedDexesLength = 0;
         if ($dexesProvided !== null) {
@@ -654,7 +656,7 @@ class hyperliquid extends Exchange {
             // python transpiler collapses every for-loop bound to an exclusive
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
-            $maxIteration = $this->sum($maxLimit, 1);
+            $maxIteration = $maxLimit + 1;
             for ($i = 1; $i < $maxIteration; $i++) {
                 if ($i >= $fetchDexesLength) {
                     break;
@@ -686,17 +688,14 @@ class hyperliquid extends Exchange {
             // helper because some endpoints return just the coin name like: flx:crcl
             // and we don't have the base/settle information and we can't assume it's USDC for hip3 markets
             for ($j = 0; $j < count($universe); $j++) {
-                $data = $this->extend(
-                    $this->safe_dict($universe, $j, array()),
-                    $this->safe_dict($assetCtxs, $j, array())
-                );
-                $data['baseId'] = $this->sum($j, $offset);
+                $data = $this->extend($this->safe_dict($universe, $j, array()), $this->safe_dict($assetCtxs, $j, array()));
+                $data['baseId'] = ($j + ($offset ?? 0));
                 $data['collateralToken'] = $collateralToken;
                 $data['hip3'] = true;
                 $data['dex'] = $dexName;
                 $cachedCurrencies = $this->safe_dict($this->options, 'cachedCurrenciesById', array());
                 // injecting collateral token name for further usage in parseMarket, already converted from like '0' to 'USDC', etc
-                if (is_array($cachedCurrencies) && array_key_exists($collateralToken ?? '', $cachedCurrencies)) {
+                if (is_array($cachedCurrencies) && array_key_exists(($collateralToken) ?? '', $cachedCurrencies)) {
                     $name = $this->safe_string($data, 'name');
                     $collateralTokenCode = $this->safe_string($cachedCurrencies, $collateralToken);
                     $data['collateralTokenName'] = $collateralTokenCode;
@@ -704,7 +703,7 @@ class hyperliquid extends Exchange {
                     $safeCode = $this->safe_currency_code($name);
                     $hip3Code = ($safeCode === null) ? $name : str_replace(':', '-', $safeCode);
                     $hip3TokensByName = $this->safe_dict($this->options, 'hip3TokensByName', array());
-                    $hip3TokensByName[$name] = array(
+                    $hip3TokensByName[($name)] = array(
                         'quote' => $collateralTokenCode,
                         'code' => $hip3Code,
                     );
@@ -712,7 +711,7 @@ class hyperliquid extends Exchange {
                 }
                 $result[] = $data;
             }
-            $markets = $this->array_concat($markets, $this->parse_markets($result));
+            $markets = array_merge($markets, $this->parse_markets($result));
         }
         //
         //     [
@@ -754,12 +753,12 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_swap_markets($params = array()) {
         /**
-         * retrieves $data on all swap markets for hyperliquid
+         * retrieves data on all swap markets for hyperliquid
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $request = array(
             'type' => 'metaAndAssetCtxs',
@@ -801,10 +800,7 @@ class hyperliquid extends Exchange {
         $assetCtxs = $this->safe_list($response, 1, array());
         $result = array();
         for ($i = 0; $i < count($universe); $i++) {
-            $data = $this->extend(
-                $this->safe_dict($universe, $i, array()),
-                $this->safe_dict($assetCtxs, $i, array())
-            );
+            $data = $this->extend($this->safe_dict($universe, $i, array()), $this->safe_dict($assetCtxs, $i, array()));
             $data['baseId'] = $i;
             $result[] = $data;
         }
@@ -813,11 +809,11 @@ class hyperliquid extends Exchange {
 
     public function calculate_price_precision(float $price, int $amountPrecision, int $maxDecimals): int {
         /**
-         * Helper function to calculate the Hyperliquid DECIMAL_PLACES $price precision
-         * @param {float} $price the $price to use in the calculation
-         * @param {int} $amountPrecision the $amountPrecision to use in the calculation
-         * @param {int} $maxDecimals the $maxDecimals to use in the calculation
-         * @return {int} The calculated $price precision
+         * Helper function to calculate the Hyperliquid DECIMAL_PLACES price precision
+         * @param {float} $price the price to use in the calculation
+         * @param {int} $amountPrecision the amountPrecision to use in the calculation
+         * @param {int} $maxDecimals the maxDecimals to use in the calculation
+         * @return {int} The calculated price precision
          */
         $pricePrecision = $this->parse_to_int(0);
         $priceStr = $this->number_to_string($price);
@@ -838,20 +834,21 @@ class hyperliquid extends Exchange {
             // Get the part after the decimal separator
             $decimalPart = $this->safe_string($priceSplitted, 1, '');
             // Count the number of leading zeros in the decimal part
-            $leadingZeros = 0;
-            while (($leadingZeros <= strlen($decimalPart)) && ($decimalPart[$leadingZeros] === '0')) {
-                $leadingZeros = $leadingZeros + 1;
+            $remaining = $decimalPart;
+            while (str_starts_with($remaining, '0')) {
+                $remaining = mb_substr($remaining, 1);
             }
+            $leadingZeros = mb_strlen($decimalPart) - mb_strlen($remaining);
             // Calculate price precision based on leading zeros and significant digits
-            $pricePrecision = $leadingZeros . $significantDigits;
+            $pricePrecision = $leadingZeros + $significantDigits;
         } else {
             // Count the numbers before the decimal separator
             $integerPart = $this->safe_string($priceSplitted, 0, '');
             // Get significant digits, take the max() of 5 and the integer digits count
             // significantDigits - integerPart.length, with significantDigits = max (5, integerPart.length)
             $digitsLeft = 0;
-            if (strlen($integerPart) <= 5) {
-                $digitsLeft = 5 - (strlen($integerPart));
+            if (mb_strlen($integerPart) <= 5) {
+                $digitsLeft = 5 - (mb_strlen($integerPart));
             }
             $pricePrecision = $this->parse_to_int($digitsLeft);
         }
@@ -865,12 +862,12 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_spot_markets($params = array()) {
         /**
-         * retrieves data on all spot $markets for hyperliquid
+         * retrieves data on all spot markets for hyperliquid
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-asset-contexts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $request = array(
             'type' => 'spotMetaAndAssetCtxs',
@@ -946,7 +943,7 @@ class hyperliquid extends Exchange {
             // const marketParts = marketName.split ('/');
             // const baseName = this.safeString (marketParts, 0);
             // const quoteId = this.safeString (marketParts, 1);
-            $fees = $this->safe_dict($this->fees, 'spot', array());
+            $fees = $this->fees['spot'];
             $taker = $this->safe_number($fees, 'taker');
             $maker = $this->safe_number($fees, 'maker');
             $tokensPos = $this->safe_list($market, 'tokens', array());
@@ -958,7 +955,6 @@ class hyperliquid extends Exchange {
             $quoteId = $this->safe_string($quoteTokenInfo, 'name');
             if ($baseName === null || $quoteId === null) {
                 continue;
-                // why sandbox sending this? check it later
             }
             // do spot currency mapping
             $spotCurrencyMapping = $this->safe_dict($this->options, 'spotCurrencyMapping', array());
@@ -966,6 +962,9 @@ class hyperliquid extends Exchange {
             $mappedQuoteId = $this->safe_string($spotCurrencyMapping, $quoteId, $quoteId);
             $mappedBase = $this->safe_currency_code($mappedBaseName);
             $mappedQuote = $this->safe_currency_code($mappedQuoteId);
+            if (($mappedBase === null) || ($mappedQuote === null)) {
+                continue;
+            }
             $mappedSymbol = $mappedBase . '/' . $mappedQuote;
             $innerBaseTokenInfo = $this->safe_dict($baseTokenInfo, 'spec', $baseTokenInfo);
             // const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
@@ -1034,23 +1033,11 @@ class hyperliquid extends Exchange {
                 'info' => $this->extend($extraData, $market),
             );
             $markets[] = $this->safe_market_structure($entry);
-            // // backward support
-            // const base = this.safeCurrencyCode (baseName);
-            // const quote = this.safeCurrencyCode (quoteId);
-            // const newEntry = this.extend ({}, entry);
-            // const symbol = base + '/' + quote;
-            // if (symbol !== mappedSymbol) {
-            //     newEntry['symbol'] = symbol;
-            //     newEntry['base'] = base;
-            //     newEntry['quote'] = quote;
-            //     newEntry['baseName'] = baseName;
-            //     markets.push (this.safeMarketStructure (newEntry));
-            // }
         }
         return $markets;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "maxLeverage": "50",
@@ -1098,11 +1085,11 @@ class hyperliquid extends Exchange {
         $contract = true;
         $swap = true;
         if ($contract) {
-            if ($swap) {
+            if ($swap && ($settle !== null)) {
                 $symbol = $symbolBase . ':' . $settle;
             }
         }
-        $fees = $this->safe_dict($this->fees, 'swap', array());
+        $fees = $this->fees['swap'];
         $taker = $this->safe_number($fees, 'taker');
         $maker = $this->safe_number($fees, 'maker');
         $amountPrecisionStr = $this->safe_string($market, 'szDecimals');
@@ -1186,19 +1173,19 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-$balances
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-$account-summary
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-balances
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @param {string} [$params->type] wallet $type, ['spot', 'swap'], defaults to swap
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', for margin trading, uses $this->options.defaultMarginMode if not passed, defaults to null/None/null
-         * @param {string} [$params->dex] for hip3 markets, the $dex name, eg => 'xyz'
-         * @param {string} [$params->subAccountAddress] sub $account user address
-         * @param {boolean} [$params->enableUnifiedMargin] enable unified margin, CCXT tries to auto-detects this value but you can override it
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @param {string} [$params.type] wallet type, ['spot', 'swap'], defaults to swap
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
+         * @param {string} [$params.dex] for hip3 markets, the dex name, eg: 'xyz'
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {boolean} [$params.enableUnifiedMargin] enable unified margin, CCXT tries to auto-detects this value but you can override it
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         // if user provides a different address in params and does not provide the enableUnifiedMargin we assume we need to request the info again
         $shouldRefresh = ($this->safe_string_2($params, 'user', 'address') !== null) && $this->safe_bool($params, 'enableUnifiedMargin') === null;
@@ -1208,8 +1195,9 @@ class hyperliquid extends Exchange {
         list($isUnifiedEnabled, $paramsValue) = Async\await($this->is_unified_enabled('fetchBalance', $userAddress, $shouldRefresh, $paramsMarginMode));
         $dex = $this->safe_string($paramsValue, 'dex');
         $isSpot = (($type === 'spot') || ($isUnifiedEnabled === true)) && ($dex === null);
+        $requestType = ($isSpot) ? 'spotClearinghouseState' : 'clearinghouseState';
         $request = array(
-            'type' => ($isSpot) ? 'spotClearinghouseState' : 'clearinghouseState',
+            'type' => $requestType,
             'user' => $userAddress,
         );
         $response = Async\await($this->publicPostInfo($this->extend($request, $paramsValue)));
@@ -1250,7 +1238,9 @@ class hyperliquid extends Exchange {
         //
         $balances = $this->safe_list($response, 'balances');
         if ($balances !== null) {
-            $spotBalances = array( 'info' => $response );
+            $spotBalances = array(
+                'info' => $response,
+            );
             for ($i = 0; $i < count($balances); $i++) {
                 $balance = $this->safe_dict($balances, $i);
                 $unifiedCode = $this->safe_currency_code($this->safe_string($balance, 'coin'));
@@ -1291,22 +1281,23 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $coin = ($market['swap']) ? $this->safe_string($market, 'baseName') : $market['id'];
         $request = array(
             'type' => 'l2Book',
-            'coin' => ($this->safe_bool($market, 'swap', false)) ? $this->safe_string($market, 'baseName') : $market['id'],
+            'coin' => $coin,
         );
         $response = Async\await($this->publicPostInfo($this->extend($request, $params)));
         //
@@ -1346,23 +1337,22 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-asset-contexts
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap', by default fetches both
-         * @param {boolean} [$params->hip3] set to true to fetch $hip3 markets only
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @param {string} [$params.type] 'spot' or 'swap', by default fetches both
+         * @param {boolean} [$params.hip3] set to true to fetch hip3 markets only
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
         // at this stage, to get tickers data, we use fetchMarkets endpoints
-        $response = array();
         $type = $this->safe_string($params, 'type');
         $paramsOmitted = $this->omit($params, 'type');
         list($hip3Option, $paramsHip3) = $this->handle_option_bool_and_params($paramsOmitted, 'fetchTickers', 'hip3', false);
@@ -1377,24 +1367,34 @@ class hyperliquid extends Exchange {
                 }
             }
         }
-        if ($hip3) {
-            $response = Async\await($this->fetch_hip3_markets($this->omit($paramsHip3, 'hip3')));
-        } elseif ($type === 'spot') {
-            $response = Async\await($this->fetch_spot_markets($paramsHip3));
-        } elseif ($type === 'swap') {
-            $response = Async\await($this->fetch_swap_markets($paramsHip3));
-        } else {
-            $response = Async\await($this->fetch_markets($paramsHip3));
-        }
+        $response = $this->to_array(Async\await($this->request_ticker_markets($hip3, $type, $paramsHip3)));
         // same response as under "fetchMarkets"
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $info = $this->safe_dict($response[$i], 'info', array());
-            $ticker = $this->parse_ticker($info, $this->extend(array(), $response[$i]));
-            $symbol = $this->safe_string($ticker, 'symbol');
-            $result[$symbol] = $ticker;
+            $tickerMarket = $this->safe_dict($response, $i, array());
+            $info = $this->safe_dict($tickerMarket, 'info', array());
+            $ticker = $this->parse_ticker($info, $tickerMarket);
+            $symbol = $ticker['symbol'];
+            $result[($symbol)] = $ticker;
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
+    }
+
+    public function request_ticker_markets(bool $hip3, ?string $type, $params = array()): PromiseInterface {
+        return Async\async(self::do_request_ticker_markets(...))($hip3, $type, $params);
+    }
+
+    private function do_request_ticker_markets(bool $hip3, ?string $type, $params = array()) {
+        if ($hip3 === true) {
+            return Async\await($this->fetch_hip3_markets($this->omit($params, 'hip3')));
+        }
+        if ($type === 'spot') {
+            return Async\await($this->fetch_spot_markets($params));
+        }
+        if ($type === 'swap') {
+            return Async\await($this->fetch_swap_markets($params));
+        }
+        return Async\await($this->fetch_markets($params));
     }
 
     public function fetch_funding_rate(string $symbol, $params = array()): PromiseInterface {
@@ -1403,18 +1403,18 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_funding_rate(string $symbol, $params = array()) {
         /**
-         * fetch the current funding $rate for a $symbol - hyperliquid only offers a bulk endpoint, so this filters the result of fetchFundingRates
+         * fetch the current funding rate for a symbol - hyperliquid only offers a bulk endpoint, so this filters the result of fetchFundingRates
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=funding-$rate-structure funding $rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=funding-rate-structure funding rate structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $marketSymbol = $this->safe_string($market, 'symbol', '');
-        $rates = Async\await($this->fetch_funding_rates(array( $marketSymbol ), $params));
+        $marketSymbol = $market['symbol'];
+        $rates = Async\await($this->fetch_funding_rates(array($marketSymbol), $params));
         $rate = $this->safe_dict($rates, $market['symbol']);
         if ($rate === null) {
             throw new BadSymbol($this->id . ' fetchFundingRate() could not find a funding rate for ' . $symbol);
@@ -1428,18 +1428,18 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_funding_rates(?array $symbols = null, $params = array()) {
         /**
-         * retrieves $data on all swap markets for hyperliquid
+         * retrieves data on all swap markets for hyperliquid
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-$predicted-funding-rates-for-different-$venues
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues
          *
-         * @param {string} [$params->dex] perp dex name for hip3 markets, eg => 'xyz', inferred from the $symbols if not provided
-         * @param {string} [$params->method] 'metaAndAssetCtxs' (default) for the current funding rates, or 'predictedFundings' for the $predicted rate and time of the next funding, only available for the main dex, the predictions for other $venues are in info
-         * @return {array[]} an array of objects representing market $data
+         * @param {string} [$params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
+         * @param {string} [$params.method] 'metaAndAssetCtxs' (default) for the current funding rates, or 'predictedFundings' for the predicted rate and time of the next funding, only available for the main dex, the predictions for other venues are in info
+         * @return {array[]} an array of objects representing market data
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1448,7 +1448,9 @@ class hyperliquid extends Exchange {
         $method = $this->safe_string($this->handle_option_and_params($params, 'fetchFundingRates', 'method', 'metaAndAssetCtxs'), 0);
         $paramsMethod = $this->safe_dict($this->handle_option_and_params($params, 'fetchFundingRates', 'method', 'metaAndAssetCtxs'), 1, array());
         if ($method === 'predictedFundings') {
-            $predictedResponse = Async\await($this->publicPostInfo($this->extend(array( 'type' => 'predictedFundings' ), $paramsMethod)));
+            $predictedResponse = Async\await($this->publicPostInfo($this->extend(array(
+                'type' => 'predictedFundings',
+            ), $paramsMethod)));
             //
             //     [
             //         [
@@ -1472,7 +1474,10 @@ class hyperliquid extends Exchange {
                     $venueName = $this->safe_string($venue, 0, '');
                     $venuesByName[$venueName] = $this->safe_dict($venue, 1);
                 }
-                $predicted[] = array( 'name' => $this->safe_string($coinEntry, 0), 'predictedFundings' => $venuesByName );
+                $predicted[] = array(
+                    'name' => $this->safe_string($coinEntry, 0),
+                    'predictedFundings' => $venuesByName,
+                );
             }
             return $this->parse_funding_rates($predicted, $symbolsNormalized);
         }
@@ -1520,10 +1525,7 @@ class hyperliquid extends Exchange {
         $assetCtxs = $this->safe_list($response, 1, array());
         $result = array();
         for ($i = 0; $i < count($universe); $i++) {
-            $data = $this->extend(
-                $this->safe_dict($universe, $i, array()),
-                $this->safe_dict($assetCtxs, $i, array())
-            );
+            $data = $this->extend($this->safe_dict($universe, $i, array()), $this->safe_dict($assetCtxs, $i, array()));
             $result[] = $data;
         }
         return $this->parse_funding_rates($result, $symbolsNormalized);
@@ -1656,17 +1658,17 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#candle-snapshot
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents, support '1m', '15m', '1h', '1d'
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1687,14 +1689,14 @@ class hyperliquid extends Exchange {
                 $startTime = 0;
             }
         }
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         $req = array(
             'coin' => $market['id'],
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
             'startTime' => $startTime,
             'endTime' => $until,
         );
-        if ($this->safe_bool($market, 'swap', false)) {
+        if ($market['swap']) {
             $req['coin'] = $this->safe_string($market, 'baseName');
         }
         $request = array(
@@ -1753,20 +1755,20 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-$fills
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-$fills-by-time
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade
-         * @param {string} [$params->address] wallet address that made trades
-         * @param {string} [$params->user] wallet address that made trades
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade
+         * @param {string} [$params.address] wallet address that made trades
+         * @param {string} [$params.user] wallet address that made trades
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchTrades', $params);
         if ($this->markets === null) {
@@ -1831,12 +1833,12 @@ class hyperliquid extends Exchange {
     public function price_to_precision(?string $symbol, mixed $price): ?string {
         $market = $this->market($symbol);
         $priceStr = $this->number_to_string($price);
-        $priceStrParts = explode('.', $priceStr);
+        $priceStrParts = explode('.', ($priceStr));
         $integerPart = $priceStrParts[0];
-        $significantDigits = max(5, strlen($integerPart));
+        $significantDigits = max(5, mb_strlen($integerPart));
         $result = $this->decimal_to_precision($price, ROUND, $significantDigits, SIGNIFICANT_DIGITS, $this->paddingMode);
         $maxDecimals = 6;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $maxDecimals = 8;
         }
         $subtractedValue = $maxDecimals - $this->precision_from_string($this->safe_string($market['precision'], 'amount'));
@@ -1852,7 +1854,7 @@ class hyperliquid extends Exchange {
         return array(
             'r' => '0x' . $this->safe_string($signature, 'r', ''),
             's' => '0x' . $this->safe_string($signature, 's', ''),
-            'v' => $this->sum(27, $signature['v']),
+            'v' => array_sum(array_filter(array(27, $signature['v']), 'is_numeric')),
         );
     }
 
@@ -1860,7 +1862,7 @@ class hyperliquid extends Exchange {
         return $this->sign_hash($this->hash_message($message), mb_substr($privateKey, -64));
     }
 
-    public function construct_phantom_agent(mixed $hash, bool $isTestnet = true): array {
+    public function construct_phantom_agent(string $hash, bool $isTestnet = true): array {
         $source = ($isTestnet) ? 'b' : 'a';
         return array(
             'source' => $source,
@@ -1868,7 +1870,7 @@ class hyperliquid extends Exchange {
         );
     }
 
-    public function action_hash(mixed $action, ?string $vaultAddress, mixed $nonce, ?int $expiresAfter = null) {
+    public function action_hash(array $action, ?string $vaultAddress, int $nonce, ?int $expiresAfter = null): string {
         $dataBinary = $this->packb($action);
         $dataHex = bin2hex($dataBinary);
         $data = $dataHex . '00000' . $this->int_to_base16($nonce);
@@ -1884,7 +1886,7 @@ class hyperliquid extends Exchange {
         return $this->hash($this->base16_to_binary($data), 'keccak', 'binary');
     }
 
-    public function sign_l1_action(mixed $action, mixed $nonce, ?string $vaultAdress = null, ?int $expiresAfter = null): array {
+    public function sign_l1_action(array $action, int $nonce, ?string $vaultAdress = null, ?int $expiresAfter = null): array {
         $hash = $this->action_hash($action, $vaultAdress, $nonce, $expiresAfter);
         $isTestnet = $this->safe_bool($this->options, 'sandboxMode', false);
         $phantomAgent = $this->construct_phantom_agent($hash, $isTestnet);
@@ -1920,8 +1922,14 @@ class hyperliquid extends Exchange {
         );
         $messageTypes = array(
             'Agent' => array(
-                array( 'name' => 'source', 'type' => 'string' ),
-                array( 'name' => 'connectionId', 'type' => 'bytes32' ),
+                array(
+                    'name' => 'source',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'connectionId',
+                    'type' => 'bytes32',
+                ),
             ),
         );
         $msg = $this->eth_encode_structured_data($domain, $messageTypes, $phantomAgent);
@@ -1946,10 +1954,22 @@ class hyperliquid extends Exchange {
     public function build_usd_send_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:UsdSend' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'destination', 'type' => 'string' ),
-                array( 'name' => 'amount', 'type' => 'string' ),
-                array( 'name' => 'time', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'destination',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'time',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -1958,10 +1978,22 @@ class hyperliquid extends Exchange {
     public function build_usd_class_send_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:UsdClassTransfer' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'amount', 'type' => 'string' ),
-                array( 'name' => 'toPerp', 'type' => 'bool' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'toPerp',
+                    'type' => 'bool',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -1970,14 +2002,38 @@ class hyperliquid extends Exchange {
     public function build_send_asset_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:SendAsset' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'destination', 'type' => 'string' ),
-                array( 'name' => 'sourceDex', 'type' => 'string' ),
-                array( 'name' => 'destinationDex', 'type' => 'string' ),
-                array( 'name' => 'token', 'type' => 'string' ),
-                array( 'name' => 'amount', 'type' => 'string' ),
-                array( 'name' => 'fromSubAccount', 'type' => 'string' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'destination',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'sourceDex',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'destinationDex',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'token',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'fromSubAccount',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -1986,10 +2042,22 @@ class hyperliquid extends Exchange {
     public function build_withdraw_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:Withdraw' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'destination', 'type' => 'string' ),
-                array( 'name' => 'amount', 'type' => 'string' ),
-                array( 'name' => 'time', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'destination',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'time',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -1998,10 +2066,22 @@ class hyperliquid extends Exchange {
     public function build_user_dex_abstraction_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:UserDexAbstraction' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'user', 'type' => 'address' ),
-                array( 'name' => 'enabled', 'type' => 'bool' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'user',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'enabled',
+                    'type' => 'bool',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -2010,10 +2090,22 @@ class hyperliquid extends Exchange {
     public function build_user_abstraction_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:UserSetAbstraction' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'user', 'type' => 'address' ),
-                array( 'name' => 'abstraction', 'type' => 'string' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'user',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'abstraction',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -2022,16 +2114,28 @@ class hyperliquid extends Exchange {
     public function build_approve_builder_fee_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:ApproveBuilderFee' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'maxFeeRate', 'type' => 'string' ),
-                array( 'name' => 'builder', 'type' => 'address' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'maxFeeRate',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'builder',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
     }
 
-    public function set_ref(bool $alreadySet = false) {
+    public function set_ref(bool $alreadySet = false): PromiseInterface {
         return Async\async(self::do_set_ref(...))($alreadySet);
     }
 
@@ -2060,15 +2164,16 @@ class hyperliquid extends Exchange {
         return $success;
     }
 
-    public function approve_builder_fee(string $builder, string $maxFeeRate) {
+    public function approve_builder_fee(string $builder, string $maxFeeRate): PromiseInterface {
         return Async\async(self::do_approve_builder_fee(...))($builder, $maxFeeRate);
     }
 
     private function do_approve_builder_fee(string $builder, string $maxFeeRate) {
         $nonce = $this->incrementing_nonce();
         $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
+        $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
         $payload = array(
-            'hyperliquidChain' => ($isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain' => $hyperliquidChain,
             'maxFeeRate' => $maxFeeRate,
             'builder' => $builder,
             'nonce' => $nonce,
@@ -2115,7 +2220,7 @@ class hyperliquid extends Exchange {
                 $this->options['builderFee'] = false; // disable builder fee if an error occurs
             }
             Async\await($this->set_ref($refSet));
-            Async\await(Promise\all(array( $this->is_unified_enabled('fetchBalance', null, false, array()) ))); // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
+            Async\await(Promise\all(array($this->is_unified_enabled('fetchBalance', null, false, array())))); // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
         } catch (Exception $e) {
             return false;
         }
@@ -2153,15 +2258,14 @@ class hyperliquid extends Exchange {
 
     private function do_is_unified_enabled(string $method, ?string $address = null, bool $shouldRefresh = false, $params = array()) {
         /**
-         *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-abstraction-state
          *
-         * returns $enableUnifiedMargin so the user can check if unified account is enabled
-         * @param {string} $method the $method for which we want to check if unified margin is enabled, this is used to check options for specific methods ($e->g. fetchBalance can have a specific option to enable unified margin)
-         * @param {string} [$address] the wallet $address to query; defaults to the configured walletAddress
-         * @param {boolean} [$shouldRefresh] force a fresh $request instead of returning the cached value
+         * returns enableUnifiedMargin so the user can check if unified account is enabled
+         * @param {string} $method the method for which we want to check if unified margin is enabled, this is used to check options for specific methods (e.g. fetchBalance can have a specific option to enable unified margin)
+         * @param {string} [$address] the wallet address to query; defaults to the configured walletAddress
+         * @param {boolean} [$shouldRefresh] force a fresh request instead of returning the cached value
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {bool} $enableUnifiedMargin
+         * @return {bool} enableUnifiedMargin
          */
         $publicAddress = null;
         $paramsPublicAddress = array();
@@ -2172,58 +2276,55 @@ class hyperliquid extends Exchange {
         $paramsAddress = ($address !== null) ? $params : $paramsPublicAddress;
         list($enableUnifiedMarginOption, $paramsEnableUnifiedMargin) = $this->handle_option_bool_and_params($paramsAddress, $method, 'enableUnifiedMargin');
         $enableUnifiedMargin = $enableUnifiedMarginOption;
-        if ($enableUnifiedMargin === null || $shouldRefresh) {
+        if ($enableUnifiedMarginOption === null || $shouldRefresh) {
             $request = array(
                 'type' => 'userAbstraction',
                 'user' => $userAddress,
             );
-            $response = null;
             try {
                 // the request keys win: a caller's own 'type' or 'user' params (e.g. transfer's
                 // type 'swap') must not overwrite the info query, which would silently fail here
-                $rawResponse = Async\await($this->publicPostInfo($this->extend($paramsEnableUnifiedMargin, $request)));
-                if (gettype($rawResponse) === 'string') {
-                    $response = $rawResponse;
-                }
+                $enableUnifiedMargin = $this->parse_user_abstraction(Async\await($this->publicPostInfo($this->extend($paramsEnableUnifiedMargin, $request))), $enableUnifiedMarginOption);
             } catch (Exception $e) {
                 if ($e instanceof InvalidProxySettings) {
                     throw $e; // rethrow this error since it means the user has a problem with their proxy settings that needs to be fixed
                 }
-                $response = null; // ignore this error and assume unified margin is not enabled
-            }
-            //
-            // "unifiedAccount" | "portfolioMargin" | "disabled" | "default" | "dexAbstraction"
-            //
-            if ($response !== null) {
-                $enableUnifiedMargin = (str_replace('"', '', $response) === 'unifiedAccount');
             }
             // don't cache this result if this is a different addresss
             $this->options['enableUnifiedMargin'] = $enableUnifiedMargin; // cache this for future calls
         }
-        return array( $enableUnifiedMargin, $paramsEnableUnifiedMargin );
+        return array($enableUnifiedMargin, $paramsEnableUnifiedMargin);
     }
 
-    public function set_user_abstraction(string $abstraction, $params = array()) {
+    public function parse_user_abstraction(mixed $response, ?bool $fallback): ?bool {
+        if (is_string($response)) {
+            return str_replace('"', '', $response) === 'unifiedAccount';
+        }
+        return $fallback;
+    }
+
+    public function set_user_abstraction(string $abstraction, $params = array()): PromiseInterface {
         return Async\async(self::do_set_user_abstraction(...))($abstraction, $params);
     }
 
     private function do_set_user_abstraction(string $abstraction, $params = array()) {
         /**
-         * set user $abstraction mode
+         * set user abstraction mode
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-$abstraction
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction
          *
          * @param {string} $abstraction one of the strings ["disabled", "unifiedAccount", "portfolioMargin"],
          * @param {array} [$params]
-         * @param {string} [$params->type] 'userSetAbstraction' or 'agentSetAbstraction' default is 'userSetAbstraction'
+         * @param {string} [$params.type] 'userSetAbstraction' or 'agentSetAbstraction' default is 'userSetAbstraction'
          * @return dictionary response from the exchange
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('setUserAbstraction', $params);
         $nonce = $this->incrementing_nonce();
         $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $type = $this->safe_string($paramsPublicAddress, 'type', 'userSetAbstraction');
+        $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
         $payload = array(
-            'hyperliquidChain' => ($isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain' => $hyperliquidChain,
             'user' => $userAddress,
             'abstraction' => $abstraction,
             'nonce' => $nonce,
@@ -2254,7 +2355,7 @@ class hyperliquid extends Exchange {
         return Async\await($this->privatePostExchange($request));
     }
 
-    public function enable_user_dex_abstraction(bool $enabled, $params = array()) {
+    public function enable_user_dex_abstraction(bool $enabled, $params = array()): PromiseInterface {
         return Async\async(self::do_enable_user_dex_abstraction(...))($enabled, $params);
     }
 
@@ -2263,15 +2364,16 @@ class hyperliquid extends Exchange {
          * If set, actions on HIP-3 perps will automatically transfer collateral from validator-operated USDC perps balance for HIP-3 DEXs where USDC is the collateral token, and spot otherwise
          * @param {boolean} $enabled whether to enable user dex abstraction
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction'
+         * @param {string} [$params.type] 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction'
          * @return dictionary response from the exchange
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('enableUserDexAbstraction', $params);
         $nonce = $this->incrementing_nonce();
         $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $type = $this->safe_string($paramsPublicAddress, 'type', 'userDexAbstraction');
+        $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
         $payload = array(
-            'hyperliquidChain' => ($isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain' => $hyperliquidChain,
             'user' => $userAddress,
             'enabled' => $enabled,
             'nonce' => $nonce,
@@ -2302,16 +2404,16 @@ class hyperliquid extends Exchange {
         return Async\await($this->privatePostExchange($request));
     }
 
-    public function set_agent_abstraction(string $abstraction, $params = array()) {
+    public function set_agent_abstraction(string $abstraction, $params = array()): PromiseInterface {
         return Async\async(self::do_set_agent_abstraction(...))($abstraction, $params);
     }
 
     private function do_set_agent_abstraction(string $abstraction, $params = array()) {
         /**
-         * set agent $abstraction mode
+         * set agent abstraction mode
          * @param {string} $abstraction one of the strings ["i", "u", "p"] where "i" is "disabled", "u" is "unifiedAccount", and "p" is "portfolioMargin"
          * @param {array} [$params]
-         * @return dictionary $response from the exchange
+         * @return dictionary response from the exchange
          */
         $nonce = $this->incrementing_nonce();
         $request = array(
@@ -2334,31 +2436,31 @@ class hyperliquid extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-$order
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
          *
-         * @param {string} $symbol unified $symbol of the market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in market $orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] 'Gtc', 'Ioc', 'Alo'
-         * @param {bool} [$params->postOnly] true or false whether the $order is post-only
-         * @param {bool} [$params->reduceOnly] true or false whether the $order is reduce-only
-         * @param {float} [$params->triggerPrice] The $price at which a trigger $order is triggered at
-         * @param {string} [$params->clientOrderId] client $order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
-         * @param {string} [$params->slippage] the slippage for market $order
-         * @param {string} [$params->vaultAddress] the vault address for $order
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {int} [$params->priorityFee] the $order priority fee rate in units of 1e-8 (10000 = 1 bp), only for IOC $orders (market $orders included) or post-only $orders that are not reduce-only, paid in HYPE from the undelegated staking balance
-         * @param {float} [$params->trailingPercent] *swap only* the percent to trail away from the best mark $price, the $order is sent as a native trailing stop that executes as a market $order
-         * @param {float} [$params->trailingAmount] *swap only* the quote $amount to trail away from the best mark $price, the $order is sent as a native trailing stop that executes as a market $order
-         * @param {float} [$params->trailingTriggerPrice] *swap only* the mark $price at which a trailing $order starts tracking, tracking starts immediately if omitted
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.timeInForce] 'Gtc', 'Ioc', 'Alo'
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [$params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
+         * @param {string} [$params.slippage] the slippage for market order
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {int} [$params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp), only for IOC orders (market orders included) or post-only orders that are not reduce-only, paid in HYPE from the undelegated staking balance
+         * @param {float} [$params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+         * @param {float} [$params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+         * @param {float} [$params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2382,10 +2484,12 @@ class hyperliquid extends Exchange {
             //
             $trailingResponseObj = $this->safe_dict($trailingResponse, 'response', array());
             $trailingData = $this->safe_dict($trailingResponseObj, 'data', array());
-            return $this->parse_order($this->extend($trailingData, array( 'status' => 'open' )), $trailingMarket);
+            return $this->parse_order($this->extend($trailingData, array(
+                'status' => 'open',
+            )), $trailingMarket);
         }
         list($order, $globalParams) = $this->parse_create_edit_order_args(null, $symbol, $type, $side, $amount, $price, $params);
-        $orders = Async\await($this->create_orders(array( $order ), $globalParams));
+        $orders = Async\await($this->create_orders(array($order), $globalParams));
         $created = $this->safe_dict($orders, 0);
         return $created;
     }
@@ -2393,20 +2497,20 @@ class hyperliquid extends Exchange {
     public function create_trailing_stop_request(string $symbol, string $side, float $amount, $params = array()): array {
         /**
          * @ignore
-         * builds the signed $request of a native trailing stop order, which executes as a $market order once the mark price retraces from its best level, used by createOrder when $trailingPercent or $trailingAmount is set
+         * builds the signed request of a native trailing stop order, which executes as a market order once the mark price retraces from its best level, used by createOrder when trailingPercent or trailingAmount is set
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order
          *
-         * @param {string} $symbol unified $symbol of the swap $market to create an order in
+         * @param {string} $symbol unified symbol of the swap market to create an order in
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->trailingPercent] the percent to trail away from the best mark price
-         * @param {float} [$params->trailingAmount] the quote $amount to trail away from the best mark price
-         * @param {float} [$params->trailingTriggerPrice] the mark price at which the order starts tracking, tracking starts immediately if omitted
-         * @param {bool} [$params->reduceOnly] true or false whether the order is reduce-only
-         * @param {string} [$params->vaultAddress] the vault address for order
-         * @return {array} the $request to be sent to the exchange endpoint
+         * @param {float} [$params.trailingPercent] the percent to trail away from the best mark price
+         * @param {float} [$params.trailingAmount] the quote amount to trail away from the best mark price
+         * @param {float} [$params.trailingTriggerPrice] the mark price at which the order starts tracking, tracking starts immediately if omitted
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @return {array} the request to be sent to the exchange endpoint
          */
         $market = $this->market($symbol);
         if (!$market['swap']) {
@@ -2459,17 +2563,17 @@ class hyperliquid extends Exchange {
 
     private function do_create_twap_order(string $symbol, string $side, float $amount, float $duration, $params = array()) {
         /**
-         * create a trade order that is executed as a TWAP order over a specified $duration->
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * create a trade order that is executed as a TWAP order over a specified duration.
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {int} $duration the $duration of the TWAP order in milliseconds
+         * @param {int} $duration the duration of the TWAP order in milliseconds
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->randomize] whether to $randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
-         * @param {bool} [$params->reduceOnly] true or false whether the order is reduce-only
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @param {string} [$params->vaultAddress] the vault address for order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {bool} [$params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2482,7 +2586,7 @@ class hyperliquid extends Exchange {
         $paramsOmitted = $this->omit($params, 'randomize');
         list($vaultAddressOption, $paramsVault) = $this->handle_option_string_and_params($paramsOmitted, 'createOrder', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
-        $durationMins = (int) floor($this->parse_to_int($duration) / 1000 / 60); // convert from ms to minutes
+        $durationMins = ((int) floor($this->parse_to_int($duration) / 1000 / 60)); // convert from ms to minutes
         $orderObj = array(
             'a' => $this->parse_to_int($market['baseId']),
             'b' => $isBuy,
@@ -2501,7 +2605,6 @@ class hyperliquid extends Exchange {
             'action' => $orderAction,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -2528,7 +2631,10 @@ class hyperliquid extends Exchange {
         $status = $this->safe_dict($data, 'status', array());
         $running = $this->safe_dict($status, 'running', array());
         $orderId = $this->safe_string($running, 'twapId');
-        return $this->parse_order(array( 'status' => 'running', 'oid' => $orderId ), $market);
+        return $this->parse_order(array(
+            'status' => 'running',
+            'oid' => $orderId,
+        ), $market);
     }
 
     public function create_orders(array $orders, $params = array()): PromiseInterface {
@@ -2537,16 +2643,16 @@ class hyperliquid extends Exchange {
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-$order
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->priorityFee] the $order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole $request, only when every $order is IOC (market $orders included) or every $order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {int} [$params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2578,7 +2684,9 @@ class hyperliquid extends Exchange {
         for ($i = 0; $i < count($statuses); $i++) {
             $order = $statuses[$i];
             if ($this->safe_string($statuses, $i) === 'waitingForTrigger') {
-                $ordersToBeParsed[] = array( 'status' => $order ); // tp/sl orders can return a string like "waitingForTrigger",
+                $ordersToBeParsed[] = array(
+                    'status' => $order,
+                ); // tp/sl orders can return a string like "waitingForTrigger",
             } else {
                 $ordersToBeParsed[] = $order;
             }
@@ -2659,7 +2767,6 @@ class hyperliquid extends Exchange {
             's' => $sz,
             'r' => $reduceOnly,
             't' => $orderType,
-            // 'c': clientOrderId,
         );
         if ($clientOrderId !== null) {
             $orderObj['c'] = $clientOrderId;
@@ -2669,10 +2776,12 @@ class hyperliquid extends Exchange {
 
     public function create_orders_request(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * @method
+         * @name hyperliquid#createOrdersRequest
+         * @description create a list of trade orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
         $this->check_required_credentials();
         $defaultSlippage = $this->safe_string($this->options, 'defaultSlippage');
@@ -2697,7 +2806,18 @@ class hyperliquid extends Exchange {
                 }
             }
         }
-        $params2 = $this->omit($params, array( 'slippage', 'clientOrderId', 'client_id', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce', 'priorityFee' ));
+        $params2 = $this->omit($params, array(
+            'slippage',
+            'clientOrderId',
+            'client_id',
+            'slippage',
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'timeInForce',
+            'priorityFee',
+        ));
         $nonce = $this->incrementing_nonce();
         $orderReq = array();
         $grouping = 'na';
@@ -2706,7 +2826,7 @@ class hyperliquid extends Exchange {
             $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
             $market = $this->market($marketId);
-            $symbol = $this->safe_string($market, 'symbol', '');
+            $symbol = $market['symbol'];
             $type = $this->safe_string_upper($rawOrder, 'type');
             $side = $this->safe_string_upper($rawOrder, 'side');
             $amount = $this->safe_string($rawOrder, 'amount');
@@ -2720,12 +2840,14 @@ class hyperliquid extends Exchange {
                 $priorityFee = $orderPriorityFee;
             }
             $slippage = $this->safe_string($orderParams, 'slippage', $defaultSlippage);
-            $orderParams = $this->extend($orderParams, array( 'slippage' => $slippage ));
+            $orderParams = $this->extend($orderParams, array(
+                'slippage' => $slippage,
+            ));
             $stopLoss = $this->safe_dict($orderParams, 'stopLoss');
             $takeProfit = $this->safe_dict($orderParams, 'takeProfit');
             $hasStopLoss = ($stopLoss !== null);
             $hasTakeProfit = ($takeProfit !== null);
-            $orderParams = $this->omit($orderParams, array( 'stopLoss', 'takeProfit' ));
+            $orderParams = $this->omit($orderParams, array('stopLoss', 'takeProfit'));
             $mainOrderObj = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
             if ($hasStopLoss || $hasTakeProfit) {
                 // grouping opposed orders for sl/tp
@@ -2745,7 +2867,7 @@ class hyperliquid extends Exchange {
                 } else {
                     throw new NotSupported($this->id . ' only support grouping normalTpsl and positionTpsl.');
                 }
-                $orderParams = $this->omit($orderParams, array( 'stopLoss', 'takeProfit', 'grouping' ));
+                $orderParams = $this->omit($orderParams, array('stopLoss', 'takeProfit', 'grouping'));
                 $triggerOrderSide = '';
                 if ($side === 'BUY') {
                     $triggerOrderSide = 'sell';
@@ -2772,7 +2894,10 @@ class hyperliquid extends Exchange {
         }
         list($vaultAddressOption) = $this->handle_option_string_and_params($params2, 'createOrder', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
-        $groupingValue = $grouping;
+        $orderAction = array(
+            'type' => 'order',
+            'orders' => $orderReq,
+        );
         if ($priorityFee !== null) {
             // the priority fee replaces the grouping, so it can't be combined with attached stopLoss/takeProfit orders
             if ($grouping !== 'na') {
@@ -2795,13 +2920,12 @@ class hyperliquid extends Exchange {
             if (!$allIoc && !$allPostOnly) {
                 throw new InvalidOrder($this->id . ' createOrders() priorityFee requires every order to be IOC (market orders included) or every order to be post-only and not reduce-only');
             }
-            $groupingValue = array( 'p' => $priorityFee );
+            $orderAction['grouping'] = array(
+                'p' => $priorityFee,
+            );
+        } else {
+            $orderAction['grouping'] = $grouping;
         }
-        $orderAction = array(
-            'type' => 'order',
-            'orders' => $orderReq,
-            'grouping' => $groupingValue,
-        );
         if ($this->safe_bool($this->options, 'approvedBuilderFee', false)) {
             $builder = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6';
             $wallet = $this->safe_string_lower($this->options, 'builder', strtolower($builder));
@@ -2810,7 +2934,10 @@ class hyperliquid extends Exchange {
             if (!$this->safe_bool($this->options, 'builderFee', true)) {
                 $feeInt = 0;
             }
-            $orderAction['builder'] = array( 'b' => $wallet, 'f' => $feeInt );
+            $orderAction['builder'] = array(
+                'b' => $wallet,
+                'f' => $feeInt,
+            );
         }
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
         $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress, $expiresAfter);
@@ -2818,7 +2945,6 @@ class hyperliquid extends Exchange {
             'action' => $orderAction,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -2841,21 +2967,21 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
-         * @param {string} [$params->vaultAddress] the vault address for order
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {boolean} [$params->twap] whether the order to cancel is a twap order, (default is false)
-         * @param {boolean} [$params->fast] whether to send the cancel with the fast flag, rejected for trigger $orders, prioritized in the mempool in a future network upgrade, (default is false)
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {boolean} [$params.twap] whether the order to cancel is a twap order, (default is false)
+         * @param {boolean} [$params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->safe_bool($params, 'twap', false)) {
             return Async\await($this->cancel_twap_order($id, $symbol, $this->omit($params, 'twap')));
         }
-        $orders = Async\await($this->cancel_orders(array( $id ), $symbol, $params));
+        $orders = Async\await($this->cancel_orders(array($id), $symbol, $params));
         $canceled = $this->safe_dict($orders, 0);
         return $canceled;
     }
@@ -2866,20 +2992,20 @@ class hyperliquid extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|string[]} [$params->clientOrderId] client order $ids, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
-         * @param {string} [$params->vaultAddress] the vault address
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {boolean} [$params->fast] whether to send the cancel with the fast flag, rejected for trigger $orders, prioritized in the mempool in a future network upgrade, (default is false)
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string|string[]} [$params.clientOrderId] client order ids, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
+         * @param {string} [$params.vaultAddress] the vault address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {boolean} [$params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         if ($symbol === null) {
@@ -2928,12 +3054,12 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-a-twap-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @param {string} [$params->vaultAddress] the vault address for order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2957,7 +3083,6 @@ class hyperliquid extends Exchange {
             'action' => $action,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -2981,28 +3106,32 @@ class hyperliquid extends Exchange {
         $responseObj = $this->safe_dict($response, 'response', array());
         $data = $this->safe_dict($responseObj, 'data', array());
         $status = $this->safe_string($data, 'status');
-        return $this->parse_order(array( 'status' => $status, 'oid' => $id ), $market);
+        return $this->parse_order(array(
+            'status' => $status,
+            'oid' => $id,
+        ), $market);
     }
 
     public function cancel_orders_request(array $ids, ?string $symbol = null, $params = array()): array {
         /**
-         * build the $request payload for cancelling multiple orders
+         * @method
+         * @name hyperliquid#cancelOrdersRequest
+         * @description build the request payload for cancelling multiple orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
-         * @param {array} [$params]
-         * @param {boolean} [$params->fast] whether to send the cancel with the $fast flag, rejected for trigger orders, (default is false)
-         * @return {array} the raw $request object to be sent to the exchange
+         * @param {string[]} ids order ids
+         * @param {string} symbol unified market symbol
+         * @param {object} [params]
+         * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
+         * @returns {object} the raw request object to be sent to the exchange
          */
         $market = $this->market($symbol);
-        $clientOrderIds = $this->safe_string_list($params, array( 'clientOrderId', 'client_id' ));
+        $clientOrderIds = $this->safe_string_list($params, array('clientOrderId', 'client_id'));
         $fast = $this->safe_bool($params, 'fast', false);
-        $params2 = $this->omit($params, array( 'clientOrderId', 'client_id', 'fast' ));
+        $params2 = $this->omit($params, array('clientOrderId', 'client_id', 'fast'));
         $nonce = $this->incrementing_nonce();
         $request = array(
             'nonce' => $nonce,
-            // 'vaultAddress': vaultAddress,
         );
         $cancelReq = array();
         $cancelAction = array(
@@ -3055,18 +3184,18 @@ class hyperliquid extends Exchange {
 
     private function do_cancel_orders_for_symbols(array $orders, $params = array()) {
         /**
-         * cancel multiple $orders for multiple symbols
+         * cancel multiple orders for multiple symbols
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-$order-s
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-$order-s-by-cloid
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
          *
-         * @param {CancellationRequest[]} $orders each $order should contain the parameters required by cancelOrder namely $id and $symbol, example [array("id" => "a", "symbol" => "BTC/USDT"), array("id" => "b", "symbol" => "ETH/USDT")]
+         * @param {CancellationRequest[]} $orders each order should contain the parameters required by cancelOrder namely id and symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault address
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {boolean} [$params->fast] whether to send the cancel with the $fast flag, rejected for trigger $orders, prioritized in the mempool in a future network upgrade, (default is false)
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
+         * @param {string} [$params.vaultAddress] the vault address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {boolean} [$params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -3076,7 +3205,6 @@ class hyperliquid extends Exchange {
         $nonce = $this->incrementing_nonce();
         $request = array(
             'nonce' => $nonce,
-            // 'vaultAddress': vaultAddress,
         );
         $cancelReq = array();
         $cancelAction = array(
@@ -3139,21 +3267,25 @@ class hyperliquid extends Exchange {
         //         }
         //     }
         //
-        return array( $this->safe_order(array( 'info' => $response )) );
+        return array(
+            $this->safe_order(array(
+                'info' => $response,
+            )),
+        );
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): PromiseInterface {
         return Async\async(self::do_cancel_all_orders_after(...))($timeout, $params);
     }
 
     private function do_cancel_all_orders_after(?int $timeout, $params = array()) {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          * @param {number} $timeout time in milliseconds, 0 represents cancel the timer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault address
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
+         * @param {string} [$params.vaultAddress] the vault address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
          * @return {array} the api result
          */
         $this->check_required_credentials();
@@ -3161,15 +3293,14 @@ class hyperliquid extends Exchange {
             Async\await($this->load_markets());
         }
         Async\await($this->initialize_client());
-        $params2 = $this->omit($params, array( 'clientOrderId', 'client_id' ));
+        $params2 = $this->omit($params, array('clientOrderId', 'client_id'));
         $nonce = $this->incrementing_nonce();
         $request = array(
             'nonce' => $nonce,
-            // 'vaultAddress': vaultAddress,
         );
         $cancelAction = array(
             'type' => 'scheduleCancel',
-            'time' => $nonce . $this->parse_to_int($timeout),
+            'time' => $nonce + $this->parse_to_int($timeout),
         );
         list($vaultAddressOption) = $this->handle_option_string_and_params_2($params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
@@ -3216,14 +3347,24 @@ class hyperliquid extends Exchange {
                 }
             }
         }
-        $params2 = $this->omit($params, array( 'slippage', 'clientOrderId', 'client_id', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce' ));
+        $params2 = $this->omit($params, array(
+            'slippage',
+            'clientOrderId',
+            'client_id',
+            'slippage',
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'timeInForce',
+        ));
         $modifies = array();
         for ($i = 0; $i < $ordersLength; $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
             $id = $this->safe_string($rawOrder, 'id');
             $marketId = $this->safe_string($rawOrder, 'symbol');
             $market = $this->market($marketId);
-            $symbol = $this->safe_string($market, 'symbol', '');
+            $symbol = $market['symbol'];
             $type = $this->safe_string_upper($rawOrder, 'type');
             $isMarket = ($type === 'MARKET');
             $side = $this->safe_string_upper($rawOrder, 'side');
@@ -3252,7 +3393,17 @@ class hyperliquid extends Exchange {
             $takeProfitPrice = $this->safe_string($orderParams, 'takeProfitPrice');
             $isTrigger = (($stopLossPrice !== null) || ($takeProfitPrice !== null));
             $reduceOnly = $this->safe_bool($orderParams, 'reduceOnly', false);
-            $orderParams = $this->omit($orderParams, array( 'slippage', 'timeInForce', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'clientOrderId', 'client_id', 'postOnly', 'reduceOnly' ));
+            $orderParams = $this->omit($orderParams, array(
+                'slippage',
+                'timeInForce',
+                'triggerPrice',
+                'stopLossPrice',
+                'takeProfitPrice',
+                'clientOrderId',
+                'client_id',
+                'postOnly',
+                'reduceOnly',
+            ));
             $px = $this->number_to_string($price);
             if ($isMarket) {
                 $px = ($isBuy) ? Precise::string_mul($px, Precise::string_add('1', $slippage)) : Precise::string_mul($px, Precise::string_sub('1', $slippage));
@@ -3294,7 +3445,6 @@ class hyperliquid extends Exchange {
                 's' => $sz,
                 'r' => $reduceOnly,
                 't' => $orderType,
-                // 'c': clientOrderId,
             );
             if ($clientOrderId !== null) {
                 $orderReq['c'] = $clientOrderId;
@@ -3318,7 +3468,6 @@ class hyperliquid extends Exchange {
             'action' => $modifyAction,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -3335,26 +3484,26 @@ class hyperliquid extends Exchange {
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-$orders
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
          *
-         * @param {string} $id cancel $order $id
-         * @param {string} $symbol unified $symbol of the market to create an $order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in market $orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] 'Gtc', 'Ioc', 'Alo'
-         * @param {bool} [$params->postOnly] true or false whether the $order is post-only
-         * @param {bool} [$params->reduceOnly] true or false whether the $order is reduce-only
-         * @param {float} [$params->triggerPrice] The $price at which a trigger $order is triggered at
-         * @param {string} [$params->clientOrderId] client $order $id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
-         * @param {string} [$params->vaultAddress] the vault address for $order
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.timeInForce] 'Gtc', 'Ioc', 'Alo'
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce-only
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [$params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
+         * @param {string} [$params.vaultAddress] the vault address for order
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3362,8 +3511,8 @@ class hyperliquid extends Exchange {
         if ($id === null) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires an id argument');
         }
-        list($order, $globalParams) = $this->parse_create_edit_order_args($id, $symbol, $type, $side, $amount, $price, $params);
-        $orders = Async\await($this->edit_orders(array( $order ), $globalParams));
+        list($order, $globalParams) = $this->parse_create_edit_order_args($id, $symbol, $type, $side, ($amount), $price, $params);
+        $orders = Async\await($this->edit_orders(array($order), $globalParams));
         $edited = $this->safe_dict($orders, 0);
         return $edited;
     }
@@ -3374,14 +3523,14 @@ class hyperliquid extends Exchange {
 
     private function do_edit_orders(array $orders, $params = array()) {
         /**
-         * edit a list of trade $orders
+         * edit a list of trade orders
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-$orders
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3430,16 +3579,16 @@ class hyperliquid extends Exchange {
         return $this->parse_orders($statuses);
     }
 
-    public function create_vault(string $name, string $description, int $initialUsd, $params = array()) {
+    public function create_vault(string $name, string $description, int $initialUsd, $params = array()): PromiseInterface {
         return Async\async(self::do_create_vault(...))($name, $description, $initialUsd, $params);
     }
 
     private function do_create_vault(string $name, string $description, int $initialUsd, $params = array()) {
         /**
          * creates a value
-         * @param {string} $name The $name of the vault
-         * @param {string} $description The $description of the vault
-         * @param {number} $initialUsd The $initialUsd of the vault
+         * @param {string} $name The name of the vault
+         * @param {string} $description The description of the vault
+         * @param {number} $initialUsd The initialUsd of the vault
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the api result
          */
@@ -3485,12 +3634,12 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-historical-funding-rates
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3542,7 +3691,7 @@ class hyperliquid extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
     }
 
-    public function get_dex_from_hip3_symbol(array $market): ?string {
+    public function get_dex_from_hip3_symbol(?array $market): ?string {
         $baseName = $this->safe_string($market, 'baseName', '');
         $part = explode(':', $baseName);
         $partsLength = count($part);
@@ -3562,15 +3711,15 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-open-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @param {string} [$params->method] 'openOrders' or 'frontendOpenOrders' default is 'frontendOpenOrders'
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {string} [$params->dex] perp dex name. default is null
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @param {string} [$params.method] 'openOrders' or 'frontendOpenOrders' default is 'frontendOpenOrders'
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.dex] perp dex name. default is null
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchOpenOrders', $params);
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsPublicAddress, 'fetchOpenOrders', 'method', 'frontendOpenOrders');
@@ -3623,19 +3772,19 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all unfilled currently closed $orders
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * fetch all unfilled currently closed orders
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $orders = Async\await($this->fetch_orders($symbol, null, null, $params)); // don't filter here because we don't want to catch open orders
-        $closedOrders = $this->filter_by_array($orders, 'status', array( 'closed' ), false);
+        $closedOrders = $this->filter_by_array($orders, 'status', array('closed'), false);
         return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
@@ -3645,19 +3794,19 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all canceled $orders
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * fetch all canceled orders
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $orders = Async\await($this->fetch_orders($symbol, null, null, $params)); // don't filter here because we don't want to catch open orders
-        $closedOrders = $this->filter_by_array($orders, 'status', array( 'canceled' ), false);
+        $closedOrders = $this->filter_by_array($orders, 'status', array('canceled'), false);
         return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
@@ -3667,19 +3816,19 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all closed and canceled $orders
-         * @param {string} $symbol unified market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
-         * @param {int} [$limit] the maximum number of open $orders structures to retrieve
+         * fetch all closed and canceled orders
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
+         * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $orders = Async\await($this->fetch_orders($symbol, null, null, $params)); // don't filter here because we don't want to catch open orders
-        $closedOrders = $this->filter_by_array($orders, 'status', array( 'canceled', 'closed', 'rejected' ), false);
+        $closedOrders = $this->filter_by_array($orders, 'status', array('canceled', 'closed', 'rejected'), false);
         return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
@@ -3690,14 +3839,14 @@ class hyperliquid extends Exchange {
     private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch all orders
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {string} [$params->dex] perp dex name. default is null
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.dex] perp dex name. default is null
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchOrders', $params);
         if ($this->markets === null) {
@@ -3755,7 +3904,7 @@ class hyperliquid extends Exchange {
                 }
             }
         }
-        $deduplicated = is_array($deduplicatedByOid) ? array_values($deduplicatedByOid) : array();
+        $deduplicated = (is_array($deduplicatedByOid) ? array_values($deduplicatedByOid) : array());
         return $this->parse_orders($deduplicated, $market, $since, $limit);
     }
 
@@ -3769,13 +3918,13 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-order-status-by-oid-or-cloid
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $userAddress = null;
         $params2 = null;
@@ -3797,7 +3946,7 @@ class hyperliquid extends Exchange {
             $params2 = $this->omit($params2, 'clientOrderId');
             $request['oid'] = $clientOrderId;
         } else {
-            $isClientOrderId = strlen($id) >= 34;
+            $isClientOrderId = mb_strlen($id) >= 34;
             $request['oid'] = $isClientOrderId ? $id : $this->parse_to_numeric($id);
         }
         $response = Async\await($this->publicPostInfo($this->extend($request, $params2)));
@@ -3935,7 +4084,7 @@ class hyperliquid extends Exchange {
                 'status' => 'rejected',
             ));
         }
-        $entry = $this->safe_dict_n($order, array( 'order', 'resting', 'filled' ), $order);
+        $entry = $this->safe_dict_n($order, array('order', 'resting', 'filled'), $order);
         $filled = $this->safe_dict($order, 'filled', array());
         $coin = $this->safe_string($entry, 'coin');
         $marketId = null;
@@ -3951,7 +4100,7 @@ class hyperliquid extends Exchange {
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($entry, 'timestamp');
         $status = $this->safe_string_2($order, 'status', 'ccxtStatus');
-        $orderOmitted = $this->omit($order, array( 'ccxtStatus' ));
+        $orderOmitted = $this->omit($order, array('ccxtStatus'));
         $side = $this->safe_string($entry, 'side');
         if ($side !== null) {
             $side = ($side === 'A') ? 'sell' : 'buy';
@@ -4025,7 +4174,7 @@ class hyperliquid extends Exchange {
             'canceled' => 'canceled',
             'rejected' => 'rejected',
             'marginCanceled' => 'canceled',
-            'scheduledCancel' => 'canceled', // canceled by the scheduled cancel deadline (dead man's switch), see cancelAllOrdersAfter
+            'scheduledCancel' => 'canceled',
         );
         if (str_ends_with($status, 'Rejected')) {
             return 'rejected';
@@ -4040,6 +4189,8 @@ class hyperliquid extends Exchange {
         $statuses = array(
             'stop limit' => 'limit',
             'stop market' => 'market',
+            'take profit limit' => 'limit',
+            'take profit market' => 'market',
             'trailing stop market' => 'market',
         );
         return $this->safe_string($statuses, $status, $status);
@@ -4055,16 +4206,16 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-$twap-slice-fills
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {boolean} [$params->twap] set to true to fetch the fills of $twap orders instead, the exchange returns the 2000 most recent ones and ignores $since and $until
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {boolean} [$params.twap] set to true to fetch the fills of twap orders instead, the exchange returns the 2000 most recent ones and ignores since and until
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchMyTrades', $params);
         if ($this->markets === null) {
@@ -4079,7 +4230,7 @@ class hyperliquid extends Exchange {
         );
         $twap = $this->safe_bool($paramsPublicAddress, 'twap', false);
         $until = $this->safe_integer($paramsPublicAddress, 'until');
-        $paramsOmitted = $this->omit($paramsPublicAddress, array( 'until', 'twap' ));
+        $paramsOmitted = $this->omit($paramsPublicAddress, array('until', 'twap'));
         if ($twap) {
             $request['type'] = 'userTwapSliceFills';
         } elseif ($since !== null) {
@@ -4142,7 +4293,9 @@ class hyperliquid extends Exchange {
             for ($i = 0; $i < count($myFills); $i++) {
                 $twapFill = $this->safe_dict($myFills, $i, array());
                 $fill = $this->safe_dict($twapFill, 'fill', array());
-                $twapFills[] = $this->extend($fill, array( 'twapId' => $this->safe_string($twapFill, 'twapId') ));
+                $twapFills[] = $this->extend($fill, array(
+                    'twapId' => $this->safe_string($twapFill, 'twapId'),
+                ));
             }
             return $this->parse_trades($twapFills, $market, $since, $limit);
         }
@@ -4219,16 +4372,16 @@ class hyperliquid extends Exchange {
         /**
          * retrieves the users liquidated positions
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-$fills
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-$fills-by-time
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
          *
-         * @param {string} [$symbol] unified CCXT $market $symbol
+         * @param {string} [$symbol] unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
-         * @param {int} [$limit] the maximum number of $liquidation structures to retrieve
+         * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters
-         * @param {int} [$params->until] timestamp in ms of the latest $liquidation
-         * @param {string} [$params->user] $user address, will default to $this->walletAddress if not provided
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=$liquidation-structure $liquidation structures~
+         * @param {int} [$params.until] timestamp in ms of the latest liquidation
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchMyLiquidations', $params);
         if ($this->markets === null) {
@@ -4334,12 +4487,12 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary
          *
-         * @param {string} $symbol unified market $symbol of the market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
-        $positions = Async\await($this->fetch_positions(array( $symbol ), $params));
+        $positions = Async\await($this->fetch_positions(array($symbol), $params));
         return $this->safe_dict($positions, 0, array());
     }
 
@@ -4375,12 +4528,12 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {string} [$params->dex] perp dex name, eg => XYZ
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.dex] perp dex name, eg: XYZ
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4493,7 +4646,6 @@ class hyperliquid extends Exchange {
             $size = Precise::string_abs($size);
         }
         $rawUnrealizedPnl = $this->safe_string($entry, 'unrealizedPnl');
-        $absRawUnrealizedPnl = Precise::string_abs($rawUnrealizedPnl);
         $marginUsed = $this->safe_string($entry, 'marginUsed');
         $initialMargin = null;
         if ($isIsolated) {
@@ -4501,7 +4653,7 @@ class hyperliquid extends Exchange {
         } else {
             $initialMargin = $marginUsed;
         }
-        $percentage = Precise::string_mul(Precise::string_div($absRawUnrealizedPnl, $marginUsed), '100');
+        $percentage = Precise::string_mul(Precise::string_div($rawUnrealizedPnl, $marginUsed), '100');
         $positionValueString = $this->safe_string($entry, 'positionValue');
         $markPriceString = Precise::string_div($positionValueString, $size);
         $marginString = null;
@@ -4537,21 +4689,21 @@ class hyperliquid extends Exchange {
         ));
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
     private function do_set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
         /**
-         * set margin mode ($symbol)
+         * set margin mode (symbol)
          * @param {string} $marginMode margin mode must be either [isolated, cross]
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->leverage] the rate of $leverage, is required if setting trade mode ($symbol)
-         * @param {string} [$params->vaultAddress] the vault address
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @return {array} $response from the exchange
+         * @param {string} [$params.leverage] the rate of leverage, is required if setting trade mode (symbol)
+         * @param {string} [$params.vaultAddress] the vault address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
@@ -4567,7 +4719,7 @@ class hyperliquid extends Exchange {
         $asset = $this->parse_to_int($market['baseId']);
         $isCross = ($marginMode === 'cross');
         $nonce = $this->incrementing_nonce();
-        $params2 = $this->omit($params, array( 'leverage' ));
+        $params2 = $this->omit($params, array('leverage'));
         $updateAction = array(
             'type' => 'updateLeverage',
             'asset' => $asset,
@@ -4582,7 +4734,6 @@ class hyperliquid extends Exchange {
             'action' => $updateAction,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -4610,13 +4761,13 @@ class hyperliquid extends Exchange {
         /**
          * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-$universe-and-margin-tables
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-$tiers
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols, all $symbols must belong to the same dex for hip3 markets
+         * @param {string[]} [$symbols] list of unified market symbols, all symbols must belong to the same dex for hip3 markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->dex] the hip3 dex to fetch the $tiers from, inferred from the $symbols when omitted
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-$tiers-structure leverage $tiers structures~, indexed by $market $symbols
+         * @param {string} [$params.dex] the hip3 dex to fetch the tiers from, inferred from the symbols when omitted
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4673,16 +4824,23 @@ class hyperliquid extends Exchange {
                 continue;
             }
             $symbol = $this->safe_string($market, 'symbol', '');
-            if (($symbolsLength > 0) && !$this->in_array($symbol, $symbolsNormalized)) {
+            if (($symbolsLength > 0) && !in_array($symbol, $symbolsNormalized, true)) {
                 continue;
             }
             $assetTable = $this->safe_dict($tablesById, $this->safe_string($asset, 'marginTableId'), array());
             $marginTiers = $this->safe_list($assetTable, 'marginTiers');
             if ($marginTiers === null) {
                 // margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
-                $marginTiers = array( array( 'lowerBound' => '0.0', 'maxLeverage' => $this->safe_integer($asset, 'maxLeverage') ) );
+                $marginTiers = array(
+                    array(
+                        'lowerBound' => '0.0',
+                        'maxLeverage' => $this->safe_integer($asset, 'maxLeverage'),
+                    ),
+                );
             }
-            $tiers[$symbol] = $this->parse_market_leverage_tiers($this->extend($asset, array( 'marginTiers' => $marginTiers )), $market);
+            $tiers[$symbol] = $this->parse_market_leverage_tiers($this->extend($asset, array(
+                'marginTiers' => $marginTiers,
+            )), $market);
         }
         return $tiers;
     }
@@ -4728,14 +4886,14 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the set leverage and margin mode for a swap $market
+         * fetch the set leverage and margin mode for a swap market
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4784,19 +4942,19 @@ class hyperliquid extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * set the level of leverage for a market
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] margin mode must be either [isolated, cross], default is cross
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
-         * @return {array} $response from the exchange
+         * @param {string} [$params.marginMode] margin mode must be either [isolated, cross], default is cross
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -4824,7 +4982,6 @@ class hyperliquid extends Exchange {
             'action' => $updateAction,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -4855,13 +5012,13 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault address
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.vaultAddress] the vault address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'add', $params));
     }
@@ -4872,17 +5029,16 @@ class hyperliquid extends Exchange {
 
     private function do_reduce_margin(string $symbol, float $amount, $params = array()) {
         /**
-         *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
          *
          * remove margin from a position
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault address
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} [$params.vaultAddress] the vault address
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {int} [$params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'reduce', $params));
     }
@@ -4914,7 +5070,6 @@ class hyperliquid extends Exchange {
             'action' => $updateAction,
             'nonce' => $nonce,
             'signature' => $signature,
-            // 'vaultAddress': vaultAddress,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -4962,25 +5117,25 @@ class hyperliquid extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-between-sub-accounts
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from *spot, swap, main or a sub-account address*
          * @param {string} $toAccount account to transfer to *swap, spot, main or a sub-account address*
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] spot <> swap only, moves the balance inside this vault or sub-account instead of the main account
-         * @param {string} [$params->type] main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger
-         * @param {string} [$params->method] main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount
-         * @param {boolean} [$params->enableUnifiedMargin] main <> sub-account only, skips the abstraction lookup and states whether the account is unified
-         * @param {string} [$params->sourceDex] sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot'
-         * @param {string} [$params->destinationDex] sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot'
-         * @param {string} [$params->user] sendAsset only, the master wallet address, defaults to walletAddress
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {string} [$params.vaultAddress] spot <> swap only, moves the balance inside this vault or sub-account instead of the main account
+         * @param {string} [$params.type] main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger
+         * @param {string} [$params.method] main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount
+         * @param {boolean} [$params.enableUnifiedMargin] main <> sub-account only, skips the abstraction lookup and states whether the account is unified
+         * @param {string} [$params.sourceDex] sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+         * @param {string} [$params.destinationDex] sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+         * @param {string} [$params.user] sendAsset only, the master wallet address, defaults to walletAddress
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -4988,9 +5143,9 @@ class hyperliquid extends Exchange {
         }
         $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $nonce = $this->incrementing_nonce();
-        if ($this->in_array($fromAccount, array( 'spot', 'swap', 'perp' ))) {
+        if (in_array($fromAccount, array('spot', 'swap', 'perp'), true)) {
             // handle swap <> spot account transfer
-            if (!$this->in_array($toAccount, array( 'spot', 'swap', 'perp' ))) {
+            if (!in_array($toAccount, array('spot', 'swap', 'perp'), true)) {
                 throw new NotSupported($this->id . ' transfer() only support spot <> swap transfer');
             }
             $strAmount = $this->number_to_string($amount);
@@ -5001,8 +5156,9 @@ class hyperliquid extends Exchange {
             }
             $strAmountFinal = $strAmount; // java req
             $toPerp = ($toAccount === 'perp') || ($toAccount === 'swap');
+            $hyperliquidChain = $isSandboxMode ? 'Testnet' : 'Mainnet';
             $transferPayload = array(
-                'hyperliquidChain' => $isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain' => $hyperliquidChain,
                 'amount' => $strAmountFinal,
                 'toPerp' => $toPerp,
                 'nonce' => $nonce,
@@ -5063,8 +5219,9 @@ class hyperliquid extends Exchange {
             $defaultDex = (($transferType === 'swap') || ($transferType === 'perp')) ? '' : 'spot';
             $sourceDex = $this->safe_string($paramsSendAsset, 'sourceDex', $defaultDex);
             $destinationDex = $this->safe_string($paramsSendAsset, 'destinationDex', $defaultDex);
+            $hyperliquidChainValue = $isSandboxMode ? 'Testnet' : 'Mainnet';
             $sendAssetPayload = array(
-                'hyperliquidChain' => $isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain' => $hyperliquidChainValue,
                 'destination' => $masterAddress,
                 'sourceDex' => $sourceDex,
                 'destinationDex' => $destinationDex,
@@ -5175,16 +5332,16 @@ class hyperliquid extends Exchange {
         /**
          * make a withdrawal (only support USDC)
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#initiate-a-withdrawal-$request
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#initiate-a-withdrawal-request
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-or-withdraw-from-a-vault
          *
-         * @param {string} $code unified currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->vaultAddress] vault $address withdraw from
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.vaultAddress] vault address withdraw from
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $this->check_required_credentials();
         if ($this->markets === null) {
@@ -5198,6 +5355,7 @@ class hyperliquid extends Exchange {
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $nonce = $this->incrementing_nonce();
         $action = array();
+        $sig = null;
         if ($vaultAddress !== null) {
             $action = array(
                 'type' => 'vaultTransfer',
@@ -5209,8 +5367,9 @@ class hyperliquid extends Exchange {
             $sig = $this->sign_l1_action($action, $nonce);
         } else {
             $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
+            $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
             $payload = array(
-                'hyperliquidChain' => ($isSandboxMode) ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain' => $hyperliquidChain,
                 'destination' => $address,
                 'amount' => $this->number_to_string($amount),
                 'time' => $nonce,
@@ -5218,7 +5377,7 @@ class hyperliquid extends Exchange {
             $sig = $this->build_withdraw_sig($payload);
             $action = array(
                 'hyperliquidChain' => $payload['hyperliquidChain'],
-                'signatureChainId' => '0x66eee', // check this out
+                'signatureChainId' => '0x66eee',
                 'destination' => $address,
                 'amount' => $this->number_to_string($amount),
                 'time' => $nonce,
@@ -5294,12 +5453,12 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
-         * @param {string} $symbol unified $market $symbol
+         * fetch the trading fees for a market
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5407,13 +5566,13 @@ class hyperliquid extends Exchange {
     private function do_fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch the history of changes, actions done by the user or operations that altered the balance of the user
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5431,7 +5590,7 @@ class hyperliquid extends Exchange {
         $until = $this->safe_integer($params2, 'until');
         if ($until !== null) {
             $request['endTime'] = $until;
-            $params2 = $this->omit($params2, array( 'until' ));
+            $params2 = $this->omit($params2, array('until'));
         }
         $response = Async\await($this->publicPostInfo($this->extend($request, $params2)));
         //
@@ -5499,7 +5658,7 @@ class hyperliquid extends Exchange {
             'internalTransfer' => 'transfer',
             'accountClassTransfer' => 'transfer',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -5508,15 +5667,15 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $deposits made to an account
-         * @param {string} $code unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * fetch all deposits made to an account
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch withdrawals for
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {string} [$params->vaultAddress] vault address
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch withdrawals for
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.vaultAddress] vault address
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5537,7 +5696,7 @@ class hyperliquid extends Exchange {
                 throw new ArgumentsRequired($this->id . ' fetchDeposits requires since while until is set');
             }
             $request['endTime'] = $until;
-            $params2 = $this->omit($params2, array( 'until' ));
+            $params2 = $this->omit($params2, array('until'));
         }
         $depositLedgerResponse = Async\await($this->publicPostInfo($this->extend($request, $params2)));
         $depositLedger = $this->info_list($depositLedgerResponse);
@@ -5558,15 +5717,14 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params($params2, 'fetchDepositsWithdrawals', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         if ($vaultAddress === null) {
-            $filtered = $this->filter_by_array($records, 'type', array( 'deposit' ), false);
+            $filtered = $this->filter_by_array($records, 'type', array('deposit'), false);
             return $this->parse_transactions($filtered, null, $since, $limit);
         }
         $deposits = array();
         for ($i = 0; $i < count($records); $i++) {
             $record = $records[$i];
             if ($this->safe_string($record, 'type') === 'vaultDeposit') {
-                $delta = $this->safe_dict($record, 'delta', array());
-                $deltaVault = $this->safe_string($delta, 'vault', '');
+                $deltaVault = $this->safe_string($this->safe_dict($record, 'delta', array()), 'vault', '');
                 if ($deltaVault === '0x' . $vaultAddress) {
                     $deposits[] = $record;
                 }
@@ -5581,15 +5739,15 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $withdrawals made from an account
-         * @param {string} $code unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $withdrawals for
-         * @param {int} [$limit] the maximum number of $withdrawals structures to retrieve
+         * fetch all withdrawals made from an account
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch withdrawals for
+         * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $withdrawals for
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @param {string} [$params->vaultAddress] vault address
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch withdrawals for
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @param {string} [$params.vaultAddress] vault address
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5607,7 +5765,7 @@ class hyperliquid extends Exchange {
         $until = $this->safe_integer($params2, 'until');
         if ($until !== null) {
             $request['endTime'] = $until;
-            $params2 = $this->omit($params2, array( 'until' ));
+            $params2 = $this->omit($params2, array('until'));
         }
         $withdrawalLedgerResponse = Async\await($this->publicPostInfo($this->extend($request, $params2)));
         $withdrawalLedger = $this->info_list($withdrawalLedgerResponse);
@@ -5628,15 +5786,14 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params($params2, 'fetchDepositsWithdrawals', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         if ($vaultAddress === null) {
-            $filtered = $this->filter_by_array($records, 'type', array( 'withdraw' ), false);
+            $filtered = $this->filter_by_array($records, 'type', array('withdraw'), false);
             return $this->parse_transactions($filtered, null, $since, $limit);
         }
         $withdrawals = array();
         for ($i = 0; $i < count($records); $i++) {
             $record = $records[$i];
             if ($this->safe_string($record, 'type') === 'vaultWithdraw') {
-                $delta = $this->safe_dict($record, 'delta', array());
-                $deltaVault = $this->safe_string($delta, 'vault', '');
+                $deltaVault = $this->safe_string($this->safe_dict($record, 'delta', array()), 'vault', '');
                 if ($deltaVault === '0x' . $vaultAddress) {
                     $withdrawals[] = $record;
                 }
@@ -5651,11 +5808,11 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_open_interests(?array $symbols = null, $params = array()) {
         /**
-         * Retrieves the open interest for a list of $symbols
+         * Retrieves the open interest for a list of symbols
          * @param {string[]} [$symbols] Unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @param {string} [$params->dex] perp dex name for hip3 markets, eg => 'xyz', inferred from the $symbols if not provided
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @param {string} [$params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5677,15 +5834,15 @@ class hyperliquid extends Exchange {
     private function do_fetch_open_interest(string $symbol, $params = array()) {
         /**
          * retrieves the open interest of a contract trading pair
-         * @param {string} $symbol unified CCXT market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=open-interest-structure open interest structure}
          */
         $symbolValue = $this->symbol($symbol);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $ois = Async\await($this->fetch_open_interests(array( $symbolValue ), $params));
+        $ois = Async\await($this->fetch_open_interests(array($symbolValue), $params));
         $openInterest = $this->safe_dict($ois, $symbolValue);
         return $openInterest;
     }
@@ -5732,12 +5889,12 @@ class hyperliquid extends Exchange {
     private function do_fetch_funding_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch the history of funding payments paid and received on this account
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subAccountAddress] sub account user address
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {string} [$params.subAccountAddress] sub account user address
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -5825,10 +5982,10 @@ class hyperliquid extends Exchange {
 
     private function do_reserve_request_weight(?float $weight, $params = array()) {
         /**
-         * Instead of trading to increase the address based rate limits, this $action allows reserving additional actions for 0.0005 USDC per $request-> The cost is paid from the Perps balance.
-         * @param {number} $weight the $weight to reserve, 1 $weight = 1 $action, 0.0005 USDC per $action
+         * Instead of trading to increase the address based rate limits, this action allows reserving additional actions for 0.0005 USDC per request. The cost is paid from the Perps balance.
+         * @param {number} $weight the weight to reserve, 1 weight = 1 action, 0.0005 USDC per action
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a $response object
+         * @return {array} a response object
          */
         $nonce = $this->incrementing_nonce();
         $request = array(
@@ -5845,13 +6002,93 @@ class hyperliquid extends Exchange {
         return $response;
     }
 
+    public function set_funding_premium_formulas(array $formulas, $params = array()): PromiseInterface {
+        return Async\async(self::do_set_funding_premium_formulas(...))($formulas, $params);
+    }
+
+    private function do_set_funding_premium_formulas(array $formulas, $params = array()) {
+        /**
+         * sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+         *
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+         *
+         * @param {array} $formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a response object
+         */
+        Async\await($this->load_markets());
+        $formulaIds = array(
+            'impactMid' => 'm',
+            'impactSpread' => 's',
+            'm' => 'm',
+            's' => 's',
+        );
+        $keys = (is_array($formulas) ? array_keys($formulas) : array());
+        $formulasByAsset = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $formula = $this->safe_string($formulas, $key, '');
+            $formulaId = $this->safe_string($formulaIds, $formula);
+            if ($formulaId === null) {
+                throw new BadRequest($this->id . ' setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ' . $formula . ' for ' . $key);
+            }
+            $market = $this->safe_dict($this->markets, $key);
+            $asset = $this->safe_string($market, 'baseName', $key);
+            $formulasByAsset[$asset] = $formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        $assets = $this->sort((is_array($formulasByAsset) ? array_keys($formulasByAsset) : array()));
+        $assetsLength = count($assets);
+        if ($assetsLength === 0) {
+            throw new ArgumentsRequired($this->id . ' setFundingPremiumFormulas() requires at least one asset in the formulas argument');
+        }
+        $sortedFormulas = array();
+        for ($i = 0; $i < $assetsLength; $i++) {
+            $asset = $assets[$i];
+            $sortedFormulas[] = array($asset, $this->safe_string($formulasByAsset, $asset));
+        }
+        $nonce = $this->incrementing_nonce();
+        $request = array(
+            'nonce' => $nonce,
+        );
+        $action = array(
+            'type' => 'perpDeploy',
+            'setFundingPremiumFormulas' => $sortedFormulas,
+        );
+        $signature = $this->sign_l1_action($action, $nonce);
+        $request['action'] = $action;
+        $request['signature'] = $signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
+        $response = Async\await($this->privatePostExchange($this->extend($request, $params)));
+        return $response;
+    }
+
     public function build_approve_agent_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:ApproveAgent' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'agentAddress', 'type' => 'address' ),
-                array( 'name' => 'agentName', 'type' => 'string' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'agentAddress',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'agentName',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -5863,7 +6100,7 @@ class hyperliquid extends Exchange {
 
     private function do_approve_agent(string $agentAddress, ?string $agentName = null, $params = array()) {
         /**
-         * approves an API wallet (agent) that can trade on behalf of the account but can not withdraw, the $request must be signed with the private key of the main wallet, not with the one of an API wallet
+         * approves an API wallet (agent) that can trade on behalf of the account but can not withdraw, the request must be signed with the private key of the main wallet, not with the one of an API wallet
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets#api-wallets
@@ -5871,16 +6108,17 @@ class hyperliquid extends Exchange {
          * @param {string} $agentAddress the address of the API wallet to approve
          * @param {string} [$agentName] the name of the API wallet, an account has a single unnamed API wallet, which is replaced when another unnamed one is approved, and up to 3 named ones, append ' valid_until <timestamp in ms>' to the name to set an expiration of at most 180 days
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a $response object
+         * @return {array} a response object
          */
         $nonce = $this->incrementing_nonce();
         $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
         // the name is always part of the signed message, it is empty for the unnamed API wallet
+        $agentNameValue = ($agentName === null) ? '' : $agentName;
         $payload = array(
             'hyperliquidChain' => $hyperliquidChain,
             'agentAddress' => $agentAddress,
-            'agentName' => ($agentName === null) ? '' : $agentName,
+            'agentName' => $agentNameValue,
             'nonce' => $nonce,
         );
         $sig = $this->build_approve_agent_sig($payload);
@@ -5917,13 +6155,13 @@ class hyperliquid extends Exchange {
 
     private function do_noop(?int $nonce = null, $params = array()) {
         /**
-         * sends an $action that does nothing but marks the $nonce as used, which invalidates a pending request sent with the same $nonce, it can be a more effective way to cancel in-flight orders than a cancel
+         * sends an action that does nothing but marks the nonce as used, which invalidates a pending request sent with the same nonce, it can be a more effective way to cancel in-flight orders than a cancel
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-$nonce-noop
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop
          *
-         * @param {int} [$nonce] the $nonce to mark as used, a new one is generated when omitted
+         * @param {int} [$nonce] the nonce to mark as used, a new one is generated when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault or sub-account address to send the $action for
+         * @param {string} [$params.vaultAddress] the vault or sub-account address to send the action for
          * @return {array} a response object
          */
         $action = array(
@@ -5958,12 +6196,12 @@ class hyperliquid extends Exchange {
     private function do_post_l1_action(array $action, ?int $nonce = null, $params = array()) {
         /**
          * @ignore
-         * signs an L1 $action that has no market or order data and posts it to the exchange endpoint
-         * @param {array} $action the $action to sign and send
-         * @param {int} [$nonce] the $nonce to sign with, a new one is generated when omitted
+         * signs an L1 action that has no market or order data and posts it to the exchange endpoint
+         * @param {array} $action the action to sign and send
+         * @param {int} [$nonce] the nonce to sign with, a new one is generated when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->vaultAddress] the vault or sub-account address to send the $action for
-         * @return {array} a $response object
+         * @param {string} [$params.vaultAddress] the vault or sub-account address to send the action for
+         * @return {array} a response object
          */
         $requestNonce = ($nonce === null) ? $this->incrementing_nonce() : $nonce;
         list($vaultAddressOption, $paramsVault) = $this->handle_option_string_and_params($params, 'createOrder', 'vaultAddress');
@@ -5995,22 +6233,34 @@ class hyperliquid extends Exchange {
 
     private function do_usd_send(float $amount, string $address, $params = array()) {
         /**
-         * sends USDC from the perp balance to another $address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+         * sends USDC from the perp balance to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer
          *
-         * @param {float} $amount the $amount of USDC to send
-         * @param {string} $address the $address to send to
+         * @param {float} $amount the amount of USDC to send
+         * @param {string} $address the address to send to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a response object
          */
         $this->check_address($address);
         $nonce = $this->incrementing_nonce();
         $messageTypes = array(
-            array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-            array( 'name' => 'destination', 'type' => 'string' ),
-            array( 'name' => 'amount', 'type' => 'string' ),
-            array( 'name' => 'time', 'type' => 'uint64' ),
+            array(
+                'name' => 'hyperliquidChain',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'destination',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'amount',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'time',
+                'type' => 'uint64',
+            ),
         );
         $message = array(
             'hyperliquidChain' => $this->hyperliquid_chain_name(),
@@ -6027,13 +6277,13 @@ class hyperliquid extends Exchange {
 
     private function do_spot_send(string $code, float $amount, string $address, $params = array()) {
         /**
-         * sends a spot asset to another $address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+         * sends a spot asset to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer
          *
-         * @param {string} $code unified $currency $code of the asset to send
-         * @param {float} $amount the $amount to send
-         * @param {string} $address the $address to send to
+         * @param {string} $code unified currency code of the asset to send
+         * @param {float} $amount the amount to send
+         * @param {string} $address the address to send to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a response object
          */
@@ -6045,11 +6295,26 @@ class hyperliquid extends Exchange {
         $currencyInfo = $this->safe_dict($currency, 'info', array());
         $nonce = $this->incrementing_nonce();
         $messageTypes = array(
-            array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-            array( 'name' => 'destination', 'type' => 'string' ),
-            array( 'name' => 'token', 'type' => 'string' ),
-            array( 'name' => 'amount', 'type' => 'string' ),
-            array( 'name' => 'time', 'type' => 'uint64' ),
+            array(
+                'name' => 'hyperliquidChain',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'destination',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'token',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'amount',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'time',
+                'type' => 'uint64',
+            ),
         );
         $message = array(
             'hyperliquidChain' => $this->hyperliquid_chain_name(),
@@ -6071,15 +6336,24 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking
          *
-         * @param {float} $amount the $amount of HYPE to move into staking
+         * @param {float} $amount the amount of HYPE to move into staking
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a response object
          */
         $nonce = $this->incrementing_nonce();
         $messageTypes = array(
-            array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-            array( 'name' => 'wei', 'type' => 'uint64' ),
-            array( 'name' => 'nonce', 'type' => 'uint64' ),
+            array(
+                'name' => 'hyperliquidChain',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'wei',
+                'type' => 'uint64',
+            ),
+            array(
+                'name' => 'nonce',
+                'type' => 'uint64',
+            ),
         );
         $message = array(
             'hyperliquidChain' => $this->hyperliquid_chain_name(),
@@ -6095,19 +6369,28 @@ class hyperliquid extends Exchange {
 
     private function do_staking_withdraw(float $amount, $params = array()) {
         /**
-         * moves HYPE from the staking balance back to the spot balance, the $amount goes through a 7 day unstaking queue, the request must be signed with the private key of the main wallet
+         * moves HYPE from the staking balance back to the spot balance, the amount goes through a 7 day unstaking queue, the request must be signed with the private key of the main wallet
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking
          *
-         * @param {float} $amount the $amount of HYPE to move out of staking
+         * @param {float} $amount the amount of HYPE to move out of staking
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a response object
          */
         $nonce = $this->incrementing_nonce();
         $messageTypes = array(
-            array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-            array( 'name' => 'wei', 'type' => 'uint64' ),
-            array( 'name' => 'nonce', 'type' => 'uint64' ),
+            array(
+                'name' => 'hyperliquidChain',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'wei',
+                'type' => 'uint64',
+            ),
+            array(
+                'name' => 'nonce',
+                'type' => 'uint64',
+            ),
         );
         $message = array(
             'hyperliquidChain' => $this->hyperliquid_chain_name(),
@@ -6123,12 +6406,12 @@ class hyperliquid extends Exchange {
 
     private function do_token_delegate(string $validator, float $amount, bool $isUndelegate = false, $params = array()) {
         /**
-         * delegates HYPE of the staking balance to a $validator, or undelegates it, a delegation is locked for 1 day, the request must be signed with the private key of the main wallet
+         * delegates HYPE of the staking balance to a validator, or undelegates it, a delegation is locked for 1 day, the request must be signed with the private key of the main wallet
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-$validator
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator
          *
-         * @param {string} $validator the address of the $validator
-         * @param {float} $amount the $amount of HYPE to delegate or undelegate
+         * @param {string} $validator the address of the validator
+         * @param {float} $amount the amount of HYPE to delegate or undelegate
          * @param {boolean} [$isUndelegate] true to undelegate, false (default) to delegate
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a response object
@@ -6136,11 +6419,26 @@ class hyperliquid extends Exchange {
         $this->check_address($validator);
         $nonce = $this->incrementing_nonce();
         $messageTypes = array(
-            array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-            array( 'name' => 'validator', 'type' => 'address' ),
-            array( 'name' => 'wei', 'type' => 'uint64' ),
-            array( 'name' => 'isUndelegate', 'type' => 'bool' ),
-            array( 'name' => 'nonce', 'type' => 'uint64' ),
+            array(
+                'name' => 'hyperliquidChain',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'validator',
+                'type' => 'address',
+            ),
+            array(
+                'name' => 'wei',
+                'type' => 'uint64',
+            ),
+            array(
+                'name' => 'isUndelegate',
+                'type' => 'bool',
+            ),
+            array(
+                'name' => 'nonce',
+                'type' => 'uint64',
+            ),
         );
         $message = array(
             'hyperliquidChain' => $this->hyperliquid_chain_name(),
@@ -6165,9 +6463,9 @@ class hyperliquid extends Exchange {
     public function hype_to_wei(float $amount): int {
         /**
          * @ignore
-         * converts an $amount of HYPE to wei, the unit used by the staking actions, HYPE has 8 decimals
-         * @param {float} $amount the $amount of HYPE
-         * @return {int} the $amount in wei
+         * converts an amount of HYPE to wei, the unit used by the staking actions, HYPE has 8 decimals
+         * @param {float} $amount the amount of HYPE
+         * @return {int} the amount in wei
          */
         return $this->parse_to_int(Precise::string_mul($this->number_to_string($amount), '100000000'));
     }
@@ -6179,14 +6477,14 @@ class hyperliquid extends Exchange {
     private function do_post_user_signed_action(string $actionType, string $primaryType, array $messageTypes, array $message, int $nonce, $params = array()) {
         /**
          * @ignore
-         * signs a user-signed $action with the EIP-712 $types given and posts it to the exchange endpoint
-         * @param {string} $actionType the type of the $action
-         * @param {string} $primaryType the EIP-712 primary type of the $message
-         * @param {array[]} $messageTypes the EIP-712 fields of the $message
-         * @param {array} $message the $message to sign, its fields are sent as the $action
-         * @param {int} $nonce the $nonce of the $request
+         * signs a user-signed action with the EIP-712 types given and posts it to the exchange endpoint
+         * @param {string} $actionType the type of the action
+         * @param {string} $primaryType the EIP-712 primary type of the message
+         * @param {array[]} $messageTypes the EIP-712 fields of the message
+         * @param {array} $message the message to sign, its fields are sent as the action
+         * @param {int} $nonce the nonce of the request
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a $response object
+         * @return {array} a response object
          */
         $types = array();
         $types[$primaryType] = $messageTypes;
@@ -6223,7 +6521,7 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
          * @return {string[]} a list of builder addresses
          */
         $userAddress = $this->safe_string($this->handle_public_address('fetchApprovedBuilders', $params), 0);
@@ -6259,7 +6557,7 @@ class hyperliquid extends Exchange {
          *
          * @param {string} $vaultAddress the address of the vault
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] a user address, when provided the $response includes the state of that user as a follower of the vault
+         * @param {string} [$params.user] a user address, when provided the response includes the state of that user as a follower of the vault
          * @return {array} the vault details as returned by the exchange
          */
         $request = array(
@@ -6303,7 +6601,7 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
          * @return {array[]} a list of delegations as returned by the exchange
          */
         $userAddress = $this->safe_string($this->handle_public_address('fetchStakingDelegations', $params), 0);
@@ -6336,7 +6634,7 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
          * @return {array} the staking summary as returned by the exchange
          */
         $userAddress = $this->safe_string($this->handle_public_address('fetchStakingSummary', $params), 0);
@@ -6368,7 +6666,7 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
          * @return {array[]} a list of staking events as returned by the exchange
          */
         $userAddress = $this->safe_string($this->handle_public_address('fetchStakingHistory', $params), 0);
@@ -6407,7 +6705,7 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
          * @return {array[]} a list of staking rewards as returned by the exchange
          */
         $userAddress = $this->safe_string($this->handle_public_address('fetchStakingRewards', $params), 0);
@@ -6440,8 +6738,8 @@ class hyperliquid extends Exchange {
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] the master account address, will default to $this->walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=account-structure account structures~
+         * @param {string} [$params.user] the master account address, will default to this.walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=account-structure account structures}
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchAccounts', $params);
         $request = array(
@@ -6494,12 +6792,12 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_cross_borrow_rates($params = array()) {
         /**
-         * fetch the borrow interest $rates of all currencies of the borrow/lend protocol
+         * fetch the borrow interest rates of all currencies of the borrow/lend protocol
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-$reserve-states
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=borrow-$rate-structure borrow $rate structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6530,7 +6828,9 @@ class hyperliquid extends Exchange {
         for ($i = 0; $i < count($rows); $i++) {
             $reserve = $this->safe_list($rows, $i, array());
             $reserveState = $this->safe_dict($reserve, 1, array());
-            $rate = $this->parse_borrow_rate($this->extend($reserveState, array( 'token' => $this->safe_string($reserve, 0) )));
+            $rate = $this->parse_borrow_rate($this->extend($reserveState, array(
+                'token' => $this->safe_string($reserve, 0),
+            )));
             $code = $this->safe_string($rate, 'currency', '');
             $rates[$code] = $rate;
         }
@@ -6543,13 +6843,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_cross_borrow_rate(string $code, $params = array()) {
         /**
-         * fetch the borrow interest rate of a $currency of the borrow/lend protocol
+         * fetch the borrow interest rate of a currency of the borrow/lend protocol
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6572,15 +6872,17 @@ class hyperliquid extends Exchange {
         //         "totalBorrowed": "60582.61869494"
         //     }
         //
-        return $this->parse_borrow_rate($this->extend($response, array( 'token' => $currency['id'] )), $currency);
+        return $this->parse_borrow_rate($this->extend($response, array(
+            'token' => $currency['id'],
+        )), $currency);
     }
 
     public function token_index_to_currency_code(?string $tokenIndex): ?string {
         /**
          * @ignore
-         * resolves the index of a spot token, as used by the borrow/lend endpoints, to its unified $currency $code
+         * resolves the index of a spot token, as used by the borrow/lend endpoints, to its unified currency code
          * @param {string} $tokenIndex the index of the token
-         * @return {string} the unified $currency $code
+         * @return {string} the unified currency code
          */
         $cachedCurrencies = $this->safe_dict($this->options, 'cachedCurrenciesById', array());
         $tokenName = $this->safe_string($cachedCurrencies, $tokenIndex);
@@ -6589,7 +6891,7 @@ class hyperliquid extends Exchange {
         }
         // the cache is filled by fetchCurrencies, look the index of the spot token up in the currencies when they were set from elsewhere
         $currencies = $this->currencies;
-        $codes = is_array($currencies) ? array_keys($currencies) : array();
+        $codes = (is_array($currencies) ? array_keys($currencies) : array());
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
             $currency = $this->safe_dict($currencies, $code, array());
@@ -6618,7 +6920,7 @@ class hyperliquid extends Exchange {
         return array(
             'currency' => $this->token_index_to_currency_code($this->safe_string($info, 'token')),
             'rate' => $this->safe_number($info, 'borrowYearlyRate'),
-            'period' => 31536000000, // the rate is yearly
+            'period' => 31536000000,
             'timestamp' => null,
             'datetime' => null,
             'info' => $info,
@@ -6633,15 +6935,15 @@ class hyperliquid extends Exchange {
         /**
          * fetch the interest owed by the user for the currencies borrowed from the borrow/lend protocol
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-$borrow-lend-user-$state
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {string} [$symbol] not used by hyperliquid fetchBorrowInterest
-         * @param {int} [$since] not used by hyperliquid fetchBorrowInterest, the exchange returns the current $state only
+         * @param {int} [$since] not used by hyperliquid fetchBorrowInterest, the exchange returns the current state only
          * @param {int} [$limit] the maximum number of structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$borrow-interest-structure $borrow interest structures~
+         * @param {string} [$params.user] user address, will default to this.walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=borrow-interest-structure borrow interest structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -6675,7 +6977,9 @@ class hyperliquid extends Exchange {
             $borrow = $this->safe_dict($state, 'borrow', array());
             // tokens that are only supplied have nothing borrowed
             if (Precise::string_gt($this->safe_string($borrow, 'value', '0'), '0')) {
-                $interests[] = $this->extend($state, array( 'token' => $this->safe_string($tokenState, 0) ));
+                $interests[] = $this->extend($state, array(
+                    'token' => $this->safe_string($tokenState, 0),
+                ));
             }
         }
         $parsed = $this->parse_borrow_interests($interests);
@@ -6707,17 +7011,17 @@ class hyperliquid extends Exchange {
         );
     }
 
-    public function create_sub_account(string $name, $params = array()) {
+    public function create_sub_account(string $name, $params = array()): PromiseInterface {
         return Async\async(self::do_create_sub_account(...))($name, $params);
     }
 
     private function do_create_sub_account(string $name, $params = array()) {
         /**
          * creates a sub-account under the main account
-         * @param {string} $name the $name of the sub-account
+         * @param {string} $name the name of the sub-account
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiresAfter] time in ms after which the sub-account will expire
-         * @return {array} a $response object
+         * @param {int} [$params.expiresAfter] time in ms after which the sub-account will expire
+         * @return {array} a response object
          */
         $nonce = $this->incrementing_nonce();
         $request = array(
@@ -6763,10 +7067,10 @@ class hyperliquid extends Exchange {
         list($userAux, $paramsUser) = $this->handle_option_string_and_params_2($params, $methodName, 'user', 'subAccountAddress');
         list($user, $paramsAddress) = $this->handle_option_string_and_params($paramsUser, $methodName, 'address', $userAux);
         if (($user !== null) && ($user !== '')) {
-            return array( $user, $paramsAddress );
+            return array($user, $paramsAddress);
         }
         if (($this->walletAddress !== null) && ($this->walletAddress !== '')) {
-            return array( $this->walletAddress, $paramsAddress );
+            return array($this->walletAddress, $paramsAddress);
         }
         throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a user parameter inside \'params\' or the wallet address set');
     }
@@ -6786,12 +7090,12 @@ class hyperliquid extends Exchange {
             }
             return null;
         }
-        if (mb_strpos($coin, '/') > -1 || mb_strpos($coin, '@') > -1) {
+        if (mb_strpos($coin, '/') !== false || mb_strpos($coin, '@') !== false) {
             return $coin; // spot
         }
         // hip3
         $coinId = $coin;
-        if (mb_strpos($coin, ':') > -1) {
+        if (mb_strpos($coin, ':') !== false) {
             $coinId = str_replace(':', '-', $coin);
         }
         $currencyCode = $this->safe_currency_code($coinId);
@@ -6835,7 +7139,7 @@ class hyperliquid extends Exchange {
                     break;
                 }
             }
-            if (is_array($data) && array_key_exists('status' ?? '', $data)) {
+            if (is_array($data) && array_key_exists('status', $data)) {
                 $errorStatus = $this->safe_dict($data, 'status', array());
                 $errorMsg = $this->safe_string($errorStatus, 'error');
                 if ($errorStatus !== null) {
@@ -6873,12 +7177,17 @@ class hyperliquid extends Exchange {
         if ($isPost) {
             $requestBody = $this->json($params);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): ?float {
         $type = $this->safe_string($params, 'type');
-        if ((is_array($config) && array_key_exists('byType' ?? '', $config)) && ($type !== null)) {
+        if ((is_array($config) && array_key_exists('byType', $config)) && ($type !== null)) {
             $byType = $this->safe_dict($config, 'byType', array());
             if (is_array($byType) && array_key_exists($type ?? '', $byType)) {
                 return $byType[$type];
@@ -6891,7 +7200,7 @@ class hyperliquid extends Exchange {
         $market = $this->market($symbol);
         list($vaultAddressOption, $params2) = $this->handle_option_string_and_params_2($params, 'createOrder', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $order = array(
             'symbol' => $symbolValue,
             'type' => $type,
@@ -6911,18 +7220,18 @@ class hyperliquid extends Exchange {
         if ($id !== null) {
             $order['id'] = $id;
         }
-        return array( $order, $globalParams );
+        return array($order, $globalParams);
     }
 
     public function info_list(mixed $response): array {
         /**
          * @ignore
-         * narrows an info endpoint $response for a request type that answers with a JSON array
-         * @param {object|array[]|string} $response the info endpoint $response
-         * @return {array[]} the $response array, or an empty array for any other $response
+         * narrows an info endpoint response for a request type that answers with a JSON array
+         * @param {object|array[]|string} $response the info endpoint response
+         * @return {array[]} the response array, or an empty array for any other response
          */
         $result = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $result = $response;
         }
         return $result;

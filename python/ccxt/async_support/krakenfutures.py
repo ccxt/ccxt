@@ -6,24 +6,24 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.krakenfutures import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Bool, Currency, FundingHistory, Int, LedgerEntry, Leverage, Leverages, LeverageTier, LeverageTiers, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currency, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, Leverages, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, TransferEntry
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ContractUnavailable
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import DuplicateOrderId
 from ccxt.base.errors import OrderImmediatelyFillable
 from ccxt.base.errors import OrderNotFillable
-from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import ContractUnavailable
-from ccxt.base.errors import NotSupported
 from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import InvalidNonce
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -64,7 +64,7 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
                 'fetchCanceledOrders': True,
-                'fetchClosedOrders': True,  # https://support.kraken.com/hc/en-us/articles/360058243651-Historical-orders
+                'fetchClosedOrders': True,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': False,
@@ -117,92 +117,198 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'api': {
                     'charts': 'https://futures.kraken.com/api/charts/',
                     'history': 'https://futures.kraken.com/api/history/',
-                    'feeschedules': 'https://futures.kraken.com/api/feeschedules/',  # deprecated
+                    'feeschedules': 'https://futures.kraken.com/api/feeschedules/',
                     'public': 'https://futures.kraken.com/derivatives/api/',
                     'private': 'https://futures.kraken.com/derivatives/api/',
                 },
                 'www': 'https://futures.kraken.com/',
-                'doc': [
-                    'https://docs.kraken.com/exchange/guides/futures/rest',
-                ],
+                'doc': ['https://docs.kraken.com/exchange/guides/futures/rest'],
                 'fees': 'https://support.kraken.com/hc/en-us/articles/360022835771-Transaction-fees-and-rebates-for-Kraken-Futures',
                 'referral': None,
             },
             'api': {
                 'public': {
                     'get': {
-                        'feeschedules': {'cost': 1},
-                        'instruments': {'cost': 1},
-                        'instruments/status': {'cost': 1},
-                        'instruments/{symbol}/status': {'cost': 1},
-                        'orderbook': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'tickers/{symbol}': {'cost': 1},
-                        'history': {'cost': 1},
-                        'historicalfundingrates': {'cost': 1},
+                        'feeschedules': {
+                            'cost': 1,
+                        },
+                        'instruments': {
+                            'cost': 1,
+                        },
+                        'instruments/status': {
+                            'cost': 1,
+                        },
+                        'instruments/{symbol}/status': {
+                            'cost': 1,
+                        },
+                        'orderbook': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'tickers/{symbol}': {
+                            'cost': 1,
+                        },
+                        'history': {
+                            'cost': 1,
+                        },
+                        'historicalfundingrates': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'feeschedules/volumes': {'cost': 1},
-                        'openpositions': {'cost': 1},
-                        'notifications': {'cost': 1},
-                        'accounts': {'cost': 1},
-                        'openorders': {'cost': 1},
-                        'fills': {'cost': 1},
-                        'transfers': {'cost': 1},
-                        'leveragepreferences': {'cost': 1},
-                        'pnlpreferences': {'cost': 1},
-                        'assignmentprogram/current': {'cost': 1},
-                        'assignmentprogram/history': {'cost': 1},
-                        'orders/status': {'cost': 1},
-                        'unwindqueue': {'cost': 1},
-                        'self-trade-strategy': {'cost': 1},
-                        'subaccounts': {'cost': 1},
-                        'subaccount/{uid}/trading-enabled': {'cost': 1},
-                        'rfq-assignment/max-leverage': {'cost': 1},
+                        'feeschedules/volumes': {
+                            'cost': 1,
+                        },
+                        'openpositions': {
+                            'cost': 1,
+                        },
+                        'notifications': {
+                            'cost': 1,
+                        },
+                        'accounts': {
+                            'cost': 1,
+                        },
+                        'openorders': {
+                            'cost': 1,
+                        },
+                        'fills': {
+                            'cost': 1,
+                        },
+                        'transfers': {
+                            'cost': 1,
+                        },
+                        'leveragepreferences': {
+                            'cost': 1,
+                        },
+                        'pnlpreferences': {
+                            'cost': 1,
+                        },
+                        'assignmentprogram/current': {
+                            'cost': 1,
+                        },
+                        'assignmentprogram/history': {
+                            'cost': 1,
+                        },
+                        'orders/status': {
+                            'cost': 1,
+                        },
+                        'unwindqueue': {
+                            'cost': 1,
+                        },
+                        'self-trade-strategy': {
+                            'cost': 1,
+                        },
+                        'subaccounts': {
+                            'cost': 1,
+                        },
+                        'subaccount/{uid}/trading-enabled': {
+                            'cost': 1,
+                        },
+                        'rfq-assignment/max-leverage': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'sendorder': {'cost': 1},
-                        'editorder': {'cost': 1},
-                        'cancelorder': {'cost': 1},
-                        'transfer': {'cost': 1},
-                        'transfer/subaccount': {'cost': 1},
-                        'batchorder': {'cost': 1},
-                        'cancelallorders': {'cost': 1},
-                        'cancelallordersafter': {'cost': 1},
-                        'withdrawal': {'cost': 1},
-                        'assignmentprogram/add': {'cost': 1},
-                        'assignmentprogram/delete': {'cost': 1},
+                        'sendorder': {
+                            'cost': 1,
+                        },
+                        'editorder': {
+                            'cost': 1,
+                        },
+                        'cancelorder': {
+                            'cost': 1,
+                        },
+                        'transfer': {
+                            'cost': 1,
+                        },
+                        'transfer/subaccount': {
+                            'cost': 1,
+                        },
+                        'batchorder': {
+                            'cost': 1,
+                        },
+                        'cancelallorders': {
+                            'cost': 1,
+                        },
+                        'cancelallordersafter': {
+                            'cost': 1,
+                        },
+                        'withdrawal': {
+                            'cost': 1,
+                        },
+                        'assignmentprogram/add': {
+                            'cost': 1,
+                        },
+                        'assignmentprogram/delete': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'leveragepreferences': {'cost': 1},
-                        'pnlpreferences': {'cost': 1},
-                        'self-trade-strategy': {'cost': 1},
-                        'subaccount/{uid}/trading-enabled': {'cost': 1},
-                        'rfq-assignment/max-leverage': {'cost': 1},
+                        'leveragepreferences': {
+                            'cost': 1,
+                        },
+                        'pnlpreferences': {
+                            'cost': 1,
+                        },
+                        'self-trade-strategy': {
+                            'cost': 1,
+                        },
+                        'subaccount/{uid}/trading-enabled': {
+                            'cost': 1,
+                        },
+                        'rfq-assignment/max-leverage': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'rfq-assignment/max-leverage': {'cost': 1},
+                        'rfq-assignment/max-leverage': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'charts': {
                     'get': {
-                        '{price_type}/{symbol}/{interval}': {'cost': 1},
-                        'analytics/liquidity-pool': {'cost': 1},
+                        '{price_type}/{symbol}/{interval}': {
+                            'cost': 1,
+                        },
+                        'analytics/liquidity-pool': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'history': {
                     'get': {
-                        'orders': {'cost': 1},
-                        'executions': {'cost': 1},
-                        'triggers': {'cost': 1},
-                        'accountlogcsv': {'cost': 1},
-                        'account-log': {'cost': 1},
-                        'market/{symbol}/orders': {'cost': 1},
-                        'market/{symbol}/executions': {'cost': 1},
-                        'market/{symbol}/price': {'cost': 1},
-                        'positions': {'cost': 1},
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'executions': {
+                            'cost': 1,
+                        },
+                        'triggers': {
+                            'cost': 1,
+                        },
+                        'accountlogcsv': {
+                            'cost': 1,
+                        },
+                        'account-log': {
+                            'cost': 1,
+                        },
+                        'market/{symbol}/orders': {
+                            'cost': 1,
+                        },
+                        'market/{symbol}/executions': {
+                            'cost': 1,
+                        },
+                        'market/{symbol}/price': {
+                            'cost': 1,
+                        },
+                        'positions': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -243,13 +349,13 @@ class krakenfutures(Exchange, ImplicitAPI):
                     'requiredArgumentMissing': BadRequest,
                     'unavailable': ExchangeNotAvailable,
                     'authenticationError': AuthenticationError,
-                    'accountInactive': ExchangeError,              # When account has no trade history / no order history. Should this error be ignored in some cases?
-                    'invalidAccount': BadRequest,                  # the fromAccount or the toAccount are invalid
+                    'accountInactive': ExchangeError,
+                    'invalidAccount': BadRequest,
                     'invalidAmount': BadRequest,
                     'insufficientFunds': InsufficientFunds,
-                    'INSUFFICIENT_MARGIN': InsufficientFunds,      # 500 with {"errors":[{"code":92,"message":"INSUFFICIENT_MARGIN"}]}, see https://github.com/ccxt/ccxt/issues/19896
-                    'Bad Request': BadRequest,                     # The URL contains invalid characters. (Please encode the json URL parameter)
-                    'Unavailable': ExchangeNotAvailable,              # https://github.com/ccxt/ccxt/issues/24338
+                    'INSUFFICIENT_MARGIN': InsufficientFunds,
+                    'Bad Request': BadRequest,
+                    'Unavailable': ExchangeNotAvailable,
                     'invalidUnit': BadRequest,
                     'Json Parse Error': ExchangeError,
                     'nonceBelowThreshold': InvalidNonce,
@@ -308,7 +414,7 @@ class krakenfutures(Exchange, ImplicitAPI):
                     },
                 },
                 'fetchTrades': {
-                    'method': 'historyGetMarketSymbolExecutions',  # historyGetMarketSymbolExecutions, publicGetHistory
+                    'method': 'historyGetMarketSymbolExecutions',
                 },
             },
             'features': {
@@ -465,12 +571,12 @@ class krakenfutures(Exchange, ImplicitAPI):
             id = self.safe_string(market, 'symbol')
             marketType = self.safe_string(market, 'type')
             type = None
-            index = (marketType.find(' index') >= 0)
+            index = ((marketType).find(' index') >= 0)
             linear = None
             inverse = None
             expiry = None
             if not index:
-                linear = (marketType.find('_vanilla') >= 0)
+                linear = ((marketType).find('_vanilla') >= 0)
                 inverse = not linear
                 settleTime = self.safe_string(market, 'lastTradingTime')
                 type = 'swap' if (settleTime is None) else 'future'
@@ -480,7 +586,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             swap = (type == 'swap')
             future = (type == 'future')
             symbol = id
-            split = id.split('_')
+            split = (id).split('_')
             splitMarket = self.safe_string(split, 1, '')
             baseIdLength = len(splitMarket) - 3
             baseId = splitMarket[0:baseIdLength]
@@ -532,8 +638,8 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'linear': linear,
                 'inverse': inverse,
                 'contractSize': self.safe_number(market, 'contractSize'),
-                'taker': self.safe_number(self.fees['trading'], 'taker'),
-                'maker': self.safe_number(self.fees['trading'], 'maker'),
+                'taker': self.fees['trading']['taker'],
+                'maker': self.fees['trading']['maker'],
                 'maintenanceMarginRate': None,
                 'expiry': expiry,
                 'expiryDatetime': self.iso8601(expiry),
@@ -550,7 +656,8 @@ class krakenfutures(Exchange, ImplicitAPI):
                     },
                     'amount': {
                         'min': None,
-                        'max': None,
+                        # the venue caps the position size, it has no per-order maximum
+                        'max': self.safe_number(market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': None,
@@ -564,7 +671,7 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'created': self.parse8601(self.safe_string(market, 'openingDate')),
                 'info': market,
             })
-        settlementCurrencies = self.safe_list(self.safe_dict(self.options, 'settlementCurrencies', {}), 'flex', [])
+        settlementCurrencies = self.safe_list(self.options['settlementCurrencies'], 'flex', [])
         currencies = []
         for i in range(0, len(settlementCurrencies)):
             code = self.safe_string(settlementCurrencies, i, '')
@@ -579,7 +686,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/get-orderbook
 
         Fetches a list of open orders in a market
@@ -774,9 +880,9 @@ class krakenfutures(Exchange, ImplicitAPI):
         baseVolume = None
         isIndex = self.safe_bool(marketResolved, 'index', False)
         if not isIndex:
-            if self.safe_bool(marketResolved, 'linear', False):
+            if marketResolved['linear']:
                 baseVolume = volume
-            elif self.safe_bool(marketResolved, 'inverse', False):
+            elif marketResolved['inverse']:
                 baseVolume = Precise.string_div(quoteVolume, vwap)
         high = self.safe_string(ticker, 'high24h')
         low = self.safe_string(ticker, 'low24h')
@@ -900,7 +1006,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://docs.kraken.com/api-reference/candles/market-candles
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -909,7 +1014,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.price]: "mark" for mark-price candles or "index" for index-price candles, defaults to trade-price candles
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -939,7 +1044,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             duration = self.parse_timeframe(timeframe)
             fromTimestamp = self.parse_to_int(since / 1000)
             request['from'] = fromTimestamp
-            toTimestamp = self.parse_to_int(self.sum(fromTimestamp, windowSize * duration - 1))
+            toTimestamp = self.parse_to_int((fromTimestamp + (windowSize * duration - 1)))
             currentTimestamp = self.seconds()
             request['to'] = toTimestamp if (toTimestamp < currentTimestamp) else currentTimestamp
         elif limitResolved is not None:
@@ -966,7 +1071,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         candles = self.safe_list(response, 'candles', [])
         return self.parse_ohlcvs(candles, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #    {
         #        "time": 1645198500000,
@@ -978,27 +1083,26 @@ class krakenfutures(Exchange, ImplicitAPI):
         #    }
         #
         return [
-            self.safe_integer(ohlcv, 'time'),       # unix timestamp in milliseconds
-            self.safe_number(ohlcv, 'open'),        # open price
-            self.safe_number(ohlcv, 'high'),        # highest price
-            self.safe_number(ohlcv, 'low'),         # lowest price
-            self.safe_number(ohlcv, 'close'),       # close price
-            self.safe_number(ohlcv, 'volume'),      # trading volume, undefined for mark or index price
+            self.safe_integer(ohlcv, 'time'),
+            self.safe_number(ohlcv, 'open'),
+            self.safe_number(ohlcv, 'high'),
+            self.safe_number(ohlcv, 'low'),
+            self.safe_number(ohlcv, 'close'),
+            self.safe_number(ohlcv, 'volume'),
         ]
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://docs.kraken.com/api-reference/market-data/get-trade-history
         https://docs.kraken.com/api-reference/market-history/get-public-execution-events
 
-        Fetch a history of filled trades that self account has made
+        Fetch a history of filled trades that this account has made
         :param str symbol: Unified CCXT market symbol
         :param int [since]: Timestamp in ms of earliest trade. Not used by krakenfutures except in combination with params.until
         :param int [limit]: Total number of trades, cannot exceed 100
         :param dict [params]: Exchange specific params
         :param int [params.until]: Timestamp in ms of latest trade
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.method]: The method to use to fetch trades. Can be 'historyGetMarketSymbolExecutions' or 'publicGetHistory' default is 'historyGetMarketSymbolExecutions'
         :returns: An array of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -1234,6 +1338,7 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'currency': feeCurrency,
                 'rate': feeRate,
             }
+        amountValue = amount if linear else None
         return self.safe_trade({
             'info': trade,
             'id': id,
@@ -1245,7 +1350,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': price,
-            'amount': amount if linear else None,
+            'amount': amountValue,
             'cost': cost,
             'fee': fee,
         })
@@ -1256,7 +1361,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol')
+        symbolValue = market['symbol']
         typeValue = self.safe_string(params, 'orderType', type)
         timeInForce = self.safe_string(params, 'timeInForce')
         postOnly, paramsPostOnly = self.handle_post_only(typeValue == 'market', typeValue == 'post', params)
@@ -1433,7 +1538,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             extendedParams = self.extend(orderParams, params)  # the request does not accept extra params since it's a list, so we're extending each order with the common params
             if not ('order_tag' in extendedParams):
                 # order tag is mandatory so we will generate one if not provided
-                extendedParams['order_tag'] = self.number_to_string(self.sum(i, 1))  # sequential counter
+                extendedParams['order_tag'] = self.number_to_string((i + 1))  # sequential counter
             extendedParams['order'] = 'send'
             orderRequest = self.create_order_request(marketId, type, side, amount, price, extendedParams)
             ordersRequests.append(orderRequest)
@@ -1462,7 +1567,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/edit-order-spring
 
         Edit an open order on the exchange
@@ -1494,7 +1598,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/cancel-order
 
         Cancel an open order on the exchange
@@ -1505,7 +1608,9 @@ class krakenfutures(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {'order_id': id}
+        request = {
+            'order_id': id,
+        }
         response = await self.privatePostCancelorder(self.extend(request, params))
         cancelStatus = self.safe_dict(response, 'cancelStatus')
         status = self.safe_string(cancelStatus, 'status')
@@ -1513,7 +1618,9 @@ class krakenfutures(Exchange, ImplicitAPI):
         order = {}
         if cancelStatus is not None:
             order = self.parse_order(cancelStatus)
-        return self.extend({'info': response}, order)
+        return self.extend({
+            'info': response,
+        }, order)
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1525,7 +1632,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str[] [params.clientOrderIds]: max length 10 e.g. ["my_id_1","my_id_2"]
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1536,10 +1643,16 @@ class krakenfutures(Exchange, ImplicitAPI):
         clientOrderIdsLength = len(clientOrderIds)
         if clientOrderIdsLength > 0:
             for i in range(0, len(clientOrderIds)):
-                orders.append({'order': 'cancel', 'cliOrdId': clientOrderIds[i]})
+                orders.append({
+                    'order': 'cancel',
+                    'cliOrdId': clientOrderIds[i],
+                })
         else:
             for i in range(0, len(ids)):
-                orders.append({'order': 'cancel', 'order_id': self.safe_string(ids, i)})
+                orders.append({
+                    'order': 'cancel',
+                    'order_id': self.safe_string(ids, i),
+                })
         request = {
             'batchOrder': orders,
         }
@@ -1578,7 +1691,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/cancel-all-orders
 
         Cancels all orders on the exchange, including trigger orders
@@ -1630,7 +1742,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             orders.append(order)
         return self.parse_orders(orders)
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         dead man's switch, cancel all orders after the given timeout
 
@@ -1642,8 +1754,9 @@ class krakenfutures(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
+        timeoutSeconds = (self.parse_to_int((timeout) / 1000)) if ((timeout) > 0) else 0
         request = {
-            'timeout': (self.parse_to_int(timeout / 1000)) if (timeout > 0) else 0,
+            'timeout': timeoutSeconds,
         }
         response = await self.privatePostCancelallordersafter(self.extend(request, params))
         #
@@ -1660,13 +1773,12 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/get-open-orders
 
         Gets all open orders, including trigger orders, for an account from the exchange api
         :param str symbol: Unified market symbol
-        :param int [since]: Timestamp(ms) of earliest order.(Not used by kraken api but filtered internally by CCXT)
-        :param int [limit]: How many orders to return.(Not used by kraken api but filtered internally by CCXT)
+        :param int [since]: Timestamp (ms) of earliest order. (Not used by kraken api but filtered internally by CCXT)
+        :param int [limit]: How many orders to return. (Not used by kraken api but filtered internally by CCXT)
         :param dict [params]: Exchange specific parameters
         :returns: An array of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1686,8 +1798,8 @@ class krakenfutures(Exchange, ImplicitAPI):
         https://docs.kraken.com/api/docs/futures-api/trading/get-order-status/
 
         :param str symbol: Unified market symbol
-        :param int [since]: Timestamp(ms) of earliest order.(Not used by kraken api but filtered internally by CCXT)
-        :param int [limit]: How many orders to return.(Not used by kraken api but filtered internally by CCXT)
+        :param int [since]: Timestamp (ms) of earliest order. (Not used by kraken api but filtered internally by CCXT)
+        :param int [limit]: How many orders to return. (Not used by kraken api but filtered internally by CCXT)
         :param dict [params]: Exchange specific parameters
         :returns: An array of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1724,13 +1836,12 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.kraken.com/api-reference/account-history/get-order-events
         https://docs.kraken.com/api-reference/account-history/get-trigger-events
 
         Gets all closed orders, including trigger orders, for an account from the exchange api
         :param str symbol: Unified market symbol
-        :param int [since]: Timestamp(ms) of earliest order.
+        :param int [since]: Timestamp (ms) of earliest order.
         :param int [limit]: How many orders to return.
         :param dict [params]: Exchange specific parameters
         :param bool [params.trigger]: set to True if you wish to fetch only trigger orders
@@ -1747,12 +1858,8 @@ class krakenfutures(Exchange, ImplicitAPI):
         if since is not None:
             request['since'] = since
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
-        response: dict
         paramsOmitted = self.omit(params, ['trigger', 'stop'])
-        if isTrigger:
-            response = await self.historyGetTriggers(self.extend(request, paramsOmitted))
-        else:
-            response = await self.historyGetOrders(self.extend(request, params))
+        response = await self.historyGetTriggers(self.extend(request, paramsOmitted)) if (isTrigger) else await self.historyGetOrders(self.extend(request, params))
         allOrders = self.safe_list(response, 'elements', [])
         closedOrders = []
         for i in range(0, len(allOrders)):
@@ -1776,12 +1883,11 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.kraken.com/api-reference/account-history/get-order-events
 
         Gets all canceled orders, including trigger orders, for an account from the exchange api
         :param str symbol: Unified market symbol
-        :param int [since]: Timestamp(ms) of earliest order.
+        :param int [since]: Timestamp (ms) of earliest order.
         :param int [limit]: How many orders to return.
         :param dict [params]: Exchange specific parameters
         :param bool [params.trigger]: set to True if you wish to fetch only trigger orders
@@ -1797,13 +1903,9 @@ class krakenfutures(Exchange, ImplicitAPI):
             request['count'] = limit
         if since is not None:
             request['since'] = since
-        response: dict
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
         paramsOmitted = self.omit(params, ['trigger', 'stop'])
-        if isTrigger:
-            response = await self.historyGetTriggers(self.extend(request, paramsOmitted))
-        else:
-            response = await self.historyGetOrders(self.extend(request, params))
+        response = await self.historyGetTriggers(self.extend(request, paramsOmitted)) if (isTrigger) else await self.historyGetOrders(self.extend(request, params))
         allOrders = self.safe_list(response, 'elements', [])
         canceledAndRejected = []
         for i in range(0, len(allOrders)):
@@ -1840,7 +1942,7 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     def verify_order_action_success(self, status: Str, method: str, omit: list[str] = []):
         if status is not None:
-            if not self.in_array(status, omit):
+            if (status not in omit):
                 self.throw_exactly_matched_exception({
                     'invalidOrderType': InvalidOrder,
                     'invalidSide': InvalidOrder,
@@ -1855,8 +1957,8 @@ class krakenfutures(Exchange, ImplicitAPI):
                     'clientOrderIdAlreadyExist': DuplicateOrderId,
                     'clientOrderIdTooLong': BadRequest,
                     'outsidePriceCollar': InvalidOrder,
-                    'postWouldExecute': OrderImmediatelyFillable,  # the unplaced order could actually be parsed (with status = "rejected"), but there is this specific error for this
-                    'iocWouldNotExecute': OrderNotFillable,  # -||-
+                    'postWouldExecute': OrderImmediatelyFillable,
+                    'iocWouldNotExecute': OrderNotFillable,
                     'wouldNotReducePosition': ExchangeError,
                     'orderForEditNotFound': OrderNotFound,
                     'orderForEditNotAStop': InvalidOrder,
@@ -1866,32 +1968,32 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            'placed': 'open',  # the order was placed successfully
-            'cancelled': 'canceled',  # the order was cancelled successfully
-            'invalidOrderType': 'rejected',  # the order was not placed because orderType is invalid
-            'invalidSide': 'rejected',  # the order was not placed because side is invalid
-            'invalidSize': 'rejected',  # the order was not placed because size is invalid
-            'invalidPrice': 'rejected',  # the order was not placed because limitPrice and/or stopPrice are invalid
-            'insufficientAvailableFunds': 'rejected',  # the order was not placed because available funds are insufficient
-            'selfFill': 'rejected',  # the order was not placed because it would be filled against an existing order belonging to the same account
-            'tooManySmallOrders': 'rejected',  # the order was not placed because the number of small open orders would exceed the permissible limit
-            'maxPositionViolation': 'rejected',  # Order would cause you to exceed your maximum position in this contract.
-            'marketSuspended': 'rejected',  # the order was not placed because the market is suspended
-            'marketInactive': 'rejected',  # the order was not placed because the market is inactive
-            'clientOrderIdAlreadyExist': 'rejected',  # the specified client id already exist
-            'clientOrderIdTooLong': 'rejected',  # the client id is longer than the permissible limit
-            'outsidePriceCollar': 'rejected',  # the limit order crosses the spread but is an order of magnitude away from the mark price - fat finger control
+            'placed': 'open',
+            'cancelled': 'canceled',
+            'invalidOrderType': 'rejected',
+            'invalidSide': 'rejected',
+            'invalidSize': 'rejected',
+            'invalidPrice': 'rejected',
+            'insufficientAvailableFunds': 'rejected',
+            'selfFill': 'rejected',
+            'tooManySmallOrders': 'rejected',
+            'maxPositionViolation': 'rejected',
+            'marketSuspended': 'rejected',
+            'marketInactive': 'rejected',
+            'clientOrderIdAlreadyExist': 'rejected',
+            'clientOrderIdTooLong': 'rejected',
+            'outsidePriceCollar': 'rejected',
             # Should the next two be 'expired' ?
-            'postWouldExecute': 'rejected',  # the post-only order would be filled upon placement, thus is cancelled
-            'iocWouldNotExecute': 'rejected',  # the immediate-or-cancel order would not execute.
-            'wouldNotReducePosition': 'rejected',  # the reduce only order would not reduce position.
-            'edited': 'open',  # the order was edited successfully
-            'orderForEditNotFound': 'rejected',  # the requested order for edit has not been found
-            'orderForEditNotAStop': 'rejected',  # the supplied stopPrice cannot be applied because order is not a stop order
-            'filled': 'closed',  # the order was found completely filled and could not be cancelled
-            'notFound': 'rejected',  # the order was not found, either because it had already been cancelled or it never existed
-            'untouched': 'open',  # the entire size of the order is unfilled
-            'partiallyFilled': 'open',  # the size of the order is partially but not entirely filled
+            'postWouldExecute': 'rejected',
+            'iocWouldNotExecute': 'rejected',
+            'wouldNotReducePosition': 'rejected',
+            'edited': 'open',
+            'orderForEditNotFound': 'rejected',
+            'orderForEditNotAStop': 'rejected',
+            'filled': 'closed',
+            'notFound': 'rejected',
+            'untouched': 'open',
+            'partiallyFilled': 'open',
             'ENTERED_BOOK': 'open',
             'FULLY_EXECUTED': 'closed',
             'CANCELLED': 'canceled',
@@ -1899,7 +2001,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             'PARTIALLY_FILLED': 'open',
             'UNTOUCHED': 'open',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2223,7 +2325,7 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'postOnly': None,
                 'reduceOnly': self.safe_bool(orderDictFromFetchOrder, 'reduceOnly'),
                 'side': self.safe_string(orderDictFromFetchOrder, 'side'),
-                'price': None,  # limitPrice is returning inaccurate values https://github.com/ccxt/ccxt/issues/27996#issuecomment-4019280204
+                'price': None,
                 'triggerPrice': fetchOrderTriggerPrice,
                 'stopPrice': fetchOrderTriggerPrice,
                 'amount': self.safe_string(orderDictFromFetchOrder, 'quantity'),
@@ -2241,7 +2343,10 @@ class krakenfutures(Exchange, ImplicitAPI):
         orderEventsLength = len(orderEvents)
         if ('orderEvents' in order) and (errorStatus is not None) and (orderEventsLength == 0):
             # creteOrders error response
-            return self.safe_order({'info': order, 'status': 'rejected'})
+            return self.safe_order({
+                'info': order,
+                'status': 'rejected',
+            })
         details = None
         isPrior = False
         fixed = False
@@ -2280,7 +2385,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         # This may be incorrectly marked as "open" if only execution report is given,
         # but will be fixed below
         status = self.parse_order_status(statusId)
-        isClosed = self.in_array(status, ['canceled', 'rejected', 'closed'])
+        isClosed = (status in ['canceled', 'rejected', 'closed'])
         marketId = self.safe_string_2(details, 'symbol', 'tradeable')
         marketResolved = self.safe_market(marketId, market)
         symbol = self.safe_string(marketResolved, 'symbol')
@@ -2358,7 +2463,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             'postOnly': type == 'post',
             'reduceOnly': self.safe_bool_2(details, 'reduceOnly', 'reduce_only'),
             'side': self.safe_string_lower_2(details, 'side', 'direction'),
-            'price': price,  # limitPrice is returning inaccurate values https://github.com/ccxt/ccxt/issues/27996#issuecomment-4070088684
+            'price': price,
             'triggerPrice': triggerPrice,
             'stopPrice': triggerPrice,
             'amount': amount,
@@ -2508,7 +2613,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         request = {
-            'info': 'funding rate change',  # the account log filters by entry type server-side
+            'info': 'funding rate change',
         }
         if since is not None:
             request['since'] = since
@@ -2613,7 +2718,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             'cross-exchange transfer': 'transfer',
             'admin transfer': 'transfer',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -2680,7 +2785,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://docs.kraken.com/api-reference/account-information/get-wallets
 
         Fetch the balance for a sub-account, all sub-account balances are inside 'info' in the response
@@ -2885,7 +2989,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             splitCode = code.split('_')
             codeLength = len(splitCode)
             if codeLength > 1:
-                continue   # Removes contract codes like PI_XRPUSD
+                continue  # Removes contract codes like PI_XRPUSD
             account = self.account()
             if isFlex:
                 account['total'] = self.safe_string(balance, 'quantity')
@@ -2921,7 +3025,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             entry = self.safe_dict(tickers, i, {})
             entry_symbol = self.safe_string(entry, 'symbol')
             if marketIds is not None:
-                if not self.in_array(entry_symbol, marketIds):
+                if (entry_symbol not in marketIds):
                     continue
             market = self.safe_market(entry_symbol)
             parsed = self.parse_funding_rate(entry, market)
@@ -3010,7 +3114,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         request = {
             'symbol': self.safe_string_upper(market, 'id'),
@@ -3045,7 +3149,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/get-open-positions
 
         Fetches current contract trading positions
@@ -3095,7 +3198,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest position to fetch
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param bool [params.opened]: set to True to also return the events that opened a position
         :param bool [params.increased]: set to True to also return the events that increased a position
         :param bool [params.decreased]: set to True to also return the events that decreased a position
@@ -3114,7 +3217,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             if symbolsLength == 1:
                 market = self.market(symbols[0])
         request = {
-            'closed': True,  # the events that closed a position, the unified meaning of a historical position
+            'closed': True,
         }
         if market is not None:
             request['tradeable'] = market['id']
@@ -3163,7 +3266,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         positions = self.parse_positions(updates, symbols)
         return self.filter_by_since_limit(positions, since, limit)
 
-    def parse_position(self, position: dict, market: Market = None):
+    def parse_position(self, position: dict, market: Market = None) -> Position:
         # cross
         #    {
         #        "side": "long",
@@ -3337,11 +3440,11 @@ class krakenfutures(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'instruments')
         return self.parse_leverage_tiers(data, symbols, 'symbol')
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
         """
- @ignore
- @param info Exchange market response for 1 market
- @param market CCXT market
+        @ignore
+        @param info Exchange market response for 1 market
+        @param market CCXT market
         """
         #
         #    {
@@ -3387,11 +3490,11 @@ class krakenfutures(Exchange, ImplicitAPI):
             initialMargin = self.safe_string(tier, 'initialMargin')
             minNotional = self.safe_number_2(tier, 'numNonContractUnits', 'contracts')
             tiers.append({
-                'tier': self.sum(i, 1),
+                'tier': (i + 1),
                 'symbol': self.safe_symbol(marketId, marketResolved),
                 'currency': marketResolved['quote'],
                 'minNotional': minNotional,
-                'maxNotional': self.safe_number_2(self.safe_dict(marginLevels, self.sum(i, 1)), 'numNonContractUnits', 'contracts'),
+                'maxNotional': self.safe_number_2(self.safe_dict(marginLevels, (i + 1)), 'numNonContractUnits', 'contracts'),
                 'maintenanceMarginRate': self.safe_number(tier, 'maintenanceMargin'),
                 'maxLeverage': self.parse_number(Precise.string_div('1', initialMargin)),
                 'info': tier,
@@ -3439,7 +3542,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             marketId = self.safe_string(market, 'id', '')
             splitId = marketId.split('_')
             splitMarketId = self.safe_string(splitId, 1, '')
-            if self.safe_bool(market, 'inverse', False):
+            if market['inverse']:
                 return 'fi_' + splitMarketId
             else:
                 return 'fv_' + splitMarketId
@@ -3458,7 +3561,6 @@ class krakenfutures(Exchange, ImplicitAPI):
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
-
         https://docs.kraken.com/api/docs/futures-api/trading/transfer
         https://docs.kraken.com/api/docs/futures-api/trading/sub-account-transfer
 
@@ -3478,17 +3580,16 @@ class krakenfutures(Exchange, ImplicitAPI):
         request = {
             'amount': amount,
         }
-        response: dict
         if toAccount == 'spot':
             if self.parse_kraken_account_name(fromAccount) != 'cash':
                 raise BadRequest(self.id + ' transfer cannot transfer from ' + fromAccount + ' to ' + toAccount)
             request['currency'] = currency['id']
-            response = await self.privatePostWithdrawal(self.extend(request, params))
         else:
             request['fromAccount'] = self.parse_kraken_account_name(fromAccount)
             request['toAccount'] = self.parse_kraken_account_name(toAccount)
             request['unit'] = currency['id']
-            response = await self.privatePostTransfer(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = await self.privatePostWithdrawal(requestParams) if (toAccount == 'spot') else await self.privatePostTransfer(requestParams)
         #
         #    {
         #        "result": "success",
@@ -3502,7 +3603,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             'toAccount': toAccount,
         })
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3572,7 +3673,7 @@ class krakenfutures(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        marketIdUpper = self.safe_string(market, 'id')
+        marketIdUpper = market['id']
         if marketIdUpper is None:
             raise ArgumentsRequired(self.id + ' marketId is required')
         request = {
@@ -3601,7 +3702,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             'shortLeverage': leverageValue,
         }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         if code == 429:
@@ -3625,11 +3726,12 @@ class krakenfutures(Exchange, ImplicitAPI):
         methodVersions = self.safe_dict(apiVersions, method, {})
         defaultVersion = self.safe_string(methodVersions, path, self.version)
         version = self.safe_string(params, 'version', defaultVersion)
+        apiVersion = version if (version is not None) else 'v3'
         paramsOmitted = self.omit(params, 'version')
         apiAccess = self.safe_dict(self.options['access'], apiName, {})
         methodAccess = self.safe_dict(apiAccess, method, {})
         access = self.safe_string(methodAccess, path, 'public')
-        endpoint = version + '/' + self.implode_params(path, paramsOmitted)
+        endpoint = apiVersion + '/' + self.implode_params(path, paramsOmitted)
         paramsOmitted2 = self.omit(paramsOmitted, self.extract_params(path))
         query = endpoint
         postData = ''
@@ -3643,7 +3745,7 @@ class krakenfutures(Exchange, ImplicitAPI):
             query += '?' + postData
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + query
         requestBody = postData if (path == 'batchorder') else None
         privateHeaders = None
@@ -3663,4 +3765,9 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'Authent': signature,
             }
         requestHeaders = privateHeaders
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }

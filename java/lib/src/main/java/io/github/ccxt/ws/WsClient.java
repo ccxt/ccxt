@@ -205,33 +205,66 @@ public class WsClient {
     // settles made while this thread runs a frame handler wait until the handler returns
     // (js resolves on a microtask): a waiter woken by the first of several hashes must not
     // re-watch and pick up a sibling future the same frame is about to settle
-    private static final ThreadLocal<java.util.ArrayList<Runnable>> deferredSettles = new ThreadLocal<>();
+    private final Object frameLock = new Object();
+    private final java.util.ArrayDeque<Runnable> deferredSettles = new java.util.ArrayDeque<>();
+    private boolean draining;
 
-    private static void settle(Runnable r) {
-        var q = deferredSettles.get();
-        if (q != null) {
-            q.add(r);
+    private void settle(Runnable r) {
+        if (Thread.holdsLock(frameLock)) {
+            deferredSettles.addLast(r);
         } else {
             r.run();
         }
     }
 
-    /** Runs the frame handler; futures it settles complete after it returns. */
     public void dispatchMessage(Object message) {
-        if (deferredSettles.get() != null) {
-            this.handleMessageCallback.accept(this, message);
+        runFrame(() -> this.handleMessageCallback.accept(this, message));
+    }
+
+    /** Serialize snapshot commits with frames. Only the outermost call drains,
+     * in commit order, without holding the monitor across user continuations. */
+    public void runFrame(Runnable action) {
+        if (Thread.holdsLock(frameLock)) {
+            action.run();
             return;
         }
-        var q = new java.util.ArrayList<Runnable>();
-        deferredSettles.set(q);
+        boolean drain = false;
         try {
-            this.handleMessageCallback.accept(this, message);
+            synchronized (frameLock) {
+                try {
+                    action.run();
+                } finally {
+                    if (!draining && !deferredSettles.isEmpty()) {
+                        draining = true;
+                        drain = true;
+                    }
+                }
+            }
         } finally {
-            deferredSettles.remove();
-            for (Runnable r : q) {
-                r.run();
+            if (drain) drainSettlements();
+        }
+    }
+
+    private void drainSettlements() {
+        Throwable failure = null;
+        while (true) {
+            Runnable next;
+            synchronized (frameLock) {
+                next = deferredSettles.pollFirst();
+                if (next == null) {
+                    draining = false;
+                    break;
+                }
+            }
+            try {
+                next.run();
+            } catch (RuntimeException | Error e) {
+                // A custom Future must not strand the other hashes on this client.
+                if (failure == null) failure = e;
             }
         }
+        if (failure instanceof RuntimeException e) throw e;
+        if (failure instanceof Error e) throw e;
     }
 
     public Future reusableFuture(String messageHash) {
@@ -258,6 +291,8 @@ public class WsClient {
         }
         if (f != null) {
             final Future done = f;
+            // Held books stay live. Readers take snapshots between frame commits.
+            if (content instanceof WsOrderBook book) book.bindFrameLock(frameLock);
             settle(() -> done.resolve(content));
         }
     }
@@ -346,11 +381,15 @@ public class WsClient {
             URI uri = new URI(this.url);
             String scheme = uri.getScheme();
             String host = uri.getHost();
-            int port = uri.getPort();
-            if (port == -1) {
-                port = "wss".equalsIgnoreCase(scheme) ? 443 : 80;
-            }
             boolean ssl = "wss".equalsIgnoreCase(scheme);
+            int port;
+            if (uri.getPort() != -1) {
+                port = uri.getPort();
+            } else if (ssl) {
+                port = 443;
+            } else {
+                port = 80;
+            }
 
             final SslContext sslCtx;
             if (ssl) {
@@ -389,7 +428,6 @@ public class WsClient {
                     requestHeaders, 65536 * 100);
 
             final WsClientHandler handler = new WsClientHandler(handshaker, this);
-            final int finalPort = port;
 
             // Dual-stack via NioSocketChannel + JDK resolver (no preferIPv4Stack; no HE delay API).
 
@@ -419,7 +457,7 @@ public class WsClient {
 
                             // SSL
                             if (sslCtx != null) {
-                                pipeline.addLast(sslCtx.newHandler(ch.alloc(), host, finalPort));
+                                pipeline.addLast(sslCtx.newHandler(ch.alloc(), host, port));
                             }
 
                             // HTTP codec for WebSocket handshake
@@ -727,7 +765,7 @@ public class WsClient {
             }
         }
         for (Future f : settled) {
-            f.reject(rejectionReason);
+            settle(() -> f.reject(rejectionReason));
         }
 
         messageExecutor.shutdown();

@@ -649,7 +649,7 @@ export default class blofin extends Exchange {
             return undefined;
         }
         let symbol = base + '/' + quote;
-        if (swap) {
+        if (swap && (settle !== undefined)) {
             symbol = base + '/' + quote + ':' + settle;
         }
         const tickSize = this.safeString(market, 'tickSize');
@@ -669,6 +669,10 @@ export default class blofin extends Exchange {
         if (contract) {
             costLimits['max'] = undefined;
         }
+        const margin = spot && Precise.stringGt(maxLeverage, '1');
+        const linear = contract ? (contractType === 'linear') : undefined;
+        const inverse = contract ? (contractType === 'inverse') : undefined;
+        const contractSize = contract ? this.safeNumber(market, 'contractValue') : undefined;
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
@@ -681,16 +685,16 @@ export default class blofin extends Exchange {
             'type': type,
             'spot': spot,
             'option': option,
-            'margin': (spot && Precise.stringGt(maxLeverage, '1')),
+            'margin': margin,
             'swap': swap,
             'future': future,
             'active': isActive,
             'taker': taker,
             'maker': maker,
             'contract': contract,
-            'linear': contract ? (contractType === 'linear') : undefined,
-            'inverse': contract ? (contractType === 'inverse') : undefined,
-            'contractSize': contract ? this.safeNumber(market, 'contractValue') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -791,7 +795,7 @@ export default class blofin extends Exchange {
         const symbol = this.safeString(marketResolved, 'symbol');
         const last = this.safeString(ticker, 'last');
         const open = this.safeString(ticker, 'open24h');
-        const spot = this.safeBool(marketResolved, 'spot', false);
+        const spot = marketResolved['spot'];
         const linear = this.safeBool(marketResolved, 'linear', false);
         const quoteVolume = (spot) ? this.safeString(ticker, 'volCurrency24h') : undefined;
         // vol24h is in contracts for swaps, volCurrency24h is in base currency
@@ -1021,14 +1025,14 @@ export default class blofin extends Exchange {
         const request = {
             'instId': market['id'],
         };
-        let response = undefined;
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
         const [method, paramsMethod] = this.handleOptionStringAndParams(paramsNoPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
-        if (method === 'publicGetMarketTrades') {
-            response = await this.publicGetMarketTrades(this.extend(request, paramsMethod));
+        if (method !== 'publicGetMarketTrades') {
+            return this.parseTrades([], market, since, limit);
         }
+        const response = await this.publicGetMarketTrades(this.extend(request, paramsMethod));
         const data = this.safeList(response, 'data', []);
         return this.parseTrades(data, market, since, limit);
     }
@@ -1075,7 +1079,7 @@ export default class blofin extends Exchange {
         }
         const market = this.market(symbol);
         let paginate = false;
-        let query = undefined;
+        let query = {};
         [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, query, 100);
@@ -1121,7 +1125,7 @@ export default class blofin extends Exchange {
             await this.loadMarkets();
         }
         let paginate = false;
-        let query = undefined;
+        let query = {};
         [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, query, 100);
@@ -1156,7 +1160,7 @@ export default class blofin extends Exchange {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
     }
     parseFundingRate(contract, market = undefined) {
         //
@@ -1215,7 +1219,7 @@ export default class blofin extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'swap', false)) {
+        if (!market['swap']) {
             throw new ExchangeError(this.id + ' fetchFundingRate() is only valid for swap markets');
         }
         const request = {
@@ -1285,8 +1289,7 @@ export default class blofin extends Exchange {
         const details = this.safeList(data, 'details', []);
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict(details, i);
-            const currencyId = this.safeString(balance, 'currency');
-            const code = this.safeCurrencyCode(currencyId);
+            const code = this.safeCurrencyCode(this.safeString(balance, 'currency'));
             const account = this.account();
             // it may be incorrect to use total, free and used for swap accounts
             const eq = this.safeString(balance, 'equity');
@@ -1325,8 +1328,7 @@ export default class blofin extends Exchange {
         const data = this.safeList(response, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict(data, i);
-            const currencyId = this.safeString(balance, 'currency');
-            const code = this.safeCurrencyCode(currencyId);
+            const code = this.safeCurrencyCode(this.safeString(balance, 'currency'));
             const account = this.account();
             // it may be incorrect to use total, free and used for swap accounts
             account['total'] = this.safeString(balance, 'balance');
@@ -1363,15 +1365,13 @@ export default class blofin extends Exchange {
         }
         const [accountType, paramsAccountType] = this.handleOptionStringAndParams2(params, 'fetchBalance', 'accountType', 'type');
         const request = {};
-        let response;
         if (accountType !== undefined && accountType !== 'swap') {
             const parsedAccountType = this.safeString(this.options['accountsByType'], accountType, accountType);
             request['accountType'] = parsedAccountType;
-            response = await this.privateGetAssetBalances(this.extend(request, paramsAccountType));
+            const assets = await this.privateGetAssetBalances(this.extend(request, paramsAccountType));
+            return this.parseBalanceByType(assets);
         }
-        else {
-            response = await this.privateGetAccountBalance(this.extend(request, paramsAccountType));
-        }
+        const response = await this.privateGetAccountBalance(this.extend(request, paramsAccountType));
         return this.parseBalanceByType(response);
     }
     createOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
@@ -1390,7 +1390,7 @@ export default class blofin extends Exchange {
             'brokerId': this.safeString(this.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         };
         let marginMode = undefined;
-        let query = undefined;
+        let query = {};
         [marginMode, query] = this.handleMarginModeAndParams('createOrder', params, 'cross');
         request['marginMode'] = marginMode;
         const triggerPriceAny = this.safeStringN(query, ['triggerPrice', 'stopLossPrice', 'takeProfitPrice']);
@@ -1533,8 +1533,7 @@ export default class blofin extends Exchange {
         const status = this.parseOrderStatus(this.safeString(order, 'state'));
         const feeCostString = this.safeString(order, 'fee');
         const amount = this.safeString(order, 'size');
-        const contractSize = this.safeString(marketResolved, 'contractSize');
-        const baseAmount = Precise.stringMul(contractSize, filled);
+        const baseAmount = Precise.stringMul(this.safeString(marketResolved, 'contractSize'), filled);
         let cost = undefined;
         if (average !== undefined) {
             cost = Precise.stringMul(average, baseAmount);
@@ -1543,8 +1542,7 @@ export default class blofin extends Exchange {
         let fee = undefined;
         if (feeCostString !== undefined) {
             const feeCostSigned = Precise.stringAbs(feeCostString);
-            const feeCurrencyId = this.safeString(order, 'feeCcy');
-            let feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
+            let feeCurrencyCode = this.safeCurrencyCode(this.safeString(order, 'feeCcy'));
             if (feeCurrencyCode === undefined) {
                 feeCurrencyCode = this.safeString(marketResolved, 'settle');
             }
@@ -1631,27 +1629,23 @@ export default class blofin extends Exchange {
         const [isTpslEndpoint, paramsTpsl] = this.handleOptionBoolAndParams(params, 'createOrder', 'tpsl', false);
         const isCombinedSlTp = (isStopLossPriceDefined && isTakeProfitPriceDefined) || isTpslEndpoint;
         const isSlOrTp = isStopLossPriceDefined || isTakeProfitPriceDefined;
-        let response;
         const reduceOnly = this.safeBool(paramsTpsl, 'reduceOnly');
         if (reduceOnly !== undefined) {
             paramsTpsl['reduceOnly'] = reduceOnly ? 'true' : 'false';
         }
         if (isCombinedSlTp) {
             const tpslRequest = this.createTpslOrderRequest(symbol, type, side, amount, price, paramsTpsl);
-            response = await this.privatePostTradeOrderTpsl(tpslRequest);
+            const tpslResponse = await this.privatePostTradeOrderTpsl(tpslRequest);
+            const tpslData = this.safeDict(tpslResponse, 'data', {});
+            return this.parseOrder(this.extend({}, tpslData), market);
         }
-        else if (isTriggerOrder || isSlOrTp) {
-            const triggerRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsTpsl);
-            response = await this.privatePostTradeOrderAlgo(triggerRequest);
+        const request = this.createOrderRequest(symbol, type, side, amount, price, paramsTpsl);
+        if (isTriggerOrder || isSlOrTp) {
+            const algoResponse = await this.privatePostTradeOrderAlgo(request);
+            const algoData = this.safeDict(algoResponse, 'data', {});
+            return this.parseOrder(this.extend({}, algoData), market);
         }
-        else {
-            const request = this.createOrderRequest(symbol, type, side, amount, price, paramsTpsl);
-            response = await this.privatePostTradeOrder(request);
-        }
-        if (isCombinedSlTp || isSlOrTp || isTriggerOrder) {
-            const dataDict = this.safeDict(response, 'data', {});
-            return this.parseOrder(this.extend({}, dataDict), market);
-        }
+        const response = await this.privatePostTradeOrder(request);
         const data = this.safeList(response, 'data', []);
         const first = this.safeDict(data, 0);
         const order = this.parseOrder(this.extend({}, first), market);
@@ -1940,8 +1934,16 @@ export default class blofin extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const response = await this.requestOrderDetail(id, market['id'], params);
+        const data = this.safeDict(response, 'data');
+        if (data === undefined) {
+            throw new OrderNotFound(this.id + ' fetchOrder() could not find order ' + id);
+        }
+        return this.parseOrder(data, market);
+    }
+    async requestOrderDetail(id, marketId, params = {}) {
         const request = {
-            'instId': market['id'],
+            'instId': marketId,
         };
         const isTpsl = this.safeBool2(params, 'tpsl', 'TPSL', false);
         const clientOrderId = this.safeString(params, 'clientOrderId');
@@ -1955,18 +1957,10 @@ export default class blofin extends Exchange {
             request['orderId'] = id;
         }
         const query = this.omit(params, ['clientOrderId', 'tpsl', 'TPSL']);
-        let response;
         if (isTpsl) {
-            response = await this.privateGetTradeOrderTpslDetail(this.extend(request, query));
+            return await this.privateGetTradeOrderTpslDetail(this.extend(request, query));
         }
-        else {
-            response = await this.privateGetTradeOrderDetail(this.extend(request, query));
-        }
-        const data = this.safeDict(response, 'data');
-        if (data === undefined) {
-            throw new OrderNotFound(this.id + ' fetchOrder() could not find order ' + id);
-        }
-        return this.parseOrder(data, market);
+        return await this.privateGetTradeOrderDetail(this.extend(request, query));
     }
     /**
      * @method
@@ -2004,19 +1998,17 @@ export default class blofin extends Exchange {
         const isTpSl = this.safeBool2(paramsPaginate, 'tpsl', 'TPSL', false);
         const [method, paramsMethod] = this.handleOptionStringAndParams(paramsPaginate, 'fetchOpenOrders', 'method', 'privateGetTradeOrdersPending');
         const query = this.omit(paramsMethod, ['method', 'stop', 'trigger', 'tpsl', 'TPSL']);
-        let response;
         if ((isTpSl) || (method === 'privateGetTradeOrdersTpslPending')) {
-            response = await this.privateGetTradeOrdersTpslPending(this.extend(request, query));
+            const tpslResponse = await this.privateGetTradeOrdersTpslPending(this.extend(request, query));
+            return this.parseOrders(this.safeList(tpslResponse, 'data', []), market, since, limit);
         }
         else if ((isTrigger) || (method === 'privateGetTradeOrdersAlgoPending')) {
             request['orderType'] = 'trigger';
-            response = await this.privateGetTradeOrdersAlgoPending(this.extend(request, query));
+            const algoResponse = await this.privateGetTradeOrdersAlgoPending(this.extend(request, query));
+            return this.parseOrders(this.safeList(algoResponse, 'data', []), market, since, limit);
         }
-        else {
-            response = await this.privateGetTradeOrdersPending(this.extend(request, query));
-        }
-        const data = this.safeList(response, 'data', []);
-        return this.parseOrders(data, market, since, limit);
+        const response = await this.privateGetTradeOrdersPending(this.extend(request, query));
+        return this.parseOrders(this.safeList(response, 'data', []), market, since, limit);
     }
     /**
      * @method
@@ -2056,7 +2048,6 @@ export default class blofin extends Exchange {
         }
         const type = 'swap';
         const [typeMarketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchMyTrades', market, paramsUntil, type);
-        let response;
         if (typeMarketType === 'spot') {
             requestUntil['instType'] = 'SPOT';
             //
@@ -2080,11 +2071,10 @@ export default class blofin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetSpotTradeFillsHistory(this.extend(requestUntil, paramsMarketType));
+            const spotResponse = await this.privateGetSpotTradeFillsHistory(this.extend(requestUntil, paramsMarketType));
+            return this.parseTrades(this.safeList(spotResponse, 'data', []), market, since, limit);
         }
-        else {
-            response = await this.privateGetTradeFillsHistory(this.extend(requestUntil, paramsMarketType));
-        }
+        const response = await this.privateGetTradeFillsHistory(this.extend(requestUntil, paramsMarketType));
         const data = this.safeList(response, 'data', []);
         return this.parseTrades(data, market, since, limit);
     }
@@ -2211,7 +2201,7 @@ export default class blofin extends Exchange {
             if (suffixCode !== undefined) {
                 return suffixCode;
             }
-            const prefixes = this.safeDict(this.options, 'networkPrefixes', {});
+            const prefixes = this.options['networkPrefixes'];
             if ((suffix !== undefined) && (suffix in prefixes)) {
                 return suffix;
             }
@@ -2273,8 +2263,7 @@ export default class blofin extends Exchange {
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const chains = dataByCurrencyId[key];
-            const firstChain = this.safeDict(chains, 0, {});
-            const currencyId = this.safeString(firstChain, 'currency');
+            const currencyId = this.safeString(this.safeDict(chains, 0, {}), 'currency');
             const code = this.safeCurrencyCode(currencyId);
             const networks = {};
             const chainsLength = chains.length;
@@ -2388,7 +2377,8 @@ export default class blofin extends Exchange {
         const first = this.safeDict(data, 0, {});
         const numAddresses = data.length;
         if (numAddresses === 0) {
-            throw new InvalidAddress(this.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + this.safeString(request, 'chain', chain));
+            const chainId = (chain !== undefined) ? chain : this.safeString(request, 'chain', '');
+            throw new InvalidAddress(this.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + chainId);
         }
         return this.parseDepositAddress(first, currency);
     }
@@ -2586,7 +2576,7 @@ export default class blofin extends Exchange {
         // - 152002 responses omit the offending field name even though the
         //   error table documents the message as "Parameter {} error"
         let tagValue = undefined;
-        let query = undefined;
+        let query = {};
         [tagValue, query] = this.handleParamString(params, 'tag');
         await this.loadMarkets();
         const currency = this.currency(code);
@@ -2872,8 +2862,10 @@ export default class blofin extends Exchange {
         const market = this.market(symbol);
         const request = [];
         let method = this.handleOption('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders');
-        const clientOrderIds = this.parseIds(this.safeValue(params, 'clientOrderId'));
-        const tpslIds = this.parseIds(this.safeValue(params, 'tpslId'));
+        const clientOrderId = this.safeString(params, 'clientOrderId');
+        const tpslId = this.safeString(params, 'tpslId');
+        const clientOrderIds = (clientOrderId === undefined) ? this.safeList(params, 'clientOrderId') : this.parseIds(clientOrderId);
+        const tpslIds = (tpslId === undefined) ? this.safeList(params, 'tpslId') : this.parseIds(tpslId);
         const trigger = this.safeBoolN(params, ['stop', 'trigger', 'tpsl']);
         if (trigger === true) {
             method = 'privatePostTradeCancelTpsl';
@@ -2910,15 +2902,13 @@ export default class blofin extends Exchange {
                 });
             }
         }
-        let response;
+        // Do not extend request with params, otherwise the array will be turned into an object.
         if (method === 'privatePostTradeCancelTpsl') {
-            response = await this.privatePostTradeCancelTpsl(request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
+            const tpslResponse = await this.privatePostTradeCancelTpsl(request);
+            return this.parseOrders(this.safeList(tpslResponse, 'data', []), market, undefined, undefined, params);
         }
-        else {
-            response = await this.privatePostTradeCancelBatchOrders(request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        }
-        const ordersData = this.safeList(response, 'data', []);
-        return this.parseOrders(ordersData, market, undefined, undefined, params);
+        const response = await this.privatePostTradeCancelBatchOrders(request);
+        return this.parseOrders(this.safeList(response, 'data', []), market, undefined, undefined, params);
     }
     /**
      * @method
@@ -3151,7 +3141,7 @@ export default class blofin extends Exchange {
         const contractSizeString = this.numberToString(contractSize);
         const markPriceString = this.safeString(position, 'markPrice');
         let notionalString = this.safeString(position, 'notionalUsd');
-        if (this.safeBool(marketResolved, 'inverse', false)) {
+        if (marketResolved['inverse']) {
             notionalString = Precise.stringDiv(Precise.stringMul(contractsAbs, contractSizeString), markPriceString);
         }
         else if (notionalString === undefined) {
@@ -3315,12 +3305,7 @@ export default class blofin extends Exchange {
         if (symbols === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchLeverages() requires a symbols argument');
         }
-        let marginMode = undefined;
-        let query = undefined;
-        [marginMode, query] = this.handleMarginModeAndParams('fetchLeverages', params);
-        if (marginMode === undefined) {
-            marginMode = this.safeString(query, 'marginMode', 'cross'); // cross as default marginMode
-        }
+        const [marginMode, query] = this.handleMarginModeAndParams('fetchLeverages', params, 'cross');
         if ((marginMode !== 'cross') && (marginMode !== 'isolated')) {
             throw new BadRequest(this.id + ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated');
         }
@@ -3361,12 +3346,7 @@ export default class blofin extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let marginMode = undefined;
-        let query = undefined;
-        [marginMode, query] = this.handleMarginModeAndParams('fetchLeverage', params);
-        if (marginMode === undefined) {
-            marginMode = this.safeString(query, 'marginMode', 'cross'); // cross as default marginMode
-        }
+        const [marginMode, query] = this.handleMarginModeAndParams('fetchLeverage', params, 'cross');
         if ((marginMode !== 'cross') && (marginMode !== 'isolated')) {
             throw new BadRequest(this.id + ' fetchLeverage() requires a marginMode parameter that must be either cross or isolated');
         }
@@ -3465,6 +3445,7 @@ export default class blofin extends Exchange {
         const request = {
             'instId': market['id'],
             'marginMode': marginMode,
+            'brokerId': this.safeString(this.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         };
         if (clientOrderId !== undefined) {
             request['clientOrderId'] = clientOrderId;
@@ -3510,15 +3491,12 @@ export default class blofin extends Exchange {
         const isTrigger = this.safeBoolN(paramsPaginate, ['stop', 'trigger', 'tpsl', 'TPSL'], false);
         const [method, paramsMethod] = this.handleOptionStringAndParams(paramsPaginate, 'fetchClosedOrders', 'method', 'privateGetTradeOrdersHistory');
         const query = this.omit(paramsMethod, ['method', 'stop', 'trigger', 'tpsl', 'TPSL']);
-        let response;
         if ((isTrigger) || (method === 'privateGetTradeOrdersTpslHistory')) {
-            response = await this.privateGetTradeOrdersTpslHistory(this.extend(request, query));
+            const tpslResponse = await this.privateGetTradeOrdersTpslHistory(this.extend(request, query));
+            return this.parseOrders(this.safeList(tpslResponse, 'data', []), market, since, limit);
         }
-        else {
-            response = await this.privateGetTradeOrdersHistory(this.extend(request, query));
-        }
-        const data = this.safeList(response, 'data', []);
-        return this.parseOrders(data, market, since, limit);
+        const response = await this.privateGetTradeOrdersHistory(this.extend(request, query));
+        return this.parseOrders(this.safeList(response, 'data', []), market, since, limit);
     }
     /**
      * @method
@@ -3627,8 +3605,9 @@ export default class blofin extends Exchange {
      * @returns {object} response from the exchange
      */
     async setPositionMode(hedged, symbol = undefined, params = {}) {
+        const positionMode = hedged ? 'long_short_mode' : 'net_mode';
         const request = {
-            'positionMode': hedged ? 'long_short_mode' : 'net_mode',
+            'positionMode': positionMode,
         };
         //
         //     {
@@ -3765,7 +3744,7 @@ export default class blofin extends Exchange {
         const apiName = api[0];
         let request = '/api/' + this.version + '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

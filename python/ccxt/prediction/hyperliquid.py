@@ -6,13 +6,13 @@
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.hyperliquid import ImplicitAPI
 import asyncio
-from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.precise import Precise
 
 
@@ -101,7 +101,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
                 },
                 'private': {
                     'post': {
-                        'exchange': {'cost': 1},
+                        'exchange': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -124,14 +126,14 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
                 # the whole outcome universe is one cheap outcomeMeta request, so bulk-warming on
                 # a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes': True,
-                'sandboxMode': False,  # outcome markets currently deployed on testnet
+                'sandboxMode': False,
                 'outcomeQuoteCurrency': 'USDC',
                 'defaultSlippage': 0.05,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
                 'builderFee': True,
                 'builder': '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6',
-                'feeRate': '0%',  # max builder fee rate to approve
-                'feeInt': 0,  # builder fee attached per order, in tenths of a basis point
+                'feeRate': '0%',
+                'feeInt': 0,
             },
             'exceptions': {
                 'exact': {
@@ -160,28 +162,28 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def outcome_encoding(self, outcomeId: float, side: float) -> float:
         """
- @ignore
-        computes the encoding for an outcome side: encoding = 10 * outcomeId + side(side 0 = YES, side 1 = NO)
+        @ignore
+        computes the encoding for an outcome side: encoding = 10 * outcomeId + side (side 0 = YES, side 1 = NO)
         :param int outcomeId: integer outcome id
         :param int side: outcome side, 0 = YES, 1 = NO
         :returns int: the outcome side encoding
         """
         outcomeIdInt = self.parse_to_int(outcomeId)
-        return self.sum(10 * outcomeIdInt, side)
+        return ((10 * outcomeIdInt) + side)
 
     def outcome_asset_id(self, encoding: float) -> float:
         """
- @ignore
+        @ignore
         returns the asset id used for orders: 100_000_000 + encoding, e.g. 100000010
         :param int encoding: outcome side encoding
         :returns int: the asset id
         """
-        return self.sum(100000000, encoding)
+        return (100000000 + encoding)
 
     def outcome_coin(self, encoding: float) -> str:
         """
- @ignore
-        returns the coin name used in API calls:  #<encoding>, e.g.  #10 for outcome 1 side 0
+        @ignore
+        returns the coin name used in API calls: #<encoding>, e.g. #10 for outcome 1 side 0
         :param int encoding: outcome side encoding
         :returns str: the coin name
         """
@@ -189,7 +191,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def outcome_token(self, encoding: float) -> str:
         """
- @ignore
+        @ignore
         returns the token name: +<encoding>, e.g. +10
         :param int encoding: outcome side encoding
         :returns str: the token name
@@ -198,7 +200,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def parse_outcome_description(self, description: str) -> dict:
         """
- @ignore
+        @ignore
         parses a description string of the form class:priceBinary|underlying:BTC|expiry:20260503-0600|targetPrice:78213|period:1d into a dict
         :param str description: the raw outcome description string
         :returns dict: a dict of the parsed key/value pairs
@@ -218,7 +220,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def build_outcome_symbol(self, desc: dict, side: float, outcomeId: float) -> str:
         """
- @ignore
+        @ignore
         builds a human-readable outcome from a parsed description and side, e.g. BTC_ABOVE_78213_20260503:YES for side 0 and BTC_ABOVE_78213_20260503:NO for side 1
         :param dict desc: parsed outcome description
         :param int side: outcome side, 0 = YES, 1 = NO
@@ -245,8 +247,8 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def build_outcome_parent_symbol(self, desc: dict, outcomeId: str, name: str = '', question: dict = {}) -> str:
         """
- @ignore
-        builds a market id(parent outcome without YES/NO) from a parsed description, e.g. BTC_ABOVE_78213_20260503 for priceBinary outcomes or OUTCOME_9345 for non-priceBinary outcomes using the name field
+        @ignore
+        builds a market id (parent outcome without YES/NO) from a parsed description, e.g. BTC_ABOVE_78213_20260503 for priceBinary outcomes or OUTCOME_9345 for non-priceBinary outcomes using the name field
         :param dict desc: parsed outcome description
         :param str outcomeId: outcome id
         :param str [name]: outcome name
@@ -301,9 +303,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
                             bucketLabel = 'BELOW_' + thresholds[0]
                         elif index >= thresholdsLength:
                             lastIdx = thresholdsLength - 1
-                            bucketLabel = 'ABOVE_' + thresholds[lastIdx]
+                            bucketLabel = 'ABOVE_' + self.safe_string(thresholds, lastIdx, '')
                         else:
-                            bucketLabel = 'BETWEEN_' + thresholds[index - 1] + '_' + thresholds[index]
+                            bucketLabel = 'BETWEEN_' + self.safe_string(thresholds, index - 1, '') + '_' + self.safe_string(thresholds, index, '')
                         upperUnderlying = questionUnderlying.upper()
                         return upperUnderlying + '_' + bucketLabel + questionExpiryPart
                 isFallbackLike = (rawDescription == 'other') or (nameLower.find('fallback') >= 0) or (nameLower.find('other') >= 0)
@@ -335,7 +337,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         Retrieves all Hyperliquid outcome markets from outcomeMeta.
- Each binary outcome becomes one CCXT prediction market with two outcomes: YES and NO.
+        Each binary outcome becomes one CCXT prediction market with two outcomes: YES and NO.
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids#outcomes
 
@@ -371,7 +373,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         #   ]
         # }
         #
-        response = await self.publicPostInfo(self.extend({'type': 'outcomeMeta'}, params))
+        response = await self.publicPostInfo(self.extend({
+            'type': 'outcomeMeta',
+        }, params))
         outcomesList = self.safe_list(response, 'outcomes', [])
         questionsList = self.safe_list(response, 'questions', [])
         outcomesToQuestions = {}
@@ -412,7 +416,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def parse_outcome_market(self, outcomeInfo: dict, outcomeKey: str, outcomeId: float, question: dict = {}) -> Market:
         """
- @ignore
+        @ignore
         parses a single binary outcome market into a CCXT market structure with outcomes[]
         :param dict outcomeInfo: raw entry from outcomeMeta outcomes array
         :param str outcomeKey: outcome id as a string
@@ -532,10 +536,22 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             'feeSide': 'get',
             'precision': outcomePrecision,
             'limits': {
-                'leverage': {'min': None, 'max': None},
-                'amount': {'min': None, 'max': None},
-                'price': {'min': self.parse_number('0.00001'), 'max': self.parse_number('0.99999')},
-                'cost': {'min': self.parse_number('1'), 'max': None},
+                'leverage': {
+                    'min': None,
+                    'max': None,
+                },
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'price': {
+                    'min': self.parse_number('0.00001'),
+                    'max': self.parse_number('0.99999'),
+                },
+                'cost': {
+                    'min': self.parse_number('1'),
+                    'max': None,
+                },
             },
             'outcomes': outcomes,
             'info': self.extend(outcomeInfo, {
@@ -552,7 +568,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def calculate_price_precision(self, midPx: float, szDecimals: float) -> float:
         """
- @ignore
+        @ignore
         calculates an appropriate price precision tick size given midPx and szDecimals
         :param float midPx: the mid price
         :param int szDecimals: the number of size decimals
@@ -583,7 +599,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot
 
-        :param str outcome: unified outcome(e.g. 'BTC_ABOVE_78213_20260503:YES')
+        :param str outcome: unified outcome (e.g. 'BTC_ABOVE_78213_20260503:YES')
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
@@ -607,7 +623,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         #     }
         #
         # l2Book returns null for coins without an order book; coerce to an empty dict
-        tickerData = self.safe_dict({'book': response}, 'book', {})
+        tickerData = self.safe_dict({
+            'book': response,
+        }, 'book', {})
         return self.parse_prediction_ticker(tickerData, outcomeObj)
 
     async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
@@ -633,7 +651,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         else:
             # no filter — warm the whole outcome set so identities resolve from the cache
             await self.load_outcomes()
-        allMidsResponse = await self.publicPostInfo(self.extend({'type': 'allMids'}, params))
+        allMidsResponse = await self.publicPostInfo(self.extend({
+            'type': 'allMids',
+        }, params))
         allMids = self.info_dict(allMidsResponse)
         #
         # { "mids": { "#10": "0.45", "#11": "0.55", ... } }
@@ -646,22 +666,28 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             outcomeHandle = outcomeHandles[i]
             if outcomes is not None and not (outcomeHandle in requestedOutcomeSymbols):
                 continue
-            outcomeObj = self.safe_dict(outcomesMap, outcomeHandle, {})
+            outcomeObj = self.safe_outcome(outcomeHandle)
             info = self.safe_dict(outcomeObj, 'info', {})
             coin = self.safe_string(info, 'coinName')
             mid = self.safe_number(mids, coin)
             if mid is None:
                 continue
             # Build minimal ticker from mid price
-            ticker = self.parse_prediction_ticker({'levels': [[], []], 'mid': mid}, outcomeObj)
+            ticker = self.parse_prediction_ticker({
+                'levels': [
+                    [],
+                    [],
+                ],
+                'mid': mid,
+            }, outcomeObj)
             tickers[outcomeHandle] = ticker
         return tickers
 
     def parse_prediction_ticker(self, raw: dict, market: Market = None) -> PredictionTicker:
         """
- @ignore
-        parses a raw l2Book response(or a synthetic mid dict) into a unified ticker object
-        :param dict raw: l2Book response or {mid, time} object
+        @ignore
+        parses a raw l2Book response (or a synthetic mid dict) into a unified ticker object
+        :param dict raw: l2Book response or { mid, time } object
         :param dict [market]: the market the ticker belongs to
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
@@ -691,7 +717,8 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         # Use synthetic mid if no l2Book
         mid = self.safe_number(raw, 'mid')
         if mid is None and bid is not None and ask is not None:
-            mid = self.sum(bid, ask) / 2
+            sum = Precise.string_add(self.number_to_string(bid), self.number_to_string(ask))
+            mid = self.parse_number(Precise.string_div(sum, '2'))
         # day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         parentSymbol = self.safe_string(mkt, 'market')
         parentMarket = None
@@ -732,7 +759,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot
 
         :param str outcome: unified outcome
-        :param int [limit]: max depth levels(not used by hyperliquid but accepted)
+        :param int [limit]: max depth levels (not used by hyperliquid but accepted)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
         """
@@ -766,7 +793,10 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         for i in range(0, len(rawAsks)):
             entry = self.safe_dict(rawAsks, i)
             asks.append([self.safe_number(entry, 'px'), self.safe_number(entry, 'sz')])
-        orderbook = self.parse_order_book({'bids': bids, 'asks': asks}, self.safe_string(outcomeObj, 'outcome', outcome), timestamp)
+        orderbook = self.parse_order_book({
+            'bids': bids,
+            'asks': asks,
+        }, self.safe_string(outcomeObj, 'outcome', outcome), timestamp)
         return self.safe_prediction_order_book(orderbook, outcomeObj)
 
     async def fetch_ohlcv(self, outcome: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -794,7 +824,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             tf = self.parse_timeframe(timeframe)
             candleCount = limit if (limit is not None) else 100
             startOffset = tf * candleCount * -1000
-            shiftedStart = self.sum(until, startOffset)
+            shiftedStart = self.parse_to_int((until + startOffset))
             startTime = shiftedStart
             if startTime is None:
                 raise ExchangeError(self.id + ' fetchOHLCV() missing startTime')
@@ -830,9 +860,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         """
- @ignore
+        @ignore
         parses a single hyperliquid candle object into a CCXT OHLCV tuple
         :param dict ohlcv: the raw candle object
         :param dict [market]: the market the candle belongs to
@@ -863,12 +893,12 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
-        Fetches spot balance(outcomes use spot-like balance).
+        Fetches spot balance (outcomes use spot-like balance).
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-balances
 
         :param dict [params]: extra parameters
-        :param str [params.user]: wallet address(defaults to self.walletAddress)
+        :param str [params.user]: wallet address (defaults to this.walletAddress)
         :returns Balances: balance structure
         """
         userAddress, paramsPublicAddress = self.handle_public_address('fetchBalance', params)
@@ -936,7 +966,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         # value / entry price / pnl, so they are computed from the current mid prices
         promises = [
             self.publicPostInfo(self.extend(request, paramsPublicAddress)),
-            self.publicPostInfo({'type': 'allMids'}),
+            self.publicPostInfo({
+                'type': 'allMids',
+            }),
         ]
         results = await asyncio.gather(*promises)
         response = self.safe_dict(results, 0)
@@ -961,13 +993,15 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
                 outcomeHandle = self.safe_string(outcomeObj, 'outcome')
                 if outcomeHandle is None or not (outcomeHandle in requestedOutcomeSymbols):
                     continue
-            enriched = self.extend(balance, {'markPx': self.safe_string(mids, tradeCoin)})
+            enriched = self.extend(balance, {
+                'markPx': self.safe_string(mids, tradeCoin),
+            })
             positions.append(self.parse_prediction_position(enriched, outcomeObj))
         return positions
 
     def parse_prediction_position(self, position: dict, market: Market = None) -> PredictionPosition:
         """
- @ignore
+        @ignore
         parses a spot balance entry for an outcome token into a unified position object
         :param dict position: the raw balance entry
         :param dict [market]: the outcome object the position belongs to
@@ -984,8 +1018,8 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         if (entryNtlStr is not None) and (totalStr is not None) and not Precise.string_eq(totalStr, '0'):
             entryPrice = self.parse_number(Precise.string_div(entryNtlStr, totalStr))
         markPxStr = self.safe_string(position, 'markPx')
-        notional = None        # current position value = size * mark price
-        unrealizedPnl = None   # value - entry notional
+        notional = None  # current position value = size * mark price
+        unrealizedPnl = None  # value - entry notional
         if (markPxStr is not None) and (totalStr is not None):
             notionalStr = Precise.string_mul(totalStr, markPxStr)
             notional = self.parse_number(notionalStr)
@@ -1101,14 +1135,14 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         :param str type: 'limit' or 'market'
         :param str side: 'buy' or 'sell'
         :param float amount: quantity of outcome tokens
-        :param float [price]: limit price(0–1 range for prediction markets)
+        :param float [price]: limit price (0–1 range for prediction markets)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.timeInForce]: 'Gtc' | 'Ioc' | 'Alo'(default 'Gtc')
+        :param str [params.timeInForce]: 'Gtc' | 'Ioc' | 'Alo' (default 'Gtc')
         :param boolean [params.postOnly]: if True sets timeInForce to 'Alo'
         :param boolean [params.reduceOnly]: if True, marks the order as reduce only so it can only decrease an existing position
-        :param str [params.slippage]: slippage for market orders(default 5%)
+        :param str [params.slippage]: slippage for market orders (default 5%)
         :param str [params.clientOrderId]: hex cloid
-        :param str [params.vaultAddress]: optional subaccount/vault address to trade on behalf of(master signer must be authorized)
+        :param str [params.vaultAddress]: optional subaccount/vault address to trade on behalf of (master signer must be authorized)
         :returns dict: a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         await self.initialize_client()
@@ -1136,7 +1170,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         tif = self.capitalize(self.safe_string_lower(params, 'timeInForce', defaultTif))  # eslint-disable-line
         if price is None:
             if isMarket:
-                raise ArgumentsRequired(self.id + ' createOrder() requires a reference price for market orders on outcome markets in between 0 and 1. The exchange uses self reference price together with the configured slippage to derive the execution price.')
+                raise ArgumentsRequired(self.id + ' createOrder() requires a reference price for market orders on outcome markets in between 0 and 1. The exchange uses this reference price together with the configured slippage to derive the execution price.')
             raise ArgumentsRequired(self.id + ' createOrder() requires a limit price for outcome markets in between 0 and 1.')
         px = None
         if isMarket:
@@ -1149,7 +1183,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' createOrder() could not determine price')
         sz = self.amount_to_precision(marketSymbol, amount)
         orderType = {
-            'limit': {'tif': tif},
+            'limit': {
+                'tif': tif,
+            },
         }
         orderObj = {
             'a': assetId,
@@ -1175,7 +1211,10 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             feeInt = self.safe_integer(self.options, 'feeInt', 0)
             if not self.safe_bool(self.options, 'builderFee', True):
                 feeInt = 0
-            orderAction['builder'] = {'b': wallet, 'f': feeInt}
+            orderAction['builder'] = {
+                'b': wallet,
+                'f': feeInt,
+            }
         signature = self.sign_l1_action(orderAction, nonce, vaultAddress)
         request = {
             'action': orderAction,
@@ -1251,7 +1290,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
 
         :param str[] ids: order ids
-        :param str [outcome]: unified outcome(required)
+        :param str [outcome]: unified outcome (required)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
@@ -1267,15 +1306,24 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         clientOrderIds = self.safe_string_list(params, ['clientOrderId', 'client_id'])
         paramsOmitted = self.omit(params, ['clientOrderId', 'client_id'])
         cancelReq = []
-        cancelAction = {'type': 'cancel', 'cancels': []}
+        cancelAction = {
+            'type': 'cancel',
+            'cancels': [],
+        }
         if clientOrderIds is not None:
             cancelAction['type'] = 'cancelByCloid'
             for i in range(0, len(clientOrderIds)):
-                cancelReq.append({'asset': assetId, 'cloid': clientOrderIds[i]})
+                cancelReq.append({
+                    'asset': assetId,
+                    'cloid': clientOrderIds[i],
+                })
         else:
             cancelAction['type'] = 'cancel'
             for i in range(0, len(ids)):
-                cancelReq.append({'a': assetId, 'o': self.parse_to_numeric(ids[i])})
+                cancelReq.append({
+                    'a': assetId,
+                    'o': self.parse_to_numeric(ids[i]),
+                })
         cancelAction['cancels'] = cancelReq
         vaultAddressOption = self.handle_option_string_and_params(paramsOmitted, 'cancelOrders', 'vaultAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
@@ -1300,14 +1348,15 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             status = statuses[i]
             error = self.safe_string(status, 'error')
             if error is not None:
-                raise OrderNotFound(self.id + ' cancelOrders() failed for ' + self.safe_string(requestIds, i, self.safe_string(requestIds, 0)) + ': ' + error)
+                raise OrderNotFound(self.id + ' cancelOrders() failed for ' + self.safe_string(requestIds, i, self.safe_string(requestIds, 0, '')) + ': ' + error)
             success = (self.safe_string(statuses, i) == 'success') or (self.safe_string(status, 'status') == 'success')
             if not success:
                 raise ExchangeError(self.id + ' cancelOrders() received an unexpected status: ' + self.json(status))
             requestId = self.safe_string(requestIds, i, self.safe_string(requestIds, 0))
+            clientOrderId = requestId if (clientOrderIds is not None) else None
             order = {
                 'id': requestId,
-                'clientOrderId': requestId if (clientOrderIds is not None) else None,
+                'clientOrderId': clientOrderId,
                 'info': status,
                 'status': 'canceled',
                 'outcome': outcomeSymbol,
@@ -1327,22 +1376,27 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-open-orders
 
         :param str [outcome]: filter by outcome
-        :param int [since]: only return orders updated since self timestamp in ms
+        :param int [since]: only return orders updated since this timestamp in ms
         :param int [limit]: max number of orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.user]: wallet address
-        :param str [params.method]: 'openOrders' | 'frontendOpenOrders'(default)
+        :param str [params.method]: 'openOrders' | 'frontendOpenOrders' (default)
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         userAddress, paramsPublicAddress = self.handle_public_address('fetchOpenOrders', params)
         method, paramsMethod = self.handle_option_string_and_params(paramsPublicAddress, 'fetchOpenOrders', 'method', 'frontendOpenOrders')
-        request = {'type': method, 'user': userAddress}
+        request = {
+            'type': method,
+            'user': userAddress,
+        }
         rawOrdersResponse = await self.publicPostInfo(self.extend(request, paramsMethod))
         rawOrders = self.info_list(rawOrdersResponse)
         ordersWithStatus = []
         for i in range(0, len(rawOrders)):
             order = rawOrders[i]
-            ordersWithStatus.append(self.extend(order, {'ccxtStatus': 'open'}))
+            ordersWithStatus.append(self.extend(order, {
+                'ccxtStatus': 'open',
+            }))
         parsed = self.parse_prediction_orders(ordersWithStatus, None, since)
         outcomeHandle = None
         if outcome is not None:
@@ -1358,14 +1412,17 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-historical-orders
 
         :param str [outcome]: filter by outcome
-        :param int [since]: only return orders updated since self timestamp in ms
+        :param int [since]: only return orders updated since this timestamp in ms
         :param int [limit]: max number of orders to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.user]: wallet address
         :returns dict[]: a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
         """
         userAddress, paramsPublicAddress = self.handle_public_address('fetchOrders', params)
-        request = {'type': 'historicalOrders', 'user': userAddress}
+        request = {
+            'type': 'historicalOrders',
+            'user': userAddress,
+        }
         historicalOrdersResponse = await self.publicPostInfo(self.extend(request, paramsPublicAddress))
         historicalOrders = self.info_list(historicalOrdersResponse)
         # Deduplicate by oid keeping most recent statusTimestamp
@@ -1408,7 +1465,10 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         """
         userAddress, paramsAddress = self.handle_public_address('fetchOrder', params)
         clientOrderId = self.safe_string(paramsAddress, 'clientOrderId')
-        request = {'type': 'orderStatus', 'user': userAddress}
+        request = {
+            'type': 'orderStatus',
+            'user': userAddress,
+        }
         paramsValue = paramsAddress
         if clientOrderId is not None:
             paramsValue = self.omit(paramsAddress, 'clientOrderId')
@@ -1425,12 +1485,13 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             outcomeObj = self.outcome(outcome)
             expected = self.safe_string(outcomeObj, 'outcome')
             if self.safe_string(parsed, 'outcome') != expected:
-                raise OrderNotFound(self.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expected)
+                expectedDisplay = expected if (expected is not None) else ''
+                raise OrderNotFound(self.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expectedDisplay)
         return parsed
 
     def parse_prediction_order(self, order: dict, market: Market = None) -> PredictionOrder:
         """
- @ignore
+        @ignore
         parses a raw hyperliquid order object into a unified order object
         :param dict order: the raw order object
         :param dict [market]: the market the order belongs to
@@ -1548,7 +1609,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-coins-recent-trades
 
         :param str outcome: unified outcome
-        :param int [since]: only return trades at or after self timestamp in ms
+        :param int [since]: only return trades at or after this timestamp in ms
         :param int [limit]: the maximum number of trades to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
@@ -1588,7 +1649,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             # cache (one market load) so parsePredictionTrade can resolve the unified outcome identity
             await self.load_outcomes()
         userAddress, paramsPublicAddress = self.handle_public_address('fetchMyTrades', params)
-        request = {'user': userAddress}
+        request = {
+            'user': userAddress,
+        }
         if since is not None:
             request['type'] = 'userFillsByTime'
             request['startTime'] = since
@@ -1607,7 +1670,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def parse_prediction_trade(self, trade: dict, market: Market = None) -> PredictionTrade:
         """
- @ignore
+        @ignore
         parses a single hyperliquid fill into a unified trade object
         :param dict trade: the raw fill object
         :param dict [market]: the market the trade belongs to
@@ -1650,7 +1713,10 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         outcomeSymbol = self.safe_string(outcomeObj, 'outcome')
         feeObject = None
         if fee is not None:
-            feeObject = {'cost': fee, 'currency': feeCurrency}
+            feeObject = {
+                'cost': fee,
+                'currency': feeCurrency,
+            }
         cost = None
         if (price is not None) and (amount is not None):
             cost = self.parse_number(Precise.string_mul(price, amount))
@@ -1679,10 +1745,10 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         """
-        Groups outcome markets by their underlying(e.g. BTC_ABOVE_78213) into event structures. Each event contains both the YES and NO markets.
+        Groups outcome markets by their underlying (e.g. BTC_ABOVE_78213) into event structures. Each event contains both the YES and NO markets.
         :param dict [params]: extra parameters
-        :param str [params.query]: a single query string to filter by(matches description/outcome)
-        :param str[] [params.queries]: multiple query strings(alternative to query)
+        :param str [params.query]: a single query string to filter by (matches description/outcome)
+        :param str[] [params.queries]: multiple query strings (alternative to query)
         :returns PredictionEvent[]: array of event structures
         """
         self.require_event_query(params)
@@ -1749,7 +1815,10 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         for gi in range(0, len(groupKeys)):
             key = groupKeys[gi]
             groupMarkets = groupMap[key]
-            event = self.parse_event({'parentSymbol': key, 'markets': groupMarkets})
+            event = self.parse_event({
+                'parentSymbol': key,
+                'markets': groupMarkets,
+            })
             events.append(event)
         # applyEventFetchParams caches via setEvents (keyed by id/slug/handle) before filtering,
         # so getEvent() resolves these events by any of the three keys
@@ -1757,7 +1826,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def parse_event(self, raw: dict) -> PredictionEvent:
         """
- @ignore
+        @ignore
         parses a grouped set of outcome markets into a unified prediction event object
         :param dict raw: a dict with parentSymbol and markets entries
         :returns dict: an event structure
@@ -1814,7 +1883,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             'info': raw,
         })
 
-    def amount_to_precision(self, outcome: Str, amount: object) -> str:
+    def amount_to_precision(self, outcome: Str, amount: Num | Str) -> str:
         market = self.market(outcome)
         prec = self.safe_number(self.safe_dict(market, 'precision', {}), 'amount', 0.0001)
         # Convert precision to decimal places
@@ -1825,7 +1894,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             decimals = self.precision_from_string(self.number_to_string(prec))
         return self.decimal_to_precision(amount, 1, decimals, 2, self.paddingMode)
 
-    def price_to_precision(self, outcome: Str, price: object) -> str:
+    def price_to_precision(self, outcome: Str, price: Num | Str) -> str:
         market = self.market(outcome)
         prec = self.safe_number(self.safe_dict(market, 'precision', {}), 'price', 0.00001)
         decimals = 5
@@ -1835,7 +1904,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             decimals = self.precision_from_string(self.number_to_string(prec))
         return self.decimal_to_precision(price, 1, decimals, 2, self.paddingMode)
 
-    def hash_message(self, message: object) -> str:
+    def hash_message(self, message: str | bytes) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> dict:
@@ -1849,13 +1918,13 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': self.sum(27, signature['v']),  # ecrecover needs v in {27,28}, ecdsa returns the raw {0,1} recovery id
+            'v': (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)),
         }
 
-    def sign_message(self, message: object, privateKey: str) -> dict:
+    def sign_message(self, message: str | bytes, privateKey: str) -> dict:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
-    def construct_phantom_agent(self, hash: object, isTestnet: bool = True) -> dict:
+    def construct_phantom_agent(self, hash: bytes, isTestnet: bool = True) -> dict:
         source = 'a'
         if isTestnet:
             source = 'b'
@@ -1864,7 +1933,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             'connectionId': hash,
         }
 
-    def action_hash(self, action: dict, vaultAddress: Str, nonce: float) -> object:
+    def action_hash(self, action: dict, vaultAddress: Str, nonce: float) -> bytes:
         dataBinary = self.packb(action)
         dataHex = self.binary_to_base16(dataBinary)
         data = dataHex
@@ -1891,8 +1960,14 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         }
         messageTypes = {
             'Agent': [
-                {'name': 'source', 'type': 'string'},
-                {'name': 'connectionId', 'type': 'bytes32'},
+                {
+                    'name': 'source',
+                    'type': 'string',
+                },
+                {
+                    'name': 'connectionId',
+                    'type': 'bytes32',
+                },
             ],
         }
         msg = self.eth_encode_structured_data(domain, messageTypes, phantomAgent)
@@ -1914,17 +1989,29 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
     def build_approve_builder_fee_sig(self, message: dict) -> dict:
         messageTypes = {
             'HyperliquidTransaction:ApproveBuilderFee': [
-                {'name': 'hyperliquidChain', 'type': 'string'},
-                {'name': 'maxFeeRate', 'type': 'string'},
-                {'name': 'builder', 'type': 'address'},
-                {'name': 'nonce', 'type': 'uint64'},
+                {
+                    'name': 'hyperliquidChain',
+                    'type': 'string',
+                },
+                {
+                    'name': 'maxFeeRate',
+                    'type': 'string',
+                },
+                {
+                    'name': 'builder',
+                    'type': 'address',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint64',
+                },
             ],
         }
         return self.sign_user_signed_action(messageTypes, message)
 
-    async def approve_builder_fee(self, builder: str, maxFeeRate: str) -> object:
+    async def approve_builder_fee(self, builder: str, maxFeeRate: str) -> dict:
         """
- @ignore
+        @ignore
         approves the builder for the given max fee rate, required before orders can carry a builder attribution
         :param str builder: the builder wallet address
         :param str maxFeeRate: the maximum builder fee rate to approve, e.g. '0%'
@@ -1932,8 +2019,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         """
         nonce = self.incrementing_nonce()
         isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
+        hyperliquidChain = 'Testnet' if (isSandboxMode) else 'Mainnet'
         payload = {
-            'hyperliquidChain': 'Testnet' if (isSandboxMode) else 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
@@ -1955,7 +2043,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         }
         return await self.privatePostExchange(request)
 
-    async def initialize_client(self) -> object:
+    async def initialize_client(self):
         # createOrder/createOrders call this before trading; load markets so the order builder can
         # resolve the outcome's market and precision. loading them also keeps this method genuinely
         # async for the PHP and typed transpilers, which mishandle an async body that never suspends
@@ -1992,25 +2080,31 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             return address[2:].lower()
         return address.lower()
 
-    def sign(self, path: str, api: list[str] = ['public'], method: str = 'POST', params: dict = {}):
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'POST', params: dict = {}) -> dict:
         apiGroup = api[0]
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        baseUrl: str
+        baseUrl = None
         if sandboxMode:
-            testUrls = self.safe_dict(self.urls, 'test', {})
-            baseUrl = self.safe_string(testUrls, apiGroup, self.safe_string(testUrls, 'public', ''))
+            testUrls = self.urls['test']
+            baseUrl = self.safe_string(testUrls, apiGroup, testUrls['public'])
         else:
-            apiUrls = self.safe_dict(self.urls, 'api', {})
-            baseUrl = self.safe_string(apiUrls, apiGroup, self.safe_string(apiUrls, 'public', ''))
+            baseUrl = self.safe_string(self.urls['api'], apiGroup, self.urls['api']['public'])
         url = baseUrl + '/' + path
         headersValue = None
         bodyValue = None
         if method == 'POST':
-            headersValue = {'Content-Type': 'application/json'}
+            headersValue = {
+                'Content-Type': 'application/json',
+            }
             bodyValue = self.json(params)
-        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyValue,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         status = self.safe_string(response, 'status', '')
@@ -2033,20 +2127,20 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
                 raise ExchangeError(feedback)
         return None
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> Num:
         if 'byType' in config:
             type = self.safe_string(params, 'type')
             byType = self.safe_dict(config, 'byType', {})
             if type is not None:
                 if type in byType:
                     return self.safe_integer(byType, type)
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_number(config, 'cost', 1)
 
     def info_list(self, response: dict | list | str) -> list[dict]:
         """
- @ignore
+        @ignore
         narrows an info endpoint response for a request type that answers with a JSON array
-        :param object|dict[]|str response: the info endpoint response
+        :param dict|dict[]|str response: the info endpoint response
         :returns dict[]: the response array, or an empty array for any other response
         """
         result = []
@@ -2056,9 +2150,9 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def info_dict(self, response: dict | list | str) -> dict:
         """
- @ignore
+        @ignore
         narrows an info endpoint response for a request type that answers with a JSON object
-        :param object|dict[]|str response: the info endpoint response
+        :param dict|dict[]|str response: the info endpoint response
         :returns dict: the response object, or an empty object for any other response
         """
         if (not isinstance(response, str)) and not isinstance(response, list):

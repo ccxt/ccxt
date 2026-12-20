@@ -2,21 +2,30 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testStringToBase16() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let result1: Option<String> = exchange.string_to_base16(Value::Str("hello".into())).as_str().map(str::to_owned);
-    let expected1: String = "0x68656c6c6f".to_string();
-    assert!((result1.as_deref() == Some(expected1.as_str())));
-    let result2: Option<String> = exchange.string_to_base16(Value::Str("world 1!@#$%^&*()".into())).as_str().map(str::to_owned);
-    let expected2: String = "0x776f726c64203121402324255e262a2829".to_string();
-    assert!((result2.as_deref() == Some(expected2.as_str())));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let result1 = exchange.string_to_base16(Value::Str("hello".into()));
+    let expected1 = "0x68656c6c6f";
+    assert!((result1.as_str() == Some(expected1)));
+    let result2 = exchange.string_to_base16(Value::Str("world 1!@#$%^&*()".into()));
+    let expected2 = "0x776f726c64203121402324255e262a2829";
+    assert!((result2.as_str() == Some(expected2)));
 }

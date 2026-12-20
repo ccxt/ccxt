@@ -76,6 +76,12 @@ abstract class lighter extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function public_get_trades($params = array()) {
+        return $this->request('trades', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function public_get_blocktxs($params = array()) {
         return $this->request('blockTxs', array('public'), 'GET', $params, array("cost" => 1));
     }
@@ -426,6 +432,12 @@ abstract class lighter extends \ccxt\Exchange {
      */
     public function publicGetRecentTrades($params = array()) {
         return $this->request('recentTrades', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function publicGetTrades($params = array()) {
+        return $this->request('trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return array<string, mixed>

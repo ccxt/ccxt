@@ -28,16 +28,20 @@ function test_ws_cache() {
         'symbol' => 'BTC/USDT',
         'data' => 4,
     ));
-    assert(equals($array_cache, [array(
-    'symbol' => 'BTC/USDT',
-    'data' => 2,
-), array(
-    'symbol' => 'BTC/USDT',
-    'data' => 3,
-), array(
-    'symbol' => 'BTC/USDT',
-    'data' => 4,
-)]));
+    assert(equals($array_cache, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 2,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 3,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 4,
+        ),
+    )));
     $array_cache->append(array(
         'symbol' => 'BTC/USDT',
         'data' => 5,
@@ -54,25 +58,31 @@ function test_ws_cache() {
         'symbol' => 'BTC/USDT',
         'data' => 8,
     ));
-    assert(equals($array_cache, [array(
-    'symbol' => 'BTC/USDT',
-    'data' => 6,
-), array(
-    'symbol' => 'BTC/USDT',
-    'data' => 7,
-), array(
-    'symbol' => 'BTC/USDT',
-    'data' => 8,
-)]));
+    assert(equals($array_cache, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 6,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 7,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 8,
+        ),
+    )));
     $array_cache->clear();
     $array_cache->append(array(
         'symbol' => 'BTC/USDT',
         'data' => 1,
     ));
-    assert(equals($array_cache, [array(
-    'symbol' => 'BTC/USDT',
-    'data' => 1,
-)]));
+    assert(equals($array_cache, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 1,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     $arraycache2 = new ArrayCache(1);
     $arraycache2->append(array(
@@ -83,20 +93,22 @@ function test_ws_cache() {
         'symbol' => 'BTC/USDT',
         'data' => 2,
     ));
-    assert(equals($arraycache2, [array(
-    'symbol' => 'BTC/USDT',
-    'data' => 2,
-)]));
+    assert(equals($arraycache2, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'data' => 2,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     $timestamp_cache = new ArrayCacheByTimestamp();
-    $ohlcv1 = [100, 1, 2, 3];
-    $ohlcv2 = [200, 5, 6, 7];
+    $ohlcv1 = array(100, 1, 2, 3);
+    $ohlcv2 = array(200, 5, 6, 7);
     $timestamp_cache->append($ohlcv1);
     $timestamp_cache->append($ohlcv2);
-    assert(equals($timestamp_cache, [$ohlcv1, $ohlcv2]));
-    $modify2 = [200, 10, 11, 12];
+    assert(equals($timestamp_cache, array($ohlcv1, $ohlcv2)));
+    $modify2 = array(200, 10, 11, 12);
     $timestamp_cache->append($modify2);
-    assert(equals($timestamp_cache, [$ohlcv1, $modify2]));
+    assert(equals($timestamp_cache, array($ohlcv1, $modify2)));
     // ----------------------------------------------------------------------------
     $cache_symbol_id = new ArrayCacheBySymbolById();
     $object1 = array(
@@ -117,7 +129,7 @@ function test_ws_cache() {
     $cache_symbol_id->append($object1);
     $cache_symbol_id->append($object2);
     $cache_symbol_id->append($object3); // should update index 0
-    assert(equals($cache_symbol_id, [$object2, $object3]));
+    assert(equals($cache_symbol_id, array($object2, $object3)));
     // ----------------------------------------------------------------------------
     $cache_symbol_id_5 = new ArrayCacheBySymbolById(5);
     for ($i = 1; $i < 11; $i++) {
@@ -127,27 +139,33 @@ function test_ws_cache() {
             'i' => $i,
         ));
     }
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '6',
-    'i' => 6,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 7,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 8,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '9',
-    'i' => 9,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '10',
-    'i' => 10,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '6',
+            'i' => 6,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 7,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 8,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '9',
+            'i' => 9,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '10',
+            'i' => 10,
+        ),
+    )));
     for ($i = 1; $i < 11; $i++) {
         $cache_symbol_id_5->append(array(
             'symbol' => 'BTC/USDT',
@@ -155,81 +173,99 @@ function test_ws_cache() {
             'i' => $i + 10,
         ));
     }
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '6',
-    'i' => 16,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 17,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 18,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '9',
-    'i' => 19,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '10',
-    'i' => 20,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '6',
+            'i' => 16,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 17,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 18,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '9',
+            'i' => 19,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '10',
+            'i' => 20,
+        ),
+    )));
     $middle = array(
         'symbol' => 'BTC/USDT',
         'id' => '8',
         'i' => 28,
     );
     $cache_symbol_id_5->append($middle);
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '6',
-    'i' => 16,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 17,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '9',
-    'i' => 19,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '10',
-    'i' => 20,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 28,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '6',
+            'i' => 16,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 17,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '9',
+            'i' => 19,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '10',
+            'i' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 28,
+        ),
+    )));
     $other_middle = array(
         'symbol' => 'BTC/USDT',
         'id' => '7',
         'i' => 27,
     );
     $cache_symbol_id_5->append($other_middle);
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '6',
-    'i' => 16,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '9',
-    'i' => 19,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '10',
-    'i' => 20,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 28,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 27,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '6',
+            'i' => 16,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '9',
+            'i' => 19,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '10',
+            'i' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 28,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 27,
+        ),
+    )));
     for ($i = 30; $i < 33; $i++) {
         $cache_symbol_id_5->append(array(
             'symbol' => 'BTC/USDT',
@@ -237,81 +273,99 @@ function test_ws_cache() {
             'i' => $i + 10,
         ));
     }
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 28,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 27,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '30',
-    'i' => 40,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '31',
-    'i' => 41,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '32',
-    'i' => 42,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 28,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 27,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '30',
+            'i' => 40,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '31',
+            'i' => 41,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '32',
+            'i' => 42,
+        ),
+    )));
     $first = array(
         'symbol' => 'BTC/USDT',
         'id' => '8',
         'i' => 38,
     );
     $cache_symbol_id_5->append($first);
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 27,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '30',
-    'i' => 40,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '31',
-    'i' => 41,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '32',
-    'i' => 42,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 38,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 27,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '30',
+            'i' => 40,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '31',
+            'i' => 41,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '32',
+            'i' => 42,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 38,
+        ),
+    )));
     $another = array(
         'symbol' => 'BTC/USDT',
         'id' => '30',
         'i' => 50,
     );
     $cache_symbol_id_5->append($another);
-    assert(equals($cache_symbol_id_5, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => '7',
-    'i' => 27,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '31',
-    'i' => 41,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '32',
-    'i' => 42,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '8',
-    'i' => 38,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '30',
-    'i' => 50,
-)]));
+    assert(equals($cache_symbol_id_5, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '7',
+            'i' => 27,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '31',
+            'i' => 41,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '32',
+            'i' => 42,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '8',
+            'i' => 38,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '30',
+            'i' => 50,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolById limit with symbol set
     $symbol = 'BTC/USDT';
@@ -402,13 +456,13 @@ function test_ws_cache() {
     $timestamp_cache_2 = new ArrayCacheByTimestamp();
     $initial_length = 5;
     for ($i = 0; $i < $initial_length; $i++) {
-        $timestamp_cache_2->append([$i * 10, $i * 10, $i * 10, $i * 10]);
+        $timestamp_cache_2->append(array($i * 10, $i * 10, $i * 10, $i * 10));
     }
     $limited = $timestamp_cache_2->get_limit(null, null);
     assert($initial_length === $limited);
     $append_items_length = 3;
     for ($i = 0; $i < $append_items_length; $i++) {
-        $timestamp_cache_2->append([$i * 4, $i * 4, $i * 4, $i * 4]);
+        $timestamp_cache_2->append(array($i * 4, $i * 4, $i * 4, $i * 4));
     }
     $outside_limit = 5;
     $limited = $timestamp_cache_2->get_limit(null, $outside_limit);
@@ -599,37 +653,45 @@ function test_ws_cache() {
         'side' => 'long',
         'contracts' => 3,
     )); // create short position
-    assert(equals($cache_symbol_side_4, [array(
-    'symbol' => $symbol,
-    'side' => 'long',
-    'contracts' => 1,
-), array(
-    'symbol' => $symbol2,
-    'side' => 'long',
-    'contracts' => 2,
-), array(
-    'symbol' => $symbol3,
-    'side' => 'long',
-    'contracts' => 3,
-)]));
+    assert(equals($cache_symbol_side_4, array(
+        array(
+            'symbol' => $symbol,
+            'side' => 'long',
+            'contracts' => 1,
+        ),
+        array(
+            'symbol' => $symbol2,
+            'side' => 'long',
+            'contracts' => 2,
+        ),
+        array(
+            'symbol' => $symbol3,
+            'side' => 'long',
+            'contracts' => 3,
+        ),
+    )));
     $cache_symbol_side_4->append(array(
         'symbol' => $symbol2,
         'side' => 'long',
         'contracts' => 4,
     )); // update first position
-    assert(equals($cache_symbol_side_4, [array(
-    'symbol' => $symbol,
-    'side' => 'long',
-    'contracts' => 1,
-), array(
-    'symbol' => $symbol3,
-    'side' => 'long',
-    'contracts' => 3,
-), array(
-    'symbol' => $symbol2,
-    'side' => 'long',
-    'contracts' => 4,
-)]));
+    assert(equals($cache_symbol_side_4, array(
+        array(
+            'symbol' => $symbol,
+            'side' => 'long',
+            'contracts' => 1,
+        ),
+        array(
+            'symbol' => $symbol3,
+            'side' => 'long',
+            'contracts' => 3,
+        ),
+        array(
+            'symbol' => $symbol2,
+            'side' => 'long',
+            'contracts' => 4,
+        ),
+    )));
     $array_length = count($cache_symbol_side_4);
     assert($array_length === 3);
     // ----------------------------------------------------------------------------
@@ -660,27 +722,32 @@ function test_ws_cache() {
         'id' => 'b',
         'i' => 4,
     ));
-    assert(equals($cache_clear_by_id, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => 'a',
-    'i' => 3,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => 'b',
-    'i' => 4,
-)]));
+    assert(equals($cache_clear_by_id, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'a',
+            'i' => 3,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'b',
+            'i' => 4,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test clear () really resets ArrayCacheByTimestamp - a re-appended timestamp
     // used to merge into a reference that was no longer in the array, so the candle
     // was silently dropped and the cache stayed empty
     $cache_clear_timestamp = new ArrayCacheByTimestamp();
-    $cache_clear_timestamp->append([100, 1, 2, 3]);
-    $cache_clear_timestamp->append([200, 4, 5, 6]);
+    $cache_clear_timestamp->append(array(100, 1, 2, 3));
+    $cache_clear_timestamp->append(array(200, 4, 5, 6));
     $cache_clear_timestamp->clear();
     assert(count($cache_clear_timestamp) === 0);
     assert($cache_clear_timestamp->get_limit(null, 10) === 0); // no phantom updates
-    $cache_clear_timestamp->append([100, 7, 8, 9]);
-    assert(equals($cache_clear_timestamp, [[100, 7, 8, 9]]));
+    $cache_clear_timestamp->append(array(100, 7, 8, 9));
+    assert(equals($cache_clear_timestamp, array(
+        array(100, 7, 8, 9),
+    )));
     // ----------------------------------------------------------------------------
     // test clear () really resets ArrayCacheBySymbolBySide
     $cache_clear_by_side = new ArrayCacheBySymbolBySide();
@@ -709,15 +776,18 @@ function test_ws_cache() {
     ));
     $reappended_by_side_length = count($cache_clear_by_side);
     assert($reappended_by_side_length === 2);
-    assert(equals($cache_clear_by_side, [array(
-    'symbol' => 'BTC/USDT',
-    'side' => 'long',
-    'contracts' => 3,
-), array(
-    'symbol' => 'ETH/USDT',
-    'side' => 'long',
-    'contracts' => 4,
-)]));
+    assert(equals($cache_clear_by_side, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'long',
+            'contracts' => 3,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'long',
+            'contracts' => 4,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test a falsy maxSize means unbounded, it must not swallow rows
     $cache_unbounded = new ArrayCache(0);
@@ -751,13 +821,15 @@ function test_ws_cache() {
         'status' => 'closed',
     ));
     assert(count($cache_partial) === 1);
-    assert(equals($cache_partial, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => 'a1',
-    'status' => 'closed',
-    'amount' => 5,
-    'fee' => 7,
-)]));
+    assert(equals($cache_partial, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'a1',
+            'status' => 'closed',
+            'amount' => 5,
+            'fee' => 7,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test the symbol and the id are matched as two separate fields - concatenating
     // them makes ('BTC/USDT1', '2') collide with ('BTC/USDT', '12')
@@ -773,15 +845,18 @@ function test_ws_cache() {
         'i' => 2,
     ));
     assert(count($cache_colliding) === 2);
-    assert(equals($cache_colliding, [array(
-    'symbol' => 'BTC/USDT1',
-    'id' => '2',
-    'i' => 1,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => '12',
-    'i' => 2,
-)]));
+    assert(equals($cache_colliding, array(
+        array(
+            'symbol' => 'BTC/USDT1',
+            'id' => '2',
+            'i' => 1,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '12',
+            'i' => 2,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test two symbols may share one order id - matching on the id alone splices
     // out the wrong row, so assert the positional contents and not just the count
@@ -801,34 +876,47 @@ function test_ws_cache() {
         'id' => 'shared',
         'i' => 3,
     ));
-    assert(equals($cache_shared_id, [array(
-    'symbol' => 'ETH/USDT',
-    'id' => 'shared',
-    'i' => 2,
-), array(
-    'symbol' => 'BTC/USDT',
-    'id' => 'shared',
-    'i' => 3,
-)]));
+    assert(equals($cache_shared_id, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'shared',
+            'i' => 2,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'shared',
+            'i' => 3,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test ArrayCacheByTimestamp eviction. Re-appending an evicted timestamp must
     // create a fresh row at the end, which proves the hashmap entry went away with
     // the evicted candle instead of leaking
     $cache_timestamp_limited = new ArrayCacheByTimestamp(3);
     for ($i = 1; $i < 7; $i++) {
-        $cache_timestamp_limited->append([$i * 100, $i, $i, $i]);
+        $cache_timestamp_limited->append(array($i * 100, $i, $i, $i));
     }
-    assert(equals($cache_timestamp_limited, [[400, 4, 4, 4], [500, 5, 5, 5], [600, 6, 6, 6]]));
-    $cache_timestamp_limited->append([100, 9, 9, 9]);
-    assert(equals($cache_timestamp_limited, [[500, 5, 5, 5], [600, 6, 6, 6], [100, 9, 9, 9]]));
+    assert(equals($cache_timestamp_limited, array(
+        array(400, 4, 4, 4),
+        array(500, 5, 5, 5),
+        array(600, 6, 6, 6),
+    )));
+    $cache_timestamp_limited->append(array(100, 9, 9, 9));
+    assert(equals($cache_timestamp_limited, array(
+        array(500, 5, 5, 5),
+        array(600, 6, 6, 6),
+        array(100, 9, 9, 9),
+    )));
     // ----------------------------------------------------------------------------
     // test a shorter OHLCV update does not leave a stale tail behind - merging
-    // [ 100, 9, 9 ] onto [ 100, 1, 2, 3, 4, 5 ] used to [ 100, 9, 9, 3, 4, 5 ]
+    // [ 100, 9, 9 ] onto [ 100, 1, 2, 3, 4, 5 ] used to yield [ 100, 9, 9, 3, 4, 5 ]
     $cache_short_ohlcv = new ArrayCacheByTimestamp();
-    $cache_short_ohlcv->append([100, 1, 2, 3, 4, 5]);
-    $cache_short_ohlcv->append([100, 9, 9]);
+    $cache_short_ohlcv->append(array(100, 1, 2, 3, 4, 5));
+    $cache_short_ohlcv->append(array(100, 9, 9));
     assert(count($cache_short_ohlcv) === 1);
-    assert(equals($cache_short_ohlcv, [[100, 9, 9]]));
+    assert(equals($cache_short_ohlcv, array(
+        array(100, 9, 9),
+    )));
     // ----------------------------------------------------------------------------
     // test ArrayCacheByOutcomeById keys the first nesting level on the outcome and
     // not on the symbol - prediction markets stream several outcomes of the same
@@ -853,17 +941,20 @@ function test_ws_cache() {
         'id' => 'o1',
         'i' => 3,
     ));
-    assert(equals($cache_by_outcome, [array(
-    'symbol' => 'TRUMP-2024',
-    'outcome' => 'no',
-    'id' => 'o1',
-    'i' => 2,
-), array(
-    'symbol' => 'TRUMP-2024',
-    'outcome' => 'yes',
-    'id' => 'o1',
-    'i' => 3,
-)]));
+    assert(equals($cache_by_outcome, array(
+        array(
+            'symbol' => 'TRUMP-2024',
+            'outcome' => 'no',
+            'id' => 'o1',
+            'i' => 2,
+        ),
+        array(
+            'symbol' => 'TRUMP-2024',
+            'outcome' => 'yes',
+            'id' => 'o1',
+            'i' => 3,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test a numeric id is matched the same way a string one is - exchanges do send
     // integer order ids, and the lookup must neither throw nor miss and append a
@@ -881,12 +972,14 @@ function test_ws_cache() {
         'status' => 'closed',
     ));
     assert(count($cache_numeric_id) === 1);
-    assert(equals($cache_numeric_id, [array(
-    'symbol' => 'BTC/USDT',
-    'id' => 1,
-    'status' => 'closed',
-    'amount' => 5,
-)]));
+    assert(equals($cache_numeric_id, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 1,
+            'status' => 'closed',
+            'amount' => 5,
+        ),
+    )));
     // ----------------------------------------------------------------------------
     // test eviction removes the emptied outer bucket too - a stream of short-lived
     // symbols used to leak one empty object per symbol into the hashmap forever,
@@ -901,7 +994,7 @@ function test_ws_cache() {
     }
     $evicted_length = count($cache_evict_buckets);
     assert($evicted_length === 3);
-    $bucket_keys = is_array($cache_evict_buckets->hashmap) ? array_keys($cache_evict_buckets->hashmap) : array();
+    $bucket_keys = (is_array($cache_evict_buckets->hashmap) ? array_keys($cache_evict_buckets->hashmap) : array());
     $bucket_count = count($bucket_keys);
     assert($bucket_count === 3); // no empty leftover buckets
     // ----------------------------------------------------------------------------

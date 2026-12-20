@@ -4,7 +4,7 @@
 import Exchange from './abstract/mudrex.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InsufficientFunds, OrderNotFound, RateLimitExceeded, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Dict, Int, NullableDict, Leverage, MarginModification, Market, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, FeeString, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Dict, Int, List, NullableDict, Leverage, MarginModification, Market, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, FeeString, Endpoint, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -181,8 +181,7 @@ export default class mudrex extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const base = this.safeString (apiUrls, apiName);
+        const base = this.safeString (this.urls['api'], apiName);
         if (base === undefined) {
             throw new ExchangeError (this.id + ' unknown API namespace: ' + apiName);
         }
@@ -218,7 +217,7 @@ export default class mudrex extends Exchange {
         return { 'url': url, 'method': methodUpper, 'body': undefined, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -250,7 +249,7 @@ export default class mudrex extends Exchange {
         return undefined;
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [ 1782984660, 60681, 60797.6, 60671.8, 60693.3, 275.741 ]
         //     [ timestampInSeconds, open, high, low, close, volume ]
@@ -313,12 +312,8 @@ export default class mudrex extends Exchange {
         }
         request['start_time'] = startTime;
         request['end_time'] = endTime;
-        let response: Dict;
-        if (priceType === 'mark') {
-            response = await this.marketGetPriceMarkKline (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.marketGetPriceKline (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (priceType === 'mark') ? await this.marketGetPriceMarkKline (requestParams) : await this.marketGetPriceKline (requestParams);
         //
         //     {
         //         "success": true,
@@ -529,8 +524,8 @@ export default class mudrex extends Exchange {
             'contract': true,
             'linear': true,
             'inverse': false,
-            'taker': this.safeNumber (this.fees['trading'], 'taker'),
-            'maker': this.safeNumber (this.fees['trading'], 'maker'),
+            'taker': this.fees['trading']['taker'],
+            'maker': this.fees['trading']['maker'],
             'contractSize': this.safeNumber (asset, 'contract_size', 1),
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -577,18 +572,17 @@ export default class mudrex extends Exchange {
         const requested = this.safeStringN (paramsMarketType, [ 'trade_currency', 'tradeCurrency', 'currency' ]);
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trade_currency', 'tradeCurrency', 'currency' ]);
         const request: Dict = {};
-        let response: NullableDict = undefined;
         if (type === 'spot') {
             if (requested !== undefined) {
                 request['currency'] = requested;
             }
-            response = await this.privateGetWalletFunds (this.extend (request, paramsOmitted));
         } else {
             if (requested !== undefined) {
                 request['trade_currency'] = requested;
             }
-            response = await this.privateGetFuturesFunds (this.extend (request, paramsOmitted));
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: NullableDict = (type === 'spot') ? await this.privateGetWalletFunds (requestParams) : await this.privateGetFuturesFunds (requestParams);
         let currency = requested;
         if (currency === undefined) {
             currency = 'USDT';
@@ -605,7 +599,7 @@ export default class mudrex extends Exchange {
         const result: Dict = {
             'info': response,
         };
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         const futuresBalance = this.safeString (data, 'balance');
         if (futuresBalance !== undefined) {
             // futures wallet: balance is the free/available margin, locked_amount is used, safeBalance derives total
@@ -660,7 +654,7 @@ export default class mudrex extends Exchange {
      * @param {string} [params.marginType] 'ISOLATED' (default) or 'CROSSED'
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol');
         }
@@ -737,14 +731,16 @@ export default class mudrex extends Exchange {
         if ((type === 'market') && (price === undefined)) {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for market orders');
         }
+        const orderType = (side === 'buy') ? 'LONG' : 'SHORT';
+        const triggerType = (type === 'market') ? 'MARKET' : 'LIMIT';
         const request: Dict = {
             'asset_id': market['id'],
             'is_symbol': 1,
             'leverage': this.numberToString (lev),
             'quantity': this.amountToPrecision (symbol, amount),
             'order_price': this.priceToPrecision (symbol, price),
-            'order_type': (side === 'buy') ? 'LONG' : 'SHORT',
-            'trigger_type': (type === 'market') ? 'MARKET' : 'LIMIT',
+            'order_type': orderType,
+            'trigger_type': triggerType,
             'reduce_only': this.safeBool (params, 'reduceOnly', false),
         };
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
@@ -961,12 +957,7 @@ export default class mudrex extends Exchange {
             q['limit'] = limit;
         }
         const request = this.extend (q, params);
-        let response: Dict;
-        if (state === 'closed') {
-            response = await this.privateGetFuturesOrdersHistory (request);
-        } else {
-            response = await this.privateGetFuturesOrders (request);
-        }
+        const response: Dict = (state === 'closed') ? await this.privateGetFuturesOrdersHistory (request) : await this.privateGetFuturesOrders (request);
         const rows: Dict[] = this.safeList (response, 'data', []);
         let market: Market = undefined;
         if (symbol !== undefined) {
@@ -1174,7 +1165,7 @@ export default class mudrex extends Exchange {
         const amount = this.safeString (params, 'amount');
         if (positionId === undefined) {
             const positions = await this.fetchPositions ([ symbol ], params);
-            let candidates = this.filterBy (positions, 'symbol', market['symbol']);
+            let candidates: Dict[] = this.filterBy (positions, 'symbol', market['symbol']);
             if (side !== undefined) {
                 candidates = this.filterBy (candidates, 'side', side);
             }
@@ -1303,7 +1294,7 @@ export default class mudrex extends Exchange {
                 allRows.push (entry);
                 if (this.safeString (entry, 'fee_type') === 'TRANSACTION') {
                     // count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
-                    if ((market === undefined) || (this.safeString (entry, 'symbol') === this.safeString (market, 'id'))) {
+                    if ((market === undefined) || (this.safeString (entry, 'symbol') === market['id'])) {
                         transactionsCount = transactionsCount + 1;
                     }
                 }
@@ -1458,12 +1449,8 @@ export default class mudrex extends Exchange {
                 useInr = true;
             }
         }
-        let response: Dict;
-        if (useInr) {
-            response = await this.privatePostFuturesTransfersInr (this.extend (body, params));
-        } else {
-            response = await this.privatePostWalletFuturesTransfer (this.extend (body, params));
-        }
+        const requestParams: Dict = this.extend (body, params);
+        const response: Dict = (useInr) ? await this.privatePostFuturesTransfersInr (requestParams) : await this.privatePostWalletFuturesTransfer (requestParams);
         const data = this.safeDict (response, 'data', response);
         return {
             'info': response,

@@ -24,10 +24,9 @@ def test_fetch_tickers(exchange, skipped_properties, symbol):
         return [prediction_result]
     without_symbol = fetch_tickers_helper_test(exchange, skipped_properties, None)
     with_symbol = fetch_tickers_helper_test(exchange, skipped_properties, [symbol])
-    results = ([without_symbol, with_symbol])
+    results = [without_symbol, with_symbol]
     fetch_tickers_amounts_test(exchange, skipped_properties, results[0])
     return results
-
 
 def fetch_tickers_helper_test(exchange, skipped_properties, arg_symbols, arg_params={}):
     method = 'fetchTickers'
@@ -52,7 +51,6 @@ def fetch_tickers_helper_test(exchange, skipped_properties, arg_symbols, arg_par
             test_shared_methods.validate_ticker_exception_for_percentage(ex, exchange, ticker, ohlcv)
     return response
 
-
 def fetch_tickers_amounts_test(exchange, skipped_properties, tickers):
     tickers_dict = exchange.extend(tickers, {})
     tickers_values = list(tickers_dict.values())
@@ -71,5 +69,5 @@ def fetch_tickers_amounts_test(exchange, skipped_properties, tickers):
         all_markets = exchange.markets
         if all_markets is None:
             return
-        all_markets_length = len(list(all_markets.keys()))
+        all_markets_length = len(all_markets)
         assert obtained_tickers_length <= all_markets_length, exchange.id + ' ' + 'fetchTickers' + ' must return <= than all markets, but returned: ' + str(obtained_tickers_length) + ' tickers, ' + str(all_markets_length) + ' markets'

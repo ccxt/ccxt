@@ -634,6 +634,9 @@ export default class coinbaseinternational extends Exchange {
             const strikeString = this.safeString(market, 'strike', '');
             symbol = symbol + '-' + strikeString + '-' + optionTypeLetter;
         }
+        const taker = this.safeNumber(market, 'taker_commission');
+        const maker = this.safeNumber(market, 'maker_commission');
+        const contractSize = isSpot ? undefined : this.safeNumber(market, 'contract_size');
         const marketStructure = {
             'id': instrumentName,
             'lowercaseId': lowercaseId,
@@ -654,9 +657,9 @@ export default class coinbaseinternational extends Exchange {
             'contract': !isSpot,
             'linear': linear,
             'inverse': inverse,
-            'taker': this.safeNumber(market, 'taker_commission'),
-            'maker': this.safeNumber(market, 'maker_commission'),
-            'contractSize': isSpot ? undefined : this.safeNumber(market, 'contract_size'),
+            'taker': taker,
+            'maker': maker,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': this.iso8601(expiry),
             'strike': strike,
@@ -1297,14 +1300,12 @@ export default class coinbaseinternational extends Exchange {
         if (this.isNativeDeribitCredentials()) {
             paramsOmitted = this.omit(paramsResolved, 'code');
         }
-        let response = undefined;
-        if (this.isNativeDeribitCredentials() && (code !== undefined)) {
-            const request = { 'currency': this.currencyId(code) };
-            response = await this.privateGetGetAccountSummary(this.extend(request, paramsOmitted));
+        const request = {};
+        const singleCurrency = this.isNativeDeribitCredentials() && (code !== undefined);
+        if (singleCurrency) {
+            request['currency'] = this.currencyId(code);
         }
-        else {
-            response = await this.privateGetGetAccountSummaries(paramsOmitted);
-        }
+        const response = singleCurrency ? await this.privateGetGetAccountSummary(this.extend(request, paramsOmitted)) : await this.privateGetGetAccountSummaries(paramsOmitted);
         //
         // {
         //     "id": 2515,
@@ -1815,11 +1816,11 @@ export default class coinbaseinternational extends Exchange {
         const size = this.safeString(position, 'size');
         let amount = size; // `contract_size` converts between `amount` and `contracts`
         let notional = undefined;
-        if (this.safeBool(marketResolved, 'option', false)) {
+        if (marketResolved['option']) {
             // For options, "size" is the base currency (e.g. BTC) instead of quote currency
             notional = Precise.stringMul(size, this.safeString(position, 'mark_price'));
         }
-        else if (this.safeBool(marketResolved, 'linear', false)) {
+        else if (marketResolved['linear']) {
             amount = this.safeString(position, 'size_currency'); // The size of the position in terms of base currency (e.g. BTC for BTC/USDC:USDC)
             notional = size;
         }
@@ -2131,7 +2132,7 @@ export default class coinbaseinternational extends Exchange {
      */
     getOrderAmount(market, amount) {
         const amountString = this.amountToPrecision(this.safeString(market, 'symbol'), amount);
-        if (this.safeBool(market, 'contract', false)) {
+        if (market['contract']) {
             return Precise.stringMul(amountString, this.safeString(market, 'contractSize'));
         }
         return amountString;
@@ -2236,13 +2237,8 @@ export default class coinbaseinternational extends Exchange {
         }
         const paramsOrder = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only']);
         await this.authenticateV2();
-        let response = undefined;
-        if (side === 'buy') {
-            response = await this.privateGetBuy(this.extend(request, paramsOrder));
-        }
-        else {
-            response = await this.privateGetSell(this.extend(request, paramsOrder));
-        }
+        const query = this.extend(request, paramsOrder);
+        const response = (side === 'buy') ? await this.privateGetBuy(query) : await this.privateGetSell(query);
         //
         //     {
         //         "id": 6130,
@@ -2386,7 +2382,7 @@ export default class coinbaseinternational extends Exchange {
         const lastUpdateTimestamp = this.safeInteger(order, 'last_update_timestamp');
         let filled = this.safeNumber(order, 'filled_amount');
         let amount = this.safeNumber(order, 'amount');
-        if (this.safeBool(marketResolved, 'contract', false)) {
+        if (marketResolved['contract']) {
             const contractSize = this.safeString(marketResolved, 'contractSize');
             amount = this.parseNumber(this.safeString(order, 'contracts', Precise.stringDiv(this.safeString(order, 'amount'), contractSize)));
             filled = this.parseNumber(Precise.stringDiv(this.safeString(order, 'filled_amount'), contractSize));
@@ -2402,7 +2398,7 @@ export default class coinbaseinternational extends Exchange {
         let cost = undefined;
         if ((filledString !== undefined) && (averageString !== undefined)) {
             cost = this.parseNumber(Precise.stringMul(filledString, averageString));
-            if ((this.safeBool(marketResolved, 'inverse', false)) && (!this.safeBool(marketResolved, 'option', false))) {
+            if ((marketResolved['inverse']) && (!marketResolved['option'])) {
                 cost = this.parseNumber(Precise.stringDiv(filledString, averageString));
             }
         }
@@ -2546,17 +2542,12 @@ export default class coinbaseinternational extends Exchange {
             await this.loadMarkets();
         }
         await this.authenticateV2();
-        let response = undefined;
+        const request = {};
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const request = {
-                'instrument_name': market['id'],
-            };
-            response = await this.privateGetCancelAllByInstrument(this.extend(request, paramsResolved));
+            request['instrument_name'] = market['id'];
         }
-        else {
-            response = await this.privateGetCancelAll(paramsResolved);
-        }
+        const response = (symbol !== undefined) ? await this.privateGetCancelAllByInstrument(this.extend(request, paramsResolved)) : await this.privateGetCancelAll(paramsResolved);
         //
         //     {
         //         "id": 47,
@@ -2822,28 +2813,27 @@ export default class coinbaseinternational extends Exchange {
             throw new ArgumentsRequired(this.id + ' fetchMyTrades() requires a symbol argument');
         }
         const market = this.market(symbol);
+        const until = this.safeInteger(paramsPaginate, 'until');
+        const byTime = (since !== undefined) || (until !== undefined);
         const request = {
             'instrument_name': market['id'],
-            'include_old': true,
         };
+        if (!byTime) {
+            request['include_old'] = true;
+        }
         if (limit !== undefined) {
             request['count'] = limit;
         }
-        const until = this.safeInteger(paramsPaginate, 'until');
         const paramsOmitted = this.omit(paramsPaginate, 'until');
         await this.authenticateV2();
-        let response = undefined;
-        if ((since !== undefined) || (until !== undefined)) {
+        if (byTime) {
             request['start_timestamp'] = (since !== undefined) ? since : 0;
             request['end_timestamp'] = (until !== undefined) ? until : this.milliseconds();
-            delete request['include_old'];
-            response = await this.privateGetGetUserTradesByInstrumentAndTime(this.extend(request, paramsOmitted));
-            // Documentation example, shared result envelope with get_user_trades_by_instrument.
-            // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
         }
-        else {
-            response = await this.privateGetGetUserTradesByInstrument(this.extend(request, paramsOmitted));
-        }
+        const query = this.extend(request, paramsOmitted);
+        const response = byTime ? await this.privateGetGetUserTradesByInstrumentAndTime(query) : await this.privateGetGetUserTradesByInstrument(query);
+        // Documentation example, shared result envelope with get_user_trades_by_instrument.
+        // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
         //
         //     {
         //         "id": 9292,
@@ -2958,14 +2948,14 @@ export default class coinbaseinternational extends Exchange {
         const price = this.safeNumber(trade, 'price');
         let amount = this.safeNumber(trade, 'amount');
         const amountString = this.safeString(trade, 'amount');
-        if (this.safeBool(marketResolved, 'contract', false)) {
+        if (marketResolved['contract']) {
             amount = this.parseNumber(this.safeString(trade, 'contracts', Precise.stringDiv(amountString, this.safeString(marketResolved, 'contractSize'))));
         }
         const priceString = this.safeString(trade, 'price');
         let cost = undefined;
         if ((amountString !== undefined) && (priceString !== undefined)) {
             cost = this.parseNumber(Precise.stringMul(amountString, priceString));
-            if ((this.safeBool(marketResolved, 'inverse', false)) && (!this.safeBool(marketResolved, 'option', false))) {
+            if ((marketResolved['inverse']) && (!marketResolved['option'])) {
                 cost = this.parseNumber(Precise.stringDiv(amountString, priceString));
             }
         }
@@ -3218,7 +3208,7 @@ export default class coinbaseinternational extends Exchange {
         const rpcMethod = access + '/' + path;
         let requestParams = this.handleRouteAndParams('sign', params);
         const isNativeDeribit = this.isNativeDeribitCredentials();
-        let baseApiUrl = this.safeString(this.urls['api'], 'rest', '');
+        let baseApiUrl = this.urls['api']['rest'];
         if (isNativeDeribit) {
             baseApiUrl = 'https://www.deribit.com/api/v2';
         }
@@ -3344,7 +3334,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {boolean} true for the native Deribit route
      */
     isNativeDeribitCredentials() {
-        return this.resolveRoute(this.options['route']);
+        return this.resolveRoute(this.safeString(this.options, 'route'));
     }
     /**
      * @ignore

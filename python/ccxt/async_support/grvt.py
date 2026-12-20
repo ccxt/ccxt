@@ -7,19 +7,19 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.grvt import ImplicitAPI
 import asyncio
 import math
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, Int, Leverage, Leverages, MarginMode, MarginModes, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRateHistory, Int, Leverage, Leverages, MarginMode, MarginModes, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import OperationRejected
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -32,7 +32,7 @@ class grvt(Exchange, ImplicitAPI):
         return self.deep_extend(super(grvt, self).describe(), {
             'id': 'grvt',
             'name': 'GRVT',
-            'countries': ['SG'],  # Singapore
+            'countries': ['SG'],
             'rateLimit': 10,
             'certified': False,
             'version': 'v1',
@@ -106,104 +106,248 @@ class grvt(Exchange, ImplicitAPI):
                 },
                 'www': 'https://grvt.io',
                 'referral': 'https://grvt.io/?ref=WBLS9D1',
-                'doc': [
-                    'https://api-docs.grvt.io/',
-                ],
+                'doc': ['https://api-docs.grvt.io/'],
                 'fees': 'https://help.grvt.io/en/articles/9614699-how-does-grvt-s-fee-model-work',
             },
             'api': {
                 # RL : https://help.grvt.io/en/articles/9636566-what-are-the-rate-limitations-on-grvt
                 'privateEdge': {
                     'get': {
-                        'api/v1/deposit/addresses': {'cost': rlOthers},
-                        'api/v1/bridge/withdrawal-info': {'cost': rlOthers},
-                        'api/v1/bridge/withdrawal-status': {'cost': rlOthers},
-                        'api/v1/referral/epochs': {'cost': rlOthers},
-                        'api/v1/referral/points': {'cost': rlOthers},
-                        'api/v1/referral/data': {'cost': rlOthers},
-                        'api/v1/referral/indirect_data': {'cost': rlOthers},
+                        'api/v1/deposit/addresses': {
+                            'cost': rlOthers,
+                        },
+                        'api/v1/bridge/withdrawal-info': {
+                            'cost': rlOthers,
+                        },
+                        'api/v1/bridge/withdrawal-status': {
+                            'cost': rlOthers,
+                        },
+                        'api/v1/referral/epochs': {
+                            'cost': rlOthers,
+                        },
+                        'api/v1/referral/points': {
+                            'cost': rlOthers,
+                        },
+                        'api/v1/referral/data': {
+                            'cost': rlOthers,
+                        },
+                        'api/v1/referral/indirect_data': {
+                            'cost': rlOthers,
+                        },
                     },
                     'post': {
-                        'auth/api_key/login': {'cost': 100},
-                        'auth/wallet/login': {'cost': 100},
-                        'auth/builder/authorize': {'cost': 100},
-                        'api/v1/deposit/generate-address': {'cost': 100},
-                        'api/v1/bridge/withdrawal-quote': {'cost': 100},
-                        'api/v1/bridge/withdraw': {'cost': 100},
+                        'auth/api_key/login': {
+                            'cost': 100,
+                        },
+                        'auth/wallet/login': {
+                            'cost': 100,
+                        },
+                        'auth/builder/authorize': {
+                            'cost': 100,
+                        },
+                        'api/v1/deposit/generate-address': {
+                            'cost': 100,
+                        },
+                        'api/v1/bridge/withdrawal-quote': {
+                            'cost': 100,
+                        },
+                        'api/v1/bridge/withdraw': {
+                            'cost': 100,
+                        },
                     },
                 },
                 'publicMarket': {
                     'post': {
-                        'full/v1/instrument': {'cost': 4},
-                        'full/v1/all_instruments': {'cost': 4},
-                        'full/v1/instruments': {'cost': 4},
-                        'full/v1/currency': {'cost': 12},
-                        'full/v1/margin_rules': {'cost': 12},
-                        'full/v1/mini': {'cost': 4},
-                        'full/v1/ticker': {'cost': 4},
-                        'full/v1/book': {'cost': 12},
-                        'full/v1/trade': {'cost': 12},
-                        'full/v1/trade_history': {'cost': 12},
-                        'full/v1/kline': {'cost': 12},
-                        'full/v1/funding': {'cost': 12},
-                        'full/v1/supported_assets': {'cost': 12},
-                        'full/v1/get_all_collateral_asset_info': {'cost': 12},
+                        'full/v1/instrument': {
+                            'cost': 4,
+                        },
+                        'full/v1/all_instruments': {
+                            'cost': 4,
+                        },
+                        'full/v1/instruments': {
+                            'cost': 4,
+                        },
+                        'full/v1/currency': {
+                            'cost': 12,
+                        },
+                        'full/v1/margin_rules': {
+                            'cost': 12,
+                        },
+                        'full/v1/mini': {
+                            'cost': 4,
+                        },
+                        'full/v1/ticker': {
+                            'cost': 4,
+                        },
+                        'full/v1/book': {
+                            'cost': 12,
+                        },
+                        'full/v1/trade': {
+                            'cost': 12,
+                        },
+                        'full/v1/trade_history': {
+                            'cost': 12,
+                        },
+                        'full/v1/kline': {
+                            'cost': 12,
+                        },
+                        'full/v1/funding': {
+                            'cost': 12,
+                        },
+                        'full/v1/supported_assets': {
+                            'cost': 12,
+                        },
+                        'full/v1/get_all_collateral_asset_info': {
+                            'cost': 12,
+                        },
                     },
                 },
                 'privateTrading': {
                     'post': {
-                        'full/v1/create_order': {'cost': 5},
-                        'full/v1/cancel_order': {'cost': 5},
-                        'full/v1/cancel_on_disconnect': {'cost': 100},
-                        'full/v1/cancel_all_orders': {'cost': 50},
-                        'full/v1/order': {'cost': rlOrders},
-                        'full/v1/order_history': {'cost': rlOrders},
-                        'full/v1/open_orders': {'cost': rlOrders},
-                        'full/v1/fill_history': {'cost': rlOrders},
-                        'full/v1/positions': {'cost': rlOrders},
-                        'full/v1/funding_payment_history': {'cost': rlOthers},
-                        'full/v1/get_sub_accounts': {'cost': rlOthers},
-                        'full/v1/account_summary': {'cost': rlOthers},
-                        'full/v1/account_history': {'cost': rlOthers},
-                        'full/v1/aggregated_account_summary': {'cost': rlOthers},
-                        'full/v1/funding_account_summary': {'cost': rlOthers},
-                        'full/v1/transfer': {'cost': 100},
-                        'full/v1/deposit_history': {'cost': 100},
-                        'full/v1/transfer_history': {'cost': 100},
-                        'full/v1/withdrawal': {'cost': 100},
-                        'full/v1/withdrawal_history': {'cost': 100},
-                        'full/v1/add_position_margin': {'cost': rlOthers},  # addMargin
-                        'full/v1/get_position_margin_limits': {'cost': rlOthers},
-                        'full/v1/set_position_config': {'cost': rlOthers},  # setPositionMode/setMarginMode
-                        'full/v1/set_initial_leverage': {'cost': rlOthers},
-                        'full/v1/get_all_initial_leverage': {'cost': rlOthers},
-                        'full/v1/set_derisk_mm_ratio': {'cost': rlOthers},
-                        'full/v1/vault_burn_tokens': {'cost': rlOthers},
-                        'full/v1/vault_invest': {'cost': rlOthers},
-                        'full/v1/vault_investor_summary': {'cost': rlOthers},
-                        'full/v1/vault_redeem': {'cost': rlOthers},
-                        'full/v1/vault_redeem_cancel': {'cost': rlOthers},
-                        'full/v1/vault_view_redemption_queue': {'cost': rlOthers},
-                        'full/v1/vault_manager_investor_history': {'cost': rlOthers},
-                        'full/v1/authorize_builder': {'cost': rlOthers},  # https://pastebin(dot)com/0Mb8cFhN
-                        'full/v1/get_authorized_builders': {'cost': rlOthers},
-                        'full/v1/builder_fill_history': {'cost': rlOthers},
-                        'full/v1/create_rfq': {'cost': 5},
-                        'full/v1/cancel_rfq': {'cost': 5},
-                        'full/v1/ecn_from_broker': {'cost': rlOthers},
-                        'full/v2/bulk_orders': {'cost': 50},
-                        'full/v1/position_history': {'cost': rlOrders},
-                        'full/v1/interest_payment_history': {'cost': rlOthers},
-                        'full/v1/get_collateral_preference': {'cost': rlOthers},
-                        'full/v1/spot_account_summary': {'cost': rlOthers},
-                        'full/v1/set_indicative_prices': {'cost': rlOthers},
-                        'full/v1/withdrawal_fee': {'cost': 100},
+                        'full/v1/create_order': {
+                            'cost': 5,
+                        },
+                        'full/v1/cancel_order': {
+                            'cost': 5,
+                        },
+                        'full/v1/cancel_on_disconnect': {
+                            'cost': 100,
+                        },
+                        'full/v1/cancel_all_orders': {
+                            'cost': 50,
+                        },
+                        'full/v1/order': {
+                            'cost': rlOrders,
+                        },
+                        'full/v1/order_history': {
+                            'cost': rlOrders,
+                        },
+                        'full/v1/open_orders': {
+                            'cost': rlOrders,
+                        },
+                        'full/v1/fill_history': {
+                            'cost': rlOrders,
+                        },
+                        'full/v1/positions': {
+                            'cost': rlOrders,
+                        },
+                        'full/v1/funding_payment_history': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/get_sub_accounts': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/account_summary': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/account_history': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/aggregated_account_summary': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/funding_account_summary': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/transfer': {
+                            'cost': 100,
+                        },
+                        'full/v1/deposit_history': {
+                            'cost': 100,
+                        },
+                        'full/v1/transfer_history': {
+                            'cost': 100,
+                        },
+                        'full/v1/withdrawal': {
+                            'cost': 100,
+                        },
+                        'full/v1/withdrawal_history': {
+                            'cost': 100,
+                        },
+                        'full/v1/add_position_margin': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/get_position_margin_limits': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/set_position_config': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/set_initial_leverage': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/get_all_initial_leverage': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/set_derisk_mm_ratio': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_burn_tokens': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_invest': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_investor_summary': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_redeem': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_redeem_cancel': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_view_redemption_queue': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/vault_manager_investor_history': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/authorize_builder': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/get_authorized_builders': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/builder_fill_history': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/create_rfq': {
+                            'cost': 5,
+                        },
+                        'full/v1/cancel_rfq': {
+                            'cost': 5,
+                        },
+                        'full/v1/ecn_from_broker': {
+                            'cost': rlOthers,
+                        },
+                        'full/v2/bulk_orders': {
+                            'cost': 50,
+                        },
+                        'full/v1/position_history': {
+                            'cost': rlOrders,
+                        },
+                        'full/v1/interest_payment_history': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/get_collateral_preference': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/spot_account_summary': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/set_indicative_prices': {
+                            'cost': rlOthers,
+                        },
+                        'full/v1/withdrawal_fee': {
+                            'cost': 100,
+                        },
                     },
                 },
             },
             # exchange-specific options
             'options': {
-                'accountId': None,  # needs to be set manually by user
+                'accountId': None,
                 # https://api.rhino.fi/bridge/configs
                 'networks': {
                     'ARBITRUM': '42161',
@@ -235,7 +379,7 @@ class grvt(Exchange, ImplicitAPI):
                             'last': True,
                             'mark': True,
                             'index': True,
-                            'median': True,  # mid
+                            'median': True,
                         },
                         'triggerDirection': True,
                         'stopLossPrice': True,
@@ -307,116 +451,116 @@ class grvt(Exchange, ImplicitAPI):
                 'apiKey': False,
                 'secret': False,
             },
-            'quoteJsonNumbers': False,  # needed for some endpoints (todo: specify in implementations)
+            'quoteJsonNumbers': False,
             'exceptions': {
                 'exact': {
-                    '1000': AuthenticationError,  # "You need to authenticate prior to using this functionality"
-                    '1001': PermissionDenied,  # "You are not authorized to access this functionality"
-                    '1002': OperationFailed,  # "Internal Server Error"
-                    '1003': BadRequest,  # "Request could not be processed due to malformed syntax"
-                    '1004': OperationRejected,  # "Data Not Found"
-                    '1005': OperationFailed,  # "Unknown Error"
-                    '1006': RateLimitExceeded,  # "You have surpassed the allocated rate limit for your tier"
-                    '1008': PermissionDenied,  # "Your IP has not been whitelisted for access"
-                    '1009': OperationRejected,  # "We are temporarily deactivating this API endpoint, please try again later"
-                    '1012': BadRequest,  # "Invalid signature chain ID"
-                    '1400': PermissionDenied,  # "Signer does not have trade permission"
-                    '2000': PermissionDenied,  # "Signature is from an unauthorized signer"
-                    '2001': InvalidNonce,  # "Signature has expired"
-                    '2002': BadRequest,  # "Signature does not match payload"
-                    '2003': PermissionDenied,  # "Order sub account does not match logged in user"
-                    '2004': InvalidNonce,  # "Signature is from an expired session key"
-                    '2005': BadRequest,  # "Signature V must be 27/28"
-                    '2006': BadRequest,  # "Signature R/S must have exactly 64 characters long without 0x prefix"
-                    '2007': BadRequest,  # "Signature S must be in the lower half of the curve"
-                    '2008': BadRequest,  # "Signature exceeds maximum allowed duration."
-                    '2010': InvalidOrder,  # "Order ID should be empty when creating an order"
-                    '2011': InvalidOrder,  # "Client Order ID should be supplied when creating an order"
-                    '2012': InvalidOrder,  # "Client Order ID overlaps with existing active order"
-                    '2020': InvalidOrder,  # "Market Order must always be supplied without a limit price"
-                    '2021': InvalidOrder,  # "Limit Order must always be supplied with a limit price"
-                    '2030': InvalidOrder,  # "Orderbook Orders must have a TimeInForce of GTT/IOC/FOK"
-                    '2031': InvalidOrder,  # "RFQ Orders must have a TimeInForce of GTT/AON/IOC/FOK"
-                    '2032': InvalidOrder,  # "Post Only can only be set to true for GTT/AON orders"
-                    '2040': InvalidOrder,  # "Order must contain at least one leg"
-                    '2041': InvalidOrder,  # "Order Legs must be sorted by Derivative.Instrument/Underlying/BaseCurrency/Expiration/StrikePrice"
-                    '2042': InvalidOrder,  # "Orderbook Orders must contain only one leg"
-                    '2050': InvalidOrder,  # "Order state must be empty upon creation"
-                    '2051': InvalidOrder,  # "Order execution metadata must be empty upon creation"
-                    '2060': BadSymbol,  # "Order Legs contain one or more inactive derivative"
-                    '2061': BadSymbol,  # "Unsupported Instrument Requested"
-                    '2062': InvalidOrder,  # "Order size smaller than min size"
-                    '2063': InvalidOrder,  # "Order size smaller than min block size in block trade venue"
-                    '2064': InvalidOrder,  # "Invalid limit price tick"
-                    '2065': InvalidOrder,  # "Order size too granular"
-                    '2070': InvalidOrder,  # "Liquidation Order is not supported"
-                    '2080': InsufficientFunds,  # "Insufficient margin to create order"
-                    '2081': OperationRejected,  # "Order Fill would result in exceeding maximum position size"
-                    '2082': InvalidOrder,  # "Pre-order check failed"
-                    '2083': OperationRejected,  # "Order Fill would result in exceeding maximum position size under current configurable leverage tier"
-                    '2090': RateLimitExceeded,  # "Max open orders exceeded"
-                    '2100': BadRequest,  # "Invalid initial leverage"
-                    '2101': BadRequest,  # "Vaults cannot configure leverage"
-                    '2102': OperationRejected,  # "Margin type change failed, has open position for this instrument"
-                    '2103': OperationRejected,  # "Margin type change failed, has open orders for this instrument"
-                    '2104': BadRequest,  # "Margin type not supported"
-                    '2105': BadRequest,  # "Margin type change failed"
-                    '2107': BadRequest,  # "Attempted to set leverage below minimum"
-                    '2108': BadRequest,  # "Attempted to set leverage above maximum"
-                    '2110': InvalidOrder,  # "Invalid trigger by"
-                    '2111': InvalidOrder,  # "Unsupported trigger by"
-                    '2112': InvalidOrder,  # "Invalid trigger order"
-                    '2113': InvalidOrder,  # "Trigger price must be non-zero"
-                    '2114': InvalidOrder,  # "Invalid position linked TPSL orders, position linked TPSL must be a reduce-only order"
-                    '2115': InvalidOrder,  # "Invalid position linked TPSL orders, position linked TPSL must not have smaller size than the position"
-                    '2116': InvalidOrder,  # "Position linked TPSL order for this asset already exists"
-                    '2117': InvalidOrder,  # "Position linked TPSL orders must be created from web or mobile clients"
-                    '2300': OperationRejected,  # "Order cancel time-to-live settings currently disabled."
-                    '2301': OperationRejected,  # "Order cancel time-to-live exceeds maximum allowed value."
-                    '2400': OperationRejected,  # "Reduce only order with no position"
-                    '2401': OperationRejected,  # "Reduce only order must not increase position size"
-                    '2402': OperationRejected,  # "Reduce only order size exceeds maximum allowed value"
-                    '3000': BadSymbol,  # "Instrument is invalid"
-                    '3004': OperationRejected,  # "Instrument does not have a valid maintenance margin configuration"
-                    '3005': OperationRejected,  # "Instrument's underlying currency does not have a valid balance decimal configuration"
-                    '3006': OperationRejected,  # "Instrument's quote currency does not have a valid balance decimal configuration"
-                    '3021': BadRequest,  # "Either order ID or client order ID must be supplied"
-                    '3031': BadRequest,  # "Depth is invalid"
-                    '4000': InsufficientFunds,  # "Insufficient balance to complete transfer"
-                    '4002': OperationFailed,  # "Transfer failed with an unrefined failure reason, please report to GRVT"
-                    '4010': OperationRejected,  # "This wallet is not supported. Please try another wallet."
-                    '5000': OperationRejected,  # "Transfer Metadata does not match the expected structure."
-                    '5001': OperationRejected,  # "Transfer Provider does not match the expected provider."
-                    '5002': OperationRejected,  # "Direction of the transfer does not match the expected direction."
-                    '5003': OperationRejected,  # "Endpoint account ID is invalid."
-                    '5004': OperationRejected,  # "Funding account does not exist in our system."
-                    '5005': OperationRejected,  # "Invalid ChainID for the transfer request."
-                    '6000': OperationRejected,  # "Countdown time is bigger than 300s supported"
-                    '6100': OperationRejected,  # "Derisk MM Ratio is out of range"
-                    '7000': OperationRejected,  # "Vault ID provided is invalid and does not belong to any vault"
-                    '7001': InsufficientFunds,  # "Vault does not have sufficient LP token balance"
-                    '7002': OperationFailed,  # "User has an ongoing redemption"
-                    '7003': OperationRejected,  # "This vault has been delisted/closed."
-                    '7004': OperationRejected,  # "This investment would cause the vault to exceed its valuation cap."
-                    '7005': InsufficientFunds,  # "You are attempting to burn more vault tokens than you own."
-                    '7006': OperationFailed,  # "You are attempting to burn vault tokens whilst having an active redemption request."
-                    '7007': PermissionDenied,  # "The investor is not an LP for this vault."
-                    '7100': OperationFailed,  # "Unknown transaction type"
-                    '7101': OperationRejected,  # "Transfer account not found"
-                    '7102': OperationRejected,  # "Transfer sub-account not found"
-                    '7103': OperationRejected,  # "Charged trading fee below the config minimum"
-                    '7201': OperationRejected,  # "Attempted to create a limit order at a price outside of asset's price protection band."
-                    '7450': OperationRejected,  # "Add margin failed"
-                    '7451': OperationRejected,  # "Add margin to empty position"
-                    '7452': OperationRejected,  # "Add margin to non isolated position"
-                    '7453': OperationRejected,  # "Max addable amount exceeded"
-                    '7454': OperationRejected,  # "Max removable amount exceeded"
-                    '7455': OperationRejected,  # "Not isolated margin position"
-                    '7500': OperationRejected,  # "Builder Fee exceeds the allowed program limit."
-                    '7501': BadRequest,  # "Builder Fee can't be negative."
-                    '7502': OperationRejected,  # "Builder Account does not exist."
-                    '7503': OperationRejected,  # "Builder is already authorized for this account with the given fee."
-                    '7504': OperationRejected,  # "Builder is not authorized for the specified user.","status":400
+                    '1000': AuthenticationError,
+                    '1001': PermissionDenied,
+                    '1002': OperationFailed,
+                    '1003': BadRequest,
+                    '1004': OperationRejected,
+                    '1005': OperationFailed,
+                    '1006': RateLimitExceeded,
+                    '1008': PermissionDenied,
+                    '1009': OperationRejected,
+                    '1012': BadRequest,
+                    '1400': PermissionDenied,
+                    '2000': PermissionDenied,
+                    '2001': InvalidNonce,
+                    '2002': BadRequest,
+                    '2003': PermissionDenied,
+                    '2004': InvalidNonce,
+                    '2005': BadRequest,
+                    '2006': BadRequest,
+                    '2007': BadRequest,
+                    '2008': BadRequest,
+                    '2010': InvalidOrder,
+                    '2011': InvalidOrder,
+                    '2012': InvalidOrder,
+                    '2020': InvalidOrder,
+                    '2021': InvalidOrder,
+                    '2030': InvalidOrder,
+                    '2031': InvalidOrder,
+                    '2032': InvalidOrder,
+                    '2040': InvalidOrder,
+                    '2041': InvalidOrder,
+                    '2042': InvalidOrder,
+                    '2050': InvalidOrder,
+                    '2051': InvalidOrder,
+                    '2060': BadSymbol,
+                    '2061': BadSymbol,
+                    '2062': InvalidOrder,
+                    '2063': InvalidOrder,
+                    '2064': InvalidOrder,
+                    '2065': InvalidOrder,
+                    '2070': InvalidOrder,
+                    '2080': InsufficientFunds,
+                    '2081': OperationRejected,
+                    '2082': InvalidOrder,
+                    '2083': OperationRejected,
+                    '2090': RateLimitExceeded,
+                    '2100': BadRequest,
+                    '2101': BadRequest,
+                    '2102': OperationRejected,
+                    '2103': OperationRejected,
+                    '2104': BadRequest,
+                    '2105': BadRequest,
+                    '2107': BadRequest,
+                    '2108': BadRequest,
+                    '2110': InvalidOrder,
+                    '2111': InvalidOrder,
+                    '2112': InvalidOrder,
+                    '2113': InvalidOrder,
+                    '2114': InvalidOrder,
+                    '2115': InvalidOrder,
+                    '2116': InvalidOrder,
+                    '2117': InvalidOrder,
+                    '2300': OperationRejected,
+                    '2301': OperationRejected,
+                    '2400': OperationRejected,
+                    '2401': OperationRejected,
+                    '2402': OperationRejected,
+                    '3000': BadSymbol,
+                    '3004': OperationRejected,
+                    '3005': OperationRejected,
+                    '3006': OperationRejected,
+                    '3021': BadRequest,
+                    '3031': BadRequest,
+                    '4000': InsufficientFunds,
+                    '4002': OperationFailed,
+                    '4010': OperationRejected,
+                    '5000': OperationRejected,
+                    '5001': OperationRejected,
+                    '5002': OperationRejected,
+                    '5003': OperationRejected,
+                    '5004': OperationRejected,
+                    '5005': OperationRejected,
+                    '6000': OperationRejected,
+                    '6100': OperationRejected,
+                    '7000': OperationRejected,
+                    '7001': InsufficientFunds,
+                    '7002': OperationFailed,
+                    '7003': OperationRejected,
+                    '7004': OperationRejected,
+                    '7005': InsufficientFunds,
+                    '7006': OperationFailed,
+                    '7007': PermissionDenied,
+                    '7100': OperationFailed,
+                    '7101': OperationRejected,
+                    '7102': OperationRejected,
+                    '7103': OperationRejected,
+                    '7201': OperationRejected,
+                    '7450': OperationRejected,
+                    '7451': OperationRejected,
+                    '7452': OperationRejected,
+                    '7453': OperationRejected,
+                    '7454': OperationRejected,
+                    '7455': OperationRejected,
+                    '7500': OperationRejected,
+                    '7501': BadRequest,
+                    '7502': OperationRejected,
+                    '7503': OperationRejected,
+                    '7504': OperationRejected,
                 },
                 'broad': {},
             },
@@ -426,79 +570,226 @@ class grvt(Exchange, ImplicitAPI):
         return {
             'EIP712_ORDER_TYPE': {
                 'Order': [
-                    {'name': 'subAccountID', 'type': 'uint64'},
-                    {'name': 'isMarket', 'type': 'bool'},
-                    {'name': 'timeInForce', 'type': 'uint8'},
-                    {'name': 'postOnly', 'type': 'bool'},
-                    {'name': 'reduceOnly', 'type': 'bool'},
-                    {'name': 'legs', 'type': 'OrderLeg[]'},
-                    {'name': 'nonce', 'type': 'uint32'},
-                    {'name': 'expiration', 'type': 'int64'},
+                    {
+                        'name': 'subAccountID',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'isMarket',
+                        'type': 'bool',
+                    },
+                    {
+                        'name': 'timeInForce',
+                        'type': 'uint8',
+                    },
+                    {
+                        'name': 'postOnly',
+                        'type': 'bool',
+                    },
+                    {
+                        'name': 'reduceOnly',
+                        'type': 'bool',
+                    },
+                    {
+                        'name': 'legs',
+                        'type': 'OrderLeg[]',
+                    },
+                    {
+                        'name': 'nonce',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'expiration',
+                        'type': 'int64',
+                    },
                 ],
                 'OrderLeg': [
-                    {'name': 'assetID', 'type': 'uint256'},
-                    {'name': 'contractSize', 'type': 'uint64'},
-                    {'name': 'limitPrice', 'type': 'uint64'},
-                    {'name': 'isBuyingContract', 'type': 'bool'},
+                    {
+                        'name': 'assetID',
+                        'type': 'uint256',
+                    },
+                    {
+                        'name': 'contractSize',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'limitPrice',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'isBuyingContract',
+                        'type': 'bool',
+                    },
                 ],
             },
             'EIP712_ORDER_WITH_BUILDER_TYPE': {
                 'OrderWithBuilderFee': [
-                    {'name': 'subAccountID', 'type': 'uint64'},
-                    {'name': 'isMarket', 'type': 'bool'},
-                    {'name': 'timeInForce', 'type': 'uint8'},
-                    {'name': 'postOnly', 'type': 'bool'},
-                    {'name': 'reduceOnly', 'type': 'bool'},
-                    {'name': 'legs', 'type': 'OrderLeg[]'},
-                    {'name': 'builder', 'type': 'address'},
-                    {'name': 'builderFee', 'type': 'uint32'},
-                    {'name': 'nonce', 'type': 'uint32'},
-                    {'name': 'expiration', 'type': 'int64'},
+                    {
+                        'name': 'subAccountID',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'isMarket',
+                        'type': 'bool',
+                    },
+                    {
+                        'name': 'timeInForce',
+                        'type': 'uint8',
+                    },
+                    {
+                        'name': 'postOnly',
+                        'type': 'bool',
+                    },
+                    {
+                        'name': 'reduceOnly',
+                        'type': 'bool',
+                    },
+                    {
+                        'name': 'legs',
+                        'type': 'OrderLeg[]',
+                    },
+                    {
+                        'name': 'builder',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'builderFee',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'nonce',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'expiration',
+                        'type': 'int64',
+                    },
                 ],
                 'OrderLeg': [
-                    {'name': 'assetID', 'type': 'uint256'},
-                    {'name': 'contractSize', 'type': 'uint64'},
-                    {'name': 'limitPrice', 'type': 'uint64'},
-                    {'name': 'isBuyingContract', 'type': 'bool'},
+                    {
+                        'name': 'assetID',
+                        'type': 'uint256',
+                    },
+                    {
+                        'name': 'contractSize',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'limitPrice',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'isBuyingContract',
+                        'type': 'bool',
+                    },
                 ],
             },
             'EIP712_TRANSFER_TYPE': {
                 'Transfer': [
-                    {'name': 'fromAccount', 'type': 'address'},
-                    {'name': 'fromSubAccount', 'type': 'uint64'},
-                    {'name': 'toAccount', 'type': 'address'},
-                    {'name': 'toSubAccount', 'type': 'uint64'},
-                    {'name': 'tokenCurrency', 'type': 'uint8'},
-                    {'name': 'numTokens', 'type': 'uint64'},
-                    {'name': 'nonce', 'type': 'uint32'},
-                    {'name': 'expiration', 'type': 'int64'},
+                    {
+                        'name': 'fromAccount',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'fromSubAccount',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'toAccount',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'toSubAccount',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'tokenCurrency',
+                        'type': 'uint8',
+                    },
+                    {
+                        'name': 'numTokens',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'nonce',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'expiration',
+                        'type': 'int64',
+                    },
                 ],
             },
             'EIP712_WITHDRAWAL_TYPE': {
                 'Withdrawal': [
-                    {'name': 'fromAccount', 'type': 'address'},
-                    {'name': 'toEthAddress', 'type': 'address'},
-                    {'name': 'tokenCurrency', 'type': 'uint8'},
-                    {'name': 'numTokens', 'type': 'uint64'},
-                    {'name': 'nonce', 'type': 'uint32'},
-                    {'name': 'expiration', 'type': 'int64'},
+                    {
+                        'name': 'fromAccount',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'toEthAddress',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'tokenCurrency',
+                        'type': 'uint8',
+                    },
+                    {
+                        'name': 'numTokens',
+                        'type': 'uint64',
+                    },
+                    {
+                        'name': 'nonce',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'expiration',
+                        'type': 'int64',
+                    },
                 ],
             },
             'EIP712_BUILDER_APPROVAL_TYPE': {
                 'AuthorizeBuilder': [
-                    {'name': 'mainAccountID', 'type': 'address'},
-                    {'name': 'builderAccountID', 'type': 'address'},
-                    {'name': 'maxFutureFeeRate', 'type': 'uint32'},
-                    {'name': 'maxSpotFeeRate', 'type': 'uint32'},
-                    {'name': 'nonce', 'type': 'uint32'},
-                    {'name': 'expiration', 'type': 'int64'},
+                    {
+                        'name': 'mainAccountID',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'builderAccountID',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'maxFutureFeeRate',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'maxSpotFeeRate',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'nonce',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'expiration',
+                        'type': 'int64',
+                    },
                 ],
             },
             'EIP712_WALLETLOGIN_TYPE': {
                 'WalletLogin': [
-                    {'name': 'signer', 'type': 'address'},
-                    {'name': 'nonce', 'type': 'uint32'},
-                    {'name': 'expiration', 'type': 'int64'},
+                    {
+                        'name': 'signer',
+                        'type': 'address',
+                    },
+                    {
+                        'name': 'nonce',
+                        'type': 'uint32',
+                    },
+                    {
+                        'name': 'expiration',
+                        'type': 'int64',
+                    },
                 ],
             },
         }
@@ -510,7 +801,7 @@ class grvt(Exchange, ImplicitAPI):
             raise ExchangeError('You should provide either "privateKey" or "apikey & secret"')
         return privateKeyDefined
 
-    async def sign_in(self, params: dict = {}):
+    async def sign_in(self, params: dict = {}) -> bool:
         """
         sign in, must be called prior to using other authenticated methods
 
@@ -526,7 +817,7 @@ class grvt(Exchange, ImplicitAPI):
         #     await this.signInWithApiKey (params);
         # }
         if self.privateKey is None or self.privateKey == '':
-            raise PermissionDenied('Private key is required for self operation. If you used joined GRVT through email registration instead of Web3 wallet, then read: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-grvt-exchange-in-ccxt')
+            raise PermissionDenied('Private key is required for this operation. If you used joined GRVT through email registration instead of Web3 wallet, then read: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-grvt-exchange-in-ccxt')
         await self.sign_in_with_private_key(params)
         await self.initialize_client(params)
         await self.load_account_infos()
@@ -721,6 +1012,8 @@ class grvt(Exchange, ImplicitAPI):
         isSwap = (type == 'swap')
         isFuture = (type == 'future')
         isContract = isSwap or isFuture
+        linear = True if isSwap else None
+        inverse = False if isSwap else None
         return {
             'id': marketId,
             'symbol': symbol,
@@ -736,17 +1029,17 @@ class grvt(Exchange, ImplicitAPI):
             'swap': isSwap,
             'future': isFuture,
             'option': False,
-            'active': None,  # todo: ask support to add
+            'active': None,
             'contract': isContract,
-            'linear': True if isSwap else None,
-            'inverse': False if isSwap else None,
-            'contractSize': self.parse_number('1'),  # tbd, vague response from support
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': self.parse_number('1'),
             'expiry': None,
             'expiryDatetime': None,
             'strike': None,
             'optionType': None,
             'precision': {
-                'amount': self.safe_number(market, 'min_size'),  # confirmed, not 'base_decimals'
+                'amount': self.safe_number(market, 'min_size'),
                 'price': self.safe_number(market, 'tick_size'),
                 'base': self.parse_number(self.parse_precision(self.safe_string(market, 'base_decimals'))),
                 'quote': self.parse_number(self.parse_precision(self.safe_string(market, 'quote_decimals'))),
@@ -782,7 +1075,9 @@ class grvt(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an associative dictionary of currencies
         """
-        request = {'': ''}  # workaround for php [] empty arr
+        request = {
+            '': '',
+        }  # workaround for php [] empty arr
         response = await self.publicMarketPostFullV1Currency(request)
         #
         #    {
@@ -833,7 +1128,7 @@ class grvt(Exchange, ImplicitAPI):
                     'max': None,
                 },
             },
-            'type': 'crypto',  # only crypto for now
+            'type': 'crypto',
             'networks': None,
             'numericId': self.safe_integer(rawCurrency, 'id'),
         })
@@ -951,7 +1246,7 @@ class grvt(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.grvt.io/market_data_api/#orderbook-levels
 
@@ -1135,7 +1430,7 @@ class grvt(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of items to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is the current time
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         maxLimit = 1000
@@ -1153,7 +1448,6 @@ class grvt(Exchange, ImplicitAPI):
             'last': 'TRADE',
             'mark': 'MARK',
             'index': 'INDEX',
-            # 'median': 'MEDIAN',
         }
         selectedPriceType = self.safe_string(paramsPaginate, 'priceType', 'last')
         request['type'] = self.safe_string(priceTypeMap, selectedPriceType)
@@ -1185,7 +1479,7 @@ class grvt(Exchange, ImplicitAPI):
         candles = self.safe_list(response, 'result', [])
         return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #            {
         #                "open_time": "1767288240000000000",
@@ -1220,7 +1514,7 @@ class grvt(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest item
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -1436,8 +1730,8 @@ class grvt(Exchange, ImplicitAPI):
         https://api-docs.grvt.io/trading_api/#withdrawal-history
 
         :param str [code]: unified currency code of the currency transferred
-        :param int [since]: the earliest time in ms to fetch transfers for(default 24 hours ago)
-        :param int [limit]: the maximum number of transfer structures to retrieve(default 50, max 200)
+        :param int [since]: the earliest time in ms to fetch transfers for (default 24 hours ago)
+        :param int [limit]: the maximum number of transfer structures to retrieve (default 50, max 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest item
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
@@ -1641,9 +1935,9 @@ class grvt(Exchange, ImplicitAPI):
 
         :param str code: unified currency code of the currency transferred
         :param int [since]: the earliest time in ms to fetch transfers for
-        :param int [limit]: the maximum number of transfers structures to retrieve(default 10, max 100)
+        :param int [limit]: the maximum number of transfers structures to retrieve (default 10, max 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: whether to paginate the results(default False)
+        :param boolean [params.paginate]: whether to paginate the results (default False)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if code is None:
@@ -1694,7 +1988,7 @@ class grvt(Exchange, ImplicitAPI):
         transfers = self.parse_transfers(rows, currency, since, limit)
         return self.to_array(self.safe_list(self.filter_transfers_by_type(transfers, 'internal', False), 1, []))
 
-    def filter_transfers_by_type(self, transfers: list[dict], transferType: str, onlyMainAccount=True) -> list[list]:
+    def filter_transfers_by_type(self, transfers: list[dict], transferType: str, onlyMainAccount: bool = True) -> list[list]:
         matchedResults = []
         nonMatchedResults = []
         for i in range(0, len(transfers)):
@@ -1727,7 +2021,7 @@ class grvt(Exchange, ImplicitAPI):
         await self.load_markets_and_sign_in()
         currency = self.currency(code)
         defaultFromAccountId = self.safe_string(self.options, 'userMainAccountId')
-        isInternal = self.in_array(fromAccount, ['trading', 'funding']) and self.in_array(toAccount, ['trading', 'funding'])
+        isInternal = (fromAccount in ['trading', 'funding']) and (toAccount in ['trading', 'funding'])
         fromSubAccount = None
         toSubAccount = None
         paramsFundingAccountId = params
@@ -1761,14 +2055,7 @@ class grvt(Exchange, ImplicitAPI):
             request['from_sub_account_id'] = fromSubAccount
         if (toSubAccount is not None) and (self.safe_string(paramsFundingAccountId, 'to_sub_account_id') is None):
             request['to_sub_account_id'] = toSubAccount
-        response = None
-        try:
-            response = await self.privateTradingPostFullV1Transfer(self.extend(self.create_signed_request(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId))
-        except Exception as error:
-            msg = self.exception_message(error)
-            if isFromFundingAccount and (msg.find('You are not authorized') >= 0):
-                raise PermissionDenied(self.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg)
-            raise error
+        response = await self.submit_transfer(request, currency, isFromFundingAccount, paramsFundingAccountId)
         #
         # {
         #     "result": {
@@ -1779,6 +2066,15 @@ class grvt(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         return self.parse_transfer(result, currency)
+
+    async def submit_transfer(self, request: dict, currency: Currency, isFromFundingAccount: bool, params: dict = {}) -> dict:
+        try:
+            return await self.privateTradingPostFullV1Transfer(self.extend(self.create_signed_request(request, 'EIP712_TRANSFER_TYPE', currency), params))
+        except Exception as error:
+            msg = self.exception_message(error)
+            if isFromFundingAccount and (msg.find('You are not authorized') >= 0):
+                raise PermissionDenied(self.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg)
+            raise error
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -1875,7 +2171,7 @@ class grvt(Exchange, ImplicitAPI):
             if length < 1:
                 raise ArgumentsRequired(self.id + ' loadAccountInfos(): no sub accounts found, you might need to create an api-key in GRVT website')
             if length > 1:
-                raise ArgumentsRequired(self.id + ' loadAccountInfos(): multiple sub accounts found, please set the exchange.options["accountId"] to your preferred sub_account_id from self list: ' + self.json(subAccountIds))
+                raise ArgumentsRequired(self.id + ' loadAccountInfos(): multiple sub accounts found, please set the exchange.options["accountId"] to your preferred sub_account_id from this list: ' + self.json(subAccountIds))
             subAccountId = self.safe_string(subAccountIds, 0)
             self.options['accountId'] = subAccountId
         return True
@@ -1891,7 +2187,7 @@ class grvt(Exchange, ImplicitAPI):
         :param str address: the address to withdraw to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-        :param str params['network']: the network to withdraw on(mandatory)
+        :param str params['network']: the network to withdraw on (mandatory)
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         self.check_address(address)
@@ -1978,8 +2274,6 @@ class grvt(Exchange, ImplicitAPI):
             'is_market': isMarketOrder,
             'post_only': False,
             'reduce_only': isReduceOnly,
-            # 'order_id': null,
-            # 'state': null,
         }
         timeInForce = self.safe_string_upper(paramsOmitted3, 'timeInForce', 'GOOD_TILL_TIME')
         postOnly = self.is_post_only(isMarketOrder, False, paramsOmitted3)
@@ -1990,7 +2284,7 @@ class grvt(Exchange, ImplicitAPI):
         else:
             tifMap = {
                 'GTC': 'GOOD_TILL_TIME',
-                'FOK': 'FILL_OR_KILL',  # tbd: why not 'ALL_OR_NONE'
+                'FOK': 'FILL_OR_KILL',
                 'IOC': 'IMMEDIATE_OR_CANCEL',
             }
             timeInForce = self.safe_string(tifMap, timeInForce, timeInForce)
@@ -2118,7 +2412,7 @@ class grvt(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'result', {})
         return self.parse_order(data, market)
 
-    def convert_to_big_int_custom(self, x: object) -> int:
+    def convert_to_big_int_custom(self, x: str | int) -> int:
         return self.parse_to_int(x)
 
     def eip_message_for_order(self, order: dict, structureType: Str) -> dict:
@@ -2185,7 +2479,7 @@ class grvt(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trade structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest item
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         await self.load_markets_and_sign_in()
@@ -2261,7 +2555,7 @@ class grvt(Exchange, ImplicitAPI):
             for i in range(0, len(symbolsNormalized)):
                 symbol = symbolsNormalized[i]
                 market = self.market(symbol)
-                if not self.safe_bool(market, 'contract', False):
+                if not market['contract']:
                     raise BadRequest(self.id + ' fetchPositions() supports contract markets only')
                 baseIds.append(market['baseId'])
                 quoteIds.append(market['quoteId'])
@@ -2497,7 +2791,7 @@ class grvt(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://api-docs.grvt.io/trading_api/#funding-payment-history
 
@@ -2506,7 +2800,7 @@ class grvt(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest item
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         await self.load_markets_and_sign_in()
@@ -2546,7 +2840,7 @@ class grvt(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_incomes(result, market, since, limit)
 
-    def parse_income(self, income: dict, market: Market = None):
+    def parse_income(self, income: dict, market: Market = None) -> FundingHistory:
         #
         #            {
         #                "event_time": "1765267200004987902",
@@ -2962,7 +3256,7 @@ class grvt(Exchange, ImplicitAPI):
 
     def parse_time_in_force(self, type: Str) -> Str:
         types = {
-            'GOOD_TILL_TIME': 'GTC',  # yeah, not GTD
+            'GOOD_TILL_TIME': 'GTC',
             'IMMEDIATE_OR_CANCEL': 'IOC',
             'FILL_OR_KILL': 'FOK',
             # exchange specific types
@@ -2997,7 +3291,7 @@ class grvt(Exchange, ImplicitAPI):
 
         https://api-docs.grvt.io/trading_api/#cancel-all-orders
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -3059,10 +3353,11 @@ class grvt(Exchange, ImplicitAPI):
         #     GrvtEnv.STAGING.value: 327,
         #     GrvtEnv.TESTNET.value: 326,
         #     GrvtEnv.PROD.value: 325,
+        chainId = 326 if self.isSandboxModeEnabled else 325
         return {
             'name': 'GRVT Exchange',
             'version': '0',
-            'chainId': 326 if self.isSandboxModeEnabled else 325,
+            'chainId': chainId,
         }
 
     def fee_amount_multiplier(self) -> int:
@@ -3129,7 +3424,7 @@ class grvt(Exchange, ImplicitAPI):
             'signer': None,
             'r': self.format_signature_rs(rHex),
             's': self.format_signature_rs(sHex),
-            'v': self.sum(27, signature['v']),
+            'v': (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)),
             'expiration': requestSignature['expiration'],
             'nonce': requestSignature['nonce'],
             'chain_id': requestSignature['chain_id'],
@@ -3151,14 +3446,17 @@ class grvt(Exchange, ImplicitAPI):
     def default_signature(self) -> dict:
         expirationSeconds = self.safe_integer(self.options, 'expirationSeconds', 30)
         expiration = self.milliseconds() * 1000000 + 1000000 * expirationSeconds * 1000
+        expirationString = str(expiration)
+        nonce = self.nonce()
+        chainId = '326' if self.isSandboxModeEnabled else '325'
         return {
             'signer': '',
             'r': '',
             's': '',
             'v': 0,
-            'expiration': str(expiration),
-            'nonce': self.nonce(),
-            'chain_id': '326' if self.isSandboxModeEnabled else '325',
+            'expiration': expirationString,
+            'nonce': nonce,
+            'chain_id': chainId,
         }
 
     def handle_until_option_string(self, key: str, request: dict, params: dict = {}, multiplier: int = 1) -> list:
@@ -3169,7 +3467,7 @@ class grvt(Exchange, ImplicitAPI):
         return [request, params]
 
     def request_id(self) -> int:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
@@ -3181,7 +3479,7 @@ class grvt(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + requestPath
         queryString = ''
         if method == 'GET':
@@ -3220,9 +3518,14 @@ class grvt(Exchange, ImplicitAPI):
                     'Cookie': cookieValue,
                     'X-Grvt-Account-Id': accountId,
                 }
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if url.endswith('auth/api_key/login') or url.endswith('auth/wallet/login'):
             accountId = self.safe_string_2(headers, 'X-Grvt-Account-Id', 'x-grvt-account-id')
             self.options['AuthAccountId'] = accountId

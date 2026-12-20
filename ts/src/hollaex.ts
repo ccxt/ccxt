@@ -6,7 +6,7 @@ import Exchange from './abstract/hollaex.js';
 import { BadRequest, AuthenticationError, NetworkError, ArgumentsRequired, OrderNotFound, InsufficientFunds, InvalidNonce, OrderImmediatelyFillable, ExchangeError } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Conversion, Currencies, Currency, CurrencyInterface, Dict, Dictionary, Fee, FeeString, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Status, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, OrderBooks, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Conversion, Currencies, Currency, CurrencyInterface, Dict, Dictionary, Fee, FeeString, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Status, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, OrderBooks, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -606,7 +606,7 @@ export default class hollaex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const response = await this.publicGetOrderbooks (params);
+        const response: Dict = await this.publicGetOrderbooks (params);
         const result: Dict = {};
         const marketIds = Object.keys (response);
         for (let i = 0; i < marketIds.length; i++) {
@@ -727,7 +727,7 @@ export default class hollaex extends Exchange {
         return this.parseTickers (response, symbolsNormalized);
     }
 
-    override parseTickers (tickers: any, symbols: Strings = undefined, params: Dict = {}): Tickers {
+    override parseTickers (tickers: Dict | List, symbols: Strings = undefined, params: Dict = {}): Tickers {
         const result: Dict = {};
         const tickersDict: Dict = this.extend ({}, tickers);
         const keys = Object.keys (tickersDict);
@@ -967,7 +967,7 @@ export default class hollaex extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (max 500)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -986,15 +986,23 @@ export default class hollaex extends Exchange {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         const now = this.milliseconds ();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        const until = this.safeInteger (paramsPaginate, 'until', now);
-        const timeDelta = this.parseTimeframe (timeframe) * maxLimit * 1000;
+        const until = this.safeInteger (paramsPaginate, 'until');
+        const untilResolved = (until !== undefined) ? until : now;
+        const duration = this.parseTimeframe (timeframe) * 1000;
+        let toSeconds = this.parseToInt (untilResolved / 1000);
         if (since === undefined) {
-            request['from'] = this.parseToInt ((until - timeDelta) / 1000); // convert to seconds
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            request['from'] = this.parseToInt ((untilResolved - duration * maxLimit) / 1000);
         } else {
-            request['from'] = this.parseToInt (since / 1000); // convert to seconds
+            request['from'] = this.parseToInt (since / 1000);
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if ((until === undefined) || (limit !== undefined)) {
+                const limitValue = (limit === undefined) ? maxLimit : Math.min (limit, maxLimit);
+                const windowEnd = this.sum (since, duration * limitValue - 1);
+                toSeconds = this.parseToInt (Math.min (untilResolved, windowEnd) / 1000);
+            }
         }
-        request['to'] = this.parseToInt (until / 1000); // convert to seconds
+        request['to'] = toSeconds;
         const paramsOmitted: Dict = this.omit (paramsPaginate, 'until');
         const response = await this.publicGetChart (this.extend (request, paramsOmitted));
         //
@@ -1013,7 +1021,7 @@ export default class hollaex extends Exchange {
         return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "time":"2020-03-02T20:00:00.000Z",
@@ -1045,12 +1053,11 @@ export default class hollaex extends Exchange {
         if (this.currencies_by_id === undefined) {
             throw new ExchangeError (this.id + ' currencies not loaded');
         }
-        const currenciesById = this.currencies_by_id;
-        const currencyIds = Object.keys (currenciesById);
+        const currencyIds = Object.keys (this.currencies_by_id);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = this.safeString (currencyIds, i, '');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (response, currencyId + '_available');
             account['total'] = this.safeString (response, currencyId + '_balance');
             if (code !== undefined) {
@@ -2039,7 +2046,7 @@ export default class hollaex extends Exchange {
         return this.parseTransaction (response, currency);
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         //
         //    "bch":{
         //        "id":4,
@@ -2169,7 +2176,7 @@ export default class hollaex extends Exchange {
                 requestPath += '?' + this.urlencode (query);
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -2202,7 +2209,7 @@ export default class hollaex extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         // { "message": "Invalid token" }
         if (response === undefined) {
             return undefined;

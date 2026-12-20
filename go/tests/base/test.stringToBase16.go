@@ -8,13 +8,11 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestStringToBase16() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	var result1 string = exchange.StringToBase16("hello")
-	var expected1 string = "0x68656c6c6f"
-	assert((result1 == expected1), "stringToBase16 failed for \"hello\", expected: "+expected1+", got: "+result1)
-	var result2 string = exchange.StringToBase16("world 1!@#$%^&*()")
-	var expected2 string = "0x776f726c64203121402324255e262a2829"
-	assert((result2 == expected2), "stringToBase16 failed for \"world 1!@#$%^&*()\", expected: "+expected2+", got: "+result2)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	result1 := exchange.StringToBase16("hello")
+	expected1 := "0x68656c6c6f"
+	Assert(result1 == expected1, "stringToBase16 failed for \"hello\", expected: "+expected1+", got: "+result1)
+	result2 := exchange.StringToBase16("world 1!@#$%^&*()")
+	expected2 := "0x776f726c64203121402324255e262a2829"
+	Assert(result2 == expected2, "stringToBase16 failed for \"world 1!@#$%^&*()\", expected: "+expected2+", got: "+result2)
 }

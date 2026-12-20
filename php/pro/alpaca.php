@@ -42,7 +42,7 @@ class alpaca extends \ccxt\async\alpaca {
                 'watchPosition' => false,
                 'watchPositions' => false,
                 'watchTicker' => true,
-                'watchTickers' => false, // for now
+                'watchTickers' => false,
                 'watchTrades' => true,
             ),
             'urls' => array(
@@ -59,13 +59,11 @@ class alpaca extends \ccxt\async\alpaca {
                     ),
                 ),
             ),
-            'options' => array(
-            ),
+            'options' => array(),
             'streaming' => array(),
             'exceptions' => array(
                 'ws' => array(
-                    'exact' => array(
-                    ),
+                    'exact' => array(),
                 ),
             ),
         ));
@@ -77,15 +75,15 @@ class alpaca extends \ccxt\async\alpaca {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#quotes
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $url = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'crypto');
+        $url = $this->urls['api']['ws']['crypto'];
         Async\await($this->authenticate($url));
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -94,12 +92,12 @@ class alpaca extends \ccxt\async\alpaca {
         $messageHash = 'ticker:' . $market['symbol'];
         $request = array(
             'action' => 'subscribe',
-            'quotes' => array( $market['id'] ),
+            'quotes' => array($market['id']),
         );
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //    {
         //         "T": "q",
@@ -112,7 +110,7 @@ class alpaca extends \ccxt\async\alpaca {
         //    ]
         //
         $ticker = $this->parse_ticker($message);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         $tickerSymbol = $this->safe_string($ticker, 'symbol', '');
         $messageHash = 'ticker:' . $tickerSymbol;
         if ($symbol !== null) {
@@ -165,27 +163,27 @@ class alpaca extends \ccxt\async\alpaca {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#bars
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
-        $url = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'crypto');
+        $url = $this->urls['api']['ws']['crypto'];
         Async\await($this->authenticate($url));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $request = array(
             'action' => 'subscribe',
-            'bars' => array( $market['id'] ),
+            'bars' => array($market['id']),
         );
         $messageHash = 'ohlcv:' . $symbolValue;
         $ohlcv = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
@@ -196,7 +194,7 @@ class alpaca extends \ccxt\async\alpaca {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //    {
         //        "T": "b",
@@ -213,13 +211,13 @@ class alpaca extends \ccxt\async\alpaca {
         //
         $marketId = $this->safe_string($message, 'S');
         $symbol = $this->safe_symbol($marketId);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), '1m');
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists('1m', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol]['1m'] = $stored;
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol]['1m'] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol]['1m'];
         $parsed = $this->parse_ohlcv($message);
         $stored->append($parsed);
         $messageHash = 'ohlcv:' . $symbol;
@@ -236,28 +234,28 @@ class alpaca extends \ccxt\async\alpaca {
          *
          * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#orderbooks
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
-        $url = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'crypto');
+        $url = $this->urls['api']['ws']['crypto'];
         Async\await($this->authenticate($url));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'orderbook' . ':' . $symbolValue;
         $request = array(
             'action' => 'subscribe',
-            'orderbooks' => array( $market['id'] ),
+            'orderbooks' => array($market['id']),
         );
         $orderbook = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // snapshot
         //    {
@@ -290,7 +288,7 @@ class alpaca extends \ccxt\async\alpaca {
         $orderbook = $this->orderbooks[$symbol];
         if ($isSnapshot) {
             $snapshot = $this->parse_order_book($message, $symbol, $timestamp, 'b', 'a', 'p', 's');
-            $orderbook->reset($snapshot);
+            ($orderbook)->reset($snapshot);
         } else {
             $asks = $this->safe_list($message, 'a', array());
             $bids = $this->safe_list($message, 'b', array());
@@ -300,11 +298,10 @@ class alpaca extends \ccxt\async\alpaca {
             $orderbook['datetime'] = $datetime;
         }
         $messageHash = 'orderbook' . ':' . $symbol;
-        $this->orderbooks[$symbol] = $orderbook;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta, 'p', 's');
         $bookside->storeArray($bidAsk);
     }
@@ -315,27 +312,27 @@ class alpaca extends \ccxt\async\alpaca {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
-         * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#$trades
+         * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#trades
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        $url = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'crypto');
+        $url = $this->urls['api']['ws']['crypto'];
         Async\await($this->authenticate($url));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'trade:' . $symbolValue;
         $request = array(
             'action' => 'subscribe',
-            'trades' => array( $market['id'] ),
+            'trades' => array($market['id']),
         );
         $trades = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
         $limitResolved = $limit;
@@ -345,7 +342,7 @@ class alpaca extends \ccxt\async\alpaca {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "T": "t",
@@ -359,12 +356,11 @@ class alpaca extends \ccxt\async\alpaca {
         //
         $marketId = $this->safe_string($message, 'S');
         $symbol = $this->safe_symbol($marketId);
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $parsed = $this->parse_trade($message);
         $stored->append($parsed);
         $messageHash = 'trade' . ':' . $symbol;
@@ -377,18 +373,18 @@ class alpaca extends \ccxt\async\alpaca {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://docs.alpaca.markets/docs/websocket-streaming#trade-updates
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedMargin] use unified margin account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {boolean} [$params.unifiedMargin] use unified margin account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
-        $url = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading');
+        $url = $this->urls['api']['ws']['trading'];
         Async\await($this->authenticate($url));
         $messageHash = 'myTrades';
         if ($this->markets === null) {
@@ -397,14 +393,14 @@ class alpaca extends \ccxt\async\alpaca {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $marketSymbol = $market['symbol'];
             $symbolResolved = $marketSymbol;
             $messageHash = 'myTrades:' . $marketSymbol;
         }
         $request = array(
             'action' => 'listen',
             'data' => array(
-                'streams' => array( 'trade_updates' ),
+                'streams' => array('trade_updates'),
             ),
         );
         $trades = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
@@ -421,14 +417,14 @@ class alpaca extends \ccxt\async\alpaca {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $url = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading');
+        $url = $this->urls['api']['ws']['trading'];
         Async\await($this->authenticate($url));
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -437,14 +433,14 @@ class alpaca extends \ccxt\async\alpaca {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $marketSymbol = $market['symbol'];
             $symbolResolved = $marketSymbol;
             $messageHash = 'orders:' . $marketSymbol;
         }
         $request = array(
             'action' => 'listen',
             'data' => array(
-                'streams' => array( 'trade_updates' ),
+                'streams' => array('trade_updates'),
             ),
         );
         $orders = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
@@ -455,12 +451,12 @@ class alpaca extends \ccxt\async\alpaca {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_trade_update(Client $client, array $message) {
+    public function handle_trade_update(Client $client, array $message): void {
         $this->handle_order($client, $message);
         $this->handle_my_trade($client, $message);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //    {
         //        "stream": "trade_updates",
@@ -522,7 +518,7 @@ class alpaca extends \ccxt\async\alpaca {
         $client->resolve($orders, $messageHash);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //    {
         //        "stream": "trade_updates",
@@ -591,7 +587,7 @@ class alpaca extends \ccxt\async\alpaca {
         $client->resolve($myTrades, $messageHash);
     }
 
-    public function parse_my_trade(array $trade, ?array $market = null) {
+    public function parse_my_trade(array $trade, ?array $market = null): ?array {
         //
         //    {
         //        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
@@ -639,6 +635,7 @@ class alpaca extends \ccxt\async\alpaca {
             // might be limit or stop-limit
             $type = 'limit';
         }
+        $takerOrMaker = ($type === 'market') ? 'taker' : 'maker';
         return $this->safe_trade(array(
             'id' => $this->safe_string($trade, 'i'),
             'info' => $trade,
@@ -648,7 +645,7 @@ class alpaca extends \ccxt\async\alpaca {
             'order' => $this->safe_string($trade, 'id'),
             'type' => $type,
             'side' => $this->safe_string($trade, 'side'),
-            'takerOrMaker' => ($type === 'market') ? 'taker' : 'maker',
+            'takerOrMaker' => $takerOrMaker,
             'price' => $this->safe_string($trade, 'filled_avg_price'),
             'amount' => $this->safe_string($trade, 'filled_qty'),
             'cost' => null,
@@ -656,7 +653,7 @@ class alpaca extends \ccxt\async\alpaca {
         ), $market);
     }
 
-    public function authenticate(?string $url, $params = array()) {
+    public function authenticate(?string $url, $params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($url, $params);
     }
 
@@ -665,14 +662,13 @@ class alpaca extends \ccxt\async\alpaca {
         $messageHash = 'authenticated';
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
-        if ($authenticated === null) {
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
             $request = array(
                 'action' => 'auth',
                 'key' => $this->apiKey,
                 'secret' => $this->secret,
             );
-            $tradingUrl = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading');
+            $tradingUrl = $this->urls['api']['ws']['trading'];
             if ($url === $tradingUrl) {
                 // this auth request is being deprecated in test environment
                 $request = array(
@@ -698,10 +694,10 @@ class alpaca extends \ccxt\async\alpaca {
         //
         $code = $this->safe_string($message, 'code', '');
         $msg = $this->safe_string($message, 'msg');
-        $header = $this->id . ' code => ' . $code;
+        $header = $this->id . ' code: ' . $code;
         $errorMessage = $header;
         if ($msg !== null) {
-            $errorMessage = $header . ' message => ' . $msg;
+            $errorMessage = $header . ' message: ' . $msg;
         }
         throw new ExchangeError($errorMessage);
     }
@@ -716,9 +712,9 @@ class alpaca extends \ccxt\async\alpaca {
         return $message;
     }
 
-    public function handle_crypto_message(Client $client, array $message) {
+    public function handle_crypto_message(Client $client, array $message): void {
         for ($i = 0; $i < count($message); $i++) {
-            $data = $message[$i];
+            $data = $this->safe_dict($message, $i, array());
             $T = $this->safe_string($data, 'T');
             $msg = $this->safe_string($data, 'msg');
             if ($T === 'subscription') {
@@ -733,42 +729,42 @@ class alpaca extends \ccxt\async\alpaca {
                 $this->handle_authenticate($client, $data);
                 return;
             }
-            $methods = array(
-                'error' => array($this, 'handle_error_message'),
-                'b' => array($this, 'handle_ohlcv'),
-                'q' => array($this, 'handle_ticker'),
-                't' => array($this, 'handle_trades'),
-                'o' => array($this, 'handle_order_book'),
-            );
-            $method = $this->safe_value($methods, $T);
-            if ($method !== null) {
-                $method($client, $data);
+            if ($T === 'error') {
+                $this->handle_error_message($client, $data);
+            } elseif ($T === 'b') {
+                $this->handle_ohlcv($client, $data);
+            } elseif ($T === 'q') {
+                $this->handle_ticker($client, $data);
+            } elseif ($T === 't') {
+                $this->handle_trades($client, $data);
+            } elseif ($T === 'o') {
+                $this->handle_order_book($client, $data);
             }
         }
     }
 
-    public function handle_trading_message(Client $client, array $message) {
+    public function handle_trading_message(Client $client, array $message): void {
         $stream = $this->safe_string($message, 'stream');
         $methods = array(
             'authorization' => array($this, 'handle_authenticate'),
             'listening' => array($this, 'handle_subscription'),
             'trade_updates' => array($this, 'handle_trade_update'),
         );
-        $method = $this->safe_value($methods, $stream);
-        if ($method !== null) {
+        if (($stream !== null) && (is_array($methods) && array_key_exists($stream ?? '', $methods))) {
+            $method = $methods[$stream];
             $method($client, $message);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $this->handle_trading_message($client, $message);
     }
 
-    public function handle_list_message(Client $client, array $message) {
+    public function handle_list_message(Client $client, array $message): void {
         $this->handle_crypto_message($client, $message);
     }
 
-    public function handle_authenticate(Client $client, array $message) {
+    public function handle_authenticate(Client $client, array $message): void {
         //
         // crypto
         //    {
@@ -798,8 +794,7 @@ class alpaca extends \ccxt\async\alpaca {
         $data = $this->safe_dict($message, 'data', array());
         $status = $this->safe_string($data, 'status');
         if ($T === 'success' || $status === 'authorized') {
-            $promise = $client->futures['authenticated'];
-            $promise->resolve($message);
+            $client->reusableFuture('authenticated')->resolve($message);
             return;
         }
         throw new AuthenticationError($this->id . ' failed to authenticate.');

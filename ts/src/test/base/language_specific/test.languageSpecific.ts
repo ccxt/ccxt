@@ -11,12 +11,14 @@ import testCalculateFee from './test.calculateFee.js';
 import testSafeBalance from './test.safeBalance.js';
 import testTypes from './test.type.js';
 import testOnJsonResponse from './test.onJsonResponse.js';
+import testDecodeProtoMsg from './test.decodeProtoMsg.js';
 import testPrecisionFromStringZero from './test.precisionFromString.js';
 import testBingxTestOrder from './test.bingxTestOrder.js';
 import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
 import testOptionTypes from './test.optionTypes.js';
 import testKrakenFuturesRateLimiterCosts from './test.krakenfuturesRateLimiterCosts.js';
 import testValidateServerSsl from './test.validateServerSsl.js';
+import testUndiciBody from './test.undiciBody.js';
 // todo: import testConfig from './test.config.js';
 // import './test.time.js' :todo
 
@@ -28,12 +30,14 @@ async function testLanguageSpecific () {
     testSafeBalance ();
     testTypes ();
     testOnJsonResponse ();
+    testDecodeProtoMsg ();
     testOptionTypes ();
     testKrakenFuturesRateLimiterCosts ();
     testPrecisionFromStringZero ();
     await testBingxTestOrder ();
     await testFetchTradesDiagnostics ();
     await testValidateServerSsl ();
+    await testUndiciBody ();
     // testConfig ();
 }
 

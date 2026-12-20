@@ -126,6 +126,9 @@ func CreateExchange(exchangeId string, options map[string]any) ccxt.IExchange {
 	case "extended":
 		itf := NewExtended(options)
 		return itf
+	case "foxbit":
+		itf := NewFoxbit(options)
+		return itf
 	case "gate":
 		itf := NewGate(options)
 		return itf

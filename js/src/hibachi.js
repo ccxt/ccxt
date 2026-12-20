@@ -895,7 +895,7 @@ export default class hibachi extends Exchange {
         const message = this.orderMessage(market, nonce, feeRate, type, side, amount, price);
         const signature = this.signMessage(message, this.privateKey);
         const request = {
-            'symbol': this.safeString(market, 'id'),
+            'symbol': market['id'],
             'nonce': nonce,
             'side': sideInternal,
             'orderType': type.toUpperCase(),
@@ -2201,7 +2201,7 @@ export default class hibachi extends Exchange {
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['contractId'] = market['numericId'];
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         if (since !== undefined) {
             request['startTime'] = this.parseToInt(since / 1000);
@@ -2309,17 +2309,18 @@ export default class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         const funding = this.safeDict(response, 'fundingRateEstimation', {});
-        const timestamp = this.milliseconds();
+        const timestamp = this.safeInteger(response, 'timestampMs');
         const nextFundingTimestamp = this.safeIntegerProduct(funding, 'nextFundingTimestamp', 1000);
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber(response, 'markPrice'),
+            'indexPrice': this.safeNumber(response, 'spotPrice'),
             'interestRate': this.parseNumber('0'),
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -2333,7 +2334,7 @@ export default class hibachi extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': '8h',
+            'interval': '1h',
         };
     }
     /**

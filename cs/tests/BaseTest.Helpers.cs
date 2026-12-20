@@ -33,6 +33,7 @@ public partial class testMainClass : BaseTest
     public static string httpsAgent = "";
     //public bool loadKeys = false;
     public static int TICK_SIZE = Exchange.TICK_SIZE;
+    public static int SIGNIFICANT_DIGITS = Exchange.SIGNIFICANT_DIGITS;
 
     // public static object AuthenticationError = typeof(Exchange.AuthenticationError);
     public static BaseExchange initExchange(object exchangeId, object exchangeArgs = null, object isWs2 = null)
@@ -606,15 +607,9 @@ public partial class testMainClass : BaseTest
 
     public string exceptionMessage(object exc)
     {
-        var e = exc as Exception;
-        var message = e.StackTrace;
-        // if (e is AggregateException) {
-        //     foreach (var innerExc in e.InnerExceptions) {
-        //         message += innerExc.Message + '\n';
-        //     }
-        // }
-        // "[" + e.GetType().Name + "] " + message
-        return e?.ToString().Substring(0, Math.Min(LOG_CHARS_LENGTH, e.ToString().Length)) ?? "Exception occurred, but no message available.";
+        // Concurrent watchers can rethrow the same exception and change its stack trace.
+        var message = (exc as Exception)?.ToString() ?? "Exception occurred, but no message available.";
+        return message.Substring(0, Math.Min(LOG_CHARS_LENGTH, message.Length));
     }
 
     public System.Exception getRootException(Exception exc)

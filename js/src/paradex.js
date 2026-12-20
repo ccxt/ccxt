@@ -544,8 +544,9 @@ export default class paradex extends Exchange {
         //     }
         //
         const status = this.safeString(response, 'status');
+        const statusValue = (status === 'ok') ? 'ok' : 'maintenance';
         return {
-            'status': (status === 'ok') ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -562,7 +563,7 @@ export default class paradex extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     async fetchMarkets(params = {}) {
-        const fetchMarketsOptions = this.safeDict(this.options, 'fetchMarkets', {});
+        const fetchMarketsOptions = this.options['fetchMarkets'];
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         const typesSource = ('types' in params) ? params : fetchMarketsOptions;
         let types = ['swap', 'spot', 'option'];
@@ -796,6 +797,9 @@ export default class paradex extends Exchange {
             const isLive = (expiry === undefined) || (expiry === 0) || (expiry > now);
             active = (tradingMode !== 'RFQ_ONLY') && isOpen && isLive;
         }
+        const linear = (isSpot) ? undefined : true;
+        const inverse = (isSpot) ? undefined : false;
+        const contractSize = (isSpot) ? undefined : this.parseNumber('1');
         return this.safeMarketStructure({
             'id': marketId,
             'symbol': symbol,
@@ -813,11 +817,11 @@ export default class paradex extends Exchange {
             'option': isOption,
             'active': active,
             'contract': !isSpot,
-            'linear': (isSpot) ? undefined : true,
-            'inverse': (isSpot) ? undefined : false,
+            'linear': linear,
+            'inverse': inverse,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': (isSpot) ? undefined : this.parseNumber('1'),
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': expireDatetime,
             'strike': this.parseNumber(strikePrice),
@@ -902,12 +906,16 @@ export default class paradex extends Exchange {
         const datetime = this.convertExpireDate(expiryDate);
         const timestamp = this.parse8601(datetime);
         let active = undefined;
-        if ((timestamp !== undefined) && (this.sum(timestamp, 86400000) <= this.milliseconds())) {
-            active = false;
+        if (timestamp !== undefined) {
+            const nextDay = this.parseToInt(this.sum(timestamp, 86400000));
+            if (nextDay <= this.milliseconds()) {
+                active = false;
+            }
         }
         const strikeInId = strike.replace('.', '_');
         const idTail = '-' + strikeInId + '-' + optionType;
         const symbolTail = '-' + strike + '-' + optionType;
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '-' + quote + '-' + idDate + idTail,
             'symbol': base + '/' + quote + ':' + settle + '-' + expiryDate + symbolTail,
@@ -931,7 +939,7 @@ export default class paradex extends Exchange {
             'contractSize': this.parseNumber('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber(strike),
             'precision': {
                 'amount': undefined,
@@ -1134,7 +1142,7 @@ export default class paradex extends Exchange {
         if (since !== undefined) {
             requestUntil['start_at'] = since;
             // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
-            const barWindowEnd = this.sum(this.parseToInt(since), windowLength - 1);
+            const barWindowEnd = this.parseToInt(this.sum(since, windowLength - 1));
             const clampedEndAt = this.safeInteger(requestUntil, 'end_at', barWindowEnd);
             if (!hasEnd || (clampedEndAt > barWindowEnd)) {
                 requestUntil['end_at'] = barWindowEnd;
@@ -1413,7 +1421,7 @@ export default class paradex extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketSymbol = this.safeString(market, 'symbol', '');
+        const marketSymbol = market['symbol'];
         const rates = await this.fetchFundingRates([marketSymbol], params);
         const rate = this.safeDict(rates, marketSymbol);
         if (rate === undefined) {
@@ -1456,9 +1464,10 @@ export default class paradex extends Exchange {
         if ((hours !== undefined) && Precise.stringGt(hours, '0')) {
             interval = hours + 'h';
         }
+        const symbol = funds ? marketResolved['symbol'] : undefined;
         return {
             'info': contract,
-            'symbol': funds ? marketResolved['symbol'] : undefined,
+            'symbol': symbol,
             'markPrice': this.safeNumber(contract, 'mark_price'),
             'indexPrice': this.safeNumber(contract, 'underlying_price'),
             'interestRate': undefined,
@@ -1660,7 +1669,7 @@ export default class paradex extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request = {
@@ -2117,10 +2126,12 @@ export default class paradex extends Exchange {
         if (!isMarket) {
             orderPrice = this.scaleNumber(this.safeString(request, 'price'));
         }
+        const encodedMarket = this.stringToBase16(this.safeString(request, 'market'));
+        const side = (this.safeString(request, 'side') === 'BUY') ? '1' : '2';
         const orderReq = {
             'timestamp': now,
-            'market': this.stringToBase16(this.safeString(request, 'market')),
-            'side': (this.safeString(request, 'side') === 'BUY') ? '1' : '2',
+            'market': encodedMarket,
+            'side': side,
             'orderType': this.stringToBase16(this.safeString(request, 'type')),
             'size': this.scaleNumber(this.safeString(request, 'size')),
             'price': orderPrice,
@@ -2380,15 +2391,13 @@ export default class paradex extends Exchange {
         }
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
-        let response;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateDeleteOrdersByClientIdClientId(this.extend(request, params));
+            const canceled = await this.privateDeleteOrdersByClientIdClientId(this.extend(request, params));
+            return this.parseOrder(canceled);
         }
-        else {
-            request['order_id'] = id;
-            response = await this.privateDeleteOrdersOrderId(this.extend(request, params));
-        }
+        request['order_id'] = id;
+        const response = await this.privateDeleteOrdersOrderId(this.extend(request, params));
         //
         // if success, no response...
         //
@@ -2523,15 +2532,13 @@ export default class paradex extends Exchange {
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
         const paramsOmitted = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
-        let response;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateGetOrdersByClientIdClientId(this.extend(request, paramsOmitted));
+            const order = await this.privateGetOrdersByClientIdClientId(this.extend(request, paramsOmitted));
+            return this.parseOrder(order);
         }
-        else {
-            request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId(this.extend(request, paramsOmitted));
-        }
+        request['order_id'] = id;
+        const response = await this.privateGetOrdersOrderId(this.extend(request, paramsOmitted));
         //
         //     {
         //         "id": "1718941725080201704028870000",
@@ -2832,7 +2839,7 @@ export default class paradex extends Exchange {
                 matching.push(data[i]);
             }
         }
-        const positions = this.parsePositions(matching, [this.safeString(market, 'symbol', '')]);
+        const positions = this.parsePositions(matching, [market['symbol']]);
         return this.safeDict(positions, 0, {});
     }
     /**
@@ -3399,7 +3406,7 @@ export default class paradex extends Exchange {
         let leverage = leverageOption;
         if (leverage === undefined) {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
-            const leverageSymbol = this.safeString(market, 'symbol', '');
+            const leverageSymbol = market['symbol'];
             const currentLeverage = await this.fetchLeverage(leverageSymbol);
             leverage = this.safeInteger(currentLeverage, 'longLeverage');
             if (leverage === undefined) {
@@ -3961,7 +3968,7 @@ export default class paradex extends Exchange {
             requestUntil['start_at'] = since;
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
             // rows and skip since, the range is cut to one page of rows from since
-            const pageWindowEnd = this.sum(this.parseToInt(since), pageSize * rowSpacing);
+            const pageWindowEnd = this.parseToInt(this.sum(since, pageSize * rowSpacing));
             const pageEndAt = this.safeInteger(requestUntil, 'end_at', pageWindowEnd);
             if ((this.safeInteger(requestUntil, 'end_at') === undefined) || (pageEndAt > pageWindowEnd)) {
                 requestUntil['end_at'] = pageWindowEnd;
@@ -4007,7 +4014,7 @@ export default class paradex extends Exchange {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
@@ -4136,7 +4143,7 @@ export default class paradex extends Exchange {
         // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
         if ((errorCode === 'INVALID_REQUEST_PARAMETER') && (message !== undefined)) {
             // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
-            if ((message.indexOf('market') === 0) && (message.indexOf('does not exist') >= 0)) {
+            if (message.startsWith('market') && (message.indexOf('does not exist') >= 0)) {
                 throw new BadSymbol(feedback);
             }
             this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);

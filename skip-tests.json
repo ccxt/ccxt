@@ -1387,6 +1387,9 @@
     },
     "foxbit": {
         "skipMethods": {
+            "watchOrderBook": {
+                "timestamp": "the orderbook snapshot frame carries no timestamp, only the updates do"
+            },
             "ticker": {
                 "lastBetweenBidAsk": "low liquidity, stale last price outside the current bid-ask range"
             },
@@ -1665,7 +1668,8 @@
                 "sideSequence": "todo check"
             },
             "fetchOHLCV": {
-                "compareDuration": "todo review - exchange api might be broken"
+                "compareDuration": "todo review - exchange api might be broken",
+                "compareTimestampToLimit": "the venue ignores to on windows far in the past and returns up to 1000 bars after it"
             }
         }
     },

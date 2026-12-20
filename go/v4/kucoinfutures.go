@@ -56,24 +56,20 @@ func (this *Kucoinfutures) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Kucoinfutures) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	var request map[string]any = map[string]any{
 		"method": "futuresPublicGetAllTickers",
 	}
 	var extendedRequest map[string]any = this.Extend(request, params)
-
 	r := <-this.FetchTickersAsync(symbols, extendedRequest)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -92,13 +88,11 @@ func (this *Kucoinfutures) TransferAsync(code string, amount float64, fromAccoun
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
+	if SafeMapIsNil(this.Markets) {
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -110,41 +104,48 @@ func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 		"currency": this.SafeString(currency, "id"),
 		"amount":   amountToPrecision,
 	}
-	var toAccountString *string = this.ParseTransferType(toAccount)
-	var response map[string]any = nil
-	if (toAccountString != nil && *toAccountString == "TRADE") || (toAccountString != nil && *toAccountString == "MAIN") {
-		request["recAccountType"] = toAccountString
-
-		r1 := <-this.FuturesPrivatePostTransferOut(this.Extend(request, params))
-		if r1.Err != nil {
-			panic(r1.Err)
+	var toAccountString *string = this.ParseTransferType(&toAccount)
+	var transferOut bool = (toAccountString != nil && *toAccountString == "TRADE") || (toAccountString != nil && *toAccountString == "MAIN")
+	if transferOut {
+		if toAccountString != nil {
+			request["recAccountType"] = *toAccountString
+		} else {
+			request["recAccountType"] = nil
 		}
-		response = r1.Value
-	} else if (toAccount == "future") || (toAccount == "swap") || (toAccount == "contract") {
-		request["payAccountType"] = this.ParseTransferType(fromAccount)
-
-		r2 := <-this.FuturesPrivatePostTransferIn(this.Extend(request, params))
-		if r2.Err != nil {
-			panic(r2.Err)
-		}
-		response = r2.Value
+	} else if ((toAccount == "future") || (toAccount == "swap")) || (toAccount == "contract") {
+		request["payAccountType"] = this.ParseTransferType(&fromAccount)
 	} else {
 		panic(BadRequest(this.Id + " transfer() only supports transfers between future/swap, spot and funding accounts"))
 	}
-	var data map[string]any
-	data, _ = response["data"].(map[string]any)
-	if data == nil {
-		data = map[string]any{}
+	var query map[string]any = this.Extend(request, params)
+	var tern1 map[string]any
+	if transferOut {
+		r1 := <-this.FuturesPrivatePostTransferOut(query)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		tern1 = r1.Value
+	} else {
+		r2 := <-this.FuturesPrivatePostTransferIn(query)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		tern1 = r2.Value
 	}
-
+	var response map[string]any = tern1
+	dict2, _ := response["data"].(map[string]any)
+	if dict2 == nil {
+		dict2 = map[string]any{}
+	}
+	var data map[string]any = dict2
 	ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(this.Extend(TransferEntryToMap(this.ParseTransfer(data, currency)), map[string]any{
 		"amount":      this.ParseNumber(amountToPrecision),
 		"fromAccount": fromAccount,
 		"toAccount":   toAccount,
 	}))}
-	return nil
 }
-func (this *Kucoinfutures) ParseTransferType(transferType string) *string {
+
+func (this *Kucoinfutures) ParseTransferType(transferType *string) *string {
 	var transferTypes map[string]any = map[string]any{
 		"spot":    "TRADE",
 		"funding": "MAIN",

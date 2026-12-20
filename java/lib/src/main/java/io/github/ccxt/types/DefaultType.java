@@ -8,6 +8,7 @@ public enum DefaultType {
     MARGIN("margin"),
     OPTION("option"),
     SWAP("swap"),
+    CFD("cfd"),
     FUTURE("future");
 
     private final String value;

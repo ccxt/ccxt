@@ -104,14 +104,14 @@ dependencies = [
 
 [[package]]
 name = "ccxt"
-version = "4.5.96"
+version = "4.5.98"
 dependencies = [
  "ccxt-base",
 ]
 
 [[package]]
 name = "ccxt-base"
-version = "4.5.96"
+version = "4.5.98"
 dependencies = [
  "ccxt-common",
  "futures",
@@ -122,7 +122,7 @@ dependencies = [
 
 [[package]]
 name = "ccxt-common"
-version = "4.5.96"
+version = "4.5.98"
 dependencies = [
  "base64",
  "chrono",
@@ -138,6 +138,7 @@ dependencies = [
  "reqwest",
  "rsa",
  "rustls",
+ "serde",
  "serde_json",
  "sha1",
  "sha2",
@@ -149,14 +150,14 @@ dependencies = [
 
 [[package]]
 name = "ccxt-prediction"
-version = "4.5.96"
+version = "4.5.98"
 dependencies = [
  "ccxt-base",
 ]
 
 [[package]]
 name = "ccxt-pro"
-version = "4.5.96"
+version = "4.5.98"
 dependencies = [
  "ccxt-base",
  "futures",

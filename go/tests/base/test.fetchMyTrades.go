@@ -7,29 +7,24 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchMyTradesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchMyTradesBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchMyTrades"
+		var arg1 string = symbol
+		outcome2 := <-exchange.(ccxt.IFetchMyTrades).FetchMyTradesAsync(&arg1, nil, nil, map[string]any{})
+		if outcome2.Err != nil {
+			panic(outcome2.Err)
+		}
+		trades := ccxt.TradesToList(outcome2.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, trades, symbol)
+		now := exchange.Milliseconds()
+		for i := 0; i < len(trades); i++ {
+			TestTrade(exchange, skippedProperties, method, trades[i], symbol, now, false)
+		}
+		AssertTimestampOrder(exchange, method, symbol, trades, true)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchMyTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchMyTrades"
-
-	r := <-exchange.(ccxt.IFetchMyTrades).FetchMyTradesAsync(&symbol, nil, nil, map[string]any{})
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var trades []any = nil
-	if r.Value != nil {
-		trades = ccxt.TradesToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, trades, symbol)
-	var now int64 = exchange.Milliseconds()
-	for i := 0; i < len(trades); i++ {
-		TestTrade(exchange, skippedProperties, method, trades[i], symbol, now, false)
-	}
-	AssertTimestampOrder(exchange, method, symbol, trades, true)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }
