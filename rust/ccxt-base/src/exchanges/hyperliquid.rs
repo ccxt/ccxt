@@ -1371,6 +1371,7 @@ impl Hyperliquid {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1386,7 +1387,7 @@ impl Hyperliquid {
         let mut marketId: Option<String> = self.coin_to_market_id((name).as_deref());
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
         let mut bidAsk: Option<List> = self.safe_list_k_o(ticker, "impactPxs");
-        return Some(self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("previousClose".to_string(), Value::from(self.safe_number_k_f64(ticker, "prevDayPx"))); __m.insert("close".to_string(), Value::from(self.safe_number_k_f64(ticker, "midPx"))); __m.insert("last".to_string(), Value::from(self.safe_number_k_f64(ticker, "price"))); __m.insert("bid".to_string(), Value::from(self.safe_number_f64(&(bidAsk), Value::from(0i64)))); __m.insert("ask".to_string(), Value::from(self.safe_number_f64(&(bidAsk), Value::from(1i64)))); __m.insert("quoteVolume".to_string(), Value::from(self.safe_number_k_f64(ticker, "dayNtlVlm"))); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }), Some(&(marketResolved))));
+        return Some(self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(13); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("previousClose".to_string(), Value::from(self.safe_number_k_f64(ticker, "prevDayPx"))); __m.insert("close".to_string(), Value::from(self.safe_number_k_f64(ticker, "midPx"))); __m.insert("last".to_string(), Value::from(self.safe_number_k_f64(ticker, "price"))); __m.insert("bid".to_string(), Value::from(self.safe_number_f64(&(bidAsk), Value::from(0i64)))); __m.insert("ask".to_string(), Value::from(self.safe_number_f64(&(bidAsk), Value::from(1i64)))); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_k_f64(ticker, "dayBaseVlm"))); __m.insert("quoteVolume".to_string(), Value::from(self.safe_number_k_f64(ticker, "dayNtlVlm"))); __m.insert("markPrice".to_string(), Value::from(self.safe_number_k_f64(ticker, "markPx"))); __m.insert("indexPrice".to_string(), Value::from(self.safe_number_k_f64(ticker, "oraclePx"))); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }), Some(&(marketResolved))));
     }
 
     pub fn parse_ticker(&self, ticker: &Dict, market: Option<&Market>) -> Dict {
