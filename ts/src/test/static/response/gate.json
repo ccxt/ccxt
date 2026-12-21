@@ -12,6 +12,13 @@
     "methods": {
         "fetchBalance": [
             {
+                "description": "stock account not activated",
+                "method": "fetchBalance",
+                "input": [{"stock":true}],
+                "httpResponse": {"label":"","data":{"equity":"0","balance":"0","available":"0","outable":"0","loan_amount":"0","buy_power":"0","leverage":"0","leave_liquidity":"0","leave_liquidity_rate":"0","aee":"0","options_margin":"0","position_market_value":"0","position_pnl":"0","today_pnl":"0","option_position_market_value":"0","option_position_pnl":"0","option_today_pnl":"0","user_exists":false,"margin_enabled":false,"long_borrowing_rate":""},"timestamp":1797846201697},
+                "parsedResponse": {"info":{"label":"","data":{"equity":"0","balance":"0","available":"0","outable":"0","loan_amount":"0","buy_power":"0","leverage":"0","leave_liquidity":"0","leave_liquidity_rate":"0","aee":"0","options_margin":"0","position_market_value":"0","position_pnl":"0","today_pnl":"0","option_position_market_value":"0","option_position_pnl":"0","option_today_pnl":"0","user_exists":false,"margin_enabled":false,"long_borrowing_rate":""},"timestamp":1797846201697},"timestamp":1797846201697,"USDT":{"total":0,"free":0,"debt":0,"used":0},"free":{"USDT":0},"used":{"USDT":0},"total":{"USDT":0},"debt":{"USDT":0}}
+            },
+            {
                 "description": "stock cash balance",
                 "method": "fetchBalance",
                 "input": [{"stock":true}],
@@ -1911,6 +1918,13 @@
         ],
         "fetchPositions": [
             {
+                "description": "no stock positions",
+                "method": "fetchPositions",
+                "input": [["AAPL.US/USD"]],
+                "httpResponse": {"label":"","data":{"list":[]},"timestamp":1797846202660},
+                "parsedResponse": []
+            },
+            {
                 "description": "stock holdings",
                 "method": "fetchPositions",
                 "input": [["AAPL.US/USD"]],
@@ -2543,6 +2557,13 @@
         ],
         "fetchClosedOrders": [
             {
+                "description": "empty stock history with page size",
+                "method": "fetchClosedOrders",
+                "input": ["AAPL.US/USD",null,5],
+                "httpResponse": {"label":"","data":{"total":0,"total_page":0,"list":[]},"timestamp":1797846203973},
+                "parsedResponse": []
+            },
+            {
                 "description": "filled stock order with commission",
                 "method": "fetchClosedOrders",
                 "input": ["AAPL.US/USD"],
@@ -2950,6 +2971,13 @@
         ],
         "fetchTicker": [
             {
+                "description": "stock pre-market quote with multiple bids",
+                "method": "fetchTicker",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"symbol":"AAPL","bids":[{"p":"336.07","type":1,"user_order":false},{"p":"320.00","type":2,"user_order":false}],"asks":[{"p":"336.59","type":1,"user_order":false}]},"timestamp":1797846202173},
+                "parsedResponse": {"symbol":"AAPL.US/USD","timestamp":1797846202173,"datetime":"2026-12-21T09:43:22.173Z","bid":336.07,"ask":336.59,"info":{"symbol":"AAPL","bids":[{"p":"336.07","type":1,"user_order":false},{"p":"320.00","type":2,"user_order":false}],"asks":[{"p":"336.59","type":1,"user_order":false}]},"bidVolume":null,"askVolume":null,"high":null,"low":null,"open":null,"close":null,"last":null,"change":null,"percentage":null,"average":null,"vwap":null,"baseVolume":null,"quoteVolume":null,"previousClose":null,"indexPrice":null,"markPrice":null}
+            },
+            {
                 "description": "stock best bid and ask",
                 "method": "fetchTicker",
                 "input": ["AAPL.US/USD"],
@@ -3046,6 +3074,13 @@
             }
         ],
         "fetchOpenOrders": [
+            {
+                "description": "no open stock orders",
+                "method": "fetchOpenOrders",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"list":[]},"timestamp":1797846203486},
+                "parsedResponse": []
+            },
             {
                 "description": "partially filled stock buy",
                 "method": "fetchOpenOrders",

@@ -169,6 +169,13 @@
         ],
         "createOrder": [
             {
+                "description": "minimum fractional AAPL limit buy",
+                "method": "createOrder",
+                "input": ["AAPL.US/USD","limit","buy",0.01,322.62],
+                "url": "https://api.gateio.ws/api/v4/stock/orders",
+                "output": {"symbol":"AAPL","volume":"0.01","side":2,"price_type":"limit","trading_session":"all","time_in_force":"day","price":"322.62"}
+            },
+            {
                 "description": "BTC ETF routes to stock orders with the unqualified ticker",
                 "method": "createOrder",
                 "url": "https://api.gateio.ws/api/v4/stock/orders",
@@ -861,6 +868,12 @@
             }
         ],
         "fetchClosedOrders": [
+            {
+                "description": "empty stock history with page size",
+                "method": "fetchClosedOrders",
+                "input": ["AAPL.US/USD",null,5],
+                "url": "https://api.gateio.ws/api/v4/stock/orders/history?symbol=AAPL&page_size=5"
+            },
             {
                 "description": "stock order history",
                 "method": "fetchClosedOrders",
