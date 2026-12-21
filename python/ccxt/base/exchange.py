@@ -4333,14 +4333,24 @@ class BaseExchange(object):
             'expiryDatetime': None,
             'strike': None,
             'optionType': None,
-            'precision': {
+            'precision': None,
+            'limits': None,
+            'marginModes': None,
+            'created': None,
+            'info': None,
+        }
+        # Keep field order but allocate nested defaults only when the exchange omitted them.
+        result = self.extend(cleanStructure) if (market is None) else self.extend(cleanStructure, market)
+        if (market is None) or not ('precision' in market):
+            result['precision'] = {
                 'amount': None,
                 'price': None,
                 'cost': None,
                 'base': None,
                 'quote': None,
-            },
-            'limits': {
+            }
+        if (market is None) or not ('limits' in market):
+            result['limits'] = {
                 'leverage': {
                     'min': None,
                     'max': None,
@@ -4357,30 +4367,25 @@ class BaseExchange(object):
                     'min': None,
                     'max': None,
                 },
-            },
-            'marginModes': {
+            }
+        if (market is None) or not ('marginModes' in market):
+            result['marginModes'] = {
                 'cross': None,
                 'isolated': None,
-            },
-            'created': None,
-            'info': None,
-        }
-        if market is not None:
-            result = self.extend(cleanStructure, market)
-            # set undefined swap/future/etc
-            if self.safe_bool(result, 'spot', False):
-                if self.safe_bool(result, 'contract') is None:
-                    result['contract'] = False
-                if self.safe_bool(result, 'swap') is None:
-                    result['swap'] = False
-                if self.safe_bool(result, 'future') is None:
-                    result['future'] = False
-                if self.safe_bool(result, 'option') is None:
-                    result['option'] = False
-                if self.safe_bool(result, 'index') is None:
-                    result['index'] = False
-            return result
-        return self.extend(cleanStructure)
+            }
+        if self.safe_bool(result, 'spot', False):
+            # The merged structure already contains these keys, so check their types directly.
+            if not isinstance(result['contract'], bool):
+                result['contract'] = False
+            if not isinstance(result['swap'], bool):
+                result['swap'] = False
+            if not isinstance(result['future'], bool):
+                result['future'] = False
+            if not isinstance(result['option'], bool):
+                result['option'] = False
+            if not isinstance(result['index'], bool):
+                result['index'] = False
+        return result
 
     def set_markets(self, markets: object, currencies: object = None) -> dict[str, Market]:
         values = []
@@ -6324,9 +6329,14 @@ class BaseExchange(object):
         })
 
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
+        if (marketId is None) and (market is not None):
+            return market
         if marketId is not None:
-            if (self.markets_by_id is not None) and (marketId in self.markets_by_id):
-                markets = self.safe_list(self.markets_by_id, marketId, [])
+            # Look up known ids once, retaining the ambiguity checks for malformed entries.
+            markets = self.safe_list(self.markets_by_id, marketId)
+            if (markets is None) and (self.markets_by_id is not None) and (marketId in self.markets_by_id):
+                markets = []
+            if markets is not None:
                 numMarkets = len(markets)
                 if numMarkets == 1:
                     return markets[0]
