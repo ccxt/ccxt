@@ -2102,14 +2102,27 @@ public partial class BaseExchange
             { "expiryDatetime", null },
             { "strike", null },
             { "optionType", null },
-            { "precision", new Dictionary<string, object>() {
+            { "precision", null },
+            { "limits", null },
+            { "marginModes", null },
+            { "created", null },
+            { "info", null }
+        };
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        Dictionary<string, object> result = ((((market == null))) ? this.extend(cleanStructure) : this.extend(cleanStructure, market));
+        if ((((market == null)) || !(((market != null && market.ContainsKey("precision"))))))
+        {
+            result["precision"] = new Dictionary<string, object>() {
                 { "amount", null },
                 { "price", null },
                 { "cost", null },
                 { "base", null },
                 { "quote", null }
-            } },
-            { "limits", new Dictionary<string, object>() {
+            };
+        }
+        if ((((market == null)) || !(((market != null && market.ContainsKey("limits"))))))
+        {
+            result["limits"] = new Dictionary<string, object>() {
                 { "leverage", new Dictionary<string, object>() {
                     { "min", null },
                     { "max", null }
@@ -2126,44 +2139,40 @@ public partial class BaseExchange
                     { "min", null },
                     { "max", null }
                 } }
-            } },
-            { "marginModes", new Dictionary<string, object>() {
+            };
+        }
+        if ((((market == null)) || !(((market != null && market.ContainsKey("marginModes"))))))
+        {
+            result["marginModes"] = new Dictionary<string, object>() {
                 { "cross", null },
                 { "isolated", null }
-            } },
-            { "created", null },
-            { "info", null }
-        };
-        if ((market != null))
-        {
-            Dictionary<string, object> result = this.extend(cleanStructure, market);
-            // set undefined swap/future/etc
-            if ((this.safeBool(result, "spot", false) == true))
-            {
-                if ((this.safeBool(result, "contract") == null))
-                {
-                    result["contract"] = false;
-                }
-                if ((this.safeBool(result, "swap") == null))
-                {
-                    result["swap"] = false;
-                }
-                if ((this.safeBool(result, "future") == null))
-                {
-                    result["future"] = false;
-                }
-                if ((this.safeBool(result, "option") == null))
-                {
-                    result["option"] = false;
-                }
-                if ((this.safeBool(result, "index") == null))
-                {
-                    result["index"] = false;
-                }
-            }
-            return result;
+            };
         }
-        return this.extend(cleanStructure);
+        if ((this.safeBool(result, "spot", false) == true))
+        {
+            // The merged structure already contains these keys, so check their types directly.
+            if (!(((result != null && result.ContainsKey("contract") ? result["contract"] : null)) is bool))
+            {
+                result["contract"] = false;
+            }
+            if (!(((result != null && result.ContainsKey("swap") ? result["swap"] : null)) is bool))
+            {
+                result["swap"] = false;
+            }
+            if (!(((result != null && result.ContainsKey("future") ? result["future"] : null)) is bool))
+            {
+                result["future"] = false;
+            }
+            if (!(((result != null && result.ContainsKey("option") ? result["option"] : null)) is bool))
+            {
+                result["option"] = false;
+            }
+            if (!(((result != null && result.ContainsKey("index") ? result["index"] : null)) is bool))
+            {
+                result["index"] = false;
+            }
+        }
+        return result;
     }
 
     public virtual IDictionary<string, object> setMarkets(IList<object> markets, object currencies = null)
@@ -5178,11 +5187,20 @@ public partial class BaseExchange
 
     public virtual Dictionary<string, object> safeMarket(string marketId = null, IDictionary<string, object> market = null, string? delimiter = null, string marketType = null)
     {
+        if ((((marketId == null)) && ((market != null))))
+        {
+            return ((Dictionary<string, object>)market);
+        }
         if ((marketId != null))
         {
-            if ((((this.markets_by_id != null)) && ((this.markets_by_id != null && marketId != null && this.markets_by_id.ContainsKey(marketId)))))
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            List<object> markets = this.safeList(this.markets_by_id, marketId);
+            if (((((markets == null)) && ((this.markets_by_id != null))) && ((this.markets_by_id != null && marketId != null && this.markets_by_id.ContainsKey(marketId)))))
             {
-                List<object> markets = this.safeList(this.markets_by_id, marketId, new List<object>() {});
+                markets = new List<object>();
+            }
+            if ((markets != null))
+            {
                 Int64 numMarkets = (markets?.Count ?? 0);
                 if ((numMarkets == 1L))
                 {
