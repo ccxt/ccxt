@@ -1591,7 +1591,7 @@ public partial class BaseExchange
             this.setSandboxMode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((((this.safeBool(userConfig, "sandbox", false) == true)) || ((this.safeBool(userConfig, "testnet", false) == true))))
+        if (((this.safeBool(userConfig, "sandbox", false) == true) || (this.safeBool(userConfig, "testnet", false) == true)))
         {
             this.setSandboxMode(true);
         }

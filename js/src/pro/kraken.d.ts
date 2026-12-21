@@ -4,7 +4,7 @@ import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 export default class kraken extends krakenRest {
     describe(): Dict;
-    orderRequestWs(method: string, symbol: string, type: string, request: Dict, orderParams: Dict, amount: Num, price?: Num, params?: Dict): [Dict, Dict];
+    buildOrderParamsWs(method: string, symbol: string, type: OrderType, orderParams: Dict, price: Num, params: Dict): Dict;
     /**
      * @method
      * @name kraken#createOrderWs

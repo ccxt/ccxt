@@ -144,6 +144,8 @@ class BaseExchange {
 
     public $options = array(); // exchange-specific options if any
     public $isSandboxModeEnabled = false;
+    public $sandbox = false; // for backward-compatibility
+    public $testnet = false; // alias of sandbox
 
     public $skipJsonOnStatusCodes = false; // TODO: reserved, rewrite the curl routine to parse JSON body anyway
     public $quoteJsonNumbers = true; // treat numbers in json as quoted precise strings
@@ -4423,7 +4425,7 @@ class BaseExchange {
             $this->set_sandbox_mode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if (($this->safe_bool($userConfig, 'sandbox', false)) || ($this->safe_bool($userConfig, 'testnet', false))) {
+        if ($this->safe_bool($userConfig, 'sandbox', false) || $this->safe_bool($userConfig, 'testnet', false)) {
             $this->set_sandbox_mode(true);
         }
     }

@@ -79,6 +79,8 @@ class BaseExchange {
     static { this.ccxtVersion = '4.5.98'; }
     constructor(userConfig = {}) {
         this.isSandboxModeEnabled = false;
+        this.sandbox = false; // for backward-compatibility
+        this.testnet = false; // alias of sandbox
         this.certified = false;
         this.pro = false;
         this.countries = undefined;
@@ -1566,6 +1568,17 @@ class BaseExchange {
             });
         }
         return future;
+    }
+    // Send through the watch connection and throttle without waiting for an incoming message.
+    async sendWsMessage(url, message) {
+        const client = this.client(url);
+        const backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        await client.connect(backoffDelay);
+        if (this.enableRateLimit && (client.throttle !== undefined)) {
+            const options = this.safeDict(this.options, 'ws');
+            await client.throttle(this.safeFloat(options, 'cost', 1));
+        }
+        await client.send(message);
     }
     watch(url, messageHash, message = undefined, subscribeHash = undefined, subscription = undefined) {
         //
@@ -3295,7 +3308,7 @@ class BaseExchange {
             this.setSandboxMode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((this.safeBool(userConfig, 'sandbox', false)) || (this.safeBool(userConfig, 'testnet', false))) {
+        if (this.safeBool(userConfig, 'sandbox', false) || this.safeBool(userConfig, 'testnet', false)) {
             this.setSandboxMode(true);
         }
     }

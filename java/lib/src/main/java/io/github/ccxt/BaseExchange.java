@@ -2765,6 +2765,12 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
+    public CompletableFuture<Void> sendWsMessage(String url, Map<String, Object> message) {
+        var client = this.client(url);
+        int backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        return client.connect(backoffDelay).thenCompose(connected -> client.send(message));
+    }
+
     // T is the class the handlers resolve for messageHash (ArrayCache, WsOrderBook, ...), bound per call site
     @SuppressWarnings("unchecked")
     public <T> CompletableFuture<T> watch(Object url, Object messageHash2, Object message, Object subscribeHash2, Object subscription) {
@@ -5729,7 +5735,7 @@ public class BaseExchange implements SharedExchangeSurface {
             this.setSandboxMode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((((Boolean.TRUE.equals(this.safeBool(userConfig, "sandbox", false)))) || ((Boolean.TRUE.equals(this.safeBool(userConfig, "testnet", false)))))) {
+        if (((Boolean.TRUE.equals(this.safeBool(userConfig, "sandbox", false))) || (Boolean.TRUE.equals(this.safeBool(userConfig, "testnet", false))))) {
             this.setSandboxMode(true);
         }
     }

@@ -309,6 +309,8 @@ class BaseExchange(object):
     currencies = {}
     options = None  # Python does not allow to define properties in run-time with setattr
     isSandboxModeEnabled = False
+    sandbox = False  # for backward-compatibility
+    testnet = False  # alias of sandbox
     accounts = None
     positions = None
     positionsByType = None
@@ -3667,7 +3669,7 @@ class BaseExchange(object):
         if isSandbox:
             self.set_sandbox_mode(True)
         # compatibility for sandbox/testnet options in userConfig
-        if (self.safe_bool(userConfig, 'sandbox', False)) or (self.safe_bool(userConfig, 'testnet', False)):
+        if self.safe_bool(userConfig, 'sandbox', False) or self.safe_bool(userConfig, 'testnet', False):
             self.set_sandbox_mode(True)
 
     def has_autocorrect(self) -> None:

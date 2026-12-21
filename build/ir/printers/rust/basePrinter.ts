@@ -338,7 +338,7 @@ export class RustBasePrinter implements IRPrinter {
                 mutatingMethods, recursiveCalls: new Set(), retTy, ownMethods, ownMethodSigs,
                 indentUnit: '    ', vars: new Map(), cacheRows: new Map(), tmpCounter: 0,
                 params: new Map(method.params.map((p, i) => [p.name, paramTys[i]])),
-                inTrySync: false, inTryAsync: false, breakFlags: new Map(), base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
+                inTrySync: false, inTryAsync: false, base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
             };
             if (plan.unified) this.emitUnified(lines, ctx, plan, plan.unified);
             else this.emitBase(lines, ctx, plan);

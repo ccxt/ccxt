@@ -798,6 +798,10 @@ public partial class blofin : ccxt.blofin
                 client.resolve(new List<object>() { position }, ((channelName + ":") + this.safeString(position, "symbol", "")));
             }
         }
+        if ((channelName != null))
+        {
+            client.resolve(newPositions, channelName);
+        }
     }
 
     /**

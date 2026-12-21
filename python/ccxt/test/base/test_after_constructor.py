@@ -46,7 +46,47 @@ def helper_test_sandbox_state(exchange, expect_enabled=True):
         assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://example.com'
         assert exchange.safe_string(exchange.safe_value(exchange.urls, 'test'), 'public') == 'https://testnet.org'
 
-def helper_test_init_sandbox():
+def helper_test_init_sandbox_props():
+    # todo: sandbox for real exchanges
+    opts = {
+        'id': 'sampleexchange',
+        'sandbox': False,
+        'testnet': False,
+        'urls': {
+            'api': {
+                'public': 'https://example.com',
+            },
+            'test': {
+                'public': 'https://testnet.org',
+            },
+        },
+    }
+    #
+    # CASE A: when sandbox is not enabled
+    #
+    exchange3 = ccxt.Exchange(opts)
+    helper_test_sandbox_state(exchange3, False)
+    exchange3.set_sandbox_mode(True)
+    helper_test_sandbox_state(exchange3, True)
+    #
+    # CASE B: when sandbox is enabled
+    #
+    opts['sandbox'] = True
+    exchange4 = ccxt.Exchange(opts)
+    helper_test_sandbox_state(exchange4, True)
+    exchange4.set_sandbox_mode(False)
+    helper_test_sandbox_state(exchange4, False)
+    #
+    # same for `testnet`
+    #
+    opts['sandbox'] = False
+    opts['testnet'] = True
+    exchange5 = ccxt.Exchange(opts)
+    helper_test_sandbox_state(exchange5, True)
+    exchange5.set_sandbox_mode(False)
+    helper_test_sandbox_state(exchange5, False)
+
+def helper_test_init_sandbox_opts():
     # todo: sandbox for real exchanges
     opts = {
         'id': 'sampleexchange',
@@ -87,6 +127,10 @@ def helper_test_init_sandbox():
     helper_test_sandbox_state(exchange5, True)
     exchange5.set_sandbox_mode(False)
     helper_test_sandbox_state(exchange5, False)
+
+def helper_test_init_sandbox():
+    helper_test_init_sandbox_opts()
+    helper_test_init_sandbox_props()
 
 def helper_test_init_market():
     # ############# markets ############# //

@@ -35,8 +35,7 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchOrderBook", true); put("watchOrderBookForSymbols", true); put("watchOrders", true); put("watchTicker", true); put("watchTickers", true); put("watchBidsAsks", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("unWatchOHLCV", true); put("unWatchTrades", true); put("unWatchTradesForSymbols", true); put("createOrderWs", true); put("editOrderWs", true); put("cancelOrderWs", true); put("cancelOrdersWs", true); put("cancelAllOrdersWs", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://ws.kraken.com"); put("private", "wss://ws-auth.kraken.com"); put("privateV2", "wss://ws-auth.kraken.com/v2"); put("publicV2", "wss://ws.kraken.com/v2"); put("beta", "wss://beta-ws.kraken.com"); put("beta-private", "wss://beta-ws-auth.kraken.com"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); put("ordersLimit", 1000L); put("symbolsByOrderId", new HashMap<String, Object>()); put("watchOrderBook", new HashMap<String, Object>() {{ put("checksum", false); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); put("keepAlive", 6000L); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("Event(s) not found", BadRequest.class); }}); put("broad", new HashMap<String, Object>() {{ put("Already subscribed", BadRequest.class); put("Currency pair not in ISO 4217-A3 format", BadSymbol.class); put("Currency pair not supported", BadSymbol.class); put("Malformed request", BadRequest.class); put("Pair field must be an array", BadRequest.class); put("Pair field unsupported for this subscription type", BadRequest.class); put("Pair(s) not found", BadSymbol.class); put("Subscription book depth must be an integer", BadRequest.class); put("Subscription depth not supported", BadRequest.class); put("Subscription field must be an object", BadRequest.class); put("Subscription name invalid", BadRequest.class); put("Subscription object unsupported field", BadRequest.class); put("Subscription ohlc interval must be an integer", BadRequest.class); put("Subscription ohlc interval not supported", BadRequest.class); put("Subscription ohlc requires interval", BadRequest.class); put("EAccount:Invalid permissions", PermissionDenied.class); put("EAuth:Account temporary disabled", AccountSuspended.class); put("EAuth:Account unconfirmed", AuthenticationError.class); put("EAuth:Rate limit exceeded", RateLimitExceeded.class); put("EAuth:Too many requests", RateLimitExceeded.class); put("EDatabase: Internal error (to be deprecated)", ExchangeError.class); put("EGeneral:Internal error[:<code>]", ExchangeError.class); put("EGeneral:Invalid arguments", BadRequest.class); put("EOrder:Cannot open opposing position", InvalidOrder.class); put("EOrder:Cannot open position", InvalidOrder.class); put("EOrder:Insufficient funds (insufficient user funds)", InsufficientFunds.class); put("EOrder:Insufficient margin (exchange does not have sufficient funds to allow margin trading)", InsufficientFunds.class); put("EOrder:Invalid price", InvalidOrder.class); put("EOrder:Margin allowance exceeded", InvalidOrder.class); put("EOrder:Margin level too low", InvalidOrder.class); put("EOrder:Margin position size exceeded (client would exceed the maximum position size for this pair)", InvalidOrder.class); put("EOrder:Order minimum not met (volume too low)", InvalidOrder.class); put("EOrder:Orders limit exceeded", InvalidOrder.class); put("EOrder:Positions limit exceeded", InvalidOrder.class); put("EOrder:Rate limit exceeded", RateLimitExceeded.class); put("EOrder:Scheduled orders limit exceeded", InvalidOrder.class); put("EOrder:Unknown position", OrderNotFound.class); put("EOrder:Unknown order", OrderNotFound.class); put("EOrder:Invalid order", InvalidOrder.class); put("EService:Deadline elapsed", ExchangeNotAvailable.class); put("EService:Market in cancel_only mode", NotSupported.class); put("EService:Market in limit_only mode", NotSupported.class); put("EService:Market in post_only mode", NotSupported.class); put("EService:Unavailable", ExchangeNotAvailable.class); put("ETrade:Invalid request", BadRequest.class); put("ESession:Invalid session", AuthenticationError.class); }}); }}); }}); }});
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> orderRequestWs(String method, String symbol, String type, Map<String, Object> request, Map<String, Object> orderParams, Object amount, Object price, Map<String, Object> params) {
-        if (params == null) { params = new HashMap<String, Object>(); }
+    public Map<String, Object> buildOrderParamsWs(String method, String symbol, String type, Map<String, Object> orderParams, Object price, Map<String, Object> params) {
         Boolean isLimitOrder = ((type) != null && (type).endsWith("limit"));
         if (Boolean.TRUE.equals(isLimitOrder)) {
             if (((price) == null)) {
@@ -197,18 +196,11 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
                 }
             }
         }
-        Boolean isCreateOrder = (java.util.Objects.equals(method, "createOrderWs"));
-        Map<String, Object> paramsCreate = paramsPostOnly;
-        if (Boolean.TRUE.equals(isCreateOrder)) {
-            paramsCreate = this.omit(paramsPostOnly, new ArrayList<String>(Arrays.asList("reduceOnly", "timeInForce")));
+        Map<String, Object> exchangeParams = this.omit(paramsPostOnly, new ArrayList<String>(Arrays.asList("clientOrderId", "cost", "postOnly", "reduceOnly", "timeInForce", "stopLossPrice", "takeProfitPrice", "offset", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent")));
+        if (((Boolean.TRUE.equals(isPresetStopLoss)) || (Boolean.TRUE.equals(isPresetTakeProfit)))) {
+            exchangeParams = this.omit(exchangeParams, new ArrayList<String>(Arrays.asList("stopLoss", "takeProfit")));
         }
-        Map<String, Object> paramsPreset = paramsCreate;
-        if (((Boolean.TRUE.equals(isCreateOrder)) && ((((Boolean.TRUE.equals(isPresetStopLoss)) || (Boolean.TRUE.equals(isPresetTakeProfit))))))) {
-            paramsPreset = this.omit(paramsCreate, new ArrayList<String>(Arrays.asList("stopLoss", "takeProfit")));
-        }
-        Map<String, Object> paramsOmitted = this.omit(paramsPreset, new ArrayList<String>(Arrays.asList("clientOrderId", "cost", "offset", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent")));
-        (request).put("params", orderParams);
-        return new Pair<>(request, paramsOmitted);
+        return this.deepExtend(orderParams, exchangeParams);
     }
 
     /**
@@ -240,12 +232,9 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         orderParams.put("token", token);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "add_order");
-        request.put("params", orderParams);
+        request.put("params", this.buildOrderParamsWs("createOrderWs", symbol, type, orderParams, price, params));
         request.put("req_id", requestId);
-        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.orderRequestWs("createOrderWs", symbol, type, request, orderParams, amount, price, params);
-        Map<String, Object> requestValue = _arr2.first();
-        Map<String, Object> paramsValue = _arr2.second();
-        return new Order((this.<Map<String, Object>>watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash, null)).join());
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleCreateEditOrder(Client client, Map<String, Object> message) {
@@ -307,12 +296,9 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
         orderParams.put("token", token);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "amend_order");
-        request.put("params", orderParams);
+        request.put("params", this.buildOrderParamsWs("editOrderWs", symbol, type, orderParams, price, params));
         request.put("req_id", requestId);
-        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.orderRequestWs("editOrderWs", symbol, type, request, orderParams, amount, price, params);
-        Map<String, Object> requestValue = _arr2.first();
-        Map<String, Object> paramsValue = _arr2.second();
-        return new Order((this.<Map<String, Object>>watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash, null)).join());
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     /**

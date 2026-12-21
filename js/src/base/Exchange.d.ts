@@ -25,6 +25,8 @@ export declare class BaseExchange {
     static ccxtVersion: string;
     options: Dict;
     isSandboxModeEnabled: boolean;
+    sandbox: boolean;
+    testnet: boolean;
     api: Dictionary<Dict>;
     certified: boolean;
     pro: boolean;
@@ -519,6 +521,7 @@ export declare class BaseExchange {
     client(url: Str): WsClient;
     calculateWsBackoffDelay(url: string): number;
     watchMultiple(url: Str, messageHashes: string[], message?: unknown, subscribeHashes?: Strings, subscription?: unknown): FutureInterface;
+    sendWsMessage(url: string, message: Dict): Promise<void>;
     watch(url: Str, messageHash: Str, message?: unknown, subscribeHash?: Str | int | boolean, subscription?: unknown): FutureInterface;
     onConnected(client: Client, message?: unknown): void;
     onError(client: Client, error: unknown): void;
