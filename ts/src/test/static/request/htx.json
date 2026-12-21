@@ -1362,6 +1362,48 @@
                 ]
             },
             {
+                "description": "+1m +since +limit (contract): a distant until must not widen the page",
+                "method": "fetchOHLCV",
+                "forceCheckKeys": [ "from", "to" ],
+                "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&from=1767225600&to=1767225660&contract_code=BTC-USDT",
+                "input": [
+                  "BTC/USDT:USDT",
+                  "1m",
+                  1767225600000,
+                  2,
+                  {
+                    "until": 1767345600000
+                  }
+                ]
+            },
+            {
+                "description": "+1m +since +limit (contract): an earlier until shortens the page",
+                "method": "fetchOHLCV",
+                "forceCheckKeys": [ "from", "to" ],
+                "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&from=1767225600&to=1767225690&contract_code=BTC-USDT",
+                "input": [
+                  "BTC/USDT:USDT",
+                  "1m",
+                  1767225600000,
+                  5,
+                  {
+                    "until": 1767225690000
+                  }
+                ]
+            },
+            {
+                "description": "+1m +since (contract): limit one starts at the first open at or after since",
+                "method": "fetchOHLCV",
+                "forceCheckKeys": [ "from", "to" ],
+                "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&from=1767225660&to=1767225660&contract_code=BTC-USDT",
+                "input": [
+                  "BTC/USDT:USDT",
+                  "1m",
+                  1767225600001,
+                  1
+                ]
+            },
+            {
                 "description": "+1m +since +limit +until",
                 "method": "fetchOHLCV",
                 "url": "https://api.huobi.pro/market/history/candles?period=1min&symbol=btcusdt&from=1620000000&size=5&to=1620000090",

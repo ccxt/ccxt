@@ -3040,6 +3040,7 @@ export default class htx extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch on endpoints that support a time range
      * @param {string} [params.useHistoricalEndpointForSpot] true/false - whether use the historical candles endpoint for spot markets or default klines endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -3057,8 +3058,8 @@ export default class htx extends Exchange {
             // 'symbol': market['id'], // spot, future
             // 'contract_code': market['id'], // swap
             // 'size': 1000, // max 1000 for spot, 2000 for contracts
-            // 'from': parseInt ((since / 1000).toString ()), spot only
-            // 'to': this.seconds (), spot only
+            // 'from': start time in seconds
+            // 'to': end time in seconds
         };
         const priceType = this.safeString2 (paramsPaginate, 'priceType', 'price');
         const paramsOmitted: Dict = this.omit (paramsPaginate, [ 'priceType', 'price' ]);
@@ -3068,29 +3069,36 @@ export default class htx extends Exchange {
         if (until !== undefined) {
             untilSeconds = this.parseToInt (until / 1000);
         }
-        const isContract = (market['contract'] === true);
-        // the range sets the count alone, and HTX refuses one wider than 2000 candles
-        const contractLimit: number = (limit !== undefined) ? Math.min (limit, 2000) : 2000;
         let rangeLimit = limit;
-        if (isContract) {
+        if (market['contract']) {
+            // HTX refuses ranges wider than 2000 candles
+            const contractLimit: number = (limit !== undefined) ? Math.min (limit, 2000) : 2000;
             rangeLimit = contractLimit;
-        }
-        if (isContract) {
             if (priceType === undefined) {
                 // from & to set the range alone: with size as well, the exchange ignores them and returns the latest candles
                 // https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
                 const duration = this.parseTimeframe (timeframe);
+                const span = duration * (contractLimit - 1);
                 if (since === undefined) {
                     const rangeEnd = (untilSeconds !== undefined) ? untilSeconds : this.seconds ();
-                    request['from'] = rangeEnd - duration * (contractLimit - 1);
+                    request['from'] = rangeEnd - span;
                     request['to'] = rangeEnd;
                 } else {
-                    const start = this.parseToInt (since / 1000);
+                    let start = this.parseToInt (since / 1000);
+                    // HTX rounds from down, losing one candle to the since filter. Daily and longer candles use calendar boundaries in UTC+8.
+                    if (duration < 86400) {
+                        start = this.parseToInt (Math.ceil (since / (duration * 1000))) * duration;
+                    }
+                    if ((untilSeconds !== undefined) && (start > untilSeconds)) {
+                        return [];
+                    }
+                    // Pagination passes the same until to every page, so it can shorten but not extend this page.
+                    const endByLimit: int = this.sum (start, span);
                     request['from'] = start;
-                    request['to'] = (untilSeconds !== undefined) ? untilSeconds : this.sum (start, duration * (contractLimit - 1));
+                    request['to'] = (untilSeconds !== undefined) ? Math.min (endByLimit, untilSeconds) : endByLimit;
                 }
             } else if (limit !== undefined) {
-                request['size'] = Math.min (limit, 2000);
+                request['size'] = contractLimit;
             }
         }
         const response: NullableDict = await this.fetchOHLCVResponse (market, request, priceType, since, untilSeconds, limit, paramsUntil);
