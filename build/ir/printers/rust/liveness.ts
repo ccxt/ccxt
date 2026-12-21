@@ -328,13 +328,19 @@ export function computeLastUseNodes(method: IRMethod, paramTypes?: ReadonlyMap<s
         }
     };
 
+    const isSafeShapeMethod = (m: string): boolean =>
+        m === 'safeDict' || m === 'safeDict2' || m === 'safeDictN'
+        || m === 'safeList' || m === 'safeList2' || m === 'safeListN';
     const findBorrowRootRef = (expr: IRExpr | undefined): { ref: IRExpr; bare: boolean } | undefined => {
         let cur = expr;
         let bare = true;
         while (cur) {
             if (cur.kind === 'paren' || cur.kind === 'cast') cur = cur.expr;
             else if (cur.kind === 'dictGet' || cur.kind === 'arrGet' || cur.kind === 'propGet') { cur = cur.target; bare = false; }
-            else break;
+            else if (cur.kind === 'methodCall' && cur.receiver.kind === 'thisRef' && isSafeShapeMethod(cur.method) && cur.args[0]) {
+                cur = cur.args[0];
+                bare = false;
+            } else break;
         }
         return cur?.kind === 'varRef' ? { ref: cur, bare } : undefined;
     };
@@ -552,11 +558,17 @@ export function computeLastUseNodes(method: IRMethod, paramTypes?: ReadonlyMap<s
     for (const sym of nodeToSym.values()) {
         symRefCount.set(sym.id, (symRefCount.get(sym.id) ?? 0) + 1);
     }
-    const borrowRootBySym = new Map<number, number>();
+    const borrowRootsBySym = new Map<number, number[]>();
     for (const cand of borrowAliasCandidates) {
         if (cand.bare && (symRefCount.get(cand.rootId) ?? 0) <= 1) continue;
-        const ult = borrowRootBySym.get(cand.rootId) ?? cand.rootId;
-        borrowRootBySym.set(cand.symId, ult);
+        const roots = [cand.rootId];
+        const anc = borrowRootsBySym.get(cand.rootId);
+        if (anc) {
+            for (const id of anc) {
+                if (!roots.includes(id)) roots.push(id);
+            }
+        }
+        borrowRootsBySym.set(cand.symId, roots);
     }
 
     // -----------------------------------------------------------------------
@@ -593,8 +605,10 @@ export function computeLastUseNodes(method: IRMethod, paramTypes?: ReadonlyMap<s
             const sym = nodeToSym.get(expr);
             if (sym) {
                 out.add(sym.id);
-                const rootId = borrowRootBySym.get(sym.id);
-                if (rootId !== undefined) out.add(rootId);
+                const roots = borrowRootsBySym.get(sym.id);
+                if (roots) {
+                    for (const rootId of roots) out.add(rootId);
+                }
             }
             break;
         }
@@ -868,8 +882,10 @@ export function computeLastUseNodes(method: IRMethod, paramTypes?: ReadonlyMap<s
             }
             const before = new Set(liveAfter);
             before.add(sym.id);
-            const rootId = borrowRootBySym.get(sym.id);
-            if (rootId !== undefined) before.add(rootId);
+            const roots = borrowRootsBySym.get(sym.id);
+            if (roots) {
+                for (const rootId of roots) before.add(rootId);
+            }
             return before;
         }
         case 'paren':

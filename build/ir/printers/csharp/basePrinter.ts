@@ -18,6 +18,7 @@ const predictionFields = [
 
 export class CSharpBasePrinter extends CSharpPrinter {
     protected override readonly multiline = true;
+    protected override get isBaseClass(): boolean { return true; }
     private readonly methods = new Map<string, IRMethod[]>();
     private readonly signatures = new Map<IRMethod, MethodSignature>();
 

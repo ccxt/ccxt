@@ -1049,6 +1049,13 @@ function tryBorrowImmutableLocal(
         else if (cur.kind === 'propGet') {
             if (cur.target.kind === 'thisRef' && ctx.localOptions && cur.prop === 'options') usesLocalOptions = true;
             cur = cur.target;
+        } else if (
+            cur.kind === 'methodCall' && cur.receiver.kind === 'thisRef'
+            && (cur.method === 'safeDict' || cur.method === 'safeDict2' || cur.method === 'safeDictN'
+                || cur.method === 'safeList' || cur.method === 'safeList2' || cur.method === 'safeListN')
+            && cur.args[0]
+        ) {
+            cur = cur.args[0];
         } else break;
     }
     if (cur.kind === 'thisRef') {

@@ -76,6 +76,8 @@ const endpoints: Record<string, string[]> = {
 const endpointNames = ['methodEndpoint', 'methodTimeframeEndpoint', 'methodSymbolEndpoint'];
 
 class BaseContext extends JavaPrintContext {
+    override readonly isBaseExchange = this.className === 'BaseExchange';
+
     override resolveMethodSpec(m: IRMethod): JavaMethodSpec {
         const spec = super.resolveMethodSpec(m);
         const name = m.name;

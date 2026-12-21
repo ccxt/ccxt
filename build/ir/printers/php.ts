@@ -19,6 +19,7 @@ import {
     isNullableType,
     isNumericType,
     isStringIRType,
+    unwrapNullable,
     type IRClass,
     type IRComment,
     type IRComments,
@@ -87,6 +88,48 @@ function stmtAlwaysThrows(stmt: IRStmt): boolean {
 
 function bodyAlwaysThrows(stmts: readonly IRStmt[]): boolean {
     return stmts.some(stmtAlwaysThrows);
+}
+
+const PHP_SHAPE_HELPERS = new Set(['safeBool', 'safeDict', 'safeList']);
+
+function bodyAssignsVar(stmts: readonly IRStmt[], varName: string): boolean {
+    let assigned = false;
+    walkIR(stmts, (node) => {
+        if (assigned) return false;
+        if (node.kind === 'assign' || node.kind === 'compoundAssign') {
+            if (node.target.kind === 'varRef' && node.target.name === varName) {
+                assigned = true;
+                return false;
+            }
+        } else if (node.kind === 'update') {
+            if (node.operand.kind === 'varRef' && node.operand.name === varName) {
+                assigned = true;
+                return false;
+            }
+        } else if (node.kind === 'varDecl' && node.name === varName) {
+            assigned = true;
+            return false;
+        } else if (node.kind === 'arrayDestructure') {
+            if (node.targets.some((t) => t !== null && t.name === varName)) {
+                assigned = true;
+                return false;
+            }
+        } else if (node.kind === 'objectDestructure') {
+            if (node.targets.some((t) => t.name === varName)) {
+                assigned = true;
+                return false;
+            }
+        } else if (node.kind === 'forRange' || node.kind === 'forOf' || node.kind === 'forIn') {
+            if (node.varName === varName) {
+                assigned = true;
+                return false;
+            }
+        } else if (node.kind === 'tryStmt' && node.catchVar === varName) {
+            assigned = true;
+            return false;
+        }
+    });
+    return assigned;
 }
 
 const PHP_INNER_ASYNC_LAYER_METHODS = new Set(['fetch2', 'fetch']);
@@ -214,6 +257,13 @@ class PhpPrintContext {
     private readonly restExchangeMap: Map<string, string>;
     private inFlatAsyncBody = false;
     private inClassMethods = false;
+    private overriddenShapeHelpers = new Set<string>();
+    private usedLocalNames = new Set<string>();
+    private guaranteedIntVars = new Set<string>();
+    private hoistedPreamble: string[] | null = null;
+    private hoistedLevel = 0;
+    private hoistedTempsUsed = new Set<string>();
+    private hoistAllowImpure = true;
 
     // Emission-driven import tracking
     private usedReactAsync = false;
@@ -294,13 +344,28 @@ class PhpPrintContext {
         return this.phpAsyncCcxtNew ? '\\ccxt\\async\\' : '\\ccxt\\';
     }
 
+    private computeOverriddenShapeHelpers(cls: IRClass): Set<string> {
+        if (cls.name === 'BaseExchange' || cls.name === 'Exchange') {
+            return new Set();
+        }
+        const overridden = new Set<string>();
+        for (const m of cls.methods) {
+            if (PHP_SHAPE_HELPERS.has(m.name)) {
+                overridden.add(m.name);
+            }
+        }
+        return overridden;
+    }
+
     printClassMethods(className: string, skipMethods: Set<string>, asyncOnly: boolean): string[] {
         const cls = this.mod.classes.find((c) => c.name === className);
         if (!cls) {
             return [];
         }
         const prev = this.inClassMethods;
+        const prevOverridden = this.overriddenShapeHelpers;
         this.inClassMethods = true;
+        this.overriddenShapeHelpers = this.computeOverriddenShapeHelpers(cls);
         try {
             const out: string[] = [];
             for (const m of cls.methods) {
@@ -315,6 +380,7 @@ class PhpPrintContext {
             return out;
         } finally {
             this.inClassMethods = prev;
+            this.overriddenShapeHelpers = prevOverridden;
         }
     }
 
@@ -329,16 +395,27 @@ class PhpPrintContext {
         for (const fn of this.mod.functions) {
             bodyParts.push(this.printFunction(fn, 0, false));
         }
-        for (const stmt of this.mod.topLevelStmts) {
-            if (
-                this.scriptMode
-                && stmt.kind === 'exprStmt'
-                && stmt.expr.kind === 'strLit'
-                && stmt.expr.value === 'use strict'
-            ) {
-                continue;
+        if (this.mod.topLevelStmts.length > 0) {
+            const prevLocals = this.usedLocalNames;
+            const prevInts = this.guaranteedIntVars;
+            this.usedLocalNames = this.collectStmtsLocalNames(this.mod.topLevelStmts);
+            this.guaranteedIntVars = new Set();
+            try {
+                for (const stmt of this.mod.topLevelStmts) {
+                    if (
+                        this.scriptMode
+                        && stmt.kind === 'exprStmt'
+                        && stmt.expr.kind === 'strLit'
+                        && stmt.expr.value === 'use strict'
+                    ) {
+                        continue;
+                    }
+                    bodyParts.push(this.printStmt(stmt, 0));
+                }
+            } finally {
+                this.usedLocalNames = prevLocals;
+                this.guaranteedIntVars = prevInts;
             }
-            bodyParts.push(this.printStmt(stmt, 0));
         }
 
         const lines: string[] = [];
@@ -451,17 +528,23 @@ class PhpPrintContext {
         }
         lines.push(`class ${cls.name}${extendsClause} {`);
 
+        const prevOverridden = this.overriddenShapeHelpers;
+        this.overriddenShapeHelpers = this.computeOverriddenShapeHelpers(cls);
         const memberBlocks: string[] = [];
-        for (const prop of cls.properties) {
-            const staticKw = prop.isStatic ? 'static ' : '';
-            const init = prop.initializer ? ` = ${this.printExpr(prop.initializer, 1)}` : '';
-            memberBlocks.push(`${this.ind(1)}${prop.visibility} ${staticKw}$${this.formatIdent(prop.name)}${init};`);
-        }
-        if (cls.constructorDecl) {
-            memberBlocks.push(this.printFunction(cls.constructorDecl, 1, true));
-        }
-        for (const m of cls.methods) {
-            memberBlocks.push(this.printFunction(m, 1, true));
+        try {
+            for (const prop of cls.properties) {
+                const staticKw = prop.isStatic ? 'static ' : '';
+                const init = prop.initializer ? ` = ${this.printExpr(prop.initializer, 1)}` : '';
+                memberBlocks.push(`${this.ind(1)}${prop.visibility} ${staticKw}$${this.formatIdent(prop.name)}${init};`);
+            }
+            if (cls.constructorDecl) {
+                memberBlocks.push(this.printFunction(cls.constructorDecl, 1, true));
+            }
+            for (const m of cls.methods) {
+                memberBlocks.push(this.printFunction(m, 1, true));
+            }
+        } finally {
+            this.overriddenShapeHelpers = prevOverridden;
         }
 
         if (memberBlocks.length > 0) {
@@ -545,20 +628,75 @@ class PhpPrintContext {
         return lines.join('\n');
     }
 
+    private collectStmtsLocalNames(stmts: readonly IRStmt[], seed?: Set<string>): Set<string> {
+        const names = seed ?? new Set<string>();
+        walkIR(stmts, (node) => {
+            switch (node.kind) {
+            case 'varDecl':
+                names.add(this.formatIdent(node.name));
+                break;
+            case 'varRef':
+                names.add(this.formatIdent(node.name));
+                break;
+            case 'forRange':
+            case 'forOf':
+            case 'forIn':
+                names.add(this.formatIdent(node.varName));
+                break;
+            case 'arrayDestructure':
+                for (const t of node.targets) {
+                    if (t !== null) names.add(this.formatIdent(t.name));
+                }
+                break;
+            case 'objectDestructure':
+                for (const t of node.targets) {
+                    names.add(this.formatIdent(t.name));
+                }
+                break;
+            case 'tryStmt':
+                if (node.catchVar !== undefined) names.add(this.formatIdent(node.catchVar));
+                break;
+            case 'lambda':
+                for (const p of node.params) {
+                    names.add(this.formatIdent(p.name));
+                }
+                break;
+            }
+        });
+        return names;
+    }
+
+    private collectFunctionLocalNames(fn: IRMethod): Set<string> {
+        const names = new Set<string>();
+        for (const p of fn.params) {
+            names.add(this.formatIdent(p.name));
+        }
+        return this.collectStmtsLocalNames(fn.body, names);
+    }
+
     private renderFunctionBodyLines(fn: IRMethod, level: number): string[] {
-        const lines: string[] = [];
-        for (const c of fn.comments?.leading ?? []) {
-            if (c.kind === 'jsdoc') {
-                lines.push(this.formatJsDocComment(c, level));
+        const prevLocals = this.usedLocalNames;
+        const prevInts = this.guaranteedIntVars;
+        this.usedLocalNames = this.collectFunctionLocalNames(fn);
+        this.guaranteedIntVars = new Set();
+        try {
+            const lines: string[] = [];
+            for (const c of fn.comments?.leading ?? []) {
+                if (c.kind === 'jsdoc') {
+                    lines.push(this.formatJsDocComment(c, level));
+                }
             }
-        }
-        for (const stmt of fn.body) {
-            const rendered = this.printStmt(stmt, level);
-            if (rendered.length > 0) {
-                lines.push(rendered);
+            for (const stmt of fn.body) {
+                const rendered = this.printStmt(stmt, level);
+                if (rendered.length > 0) {
+                    lines.push(rendered);
+                }
             }
+            return lines;
+        } finally {
+            this.usedLocalNames = prevLocals;
+            this.guaranteedIntVars = prevInts;
         }
-        return lines;
     }
 
     private printParam(p: IRParam, isOverride: boolean, baseParamType?: IRType): string {
@@ -853,107 +991,146 @@ class PhpPrintContext {
                 const args = stmt.init.args.map((a) => this.printExpr(a, level)).join(', ');
                 return `${ind}$exchange_class = ${escapePhpString(prefix)} . ${keyExpr};\n${ind}$${varName} = new $exchange_class(${args});${trailing}`;
             }
-            return `${ind}$${varName} = ${this.printExpr(stmt.init, level)};${trailing}`;
+            return this.withStmtHoist(level, () => `${ind}$${varName} = ${this.printTopLevelRhs(stmt.init!, level)};${trailing}`);
         }
 
         case 'arrayDestructure': {
             const lhs = stmt.targets.map((t) => (t === null ? '' : `$${this.formatIdent(t.name)}`)).join(', ');
-            return `${ind}list(${lhs}) = ${this.printExpr(stmt.init, level)};${trailing}`;
+            return this.withStmtHoist(level, () => `${ind}list(${lhs}) = ${this.printExpr(stmt.init, level)};${trailing}`);
         }
 
         case 'objectDestructure': {
-            const initCode = this.printExpr(stmt.init, level);
-            return stmt.targets
-                .map((t) => `${ind}$${this.formatIdent(t.name)} = ${initCode}[${escapePhpString(t.key)}];`)
-                .join('\n');
+            return this.withStmtHoist(level, () => {
+                const initCode = this.printExpr(stmt.init, level);
+                return stmt.targets
+                    .map((t) => `${ind}$${this.formatIdent(t.name)} = ${initCode}[${escapePhpString(t.key)}];`)
+                    .join('\n');
+            });
         }
 
-        case 'assign':
-            return `${ind}${this.printExpr(stmt.target, level)} = ${this.printExpr(stmt.value, level)};${trailing}`;
+        case 'assign': {
+            return this.withStmtHoist(level, () => {
+                const targetCode = this.printExpr(stmt.target, level);
+                const targetInner = this.unwrapParensAndCasts(stmt.target);
+                const isSimpleTarget = targetInner.kind === 'varRef'
+                    || (targetInner.kind === 'propGet' && targetInner.target.kind === 'thisRef');
+                let valueCode: string;
+                if (isSimpleTarget) {
+                    valueCode = this.printTopLevelRhs(stmt.value, level);
+                } else if (this.isPureAssignTarget(stmt.target)) {
+                    valueCode = this.withoutImpureHoist(() => this.printTopLevelRhs(stmt.value, level));
+                } else {
+                    valueCode = this.withoutHoist(() => this.printTopLevelRhs(stmt.value, level));
+                }
+                return `${ind}${targetCode} = ${valueCode};${trailing}`;
+            });
+        }
 
         case 'compoundAssign': {
-            if (stmt.op === 'mod') {
+            return this.withStmtHoist(level, () => {
                 const t = this.printExpr(stmt.target, level);
-                const v = this.printExpr(stmt.value, level);
-                return `${ind}${t} = fmod(${t}, ${v});${trailing}`;
-            }
-            const opMap: Record<Exclude<typeof stmt.op, 'mod'>, string> = {
-                numAdd: '+=',
-                strConcat: '.=',
-                sub: '-=',
-                mul: '*=',
-                div: '/=',
-            };
-            return `${ind}${this.printExpr(stmt.target, level)} ${opMap[stmt.op]} ${this.printExpr(stmt.value, level)};${trailing}`;
+                const v = this.isPureAssignTarget(stmt.target)
+                    ? this.withoutImpureHoist(() => this.printExpr(stmt.value, level))
+                    : this.withoutHoist(() => this.printExpr(stmt.value, level));
+                if (stmt.op === 'mod') {
+                    return `${ind}${t} = fmod(${t}, ${v});${trailing}`;
+                }
+                const opMap: Record<Exclude<typeof stmt.op, 'mod'>, string> = {
+                    numAdd: '+=',
+                    strConcat: '.=',
+                    sub: '-=',
+                    mul: '*=',
+                    div: '/=',
+                };
+                return `${ind}${t} ${opMap[stmt.op]} ${v};${trailing}`;
+            });
         }
 
         case 'exprStmt':
-            return `${ind}${this.printExpr(stmt.expr, level)};${trailing}`;
+            return this.withStmtHoist(level, () => `${ind}${this.printTopLevelExprStmt(stmt.expr, level)};${trailing}`);
 
         case 'returnStmt':
             return stmt.value !== undefined
-                ? `${ind}return ${this.printExpr(stmt.value, level)};${trailing}`
+                ? this.withStmtHoist(level, () => `${ind}return ${this.printTopLevelRhs(stmt.value!, level)};${trailing}`)
                 : `${ind}return;${trailing}`;
 
         case 'throwStmt':
-            return `${ind}throw ${this.printExpr(stmt.expr, level)};${trailing}`;
+            return this.withStmtHoist(level, () => `${ind}throw ${this.printExpr(stmt.expr, level)};${trailing}`);
 
         case 'ifStmt':
             return this.printIfStmt(stmt, level, false);
 
         case 'forRange': {
             const v = `$${this.formatIdent(stmt.varName)}`;
-            const start = this.printExpr(stmt.start, level);
-            const end = this.printExpr(stmt.end, level);
+            const start = this.withoutHoist(() => this.printExpr(stmt.start, level));
+            const end = this.withoutHoist(() => this.printExpr(stmt.end, level));
             const cmp = stmt.direction === 'up'
                 ? (stmt.inclusive ? '<=' : '<')
                 : (stmt.inclusive ? '>=' : '>');
             const isUnit = stmt.step.kind === 'intLit' && stmt.step.value === 1;
             const step = isUnit
                 ? (stmt.direction === 'up' ? `${v}++` : `${v}--`)
-                : `${v} ${stmt.direction === 'up' ? '+=' : '-='} ${this.printExpr(stmt.step, level)}`;
-            const body = this.printBlockStmts(stmt.body, level + 1);
+                : `${v} ${stmt.direction === 'up' ? '+=' : '-='} ${this.withoutHoist(() => this.printExpr(stmt.step, level))}`;
+            const isSafeIntLoop = stmt.start.kind === 'intLit'
+                && stmt.step.kind === 'intLit'
+                && !bodyAssignsVar(stmt.body, stmt.varName);
+            const hadInt = this.guaranteedIntVars.has(stmt.varName);
+            if (isSafeIntLoop) {
+                this.guaranteedIntVars.add(stmt.varName);
+            }
+            let body: string;
+            try {
+                body = this.printBlockStmts(stmt.body, level + 1);
+            } finally {
+                if (isSafeIntLoop && !hadInt) {
+                    this.guaranteedIntVars.delete(stmt.varName);
+                }
+            }
             return `${ind}for (${v} = ${start}; ${v} ${cmp} ${end}; ${step}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
         }
 
         case 'forLoop': {
-            const initPart = stmt.init ? this.printForHeaderStmt(stmt.init) : '';
-            const condPart = stmt.cond ? this.printExpr(stmt.cond, level) : '';
-            const updPart = stmt.update ? this.printExpr(stmt.update, level) : '';
+            const initPart = stmt.init ? this.withoutHoist(() => this.printForHeaderStmt(stmt.init!)) : '';
+            const condPart = stmt.cond ? this.withoutHoist(() => this.printExpr(stmt.cond!, level)) : '';
+            const updPart = stmt.update ? this.withoutHoist(() => this.printExpr(stmt.update!, level)) : '';
             const body = this.printBlockStmts(stmt.body, level + 1);
             return `${ind}for (${initPart}; ${condPart}; ${updPart}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
         }
 
         case 'forOf': {
-            const iter = this.printExpr(stmt.iterable, level);
+            const { preamble, value: iter } = this.captureHoist(level, () => this.printExpr(stmt.iterable, level));
             const body = this.printBlockStmts(stmt.body, level + 1);
-            return `${ind}foreach (${iter} as $${this.formatIdent(stmt.varName)}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            const loop = `${ind}foreach (${iter} as $${this.formatIdent(stmt.varName)}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            return preamble.length > 0 ? `${preamble.join('\n')}\n${loop}` : loop;
         }
 
         case 'forIn': {
-            const obj = this.printExpr(stmt.object, level);
+            const { preamble, value: obj } = this.captureHoist(level, () => this.printExpr(stmt.object, level));
             const body = this.printBlockStmts(stmt.body, level + 1);
-            return `${ind}foreach (${obj} as $${this.formatIdent(stmt.varName)} => $_) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            const loop = `${ind}foreach (${obj} as $${this.formatIdent(stmt.varName)} => $_) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            return preamble.length > 0 ? `${preamble.join('\n')}\n${loop}` : loop;
         }
 
         case 'whileStmt': {
+            const cond = this.withoutHoist(() => this.printCondition(stmt.cond, level));
             const body = this.printBlockStmts(stmt.body, level + 1);
-            return `${ind}while (${this.printCondition(stmt.cond, level)}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            return `${ind}while (${cond}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
         }
 
         case 'switchStmt': {
-            const discr = this.printExpr(stmt.discr, level);
+            const { preamble, value: discr } = this.captureHoist(level, () => this.printExpr(stmt.discr, level));
             const out: string[] = [`${ind}switch (${discr}) {`];
             for (const c of stmt.cases) {
                 const caseInd = this.ind(level + 1);
                 const header = c.test === undefined
                     ? `${caseInd}default:`
-                    : `${caseInd}case ${this.printExpr(c.test, level)}:`;
+                    : `${caseInd}case ${this.withoutHoist(() => this.printExpr(c.test!, level))}:`;
                 const body = this.printBlockStmts(c.body, level + 2);
                 out.push(body ? `${header}\n${body}` : header);
             }
             out.push(`${ind}}`);
-            return out.join('\n');
+            const sw = out.join('\n');
+            return preamble.length > 0 ? `${preamble.join('\n')}\n${sw}` : sw;
         }
 
         case 'tryStmt': {
@@ -1006,8 +1183,20 @@ class PhpPrintContext {
 
     private printCondition(expr: IRExpr, level: number): string {
         let inner = expr;
-        while (inner.kind === 'paren') {
+        while (inner.kind === 'paren' || inner.kind === 'cast') {
             inner = inner.expr;
+        }
+        if (inner.kind === 'methodCall') {
+            const lowered = this.tryPrintShapeHelper(inner, level, true);
+            if (lowered !== undefined) {
+                return lowered;
+            }
+        }
+        if (inner.kind === 'compare') {
+            const lowered = this.tryPrintSafeBoolCompare(inner, level, true);
+            if (lowered !== undefined) {
+                return lowered;
+            }
         }
         const rendered = this.printExpr(inner, level);
         if (
@@ -1025,7 +1214,15 @@ class PhpPrintContext {
         isElseIf: boolean,
     ): string {
         const ind = this.ind(level);
-        const cond = this.printCondition(stmt.cond, level);
+        let preamble: string[] = [];
+        let cond: string;
+        if (isElseIf) {
+            cond = this.withoutHoist(() => this.printCondition(stmt.cond, level));
+        } else {
+            const captured = this.captureHoist(level, () => this.printCondition(stmt.cond, level));
+            preamble = captured.preamble;
+            cond = captured.value;
+        }
         const thenBody = this.printBlockStmts(stmt.thenBody, level + 1);
         const prefix = isElseIf ? ' elseif' : `${ind}if`;
         let out = `${prefix} (${cond}) {\n${thenBody}${thenBody ? '\n' : ''}${ind}}`;
@@ -1041,7 +1238,7 @@ class PhpPrintContext {
                 out += ` else {\n${elseBody}${elseBody ? '\n' : ''}${ind}}`;
             }
         }
-        return out;
+        return preamble.length > 0 ? `${preamble.join('\n')}\n${out}` : out;
     }
 
     private printBlockStmts(stmts: IRStmt[], level: number): string {
@@ -1070,10 +1267,10 @@ class PhpPrintContext {
             return 'null';
 
         case 'arrayLit':
-            return this.printArrayLit(expr, level);
+            return this.withoutHoist(() => this.printArrayLit(expr, level));
 
         case 'dictLit':
-            return this.printDictLit(expr, level);
+            return this.withoutHoist(() => this.printDictLit(expr, level));
 
         case 'varRef': {
             if (expr.cryptoAlgo !== undefined) {
@@ -1120,14 +1317,20 @@ class PhpPrintContext {
             return `${this.printExpr(expr.target, level)}->${this.formatProp(expr.prop, expr.target)}`;
         }
 
-        case 'propSet':
-            return `${this.printExpr(expr.target, level)}->${this.formatProp(expr.prop, expr.target)} = ${this.printExpr(expr.value, level)}`;
+        case 'propSet': {
+            const [target, val] = this.printOrderedExprs([expr.target, expr.value], level);
+            return `${target}->${this.formatProp(expr.prop, expr.target)} = ${val}`;
+        }
 
-        case 'strConcat':
-            return `${this.printExpr(expr.left, level)} . ${this.printExpr(expr.right, level)}`;
+        case 'strConcat': {
+            const [l, r] = this.printOrderedExprs([expr.left, expr.right], level);
+            return `${l} . ${r}`;
+        }
 
-        case 'numAdd':
-            return `${this.printExpr(expr.left, level)} + ${this.printExpr(expr.right, level)}`;
+        case 'numAdd': {
+            const [l, r] = this.printOrderedExprs([expr.left, expr.right], level);
+            return `${l} + ${r}`;
+        }
 
         case 'strLen':
             return `mb_strlen(${this.printExpr(expr.target, level)})`;
@@ -1150,12 +1353,11 @@ class PhpPrintContext {
         }
 
         case 'strSlice': {
-            const target = this.printExpr(expr.target, level);
-            const start = this.printExpr(expr.start, level);
             if (expr.end === undefined) {
+                const [target, start] = this.printOrderedExprs([expr.target, expr.start], level);
                 return `mb_substr(${target}, ${start})`;
             }
-            const end = this.printExpr(expr.end, level);
+            const [target, start, end] = this.printOrderedExprs([expr.target, expr.start, expr.end], level);
             if (expr.start.kind === 'intLit' && expr.start.value === 0) {
                 return `mb_substr(${target}, 0, ${end})`;
             }
@@ -1163,12 +1365,11 @@ class PhpPrintContext {
         }
 
         case 'arrSlice': {
-            const target = this.printExpr(expr.target, level);
-            const start = this.printExpr(expr.start, level);
             if (expr.end === undefined) {
+                const [target, start] = this.printOrderedExprs([expr.target, expr.start], level);
                 return `array_slice(${target}, ${start})`;
             }
-            const end = this.printExpr(expr.end, level);
+            const [target, start, end] = this.printOrderedExprs([expr.target, expr.start, expr.end], level);
             if (expr.start.kind === 'intLit' && expr.start.value === 0) {
                 return `array_slice(${target}, 0, ${end})`;
             }
@@ -1176,12 +1377,11 @@ class PhpPrintContext {
         }
 
         case 'bytesSlice': {
-            const target = this.printExpr(expr.target, level);
-            const start = this.printExpr(expr.start, level);
             if (expr.end === undefined) {
+                const [target, start] = this.printOrderedExprs([expr.target, expr.start], level);
                 return `substr(${target}, ${start})`;
             }
-            const end = this.printExpr(expr.end, level);
+            const [target, start, end] = this.printOrderedExprs([expr.target, expr.start, expr.end], level);
             return `substr(${target}, ${start}, ${end} - ${start})`;
         }
 
@@ -1190,37 +1390,46 @@ class PhpPrintContext {
                 const k = this.printExpr(expr.key, level);
                 return expr.key.kind === 'varRef' ? `$this->${k}` : `$this->{${k}}`;
             }
-            return `${this.printExpr(expr.target, level)}[${this.printExpr(expr.key, level)}]`;
+            const [t, k] = this.printOrderedExprs([expr.target, expr.key], level);
+            return `${t}[${k}]`;
         }
 
         case 'arrGet':
-        case 'strGet':
-            return `${this.printExpr(expr.target, level)}[${this.printExpr(expr.index, level)}]`;
+        case 'strGet': {
+            const [t, idx] = this.printOrderedExprs([expr.target, expr.index], level);
+            return `${t}[${idx}]`;
+        }
 
         case 'dictSet': {
             if (expr.target.kind === 'thisRef') {
-                const k = this.printExpr(expr.key, level);
+                const [k, v] = this.printOrderedExprs([expr.key, expr.value], level);
                 const prop = expr.key.kind === 'varRef' ? `$this->${k}` : `$this->{${k}}`;
-                return `${prop} = ${this.printExpr(expr.value, level)}`;
+                return `${prop} = ${v}`;
             }
-            return `${this.printExpr(expr.target, level)}[${this.printExpr(expr.key, level)}] = ${this.printExpr(expr.value, level)}`;
+            const [t, k, v] = this.printOrderedExprs([expr.target, expr.key, expr.value], level);
+            return `${t}[${k}] = ${v}`;
         }
 
-        case 'arrSet':
-            return `${this.printExpr(expr.target, level)}[${this.printExpr(expr.index, level)}] = ${this.printExpr(expr.value, level)}`;
+        case 'arrSet': {
+            const [t, idx, v] = this.printOrderedExprs([expr.target, expr.index, expr.value], level);
+            return `${t}[${idx}] = ${v}`;
+        }
 
-        case 'strIncludes':
-            return `str_contains(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.search, level)})`;
+        case 'strIncludes': {
+            const [t, s] = this.printOrderedExprs([expr.target, expr.search], level);
+            return `str_contains(${t}, ${s})`;
+        }
 
-        case 'arrIncludes':
-            return `in_array(${this.printExpr(expr.item, level)}, ${this.printExpr(expr.target, level)})`;
+        case 'arrIncludes': {
+            const [t, item] = this.printOrderedExprs([expr.target, expr.item], level);
+            return `in_array(${item}, ${t})`;
+        }
 
         case 'dictHasKey': {
             if (expr.target.kind === 'thisRef') {
                 return `property_exists($this, ${this.printExpr(expr.key, level)})`;
             }
-            const t = this.printExpr(expr.target, level);
-            const k = this.printExpr(expr.key, level);
+            const [k, t] = this.printOrderedExprs([expr.key, expr.target], level);
             let keyExpr: string;
             if (expr.key.kind === 'strLit' || expr.key.kind === 'intLit') {
                 keyExpr = k;
@@ -1232,25 +1441,34 @@ class PhpPrintContext {
             return `(is_array(${t}) && array_key_exists(${keyExpr}, ${t}))`;
         }
 
-        case 'strIndexOf':
-            return `mb_strpos(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.search, level)})`;
+        case 'strIndexOf': {
+            const [t, s] = this.printOrderedExprs([expr.target, expr.search], level);
+            return `mb_strpos(${t}, ${s})`;
+        }
 
-        case 'arrIndexOf':
-            return `array_search(${this.printExpr(expr.item, level)}, ${this.printExpr(expr.target, level)})`;
+        case 'arrIndexOf': {
+            const [t, item] = this.printOrderedExprs([expr.target, expr.item], level);
+            return `array_search(${item}, ${t})`;
+        }
 
         case 'strSplit': {
             if (expr.sep.kind === 'strLit' && expr.sep.value === '') {
                 return `str_split(${this.printExpr(expr.target, level)})`;
             }
-            return `explode(${this.printExpr(expr.sep, level)}, ${this.printExpr(expr.target, level)})`;
+            const [t, sep] = this.printOrderedExprs([expr.target, expr.sep], level);
+            return `explode(${sep}, ${t})`;
         }
 
-        case 'arrJoin':
-            return `implode(${this.printExpr(expr.sep, level)}, ${this.printExpr(expr.target, level)})`;
+        case 'arrJoin': {
+            const [t, sep] = this.printOrderedExprs([expr.target, expr.sep], level);
+            return `implode(${sep}, ${t})`;
+        }
 
         case 'strReplace':
-        case 'strReplaceAll':
-            return `str_replace(${this.printExpr(expr.search, level)}, ${this.printExpr(expr.replacement, level)}, ${this.printExpr(expr.target, level)})`;
+        case 'strReplaceAll': {
+            const [t, search, rep] = this.printOrderedExprs([expr.target, expr.search, expr.replacement], level);
+            return `str_replace(${search}, ${rep}, ${t})`;
+        }
 
         case 'strTrim':
             return `trim(${this.printExpr(expr.target, level)})`;
@@ -1261,23 +1479,33 @@ class PhpPrintContext {
         case 'strToUpper':
             return `strtoupper(${this.printExpr(expr.target, level)})`;
 
-        case 'strStartsWith':
-            return `str_starts_with(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.prefix, level)})`;
+        case 'strStartsWith': {
+            const [t, p] = this.printOrderedExprs([expr.target, expr.prefix], level);
+            return `str_starts_with(${t}, ${p})`;
+        }
 
-        case 'strEndsWith':
-            return `str_ends_with(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.suffix, level)})`;
+        case 'strEndsWith': {
+            const [t, s] = this.printOrderedExprs([expr.target, expr.suffix], level);
+            return `str_ends_with(${t}, ${s})`;
+        }
 
-        case 'strPadStart':
-            return `str_pad(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.length, level)}, ${this.printExpr(expr.padChar, level)}, STR_PAD_LEFT)`;
+        case 'strPadStart': {
+            const [t, len, pad] = this.printOrderedExprs([expr.target, expr.length, expr.padChar], level);
+            return `str_pad(${t}, ${len}, ${pad}, STR_PAD_LEFT)`;
+        }
 
-        case 'strPadEnd':
-            return `str_pad(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.length, level)}, ${this.printExpr(expr.padChar, level)}, STR_PAD_RIGHT)`;
+        case 'strPadEnd': {
+            const [t, len, pad] = this.printOrderedExprs([expr.target, expr.length, expr.padChar], level);
+            return `str_pad(${t}, ${len}, ${pad}, STR_PAD_RIGHT)`;
+        }
 
         case 'toString':
             return `((string) ${this.printExpr(expr.target, level)})`;
 
-        case 'arrPush':
-            return `${this.printExpr(expr.target, level)}[] = ${this.printExpr(expr.item, level)}`;
+        case 'arrPush': {
+            const [t, item] = this.printOrderedExprs([expr.target, expr.item], level);
+            return `${t}[] = ${item}`;
+        }
 
         case 'arrPop':
             return `array_pop(${this.printExpr(expr.target, level)})`;
@@ -1290,8 +1518,10 @@ class PhpPrintContext {
             return `${t} = array_reverse(${t})`;
         }
 
-        case 'arrConcat':
-            return `array_merge(${this.printExpr(expr.target, level)}, ${this.printExpr(expr.other, level)})`;
+        case 'arrConcat': {
+            const [t, other] = this.printOrderedExprs([expr.target, expr.other], level);
+            return `array_merge(${t}, ${other})`;
+        }
 
         case 'dictKeys': {
             const t = this.printExpr(expr.target, level);
@@ -1303,8 +1533,10 @@ class PhpPrintContext {
             return `(is_array(${t}) ? array_values(${t}) : array())`;
         }
 
-        case 'dictDelete':
-            return `unset(${this.printExpr(expr.target, level)}[${this.printExpr(expr.key, level)}])`;
+        case 'dictDelete': {
+            const [t, k] = this.printOrderedExprs([expr.target, expr.key], level);
+            return `unset(${t}[${k}])`;
+        }
 
         case 'jsonParse':
             return `json_decode(${this.printExpr(expr.arg, level)}, $as_associative_array = true)`;
@@ -1337,8 +1569,7 @@ class PhpPrintContext {
         }
 
         case 'mathBinary': {
-            const l = this.printExpr(expr.left, level);
-            const r = this.printExpr(expr.right, level);
+            const [l, r] = this.printOrderedExprs([expr.left, expr.right], level);
             const op = expr.op;
             switch (op) {
             case 'min': return `min(${l}, ${r})`;
@@ -1348,10 +1579,13 @@ class PhpPrintContext {
             }
         }
 
-        case 'parseInt':
-            return expr.radix !== undefined
-                ? `intval(${this.printExpr(expr.arg, level)}, ${this.printExpr(expr.radix, level)})`
-                : `intval(${this.printExpr(expr.arg, level)})`;
+        case 'parseInt': {
+            if (expr.radix !== undefined) {
+                const [a, rad] = this.printOrderedExprs([expr.arg, expr.radix], level);
+                return `intval(${a}, ${rad})`;
+            }
+            return `intval(${this.printExpr(expr.arg, level)})`;
+        }
 
         case 'parseFloat':
             return `floatval(${this.printExpr(expr.arg, level)})`;
@@ -1389,6 +1623,10 @@ class PhpPrintContext {
             if (idxCheck !== undefined) {
                 return idxCheck;
             }
+            const safeBoolCmp = this.tryPrintSafeBoolCompare(expr, level, false);
+            if (safeBoolCmp !== undefined) {
+                return safeBoolCmp;
+            }
             if (expr.op === 'eq' || expr.op === 'neq') {
                 const bang = expr.op === 'neq' ? '!' : '';
                 const { left, right } = expr;
@@ -1403,8 +1641,7 @@ class PhpPrintContext {
                     return `${bang}in_array(${this.printExpr(value, level)}, array(${literal}, ${literal}.0), true)`;
                 }
             }
-            const l = this.printExpr(expr.left, level);
-            const r = this.printExpr(expr.right, level);
+            const [l, r] = this.printOrderedExprs([expr.left, expr.right], level);
             const opMap: Record<typeof expr.op, string> = {
                 eq: '===',
                 neq: '!==',
@@ -1417,11 +1654,12 @@ class PhpPrintContext {
         }
 
         case 'arith': {
-            const l = this.printExpr(expr.left, level);
-            if (expr.op === 'neg') return `-${l}`;
-            if (expr.op === 'pos') return `+${l}`;
-            if (expr.op === 'bitNot') return `~${l}`;
-            const r = expr.right ? this.printExpr(expr.right, level) : '0';
+            if (expr.op === 'neg') return `-${this.printExpr(expr.left, level)}`;
+            if (expr.op === 'pos') return `+${this.printExpr(expr.left, level)}`;
+            if (expr.op === 'bitNot') return `~${this.printExpr(expr.left, level)}`;
+            const [l, r] = expr.right
+                ? this.printOrderedExprs([expr.left, expr.right], level)
+                : [this.printExpr(expr.left, level), '0'];
             if (expr.op === 'mod') {
                 return `fmod(${l}, ${r})`;
             }
@@ -1451,20 +1689,27 @@ class PhpPrintContext {
             if (expr.op === 'not') {
                 return `!${l}`;
             }
-            const r = expr.right ? this.printExpr(expr.right, level) : '';
+            const r = expr.right ? this.withoutHoist(() => this.printExpr(expr.right!, level)) : '';
             return `${l} ${expr.op === 'and' ? '&&' : '||'} ${r}`;
         }
 
         case 'truthy':
             return `((bool) ${this.printExpr(expr.expr, level)})`;
 
-        case 'nullishCoalesce':
-            return `${this.printExpr(expr.left, level)} ?? ${this.printExpr(expr.right, level)}`;
+        case 'nullishCoalesce': {
+            const l = this.printExpr(expr.left, level);
+            const r = this.withoutHoist(() => this.printExpr(expr.right, level));
+            return `${l} ?? ${r}`;
+        }
 
         case 'methodCall': {
-            const parts = expr.args.map((a) => this.printExpr(a, level));
-            const args = parts.join(', ');
             if (expr.receiver.kind === 'thisRef') {
+                const loweredShape = this.tryPrintShapeHelper(expr, level, false);
+                if (loweredShape !== undefined) {
+                    return loweredShape;
+                }
+                const parts = this.printOrderedExprs(expr.args, level);
+                const args = parts.join(', ');
                 if (PHP_CALLABLE_PROPS.has(expr.method)) {
                     return `($this->${expr.method})(${args})`;
                 }
@@ -1511,22 +1756,26 @@ class PhpPrintContext {
                     && expr.receiver.name === 'console'
                     && (expr.method === 'log' || expr.method === 'warn' || expr.method === 'error')
                 ) {
+                    const args = this.printOrderedExprs(expr.args, level).join(', ');
                     return `var_dump(${args})`;
                 }
                 if (expr.method === 'jsonStringifyWithNull') {
+                    const args = this.printOrderedExprs(expr.args, level).join(', ');
                     return `json_encode(${args})`;
                 }
                 if (expr.receiver.kind === 'varRef' && expr.receiver.name === 'testSharedMethods') {
+                    const args = this.printOrderedExprs(expr.args, level).join(', ');
                     return `${expr.snakeMethod}(${args})`;
                 }
             }
-            const recv = this.printExpr(expr.receiver, level);
+            const [recv, ...parts] = this.printOrderedExprs([expr.receiver, ...expr.args], level);
+            const args = parts.join(', ');
             const mName = this.uncamelcaseIdentifiers ? expr.snakeMethod : expr.method;
             return `${recv}->${mName}(${args})`;
         }
 
         case 'superCall': {
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            const args = this.printOrderedExprs(expr.args, level).join(', ');
             const mName = expr.method === 'constructor' ? '__construct' : expr.snakeMethod;
             return `parent::${mName}(${args})`;
         }
@@ -1535,18 +1784,17 @@ class PhpPrintContext {
             if (expr.className === 'Precise') {
                 this.usedPrecise = true;
             }
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            const args = this.printOrderedExprs(expr.args, level).join(', ');
             const mName = expr.className === 'Precise' ? expr.snakeMethod : expr.method;
             return `${expr.className}::${mName}(${args})`;
         }
 
         case 'funcCall': {
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            const args = this.printOrderedExprs(expr.args, level).join(', ');
             return `${expr.snakeName}(${args})`;
         }
 
         case 'dynamicCall': {
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
             if (
                 this.scriptMode
                 && expr.callee.kind === 'dictGet'
@@ -1555,23 +1803,27 @@ class PhpPrintContext {
             ) {
                 const recv = this.printExpr(expr.callee.target, level);
                 const key = this.printExpr(expr.callee.key, level);
+                const args = this.withoutHoist(() => expr.args.map((a) => this.printExpr(a, level))).join(', ');
                 return expr.callee.key.kind === 'varRef'
                     ? `${recv}->${key}(${args})`
                     : `${recv}->{${key}}(${args})`;
             }
-            return `${this.printExpr(expr.callee, level)}(${args})`;
+            const [callee, ...argParts] = this.printOrderedExprs([expr.callee, ...expr.args], level);
+            return `${callee}(${argParts.join(', ')})`;
         }
 
         case 'newExpr': {
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
             if (expr.targetExpr !== undefined) {
                 if (this.scriptMode && expr.targetExpr.kind === 'propGet' && this.isCcxtNamespace(expr.targetExpr.target)) {
                     const isPro = expr.targetExpr.target.kind === 'propGet';
                     const prefix = this.ccxtNewPrefix(isPro);
+                    const args = this.printOrderedExprs(expr.args, level).join(', ');
                     return `new ${prefix}${expr.targetExpr.prop}(${args})`;
                 }
-                return `new ${this.printExpr(expr.targetExpr, level)}(${args})`;
+                const [target, ...argParts] = this.printOrderedExprs([expr.targetExpr, ...expr.args], level);
+                return `new ${target}(${argParts.join(', ')})`;
             }
+            const args = this.printOrderedExprs(expr.args, level).join(', ');
             if (this.restExchangeMap.has(expr.className)) {
                 return `new \\ccxt\\async\\${this.restExchangeMap.get(expr.className)}(${args})`;
             }
@@ -1593,7 +1845,7 @@ class PhpPrintContext {
                 && expr.expr.receiver.kind === 'thisRef'
                 && PHP_INNER_ASYNC_LAYER_METHODS.has(expr.expr.method)
             ) {
-                const args = expr.expr.args.map((a) => this.printExpr(a, level)).join(', ');
+                const args = this.printOrderedExprs(expr.expr.args, level).join(', ');
                 return `$this->do_${expr.expr.snakeMethod}(${args})`;
             }
             this.usedReactAsync = true;
@@ -1602,32 +1854,667 @@ class PhpPrintContext {
 
         case 'ternary': {
             const cond = this.printExpr(expr.cond, level);
-            const t = this.printExpr(expr.thenExpr, level);
-            const f = this.printExpr(expr.elseExpr, level);
+            const t = this.withoutHoist(() => this.printExpr(expr.thenExpr, level));
+            const f = this.withoutHoist(() => this.printExpr(expr.elseExpr, level));
             return `${cond} ? ${t} : ${f}`;
         }
 
         case 'cast':
             return this.printExpr(expr.expr, level);
 
-        case 'paren':
-            if (expr.expr.kind === 'dictHasKey') {
+        case 'paren': {
+            const inner = this.unwrapParensAndCasts(expr.expr);
+            if (inner.kind === 'dictHasKey') {
                 return this.printExpr(expr.expr, level);
             }
+            if (inner.kind === 'methodCall') {
+                const lowered = this.tryPrintShapeHelper(inner, level, false);
+                if (lowered !== undefined) {
+                    return lowered;
+                }
+            }
+            if (inner.kind === 'compare') {
+                const lowered = this.tryPrintSafeBoolCompare(inner, level, false);
+                if (lowered !== undefined) {
+                    return lowered;
+                }
+            }
             return `(${this.printExpr(expr.expr, level)})`;
+        }
 
         case 'lambda': {
             const params = expr.params.map((p) => `$${this.formatIdent(p.name)}`).join(', ');
             if (Array.isArray(expr.body)) {
-                const body = this.printBlockStmts(expr.body, level + 1);
+                const body = this.withoutHoist(() => this.printBlockStmts(expr.body as IRStmt[], level + 1));
                 return `function (${params}) {\n${body}${body ? '\n' : ''}${this.ind(level)}}`;
             }
-            return `fn (${params}) => ${this.printExpr(expr.body, level)}`;
+            return `fn (${params}) => ${this.withoutHoist(() => this.printExpr(expr.body as IRExpr, level))}`;
         }
 
         default:
             return assertNever(expr, 'PhpPrinter.printExpr');
         }
+    }
+
+    private captureHoist<T>(level: number, render: () => T): { preamble: string[]; value: T } {
+        const prevPreamble = this.hoistedPreamble;
+        const prevLevel = this.hoistedLevel;
+        const prevUsed = this.hoistedTempsUsed;
+        const prevAllowImpure = this.hoistAllowImpure;
+        const preamble: string[] = [];
+        this.hoistedPreamble = preamble;
+        this.hoistedLevel = level;
+        this.hoistedTempsUsed = new Set();
+        this.hoistAllowImpure = true;
+        try {
+            const value = render();
+            return { preamble, value };
+        } finally {
+            this.hoistedPreamble = prevPreamble;
+            this.hoistedLevel = prevLevel;
+            this.hoistedTempsUsed = prevUsed;
+            this.hoistAllowImpure = prevAllowImpure;
+        }
+    }
+
+    private withStmtHoist(level: number, render: () => string): string {
+        const { preamble, value } = this.captureHoist(level, render);
+        return preamble.length > 0 ? `${preamble.join('\n')}\n${value}` : value;
+    }
+
+    private withoutHoist<T>(render: () => T): T {
+        const prev = this.hoistedPreamble;
+        this.hoistedPreamble = null;
+        try {
+            return render();
+        } finally {
+            this.hoistedPreamble = prev;
+        }
+    }
+
+    private withoutImpureHoist<T>(render: () => T): T {
+        const prev = this.hoistAllowImpure;
+        this.hoistAllowImpure = false;
+        try {
+            return render();
+        } finally {
+            this.hoistAllowImpure = prev;
+        }
+    }
+
+    private allocHoistTemp(prefix: string): string {
+        for (let n = 1; ; n++) {
+            const name = n === 1 ? prefix : `${prefix}${n}`;
+            if (!this.usedLocalNames.has(name) && !this.hoistedTempsUsed.has(name)) {
+                this.hoistedTempsUsed.add(name);
+                return `$${name}`;
+            }
+        }
+    }
+
+    private emitHoistStmt(line: string): void {
+        this.hoistedPreamble!.push(`${this.ind(this.hoistedLevel)}${line}`);
+    }
+
+    private unwrapParensAndCasts(expr: IRExpr): IRExpr {
+        let cur = expr;
+        while (cur.kind === 'paren' || cur.kind === 'cast') {
+            cur = cur.expr;
+        }
+        return cur;
+    }
+
+    private isSimpleRepeatableExpr(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        if (inner.kind === 'varRef' || inner.kind === 'thisRef') {
+            return true;
+        }
+        return inner.kind === 'propGet' && inner.target.kind === 'thisRef';
+    }
+
+    private isSimpleRepeatableKey(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        return inner.kind === 'strLit' || inner.kind === 'intLit' || inner.kind === 'varRef';
+    }
+
+    private isValidShapeKey(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        if (inner.kind === 'strLit' || inner.kind === 'intLit') {
+            return true;
+        }
+        const u = unwrapNullable(inner.type);
+        return u.kind === 'string' || u.kind === 'int';
+    }
+
+    private isSafeNonNullKey(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        switch (inner.kind) {
+        case 'strLit':
+        case 'intLit':
+            return true;
+        case 'varRef':
+            return this.guaranteedIntVars.has(inner.name);
+        case 'strConcat':
+        case 'strToLower':
+        case 'strToUpper':
+        case 'toString':
+            return true;
+        case 'arith':
+            return inner.type.kind === 'int'
+                && inner.op !== 'div'
+                && inner.op !== 'mod'
+                && inner.op !== 'pow';
+        case 'numAdd':
+            return inner.type.kind === 'int';
+        default:
+            return false;
+        }
+    }
+
+    private isPureShapeDefault(expr: IRExpr | undefined): boolean {
+        if (expr === undefined) {
+            return true;
+        }
+        const inner = this.unwrapParensAndCasts(expr);
+        switch (inner.kind) {
+        case 'nullLit':
+        case 'boolLit':
+        case 'strLit':
+        case 'intLit':
+        case 'floatLit':
+        case 'varRef':
+        case 'thisRef':
+            return true;
+        case 'propGet':
+            return inner.target.kind === 'thisRef';
+        case 'arrayLit':
+            return inner.elements.every((el) => !el.spread && this.isPureShapeDefault(el.expr));
+        case 'dictLit':
+            return inner.entries.every((en) => !en.spread && this.isPureShapeDefault(en.key) && this.isPureShapeDefault(en.value));
+        default:
+            return false;
+        }
+    }
+
+    private isPureAssignTarget(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        switch (inner.kind) {
+        case 'varRef':
+        case 'thisRef':
+            return true;
+        case 'propGet':
+            return this.isPureAssignTarget(inner.target);
+        case 'dictGet':
+            return this.isPureAssignTarget(inner.target) && this.isSideEffectFreeExpr(inner.key);
+        case 'arrGet':
+            return this.isPureAssignTarget(inner.target) && this.isSideEffectFreeExpr(inner.index);
+        default:
+            return false;
+        }
+    }
+
+    private isPureLowerableShapeCall(expr: Extract<IRExpr, { kind: 'methodCall' }>): boolean {
+        if (expr.receiver.kind !== 'thisRef' || !PHP_SHAPE_HELPERS.has(expr.method)) {
+            return false;
+        }
+        if (this.overriddenShapeHelpers.has(expr.method)) {
+            return false;
+        }
+        if (expr.args.length !== 2 && expr.args.length !== 3) {
+            return false;
+        }
+        const [recv, key, def] = expr.args;
+        return this.isValidShapeKey(key)
+            && this.isPureShapeDefault(def)
+            && this.isSideEffectFreeExpr(recv)
+            && this.isSideEffectFreeExpr(key);
+    }
+
+    private isSideEffectFreeExpr(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        switch (inner.kind) {
+        case 'strLit':
+        case 'intLit':
+        case 'floatLit':
+        case 'boolLit':
+        case 'nullLit':
+        case 'varRef':
+        case 'thisRef':
+            return true;
+        case 'propGet':
+            return inner.target.kind === 'thisRef';
+        case 'arrayLit':
+            return inner.elements.every((el) => !el.spread && this.isSideEffectFreeExpr(el.expr));
+        case 'dictLit':
+            return inner.entries.every((en) => !en.spread && this.isSideEffectFreeExpr(en.key) && this.isSideEffectFreeExpr(en.value));
+        case 'strConcat':
+        case 'numAdd':
+            return this.isSideEffectFreeExpr(inner.left) && this.isSideEffectFreeExpr(inner.right);
+        case 'arith':
+            return inner.op !== 'div' && inner.op !== 'mod'
+                && this.isSideEffectFreeExpr(inner.left)
+                && (inner.right === undefined || this.isSideEffectFreeExpr(inner.right));
+        case 'strToLower':
+        case 'strToUpper':
+        case 'toString':
+            return this.isSideEffectFreeExpr(inner.target);
+        case 'methodCall':
+            return this.isPureLowerableShapeCall(inner);
+        default:
+            return false;
+        }
+    }
+
+    private isConstantExpr(expr: IRExpr): boolean {
+        const inner = this.unwrapParensAndCasts(expr);
+        switch (inner.kind) {
+        case 'strLit':
+        case 'intLit':
+        case 'floatLit':
+        case 'boolLit':
+        case 'nullLit':
+        case 'thisRef':
+            return true;
+        case 'arrayLit':
+            return inner.elements.every((el) => !el.spread && this.isConstantExpr(el.expr));
+        case 'dictLit':
+            return inner.entries.every((en) => !en.spread && this.isConstantExpr(en.key) && this.isConstantExpr(en.value));
+        default:
+            return false;
+        }
+    }
+
+    private printOrderedExprs(exprs: readonly IRExpr[], level: number): string[] {
+        const out: string[] = [];
+        const prevAllowImpure = this.hoistAllowImpure;
+        let hoistBroken = false;
+        try {
+            for (const e of exprs) {
+                if (hoistBroken) {
+                    out.push(this.withoutHoist(() => this.printExpr(e, level)));
+                } else {
+                    out.push(this.printExpr(e, level));
+                    if (!this.isSideEffectFreeExpr(e)) {
+                        hoistBroken = true;
+                    } else if (!this.isConstantExpr(e)) {
+                        this.hoistAllowImpure = false;
+                    }
+                }
+            }
+        } finally {
+            this.hoistAllowImpure = prevAllowImpure;
+        }
+        return out;
+    }
+
+    private printTopLevelRhs(expr: IRExpr, level: number): string {
+        const inner = this.unwrapParensAndCasts(expr);
+        if (inner.kind === 'methodCall') {
+            const lowered = this.tryPrintShapeHelper(inner, level, true);
+            if (lowered !== undefined) {
+                return lowered;
+            }
+        }
+        if (inner.kind === 'compare') {
+            const lowered = this.tryPrintSafeBoolCompare(inner, level, true);
+            if (lowered !== undefined) {
+                return lowered;
+            }
+        }
+        return this.printExpr(expr, level);
+    }
+
+    private printTopLevelExprStmt(expr: IRExpr, level: number): string {
+        if (expr.kind === 'dictSet' && expr.target.kind !== 'thisRef') {
+            const [target, key] = this.printOrderedExprs([expr.target, expr.key], level);
+            const targetPure = this.isPureAssignTarget(expr.target);
+            const keyPure = targetPure && this.isSideEffectFreeExpr(expr.key);
+            const simpleTarget = this.unwrapParensAndCasts(expr.target).kind === 'varRef' && this.isConstantExpr(expr.key);
+            let val: string;
+            if (keyPure && simpleTarget) {
+                val = this.printTopLevelRhs(expr.value, level);
+            } else if (keyPure) {
+                val = this.withoutImpureHoist(() => this.printTopLevelRhs(expr.value, level));
+            } else {
+                val = this.withoutHoist(() => this.printTopLevelRhs(expr.value, level));
+            }
+            return `${target}[${key}] = ${val}`;
+        }
+        if (expr.kind === 'arrSet') {
+            const [target, index] = this.printOrderedExprs([expr.target, expr.index], level);
+            const targetPure = this.isPureAssignTarget(expr.target);
+            const indexPure = targetPure && this.isSideEffectFreeExpr(expr.index);
+            const simpleTarget = this.unwrapParensAndCasts(expr.target).kind === 'varRef' && this.isConstantExpr(expr.index);
+            let val: string;
+            if (indexPure && simpleTarget) {
+                val = this.printTopLevelRhs(expr.value, level);
+            } else if (indexPure) {
+                val = this.withoutImpureHoist(() => this.printTopLevelRhs(expr.value, level));
+            } else {
+                val = this.withoutHoist(() => this.printTopLevelRhs(expr.value, level));
+            }
+            return `${target}[${index}] = ${val}`;
+        }
+        if (expr.kind === 'propSet') {
+            const target = this.printExpr(expr.target, level);
+            let val: string;
+            if (this.unwrapParensAndCasts(expr.target).kind === 'thisRef') {
+                val = this.printTopLevelRhs(expr.value, level);
+            } else if (this.isPureAssignTarget(expr.target)) {
+                val = this.withoutImpureHoist(() => this.printTopLevelRhs(expr.value, level));
+            } else {
+                val = this.withoutHoist(() => this.printTopLevelRhs(expr.value, level));
+            }
+            return `${target}->${this.formatProp(expr.prop, expr.target)} = ${val}`;
+        }
+        if (expr.kind === 'arrPush') {
+            const target = this.printExpr(expr.target, level);
+            const targetInner = this.unwrapParensAndCasts(expr.target);
+            const simpleTarget = targetInner.kind === 'varRef'
+                || (targetInner.kind === 'propGet' && targetInner.target.kind === 'thisRef');
+            let item: string;
+            if (simpleTarget) {
+                item = this.printTopLevelRhs(expr.item, level);
+            } else if (this.isPureAssignTarget(expr.target)) {
+                item = this.withoutImpureHoist(() => this.printTopLevelRhs(expr.item, level));
+            } else {
+                item = this.withoutHoist(() => this.printTopLevelRhs(expr.item, level));
+            }
+            return `${target}[] = ${item}`;
+        }
+        return this.printExpr(expr, level);
+    }
+
+    private isTypePotentiallyArrayAccess(t: IRType): boolean {
+        const u = unwrapNullable(t);
+        if (u.kind === 'class' || u.kind === 'any') {
+            return true;
+        }
+        if (u.kind === 'union') {
+            return u.members.some((m) => this.isTypePotentiallyArrayAccess(m));
+        }
+        return false;
+    }
+
+    private canReceiverBeArrayAccess(recv: IRExpr): boolean {
+        if (this.mod.isWs || this.inClassMethods) {
+            return true;
+        }
+        return this.isTypePotentiallyArrayAccess(this.unwrapParensAndCasts(recv).type);
+    }
+
+    private canResolveShapeInputsInline(recv: IRExpr, key: IRExpr, keyRepeated: boolean): boolean {
+        if (!this.isSimpleRepeatableExpr(recv)) {
+            return false;
+        }
+        if (!this.isSideEffectFreeExpr(key)) {
+            return false;
+        }
+        const needsNullCheck = !this.isSafeNonNullKey(key);
+        if (needsNullCheck || keyRepeated) {
+            return this.isSimpleRepeatableKey(key);
+        }
+        return true;
+    }
+
+    private resolveShapeInputs(
+        recv: IRExpr,
+        key: IRExpr,
+        level: number,
+        keyRepeated: boolean,
+    ): { r: string; k: string; needsNullCheck: boolean; allowAA: boolean } | undefined {
+        const allowAA = this.canReceiverBeArrayAccess(recv);
+        const recvInner = this.unwrapParensAndCasts(recv);
+        const keyInner = this.unwrapParensAndCasts(key);
+        const recvPure = this.isSideEffectFreeExpr(recvInner);
+        const keyPure = this.isSideEffectFreeExpr(keyInner);
+        const needsNullCheck = !this.isSafeNonNullKey(keyInner);
+        const hoistAvailable = this.hoistedPreamble !== null;
+
+        const needHoistRecv = !this.isSimpleRepeatableExpr(recvInner) || (!keyPure && recvInner.kind === 'propGet');
+        const needHoistKey = !keyPure || ((needsNullCheck || keyRepeated) && !this.isSimpleRepeatableKey(keyInner));
+
+        if ((needHoistRecv || needHoistKey) && (!hoistAvailable || ((!recvPure || !keyPure) && !this.hoistAllowImpure))) {
+            return undefined;
+        }
+
+        let r: string;
+        if (needHoistRecv) {
+            const renderedRecv = this.printTopLevelRhs(recvInner, level);
+            const tmpR = this.allocHoistTemp('_r');
+            this.emitHoistStmt(`${tmpR} = ${renderedRecv};`);
+            r = tmpR;
+        } else {
+            r = this.printExpr(recvInner, level);
+        }
+
+        let k: string;
+        let finalNeedsNullCheck = needsNullCheck;
+        if (needHoistKey) {
+            const renderedKey = this.printExpr(keyInner, level);
+            const tmpK = this.allocHoistTemp('_k');
+            this.emitHoistStmt(`${tmpK} = ${renderedKey};`);
+            k = tmpK;
+            finalNeedsNullCheck = !this.isSafeNonNullKey(keyInner);
+        } else {
+            k = this.printExpr(keyInner, level);
+        }
+
+        return { r, k, needsNullCheck: finalNeedsNullCheck, allowAA };
+    }
+
+    private positiveGuardTerms(r: string, k: string, needsNullCheck: boolean, allowAA: boolean): string[] {
+        const terms = [allowAA ? `(is_array(${r}) || ${r} instanceof \\ArrayAccess)` : `is_array(${r})`];
+        if (needsNullCheck) {
+            terms.push(`${k} !== null`);
+        }
+        return terms;
+    }
+
+    private negativeGuardTerms(r: string, k: string, needsNullCheck: boolean, allowAA: boolean): string[] {
+        const terms = [allowAA ? `!(is_array(${r}) || ${r} instanceof \\ArrayAccess)` : `!is_array(${r})`];
+        if (needsNullCheck) {
+            terms.push(`${k} === null`);
+        }
+        return terms;
+    }
+
+    private formatLookupGuard(r: string, k: string, needsNullCheck: boolean, allowAA: boolean): string {
+        const terms = this.positiveGuardTerms(r, k, needsNullCheck, allowAA);
+        if (terms.length === 1) {
+            return terms[0];
+        }
+        return `(${terms.join(' && ')})`;
+    }
+
+    private tryPrintSafeBoolCompare(
+        expr: Extract<IRExpr, { kind: 'compare' }>,
+        level: number,
+        topLevel: boolean,
+    ): string | undefined {
+        if (expr.op !== 'eq' && expr.op !== 'neq') {
+            return undefined;
+        }
+        const lInner = this.unwrapParensAndCasts(expr.left);
+        const rInner = this.unwrapParensAndCasts(expr.right);
+        let callExpr: Extract<IRExpr, { kind: 'methodCall' }> | undefined;
+        let litExpr: IRExpr | undefined;
+        if (lInner.kind === 'methodCall' && (rInner.kind === 'boolLit' || rInner.kind === 'nullLit')) {
+            callExpr = lInner;
+            litExpr = rInner;
+        } else if (rInner.kind === 'methodCall' && (lInner.kind === 'boolLit' || lInner.kind === 'nullLit')) {
+            callExpr = rInner;
+            litExpr = lInner;
+        }
+        if (!callExpr || !litExpr || callExpr.receiver.kind !== 'thisRef' || !PHP_SHAPE_HELPERS.has(callExpr.method)) {
+            return undefined;
+        }
+        if (this.overriddenShapeHelpers.has(callExpr.method)) {
+            return undefined;
+        }
+        if (callExpr.method !== 'safeBool' && litExpr.kind !== 'nullLit') {
+            return undefined;
+        }
+        if (callExpr.args.length !== 2 && callExpr.args.length !== 3) {
+            return undefined;
+        }
+        const [recv, key, def] = callExpr.args;
+        if (def !== undefined && this.unwrapParensAndCasts(def).kind !== 'nullLit') {
+            return undefined;
+        }
+        if (!this.isValidShapeKey(key)) {
+            return undefined;
+        }
+        if (callExpr.method === 'safeBool') {
+            const resolved = this.resolveShapeInputs(recv, key, level, false);
+            if (resolved === undefined) {
+                return undefined;
+            }
+            const { r, k, needsNullCheck, allowAA } = resolved;
+            let body: string;
+            if (litExpr.kind === 'boolLit') {
+                const target = litExpr.value ? 'true' : 'false';
+                if (expr.op === 'eq') {
+                    const terms = this.positiveGuardTerms(r, k, needsNullCheck, allowAA);
+                    terms.push(`(${r}[${k}] ?? null) === ${target}`);
+                    body = terms.join(' && ');
+                } else {
+                    const terms = this.negativeGuardTerms(r, k, needsNullCheck, allowAA);
+                    terms.push(`(${r}[${k}] ?? null) !== ${target}`);
+                    body = terms.join(' || ');
+                }
+            } else {
+                if (expr.op === 'eq') {
+                    const terms = this.negativeGuardTerms(r, k, needsNullCheck, allowAA);
+                    terms.push(`!is_bool(${r}[${k}] ?? null)`);
+                    body = terms.join(' || ');
+                } else {
+                    const terms = this.positiveGuardTerms(r, k, needsNullCheck, allowAA);
+                    terms.push(`is_bool(${r}[${k}] ?? null)`);
+                    body = terms.join(' && ');
+                }
+            }
+            return topLevel ? body : `(${body})`;
+        }
+        // safeDict / safeList compared against null (=== undefined / !== undefined)
+        if (this.hoistedPreamble !== null) {
+            const resolved = this.resolveShapeInputs(recv, key, level, false);
+            if (resolved === undefined) {
+                return undefined;
+            }
+            const { r, k, needsNullCheck, allowAA } = resolved;
+            const guard = this.formatLookupGuard(r, k, needsNullCheck, allowAA);
+            const tmpV = this.allocHoistTemp('_v');
+            this.emitHoistStmt(`${tmpV} = ${guard} ? (${r}[${k}] ?? null) : null;`);
+            const positive = callExpr.method === 'safeList'
+                ? `is_array(${tmpV}) && array_is_list(${tmpV})`
+                : `is_array(${tmpV}) && (${tmpV} === array() || !array_is_list(${tmpV}))`;
+            const body = expr.op === 'neq' ? positive : `!(${positive})`;
+            return topLevel ? body : `(${body})`;
+        }
+        if (this.canReceiverBeArrayAccess(recv) || !this.canResolveShapeInputsInline(recv, key, true)) {
+            return undefined;
+        }
+        const resolved = this.resolveShapeInputs(recv, key, level, true);
+        if (resolved === undefined) {
+            return undefined;
+        }
+        const { r, k, needsNullCheck, allowAA } = resolved;
+        const terms = this.positiveGuardTerms(r, k, needsNullCheck, allowAA);
+        terms.push(`is_array(${r}[${k}] ?? null)`);
+        if (callExpr.method === 'safeList') {
+            terms.push(`array_is_list(${r}[${k}])`);
+        } else {
+            terms.push(`(${r}[${k}] === array() || !array_is_list(${r}[${k}]))`);
+        }
+        const positive = terms.join(' && ');
+        const body = expr.op === 'neq' ? positive : `!(${positive})`;
+        return topLevel ? body : `(${body})`;
+    }
+
+    private tryPrintShapeHelper(
+        expr: Extract<IRExpr, { kind: 'methodCall' }>,
+        level: number,
+        topLevel: boolean,
+    ): string | undefined {
+        if (expr.receiver.kind !== 'thisRef' || !PHP_SHAPE_HELPERS.has(expr.method)) {
+            return undefined;
+        }
+        if (this.overriddenShapeHelpers.has(expr.method)) {
+            return undefined;
+        }
+        if (expr.args.length !== 2 && expr.args.length !== 3) {
+            return undefined;
+        }
+        const [recv, key, def] = expr.args;
+        if (!this.isValidShapeKey(key) || !this.isPureShapeDefault(def)) {
+            return undefined;
+        }
+        const defInner = def !== undefined ? this.unwrapParensAndCasts(def) : undefined;
+        if (expr.method === 'safeBool' && defInner?.kind === 'boolLit') {
+            const resolved = this.resolveShapeInputs(recv, key, level, false);
+            if (resolved === undefined) {
+                return undefined;
+            }
+            const { r, k, needsNullCheck, allowAA } = resolved;
+            let body: string;
+            if (defInner.value === false) {
+                const terms = this.positiveGuardTerms(r, k, needsNullCheck, allowAA);
+                terms.push(`(${r}[${k}] ?? null) === true`);
+                body = terms.join(' && ');
+            } else {
+                const terms = this.negativeGuardTerms(r, k, needsNullCheck, allowAA);
+                terms.push(`(${r}[${k}] ?? null) !== false`);
+                body = terms.join(' || ');
+            }
+            return topLevel ? body : `(${body})`;
+        }
+        const defCode = defInner === undefined || defInner.kind === 'nullLit'
+            ? 'null'
+            : this.groupOperand(defInner, this.withoutHoist(() => this.printExpr(defInner, level)));
+        if (this.hoistedPreamble !== null) {
+            const resolved = this.resolveShapeInputs(recv, key, level, false);
+            if (resolved === undefined) {
+                return undefined;
+            }
+            const { r, k, needsNullCheck, allowAA } = resolved;
+            const guard = this.formatLookupGuard(r, k, needsNullCheck, allowAA);
+            const tmpV = this.allocHoistTemp('_v');
+            this.emitHoistStmt(`${tmpV} = ${guard} ? (${r}[${k}] ?? null) : null;`);
+            let pred: string;
+            if (expr.method === 'safeBool') {
+                pred = `is_bool(${tmpV})`;
+            } else if (expr.method === 'safeList') {
+                pred = `(is_array(${tmpV}) && array_is_list(${tmpV}))`;
+            } else {
+                pred = `(is_array(${tmpV}) && (${tmpV} === array() || !array_is_list(${tmpV})))`;
+            }
+            const body = `${pred} ? ${tmpV} : ${defCode}`;
+            return topLevel ? body : `(${body})`;
+        }
+        if (expr.method !== 'safeBool' && this.canReceiverBeArrayAccess(recv)) {
+            return undefined;
+        }
+        if (!this.canResolveShapeInputsInline(recv, key, true)) {
+            return undefined;
+        }
+        const resolved = this.resolveShapeInputs(recv, key, level, true);
+        if (resolved === undefined) {
+            return undefined;
+        }
+        const { r, k, needsNullCheck, allowAA } = resolved;
+        const terms = this.positiveGuardTerms(r, k, needsNullCheck, allowAA);
+        if (expr.method === 'safeBool') {
+            terms.push(`is_bool(${r}[${k}] ?? null)`);
+        } else if (expr.method === 'safeList') {
+            terms.push(`is_array(${r}[${k}] ?? null)`);
+            terms.push(`array_is_list(${r}[${k}])`);
+        } else {
+            terms.push(`is_array(${r}[${k}] ?? null)`);
+            terms.push(`(${r}[${k}] === array() || !array_is_list(${r}[${k}]))`);
+        }
+        const body = `(${terms.join(' && ')}) ? ${r}[${k}] : ${defCode}`;
+        return topLevel ? body : `(${body})`;
     }
 
     private groupOperand(expr: IRExpr, value: string): string {
@@ -1677,12 +2564,10 @@ class PhpPrintContext {
             return undefined;
         }
         if (expr.left.kind === 'strIndexOf') {
-            const t = this.printExpr(expr.left.target, level);
-            const s = this.printExpr(expr.left.search, level);
+            const [t, s] = this.printOrderedExprs([expr.left.target, expr.left.search], level);
             return `mb_strpos(${t}, ${s}) ${isFound ? '!==' : '==='} false`;
         }
-        const t = this.printExpr(expr.left.target, level);
-        const item = this.printExpr(expr.left.item, level);
+        const [t, item] = this.printOrderedExprs([expr.left.target, expr.left.item], level);
         return isFound ? `in_array(${item}, ${t})` : `!in_array(${item}, ${t})`;
     }
 

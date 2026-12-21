@@ -51,6 +51,77 @@ function bodyReturnsNull(stmts: readonly IRStmt[]): boolean {
     return found;
 }
 
+function unwrapCastParen(expr: IRExpr): IRExpr {
+    let cur = expr;
+    while (cur.kind === 'cast' || cur.kind === 'paren') {
+        cur = cur.expr;
+    }
+    return cur;
+}
+
+function exprReferencesVar(expr: IRExpr | undefined, name: string): boolean {
+    if (expr === undefined) {
+        return false;
+    }
+    let found = false;
+    walkIR(expr, (node) => {
+        if (found) return false;
+        if (node.kind === 'varRef' && node.name === name) {
+            found = true;
+            return false;
+        }
+    });
+    return found;
+}
+
+// Strict purity + non-throwing check for defaults and short-circuited keys.
+// Rejects calls, awaits, indexing, non-this property reads, spreads, and dynamic keys.
+function isPureNonThrowingExpr(expr: IRExpr): boolean {
+    const u = unwrapCastParen(expr);
+    switch (u.kind) {
+    case 'strLit':
+    case 'intLit':
+    case 'floatLit':
+    case 'boolLit':
+    case 'nullLit':
+    case 'varRef':
+    case 'thisRef':
+        return true;
+    case 'propGet':
+        return u.target.kind === 'thisRef';
+    case 'arrayLit':
+        return u.elements.every((e) => !e.spread && isPureNonThrowingExpr(e.expr));
+    case 'dictLit':
+        return u.entries.every((e) => {
+            if (e.spread) return false;
+            const k = unwrapCastParen(e.key);
+            const hashableKey = k.kind === 'strLit' || k.kind === 'intLit' || k.kind === 'boolLit' || k.kind === 'nullLit';
+            return hashableKey && isPureNonThrowingExpr(e.value);
+        });
+    case 'strConcat':
+        return u.left.type.kind === 'string' && u.right.type.kind === 'string'
+            && isPureNonThrowingExpr(u.left) && isPureNonThrowingExpr(u.right);
+    case 'toString':
+        return isPureNonThrowingExpr(u.target);
+    default:
+        return false;
+    }
+}
+
+interface SafeShapePlan {
+    method: 'safeBool' | 'safeDict' | 'safeList';
+    targetType: 'bool' | 'dict' | 'list';
+    lookupKind: 'dict' | 'list';
+    recv: IRExpr;
+    provenContainer: boolean;
+    recvRepeatable: boolean;
+    key: IRExpr;
+    keyKind: 'strNonNull' | 'strNullable' | 'intLitNonNeg' | 'intNonNull';
+    keyIntVal?: number;
+    defaultExpr: IRExpr | undefined;
+    boolFastDefault: false | true | null;
+}
+
 const ALREADY_NULLABLE_PYTHON_TYPES = new Set([
     'Str', 'Strings', 'Int', 'Bool', 'Num', 'NullableIndexType',
     'Market', 'Currency', 'Fee', 'None', 'object', 'Any',
@@ -165,8 +236,13 @@ class PythonPrintContext {
     private readonly precisionConstSet: Set<string>;
     private currentClassName = '';
     private inAsyncFunction = false;
+    private inInstanceMethod = false;
     private printingBaseMethods = false;
     private canImportOptional = false;
+    private methodLocals = new Set<string>();
+    private provenDictVars = new Set<string>();
+    private provenListVars = new Set<string>();
+    private tempCounter = 0;
 
     // Track symbols actually emitted so imports have 0 unused entries
     private usedHashlib = false;
@@ -544,7 +620,15 @@ class PythonPrintContext {
         }
 
         const prevInAsync = this.inAsyncFunction;
+        const prevInInstanceMethod = this.inInstanceMethod;
+        const prevMethodLocals = this.methodLocals;
+        const prevProvenDictVars = this.provenDictVars;
+        const prevProvenListVars = this.provenListVars;
+        const prevTempCounter = this.tempCounter;
         this.inAsyncFunction = fn.isAsync && this.asyncMode;
+        this.inInstanceMethod = isMethod && !fn.isStatic;
+        this.tempCounter = 0;
+        this.analyzeMethodScope(fn);
         const bodyLines: string[] = [];
         if (docstring) {
             bodyLines.push(this.formatDocstring(docstring, level + 1));
@@ -565,6 +649,11 @@ class PythonPrintContext {
             }
         }
         this.inAsyncFunction = prevInAsync;
+        this.inInstanceMethod = prevInInstanceMethod;
+        this.methodLocals = prevMethodLocals;
+        this.provenDictVars = prevProvenDictVars;
+        this.provenListVars = prevProvenListVars;
+        this.tempCounter = prevTempCounter;
         if (bodyLines.length === 0) {
             bodyLines.push(`${this.ind(level + 1)}pass`);
         }
@@ -782,6 +871,10 @@ class PythonPrintContext {
         case 'varDecl': {
             const name = this.formatIdent(stmt.name);
             if (stmt.init !== undefined) {
+                const safePlan = this.analyzeSafeShapeCall(stmt.init);
+                if (safePlan !== null) {
+                    return this.printSafeShapeAssignStmt(name, stmt.name, safePlan, level, ind, trailing);
+                }
                 return `${ind}${name} = ${this.printExpr(stmt.init, level)}${trailing}`;
             }
             return `${ind}${name} = None${trailing}`;
@@ -808,8 +901,15 @@ class PythonPrintContext {
             return lines.join('\n');
         }
 
-        case 'assign':
+        case 'assign': {
+            const safePlan = this.analyzeSafeShapeCall(stmt.value);
+            if (safePlan !== null) {
+                const lhsStr = this.printExpr(stmt.target, level);
+                const rawVarName = stmt.target.kind === 'varRef' ? stmt.target.name : undefined;
+                return this.printSafeShapeAssignStmt(lhsStr, rawVarName, safePlan, level, ind, trailing);
+            }
             return `${ind}${this.printExpr(stmt.target, level)} = ${this.printExpr(stmt.value, level)}${trailing}`;
+        }
 
         case 'compoundAssign': {
             const opMap: Record<typeof stmt.op, string> = {
@@ -826,10 +926,16 @@ class PythonPrintContext {
         case 'exprStmt':
             return `${ind}${this.printExpr(stmt.expr, level)}${trailing}`;
 
-        case 'returnStmt':
-            return stmt.value !== undefined
-                ? `${ind}return ${this.printExpr(stmt.value, level)}${trailing}`
-                : `${ind}return${trailing}`;
+        case 'returnStmt': {
+            if (stmt.value !== undefined) {
+                const safePlan = this.analyzeSafeShapeCall(stmt.value);
+                if (safePlan !== null) {
+                    return this.printSafeShapeReturnStmt(safePlan, level, ind, trailing);
+                }
+                return `${ind}return ${this.printExpr(stmt.value, level)}${trailing}`;
+            }
+            return `${ind}return${trailing}`;
+        }
 
         case 'throwStmt':
             return `${ind}raise ${this.printExpr(stmt.expr, level)}${trailing}`;
@@ -931,7 +1037,10 @@ class PythonPrintContext {
         keyword: 'if' | 'elif',
     ): string {
         const ind = this.ind(level);
-        const condStr = this.printExpr(stmt.cond, level);
+        const condPlan = this.analyzeSafeShapeCall(stmt.cond);
+        const condStr = (condPlan !== null && condPlan.boolFastDefault !== null)
+            ? this.printSafeBoolFastExpr(condPlan, level, true)
+            : this.printExpr(stmt.cond, level);
         const thenStr = this.printBlockStmts(stmt.thenBody, level + 1);
         let out = `${ind}${keyword} ${condStr}:\n${thenStr}`;
         if (stmt.elseBody !== undefined && stmt.elseBody.length > 0) {
@@ -1294,6 +1403,10 @@ class PythonPrintContext {
 
         case 'methodCall': {
             if (expr.receiver.kind === 'thisRef') {
+                const safePlan = this.analyzeSafeShapeCall(expr);
+                if (safePlan !== null) {
+                    return this.printSafeShapeExpr(safePlan, level);
+                }
                 const args = expr.args;
                 switch (expr.method) {
                 case 'strip':
@@ -1467,6 +1580,521 @@ class PythonPrintContext {
         default:
             return assertNever(expr, 'PythonPrinter.printExpr');
         }
+    }
+
+    private analyzeMethodScope(fn: IRMethod): void {
+        const locals = new Set<string>();
+        const ineligible = new Set<string>();
+        const declCounts = new Map<string, number>();
+        const varDecls: Array<{ name: string; init: IRExpr }> = [];
+
+        for (const p of fn.params) {
+            locals.add(this.formatIdent(p.name));
+            ineligible.add(p.name);
+        }
+        walkIR(fn.body, (node) => {
+            switch (node.kind) {
+            case 'varDecl':
+                locals.add(this.formatIdent(node.name));
+                declCounts.set(node.name, (declCounts.get(node.name) ?? 0) + 1);
+                if (node.init === undefined) {
+                    ineligible.add(node.name);
+                } else {
+                    varDecls.push({ name: node.name, init: node.init });
+                }
+                break;
+            case 'forRange':
+            case 'forOf':
+            case 'forIn':
+                locals.add(this.formatIdent(node.varName));
+                ineligible.add(node.varName);
+                break;
+            case 'arrayDestructure':
+                for (const t of node.targets) {
+                    if (t !== null) {
+                        locals.add(this.formatIdent(t.name));
+                        ineligible.add(t.name);
+                    }
+                }
+                break;
+            case 'objectDestructure':
+                for (const t of node.targets) {
+                    locals.add(this.formatIdent(t.name));
+                    ineligible.add(t.name);
+                }
+                break;
+            case 'tryStmt':
+                if (node.catchVar !== undefined) {
+                    locals.add(this.formatIdent(node.catchVar));
+                    ineligible.add(node.catchVar);
+                }
+                break;
+            case 'lambda':
+                for (const p of node.params) {
+                    locals.add(this.formatIdent(p.name));
+                    ineligible.add(p.name);
+                }
+                break;
+            case 'assign':
+            case 'compoundAssign':
+                if (node.target.kind === 'varRef') {
+                    ineligible.add(node.target.name);
+                }
+                break;
+            case 'update':
+                if (node.operand.kind === 'varRef') {
+                    ineligible.add(node.operand.name);
+                }
+                break;
+            }
+        });
+
+        this.methodLocals = locals;
+        this.provenDictVars = new Set<string>();
+        this.provenListVars = new Set<string>();
+
+        const singleDecls = varDecls.filter((d) => !ineligible.has(d.name) && declCounts.get(d.name) === 1);
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const d of singleDecls) {
+                if (!this.provenDictVars.has(d.name) && this.isProvenDictExpr(d.init)) {
+                    this.provenDictVars.add(d.name);
+                    changed = true;
+                }
+                if (!this.provenListVars.has(d.name) && this.isProvenListExpr(d.init)) {
+                    this.provenListVars.add(d.name);
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    private allocTemp(prefix: '_v' | '_r'): string {
+        let name = `${prefix}${this.tempCounter++}`;
+        while (this.methodLocals.has(name)) {
+            name = `${prefix}${this.tempCounter++}`;
+        }
+        this.methodLocals.add(name);
+        return name;
+    }
+
+    private usesShadowedBuiltin(builtins: readonly string[]): boolean {
+        return builtins.some((b) => this.methodLocals.has(b));
+    }
+
+    private isProvenDictExpr(expr: IRExpr): boolean {
+        const u = unwrapCastParen(expr);
+        if (u.kind === 'dictLit') return true;
+        if (u.kind === 'varRef') return this.provenDictVars.has(u.name);
+        if (u.kind === 'methodCall' && u.receiver.kind === 'thisRef') {
+            if (u.method === 'safeDict' && u.args.length >= 3 && this.isProvenDictExpr(u.args[2])) {
+                return true;
+            }
+            if (u.method === 'extend' || u.method === 'indexBy' || u.method === 'groupBy') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private isProvenListExpr(expr: IRExpr): boolean {
+        const u = unwrapCastParen(expr);
+        if (u.kind === 'arrayLit' || u.kind === 'dictKeys' || u.kind === 'dictValues' || u.kind === 'strSplit') {
+            return true;
+        }
+        if (u.kind === 'varRef') return this.provenListVars.has(u.name);
+        if (u.kind === 'newExpr' && u.className !== undefined && (WS_CACHE_CLASSES.has(u.className) || WS_ORDERBOOK_SIDES.has(u.className))) {
+            return true;
+        }
+        if (u.kind === 'methodCall' && u.receiver.kind === 'thisRef') {
+            if (u.method === 'safeList' && u.args.length >= 3 && this.isProvenListExpr(u.args[2])) {
+                return true;
+            }
+            if (u.method === 'filterBy') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private isListTypedExpr(expr: IRExpr): boolean {
+        if (this.isProvenListExpr(expr)) return true;
+        const u = unwrapNullable(unwrapCastParen(expr).type);
+        if (u.kind === 'array' || u.kind === 'tuple') return true;
+        if (u.kind === 'class' && (WS_CACHE_CLASSES.has(u.name) || WS_ORDERBOOK_SIDES.has(u.name))) {
+            return true;
+        }
+        return false;
+    }
+
+    private analyzeSafeShapeCall(expr: IRExpr): SafeShapePlan | null {
+        if (this.scriptMode || !this.inInstanceMethod) {
+            return null;
+        }
+        const call = unwrapCastParen(expr);
+        if (call.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') {
+            return null;
+        }
+        if (call.method !== 'safeBool' && call.method !== 'safeDict' && call.method !== 'safeList') {
+            return null;
+        }
+        if (call.args.length !== 2 && call.args.length !== 3) {
+            return null;
+        }
+        const recv = unwrapCastParen(call.args[0]);
+        const key = unwrapCastParen(call.args[1]);
+        const defaultExpr = call.args.length === 3 ? unwrapCastParen(call.args[2]) : undefined;
+        if (defaultExpr !== undefined && !isPureNonThrowingExpr(defaultExpr)) {
+            return null;
+        }
+
+        const targetType: SafeShapePlan['targetType'] =
+            call.method === 'safeBool' ? 'bool' : (call.method === 'safeDict' ? 'dict' : 'list');
+        const boolFastDefault: false | true | null =
+            (call.method === 'safeBool' && defaultExpr?.kind === 'boolLit')
+                ? defaultExpr.value
+                : null;
+
+        let lookupKind: 'dict' | 'list';
+        let keyKind: SafeShapePlan['keyKind'];
+        let keyIntVal: number | undefined;
+        let provenContainer: boolean;
+
+        if (key.kind === 'strLit' || key.type.kind === 'string') {
+            lookupKind = 'dict';
+            keyKind = 'strNonNull';
+            provenContainer = this.isProvenDictExpr(recv);
+            if (!provenContainer && !isPureNonThrowingExpr(key)) {
+                return null;
+            }
+        } else if (key.type.kind === 'nullable' && key.type.inner.kind === 'string') {
+            if (!this.isSimpleRepeatableExpr(key) || !isPureNonThrowingExpr(key)) {
+                return null;
+            }
+            lookupKind = 'dict';
+            keyKind = 'strNullable';
+            provenContainer = this.isProvenDictExpr(recv);
+        } else if (key.kind === 'intLit' && key.value >= 0) {
+            if (!this.isListTypedExpr(recv)) {
+                return null;
+            }
+            lookupKind = 'list';
+            keyKind = 'intLitNonNeg';
+            keyIntVal = key.value;
+            provenContainer = this.isProvenListExpr(recv);
+        } else if (key.type.kind === 'int') {
+            if (!this.isListTypedExpr(recv) || !this.isSimpleRepeatableExpr(key) || !isPureNonThrowingExpr(key)) {
+                return null;
+            }
+            lookupKind = 'list';
+            keyKind = 'intNonNull';
+            provenContainer = this.isProvenListExpr(recv);
+        } else {
+            return null;
+        }
+
+        const neededBuiltins: string[] = [];
+        if (boolFastDefault === null) {
+            neededBuiltins.push('isinstance', targetType);
+        }
+        if (lookupKind === 'dict') {
+            if (!provenContainer) {
+                neededBuiltins.push('isinstance', 'dict');
+            }
+        } else {
+            neededBuiltins.push('len');
+            if (!provenContainer) {
+                neededBuiltins.push('isinstance', 'list');
+            }
+        }
+        if (this.usesShadowedBuiltin(neededBuiltins)) {
+            return null;
+        }
+
+        const recvRepeatable = this.isSimpleRepeatableExpr(recv)
+            && (keyKind !== 'strNullable' || !provenContainer || isPureNonThrowingExpr(recv));
+
+        return {
+            method: call.method,
+            targetType,
+            lookupKind,
+            recv,
+            provenContainer,
+            recvRepeatable,
+            key,
+            keyKind,
+            keyIntVal,
+            defaultExpr,
+            boolFastDefault,
+        };
+    }
+
+    private needsSafeRecvTemp(plan: SafeShapePlan): boolean {
+        return !plan.recvRepeatable && (
+            plan.lookupKind === 'list'
+            || !plan.provenContainer
+            || plan.keyKind === 'strNullable'
+        );
+    }
+
+    private printSafeDefaultExpr(defaultExpr: IRExpr | undefined, level: number): string {
+        if (defaultExpr === undefined || defaultExpr.kind === 'nullLit') {
+            return 'None';
+        }
+        return this.printExpr(defaultExpr, level);
+    }
+
+    private printSafeBoolFastWithRecv(
+        plan: SafeShapePlan,
+        rStr: string,
+        rOpStr: string,
+        kStr: string,
+        kOpStr: string,
+        topLevel: boolean,
+    ): string {
+        const isFalseDef = plan.boolFastDefault === false;
+        let core: string;
+        if (plan.lookupKind === 'dict') {
+            if (isFalseDef) {
+                const parts: string[] = [];
+                if (!plan.provenContainer) parts.push(`isinstance(${rStr}, dict)`);
+                if (plan.keyKind === 'strNullable') parts.push(`${kOpStr} is not None`);
+                parts.push(`${rOpStr}.get(${kStr}) is True`);
+                core = parts.join(' and ');
+            } else {
+                const parts: string[] = [];
+                if (!plan.provenContainer) parts.push(`not isinstance(${rStr}, dict)`);
+                if (plan.keyKind === 'strNullable') parts.push(`${kOpStr} is None`);
+                parts.push(`${rOpStr}.get(${kStr}) is not False`);
+                core = parts.join(' or ');
+            }
+        } else {
+            const idxCheck = plan.keyKind === 'intLitNonNeg'
+                ? `len(${rStr}) > ${plan.keyIntVal}`
+                : `0 <= ${kOpStr} < len(${rStr})`;
+            const idxMiss = plan.keyKind === 'intLitNonNeg'
+                ? `len(${rStr}) <= ${plan.keyIntVal}`
+                : `not (0 <= ${kOpStr} < len(${rStr}))`;
+            const idxExpr = plan.keyKind === 'intLitNonNeg' ? String(plan.keyIntVal) : kStr;
+            if (isFalseDef) {
+                const parts: string[] = [];
+                if (!plan.provenContainer) parts.push(`isinstance(${rStr}, list)`);
+                parts.push(idxCheck);
+                parts.push(`${rOpStr}[${idxExpr}] is True`);
+                core = parts.join(' and ');
+            } else {
+                const parts: string[] = [];
+                if (!plan.provenContainer) parts.push(`not isinstance(${rStr}, list)`);
+                parts.push(idxMiss);
+                parts.push(`${rOpStr}[${idxExpr}] is not False`);
+                core = parts.join(' or ');
+            }
+        }
+        return topLevel ? core : `(${core})`;
+    }
+
+    private printSafeBoolFastExpr(plan: SafeShapePlan, level: number, topLevel: boolean): string {
+        const kStr = this.printExpr(plan.key, level);
+        const kOpStr = this.printOperand(plan.key, level);
+        if (!this.needsSafeRecvTemp(plan)) {
+            const rStr = this.printExpr(plan.recv, level);
+            const rOpStr = this.printOperand(plan.recv, level);
+            return this.printSafeBoolFastWithRecv(plan, rStr, rOpStr, kStr, kOpStr, topLevel);
+        }
+        const rTemp = this.allocTemp('_r');
+        const rExpr = this.printExpr(plan.recv, level);
+        const isFalseDef = plan.boolFastDefault === false;
+        let core: string;
+        if (plan.lookupKind === 'dict') {
+            if (isFalseDef) {
+                const parts: string[] = [];
+                parts.push(plan.provenContainer ? `(${rTemp} := ${rExpr}) is not None` : `isinstance(${rTemp} := ${rExpr}, dict)`);
+                if (plan.keyKind === 'strNullable') parts.push(`${kOpStr} is not None`);
+                parts.push(`${rTemp}.get(${kStr}) is True`);
+                core = parts.join(' and ');
+            } else {
+                const parts: string[] = [];
+                parts.push(plan.provenContainer ? `(${rTemp} := ${rExpr}) is None` : `not isinstance(${rTemp} := ${rExpr}, dict)`);
+                if (plan.keyKind === 'strNullable') parts.push(`${kOpStr} is None`);
+                parts.push(`${rTemp}.get(${kStr}) is not False`);
+                core = parts.join(' or ');
+            }
+        } else {
+            const idxExpr = plan.keyKind === 'intLitNonNeg' ? String(plan.keyIntVal) : kStr;
+            if (isFalseDef) {
+                const parts: string[] = [];
+                if (!plan.provenContainer) {
+                    parts.push(`isinstance(${rTemp} := ${rExpr}, list)`);
+                    parts.push(plan.keyKind === 'intLitNonNeg' ? `len(${rTemp}) > ${plan.keyIntVal}` : `0 <= ${kOpStr} < len(${rTemp})`);
+                } else {
+                    parts.push(plan.keyKind === 'intLitNonNeg' ? `len(${rTemp} := ${rExpr}) > ${plan.keyIntVal}` : `len(${rTemp} := ${rExpr}) > ${kOpStr} >= 0`);
+                }
+                parts.push(`${rTemp}[${idxExpr}] is True`);
+                core = parts.join(' and ');
+            } else {
+                const parts: string[] = [];
+                if (!plan.provenContainer) {
+                    parts.push(`not isinstance(${rTemp} := ${rExpr}, list)`);
+                    parts.push(plan.keyKind === 'intLitNonNeg' ? `len(${rTemp}) <= ${plan.keyIntVal}` : `not (0 <= ${kOpStr} < len(${rTemp}))`);
+                } else {
+                    parts.push(plan.keyKind === 'intLitNonNeg' ? `len(${rTemp} := ${rExpr}) <= ${plan.keyIntVal}` : `not (len(${rTemp} := ${rExpr}) > ${kOpStr} >= 0)`);
+                }
+                parts.push(`${rTemp}[${idxExpr}] is not False`);
+                core = parts.join(' or ');
+            }
+        }
+        return topLevel ? core : `(${core})`;
+    }
+
+    private printSafeShapeLookupExpr(
+        plan: SafeShapePlan,
+        rStr: string,
+        rOpStr: string,
+        kStr: string,
+        kOpStr: string,
+    ): string {
+        if (plan.lookupKind === 'dict') {
+            if (plan.provenContainer) {
+                return plan.keyKind === 'strNullable'
+                    ? `${rOpStr}.get(${kStr}) if ${kOpStr} is not None else None`
+                    : `${rOpStr}.get(${kStr})`;
+            }
+            return plan.keyKind === 'strNullable'
+                ? `${rOpStr}.get(${kStr}) if isinstance(${rStr}, dict) and ${kOpStr} is not None else None`
+                : `${rOpStr}.get(${kStr}) if isinstance(${rStr}, dict) else None`;
+        }
+        const idxExpr = plan.keyKind === 'intLitNonNeg' ? String(plan.keyIntVal) : kStr;
+        const bounds = plan.keyKind === 'intLitNonNeg'
+            ? `len(${rStr}) > ${plan.keyIntVal}`
+            : `0 <= ${kOpStr} < len(${rStr})`;
+        if (plan.provenContainer) {
+            return `${rOpStr}[${idxExpr}] if ${bounds} else None`;
+        }
+        return `${rOpStr}[${idxExpr}] if isinstance(${rStr}, list) and ${bounds} else None`;
+    }
+
+    private emitSafeRecvPreStmt(plan: SafeShapePlan, level: number, ind: string): { preStmt: string | null; rStr: string; rOpStr: string } {
+        if (!this.needsSafeRecvTemp(plan)) {
+            return {
+                preStmt: null,
+                rStr: this.printExpr(plan.recv, level),
+                rOpStr: this.printOperand(plan.recv, level),
+            };
+        }
+        const rTemp = this.allocTemp('_r');
+        const nestedPlan = this.analyzeSafeShapeCall(plan.recv);
+        const preStmt = nestedPlan !== null
+            ? this.printSafeShapeAssignStmt(rTemp, rTemp, nestedPlan, level, ind, '')
+            : `${ind}${rTemp} = ${this.printExpr(plan.recv, level)}`;
+        return { preStmt, rStr: rTemp, rOpStr: rTemp };
+    }
+
+    private printSafeShapeAssignStmt(
+        lhsStr: string,
+        rawVarName: string | undefined,
+        plan: SafeShapePlan,
+        level: number,
+        ind: string,
+        trailing: string,
+    ): string {
+        const lines: string[] = [];
+        const { preStmt, rStr, rOpStr } = this.emitSafeRecvPreStmt(plan, level, ind);
+        if (preStmt !== null) {
+            lines.push(preStmt);
+        }
+        const kStr = this.printExpr(plan.key, level);
+        const kOpStr = this.printOperand(plan.key, level);
+        if (plan.boolFastDefault !== null) {
+            const expr = this.printSafeBoolFastWithRecv(plan, rStr, rOpStr, kStr, kOpStr, true);
+            lines.push(`${ind}${lhsStr} = ${expr}${trailing}`);
+            return lines.join('\n');
+        }
+        const lookup = this.printSafeShapeLookupExpr(plan, rStr, rOpStr, kStr, kOpStr);
+        if (rawVarName !== undefined && !exprReferencesVar(plan.defaultExpr, rawVarName)) {
+            const defCode = this.printSafeDefaultExpr(plan.defaultExpr, level + 1);
+            lines.push(`${ind}${lhsStr} = ${lookup}${trailing}`);
+            lines.push(`${ind}if not isinstance(${lhsStr}, ${plan.targetType}):`);
+            lines.push(`${this.ind(level + 1)}${lhsStr} = ${defCode}`);
+            return lines.join('\n');
+        }
+        const vTemp = this.allocTemp('_v');
+        const defCode = this.printSafeDefaultExpr(plan.defaultExpr, level);
+        lines.push(`${ind}${vTemp} = ${lookup}`);
+        lines.push(`${ind}${lhsStr} = ${vTemp} if isinstance(${vTemp}, ${plan.targetType}) else ${defCode}${trailing}`);
+        return lines.join('\n');
+    }
+
+    private printSafeShapeReturnStmt(
+        plan: SafeShapePlan,
+        level: number,
+        ind: string,
+        trailing: string,
+    ): string {
+        const lines: string[] = [];
+        const { preStmt, rStr, rOpStr } = this.emitSafeRecvPreStmt(plan, level, ind);
+        if (preStmt !== null) {
+            lines.push(preStmt);
+        }
+        const kStr = this.printExpr(plan.key, level);
+        const kOpStr = this.printOperand(plan.key, level);
+        if (plan.boolFastDefault !== null) {
+            const expr = this.printSafeBoolFastWithRecv(plan, rStr, rOpStr, kStr, kOpStr, true);
+            lines.push(`${ind}return ${expr}${trailing}`);
+            return lines.join('\n');
+        }
+        const vTemp = this.allocTemp('_v');
+        const lookup = this.printSafeShapeLookupExpr(plan, rStr, rOpStr, kStr, kOpStr);
+        const defCode = this.printSafeDefaultExpr(plan.defaultExpr, level);
+        lines.push(`${ind}${vTemp} = ${lookup}`);
+        lines.push(`${ind}return ${vTemp} if isinstance(${vTemp}, ${plan.targetType}) else ${defCode}${trailing}`);
+        return lines.join('\n');
+    }
+
+    private printSafeShapeExpr(plan: SafeShapePlan, level: number): string {
+        if (plan.boolFastDefault !== null) {
+            return this.printSafeBoolFastExpr(plan, level, false);
+        }
+        const vTemp = this.allocTemp('_v');
+        const kStr = this.printExpr(plan.key, level);
+        const kOpStr = this.printOperand(plan.key, level);
+        const defCode = this.printSafeDefaultExpr(plan.defaultExpr, level);
+        const needTemp = this.needsSafeRecvTemp(plan);
+        const guards: string[] = [];
+        let access: string;
+        if (!needTemp) {
+            const rStr = this.printExpr(plan.recv, level);
+            const rOpStr = this.printOperand(plan.recv, level);
+            if (plan.lookupKind === 'dict') {
+                if (!plan.provenContainer) guards.push(`isinstance(${rStr}, dict)`);
+                if (plan.keyKind === 'strNullable') guards.push(`${kOpStr} is not None`);
+                access = `${rOpStr}.get(${kStr})`;
+            } else {
+                if (!plan.provenContainer) guards.push(`isinstance(${rStr}, list)`);
+                guards.push(plan.keyKind === 'intLitNonNeg' ? `len(${rStr}) > ${plan.keyIntVal}` : `0 <= ${kOpStr} < len(${rStr})`);
+                const idxExpr = plan.keyKind === 'intLitNonNeg' ? String(plan.keyIntVal) : kStr;
+                access = `${rOpStr}[${idxExpr}]`;
+            }
+        } else {
+            const rTemp = this.allocTemp('_r');
+            const rExpr = this.printExpr(plan.recv, level);
+            if (plan.lookupKind === 'dict') {
+                guards.push(plan.provenContainer ? `(${rTemp} := ${rExpr}) is not None` : `isinstance(${rTemp} := ${rExpr}, dict)`);
+                if (plan.keyKind === 'strNullable') guards.push(`${kOpStr} is not None`);
+                access = `${rTemp}.get(${kStr})`;
+            } else {
+                if (!plan.provenContainer) {
+                    guards.push(`isinstance(${rTemp} := ${rExpr}, list)`);
+                    guards.push(plan.keyKind === 'intLitNonNeg' ? `len(${rTemp}) > ${plan.keyIntVal}` : `0 <= ${kOpStr} < len(${rTemp})`);
+                } else {
+                    guards.push(plan.keyKind === 'intLitNonNeg' ? `len(${rTemp} := ${rExpr}) > ${plan.keyIntVal}` : `len(${rTemp} := ${rExpr}) > ${kOpStr} >= 0`);
+                }
+                const idxExpr = plan.keyKind === 'intLitNonNeg' ? String(plan.keyIntVal) : kStr;
+                access = `${rTemp}[${idxExpr}]`;
+            }
+        }
+        guards.push(`isinstance(${vTemp} := ${access}, ${plan.targetType})`);
+        return `(${vTemp} if ${guards.join(' and ')} else ${defCode})`;
     }
 
     private isSimpleRepeatableExpr(expr: IRExpr): boolean {

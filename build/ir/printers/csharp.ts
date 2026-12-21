@@ -926,6 +926,7 @@ export class CSharpPrinter implements IRPrinter {
     private indentUnit = '    ';
     private isWs = false;
     protected isPrediction = false;
+    protected get isBaseClass(): boolean { return false; }
     protected baseContracts: LoadedBaseContracts | null = null;
     protected className = '';
     private scopes: VarScope[] = [];
@@ -4517,6 +4518,300 @@ export class CSharpPrinter implements IRPrinter {
         return this.indexRead(source, key, type, expr.method, fallback);
     }
 
+    private isPureShapeKey(expr: IRExpr, depth = 0): boolean {
+        if (depth > 4) return false;
+        switch (expr.kind) {
+        case 'strLit':
+        case 'intLit':
+        case 'varRef':
+            return true;
+        case 'paren':
+            return this.isPureShapeKey(expr.expr, depth + 1);
+        case 'propGet':
+            return expr.target.kind === 'thisRef';
+        case 'strConcat':
+            return this.isPureShapeKey(expr.left, depth + 1) && this.isPureShapeKey(expr.right, depth + 1);
+        case 'numAdd':
+            return this.isPureShapeKey(expr.left, depth + 1) && this.isPureShapeKey(expr.right, depth + 1);
+        case 'arith':
+            return expr.op !== 'div' && expr.op !== 'mod' && expr.op !== 'pow'
+                && this.isPureShapeKey(expr.left, depth + 1)
+                && (!expr.right || this.isPureShapeKey(expr.right, depth + 1));
+        case 'dictGet':
+            return this.isPureShapeKey(expr.target, depth + 1) && this.isPureShapeKey(expr.key, depth + 1);
+        default:
+            return false;
+        }
+    }
+
+    private isPureShapeFallback(expr: IRExpr, depth = 0): boolean {
+        if (depth > 4) return false;
+        switch (expr.kind) {
+        case 'nullLit':
+        case 'boolLit':
+        case 'intLit':
+        case 'floatLit':
+        case 'strLit':
+        case 'varRef':
+        case 'thisRef':
+            return true;
+        case 'paren':
+            return this.isPureShapeFallback(expr.expr, depth + 1);
+        case 'propGet':
+            return expr.target.kind === 'thisRef';
+        case 'dictLit':
+            return expr.entries.every(e => this.isPureShapeFallback(e.key, depth + 1) && this.isPureShapeFallback(e.value, depth + 1));
+        case 'arrayLit':
+            return expr.elements.every(e => !e.spread && this.isPureShapeFallback(e.expr, depth + 1));
+        case 'dictGet':
+            return this.isPureShapeFallback(expr.target, depth + 1) && this.isPureShapeFallback(expr.key, depth + 1);
+        case 'methodCall':
+            return depth < 2 && expr.receiver.kind === 'thisRef'
+                && (expr.method === 'safeBool' || expr.method === 'safeDict' || expr.method === 'safeList')
+                && expr.args.every(a => this.isPureShapeFallback(a, depth + 1));
+        default:
+            return false;
+        }
+    }
+
+    private isObjectListCsType(csType: string): boolean {
+        return csType === 'List<object>' || csType === 'IList<object>' || csType === 'IReadOnlyList<object>'
+            || (csType.startsWith('ccxt.pro.ArrayCache') && !csType.includes('<'));
+    }
+
+    private nativeShapeRead(expr: Extract<IRExpr, { kind: 'methodCall' }>): { type: string; render: () => string } | undefined {
+        if (expr.receiver.kind !== 'thisRef') return undefined;
+        const m = expr.method;
+        if (m !== 'safeBool' && m !== 'safeDict' && m !== 'safeList') return undefined;
+        if (expr.args.length < 2 || expr.args.length > 3) return undefined;
+        if (this.currentMethod?.name === m) return undefined;
+        if (!this.isBaseClass && (this.classMethodSignatures.has(m) || this.inheritedMethods.has(m))) return undefined;
+
+        const [source, key, fallback] = expr.args;
+        // client.futures is OwnedTable<Future>, not IDictionary<string, object>.
+        if (source.kind === 'propGet' && source.prop === 'futures' && this.inferExprCsType(source.target) === 'WebSocketClient') {
+            return undefined;
+        }
+        if (!this.isPureShapeKey(key)) return undefined;
+        if (fallback && !this.isPureShapeFallback(fallback)) return undefined;
+
+        const srcView = this.dictionaryView(source);
+        const srcType = srcView ? 'IDictionary<string, object>' : this.inferExprCsType(source);
+        const keyType = this.inferExprCsType(key);
+        const isStrKey = keyType === 'string' || keyType === 'string?';
+        const isNonNumericStrLit = key.kind === 'strLit' && !/^[+-]?\d+$/.test(key.value);
+
+        type LookupPlan =
+            | { kind: 'dict'; srcView?: string; objectReceiver: boolean }
+            | { kind: 'list'; keyKind: 'intLit'; intVal: number }
+            | { kind: 'list'; keyKind: 'int' | 'Int64' | 'Int64?' };
+
+        let plan: LookupPlan | undefined;
+        if (isDictCsType(srcType) && isStrKey) {
+            plan = { kind: 'dict', srcView, objectReceiver: false };
+        } else if (srcType === 'object' && isNonNumericStrLit && !(m !== 'safeBool' && key.value === 'info')) {
+            plan = { kind: 'dict', objectReceiver: true };
+        } else if (this.isObjectListCsType(srcType)) {
+            const constInt = this.extractConstInt(key);
+            if (constInt !== null) {
+                if (constInt < 0 || constInt > 2147483647) return undefined;
+                plan = { kind: 'list', keyKind: 'intLit', intVal: constInt };
+            } else if (keyType === 'int' || keyType === 'Int64' || keyType === 'Int64?') {
+                plan = { kind: 'list', keyKind: keyType };
+            }
+        }
+        if (!plan) return undefined;
+
+        const buildLookup = (): { cond: string; val: string } => {
+            if (plan!.kind === 'dict') {
+                if (plan!.objectReceiver) {
+                    const srcCode = this.printExpr(source);
+                    const wrapped = this.isSimpleTarget(source) ? srcCode : `(${srcCode})`;
+                    const d = this.nextTemp('_m');
+                    const v = this.nextTemp('_v');
+                    return {
+                        cond: `${wrapped} is IDictionary<string, object> ${d} && ${d}.TryGetValue(${this.printExpr(key)}, out var ${v})`,
+                        val: v,
+                    };
+                }
+                const srcSimple = plan!.srcView !== undefined || this.isSimpleTarget(source);
+                const srcCode = plan!.srcView ?? this.printExpr(source);
+                if (srcSimple) {
+                    if (key.kind === 'strLit') {
+                        const v = this.nextTemp('_v');
+                        return { cond: `${srcCode} != null && ${srcCode}.TryGetValue(${this.printExpr(key)}, out var ${v})`, val: v };
+                    }
+                    if (this.isSimpleTarget(key)) {
+                        const kCode = this.printExpr(key);
+                        const v = this.nextTemp('_v');
+                        return { cond: `${srcCode} != null && ${kCode} != null && ${srcCode}.TryGetValue(${kCode}, out var ${v})`, val: v };
+                    }
+                    const kExpr = this.printExpr(key);
+                    const kTemp = this.nextTemp('_k');
+                    const v = this.nextTemp('_v');
+                    return { cond: `${srcCode} != null && (${kExpr}) is { } ${kTemp} && ${srcCode}.TryGetValue(${kTemp}, out var ${v})`, val: v };
+                }
+                if (key.kind === 'strLit') {
+                    const v = this.nextTemp('_v');
+                    const recv = source.kind === 'propGet' && source.target.kind === 'varRef' ? srcCode : `(${srcCode})`;
+                    return { cond: `${recv}?.TryGetValue(${this.printExpr(key)}, out var ${v}) == true`, val: v };
+                }
+                const d = this.nextTemp('_m');
+                if (this.isSimpleTarget(key)) {
+                    const kCode = this.printExpr(key);
+                    const v = this.nextTemp('_v');
+                    return { cond: `(${srcCode}) is { } ${d} && ${kCode} != null && ${d}.TryGetValue(${kCode}, out var ${v})`, val: v };
+                }
+                const kExpr = this.printExpr(key);
+                const kTemp = this.nextTemp('_k');
+                const v = this.nextTemp('_v');
+                return { cond: `(${srcCode}) is { } ${d} && (${kExpr}) is { } ${kTemp} && ${d}.TryGetValue(${kTemp}, out var ${v})`, val: v };
+            }
+            // List lookup
+            const srcSimple = this.isSimpleTarget(source);
+            const srcCode = this.printExpr(source);
+            const lName = srcSimple ? srcCode : this.nextTemp('_arr');
+            const srcCond = srcSimple ? `${lName} != null` : `(${srcCode}) is { } ${lName}`;
+            if (plan!.keyKind === 'intLit') {
+                const n = plan!.intVal;
+                return { cond: `${srcCond} && ${n} < ${lName}.Count`, val: `${lName}[${n}]` };
+            }
+            if (plan!.keyKind === 'Int64?') {
+                const kExpr = this.printExpr(key);
+                const idx = this.nextTemp('_idx');
+                return { cond: `${srcCond} && (${kExpr}) is Int64 ${idx} && ${idx} >= 0 && ${idx} < ${lName}.Count`, val: `${lName}[(int)${idx}]` };
+            }
+            const castIdx = plan!.keyKind === 'Int64' ? '(int)' : '';
+            if (this.isSimpleTarget(key)) {
+                const kCode = this.printExpr(key);
+                return { cond: `${srcCond} && ${kCode} >= 0 && ${kCode} < ${lName}.Count`, val: `${lName}[${castIdx}${kCode}]` };
+            }
+            const kExpr = this.printExpr(key);
+            const idx = this.nextTemp('_idx');
+            return { cond: `${srcCond} && (${kExpr}) is var ${idx} && ${idx} >= 0 && ${idx} < ${lName}.Count`, val: `${lName}[${castIdx}${idx}]` };
+        };
+
+        if (m === 'safeBool') {
+            if (fallback?.kind === 'boolLit') {
+                const defBool = fallback.value;
+                return {
+                    type: 'bool',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        return defBool ? `(!(${cond} && ${val} is false))` : `(${cond} && ${val} is true)`;
+                    },
+                };
+            }
+            if (!fallback || fallback.kind === 'nullLit') {
+                return {
+                    type: 'bool?',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        return `(${cond} ? ${val} as bool? : null)`;
+                    },
+                };
+            }
+            const defType = this.inferExprCsType(fallback);
+            if (defType === 'bool') {
+                return {
+                    type: 'bool',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        const b = this.nextTemp('_b');
+                        return `(${cond} && ${val} is bool ${b} ? ${b} : ${this.printExpr(fallback)})`;
+                    },
+                };
+            }
+            if (defType === 'bool?') {
+                return {
+                    type: 'bool?',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        const b = this.nextTemp('_b');
+                        return `(${cond} && ${val} is bool ${b} ? (bool?)${b} : ${this.printExpr(fallback)})`;
+                    },
+                };
+            }
+            return undefined;
+        }
+
+        if (m === 'safeDict') {
+            if (!fallback || fallback.kind === 'nullLit') {
+                return {
+                    type: 'IDictionary<string, object>',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        return `(${cond} ? ${val} as IDictionary<string, object> : null)`;
+                    },
+                };
+            }
+            const defView = this.dictionaryView(fallback);
+            const defType = defView ? 'IDictionary<string, object>' : this.inferExprCsType(fallback);
+            if (isDictCsType(defType)) {
+                return {
+                    type: 'IDictionary<string, object>',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        const d = this.nextTemp('_d');
+                        const defCode = defView ?? this.printExpr(fallback);
+                        return `(${cond} && ${val} is IDictionary<string, object> ${d} ? ${d} : ${defCode})`;
+                    },
+                };
+            }
+            if (defType === 'object') {
+                return {
+                    type: 'IDictionary<string, object>',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        const d = this.nextTemp('_d');
+                        const rawDef = this.printExpr(fallback);
+                        const defCode = this.isSimpleTarget(fallback) ? `${rawDef} as IDictionary<string, object>` : `(${rawDef}) as IDictionary<string, object>`;
+                        return `(${cond} && ${val} is IDictionary<string, object> ${d} ? ${d} : ${defCode})`;
+                    },
+                };
+            }
+            return undefined;
+        }
+
+        if (m === 'safeList') {
+            if (!fallback || fallback.kind === 'nullLit') {
+                return {
+                    type: 'List<object>',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        return `(${cond} ? ${val} as List<object> : null)`;
+                    },
+                };
+            }
+            const defType = this.inferExprCsType(fallback);
+            if (defType === 'List<object>') {
+                return {
+                    type: 'List<object>',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        const l = this.nextTemp('_l');
+                        return `(${cond} && ${val} is List<object> ${l} ? ${l} : ${this.printExpr(fallback)})`;
+                    },
+                };
+            }
+            if (defType === 'IList<object>' || defType === 'object') {
+                return {
+                    type: 'List<object>',
+                    render: () => {
+                        const { cond, val } = buildLookup();
+                        const l = this.nextTemp('_l');
+                        const rawDef = this.printExpr(fallback);
+                        const defCode = this.isSimpleTarget(fallback) ? `${rawDef} as List<object>` : `(${rawDef}) as List<object>`;
+                        return `(${cond} && ${val} is List<object> ${l} ? ${l} : ${defCode})`;
+                    },
+                };
+            }
+            return undefined;
+        }
+
+        return undefined;
+    }
+
     private webEndpointContract(expr: Extract<IRExpr, { kind: 'methodCall' }>): { name: string; result: string } {
         // The typed adapters are for a directly awaited result. A pending promise
         // (e.g. one passed to Promise.all) keeps the Task<object> contract.
@@ -4678,6 +4973,8 @@ export class CSharpPrinter implements IRPrinter {
             }
             const typedRead = this.typedRead(expr);
             if (typedRead) return typedRead.render();
+            const shapeRead = this.nativeShapeRead(expr);
+            if (shapeRead) return shapeRead.render();
             if (m === 'safeValue') {
                 const wsType = this.returnLocalTypes.get(expr) ?? this.wsExprType(expr);
                 const [source, key] = expr.args;
@@ -5485,6 +5782,8 @@ export class CSharpPrinter implements IRPrinter {
                 if (option) return option.type;
                 const typedRead = this.typedRead(expr);
                 if (typedRead) return typedRead.type;
+                const shapeRead = this.nativeShapeRead(expr);
+                if (shapeRead) return shapeRead.type;
 
                 if (expr.method === 'toArray' && expr.args[0]) {
                     const list = this.inferExprCsType(expr.args[0]);

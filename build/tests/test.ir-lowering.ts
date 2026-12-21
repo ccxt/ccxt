@@ -121,8 +121,9 @@ test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and
         }`);
     const mod = lowerSourceFile(sourceFile, checker, { strict: true });
     const goOut = new GoPrinter().printModule(mod);
-    assert.match(goOut, /var isSpot bool = \*this\.SafeBool\(market, "spot", false\)/);
-    assert.match(goOut, /\*this\.SafeBool\(market, "linear", false\)/);
+    assert.match(goOut, /var isSpot bool = market\["spot"\] == true/);
+    assert.match(goOut, /market\["linear"\] == true/);
+    assert.doesNotMatch(goOut, /this\.SafeBool\(/);
     const javaOut = new JavaPrinter().printModule(mod);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("spot"\)/);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
