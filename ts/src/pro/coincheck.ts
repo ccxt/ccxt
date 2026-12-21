@@ -65,8 +65,13 @@ export default class coincheck extends coincheckRest {
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
         const url: string = this.urls['api']['ws'];
-        const client = this.client (url);
-        if (!(messageHash in client.subscriptions)) {
+        // Let watch create a new client so it applies the reconnect backoff.
+        let subscribed = false;
+        if (url in this.clients) {
+            const client = this.client (url);
+            subscribed = (messageHash in client.subscriptions);
+        }
+        if (!subscribed) {
             if (!(market['symbol'] in this.orderbooks)) {
                 this.orderbooks[market['symbol']] = this.orderBook ();
             }
@@ -132,6 +137,10 @@ export default class coincheck extends coincheckRest {
         const symbol = this.safeString (subscription, 'symbol', '');
         try {
             const snapshot = await this.fetchRestOrderBookSafe (symbol);
+            // A reconnect reuses the book. Never reset it with the previous client's snapshot.
+            if (!(client.url in this.clients) || (this.clients[client.url] !== client)) {
+                return;
+            }
             if (!(symbol in this.orderbooks)) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
