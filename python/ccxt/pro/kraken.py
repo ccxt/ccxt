@@ -5,21 +5,21 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ChecksumError
 from ccxt.base.precise import Precise
 
@@ -49,8 +49,6 @@ class kraken(ccxt.async_support.kraken):
                 'cancelOrderWs': True,
                 'cancelOrdersWs': True,
                 'cancelAllOrdersWs': True,
-                # 'watchHeartbeat': true,
-                # 'watchStatus': true,
             },
             'urls': {
                 'api': {
@@ -91,7 +89,7 @@ class kraken(ccxt.async_support.kraken):
                         'Currency pair not supported': BadSymbol,
                         'Malformed request': BadRequest,
                         'Pair field must be an array': BadRequest,
-                        'Pair field unsupported for self subscription type': BadRequest,
+                        'Pair field unsupported for this subscription type': BadRequest,
                         'Pair(s) not found': BadSymbol,
                         'Subscription book depth must be an integer': BadRequest,
                         'Subscription depth not supported': BadRequest,
@@ -116,7 +114,7 @@ class kraken(ccxt.async_support.kraken):
                         'EOrder:Invalid price': InvalidOrder,
                         'EOrder:Margin allowance exceeded': InvalidOrder,
                         'EOrder:Margin level too low': InvalidOrder,
-                        'EOrder:Margin position size exceeded (client would exceed the maximum position size for self pair)': InvalidOrder,
+                        'EOrder:Margin position size exceeded (client would exceed the maximum position size for this pair)': InvalidOrder,
                         'EOrder:Order minimum not met (volume too low)': InvalidOrder,
                         'EOrder:Orders limit exceeded': InvalidOrder,
                         'EOrder:Positions limit exceeded': InvalidOrder,
@@ -273,7 +271,17 @@ class kraken(ccxt.async_support.kraken):
         paramsPreset = paramsCreate
         if isCreateOrder and (isPresetStopLoss or isPresetTakeProfit):
             paramsPreset = self.omit(paramsCreate, ['stopLoss', 'takeProfit'])
-        paramsOmitted = self.omit(paramsPreset, ['clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent'])
+        paramsOmitted = self.omit(paramsPreset, [
+            'clientOrderId',
+            'cost',
+            'offset',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingAmount',
+            'trailingPercent',
+            'trailingLimitAmount',
+            'trailingLimitPercent',
+        ])
         request['params'] = orderParams
         return [request, paramsOmitted]
 
@@ -455,7 +463,7 @@ class kraken(ccxt.async_support.kraken):
 
         https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/cancel_all
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -571,11 +579,10 @@ class kraken(ccxt.async_support.kraken):
         trade = self.safe_dict(data, 0)
         symbol = self.safe_string(trade, 'symbol')
         messageHash = self.get_message_hash('trade', None, symbol)
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         market = self.market(symbol)
         parsed = self.parse_trades(data, market)
         for i in range(0, len(parsed)):
@@ -609,17 +616,15 @@ class kraken(ccxt.async_support.kraken):
         first = self.safe_dict(data, 0)
         marketId = self.safe_string(first, 'symbol')
         symbol = self.safe_symbol(marketId)
-        if not (symbol in self.ohlcvs):
-            self.ohlcvs[symbol] = {}
-        interval = self.safe_integer(first, 'interval')
+        interval = self.safe_string(first, 'interval')
         timeframe = self.find_timeframe(interval)
         messageHash = self.get_message_hash('ohlcv', None, symbol)
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         ohlcvsLength = len(data)
         for i in range(0, ohlcvsLength):
             candle = self.safe_dict(data, i)
@@ -636,10 +641,10 @@ class kraken(ccxt.async_support.kraken):
             stored.append(parsed)
         client.resolve(stored, messageHash)
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         # their support said that reqid must be an int32, not documented
         self.lock_id()
-        reqid = self.sum(self.safe_integer(self.options, 'reqid', 0), 1)
+        reqid = (self.safe_integer(self.options, 'reqid', 0) + 1)
         self.options['reqid'] = reqid
         self.unlock_id()
         return reqid
@@ -702,7 +707,7 @@ class kraken(ccxt.async_support.kraken):
             return result
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -714,7 +719,7 @@ class kraken(ccxt.async_support.kraken):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -762,7 +767,7 @@ class kraken(ccxt.async_support.kraken):
         symbolsNormalized = self.market_symbols(symbols, None, False, True, False)
         unsubMessageHashes = []
         for i in range(0, len(symbolsNormalized)):
-            unsubMessageHashes.append('unsubscribe:' + self.get_message_hash('trade', None, symbolsNormalized[i]))
+            unsubMessageHashes.append('unsubscribe:' + self.get_message_hash('trade', None, self.symbol(symbolsNormalized[i])))
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -776,9 +781,9 @@ class kraken(ccxt.async_support.kraken):
         # kraken acknowledges each symbol separately, see handleUnsubscriptionStatus
         return await self.watch_multiple(url, unsubMessageHashes, request, unsubMessageHashes)
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
 
@@ -787,11 +792,11 @@ class kraken(ccxt.async_support.kraken):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/book
 
@@ -802,11 +807,13 @@ class kraken(ccxt.async_support.kraken):
         """
         requiredParams = {}
         if limit is not None:
-            if self.in_array(limit, [10, 25, 100, 500, 1000]):
+            if (limit in [10, 25, 100, 500, 1000]):
                 requiredParams['depth'] = limit  # default 10, valid options 10, 25, 100, 500, 1000
             else:
                 raise NotSupported(self.id + ' watchOrderBook accepts limit values of 10, 25, 100, 500 and 1000 only')
-        orderbook = await self.watch_multi_helper('orderbook', 'book', symbols, {'limit': limit}, self.extend(requiredParams, params))
+        orderbook = await self.watch_multi_helper('orderbook', 'book', symbols, {
+            'limit': limit,
+        }, self.extend(requiredParams, params))
         return orderbook.limit()
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -823,19 +830,22 @@ class kraken(ccxt.async_support.kraken):
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         await self.load_markets()
-        name = 'ohlc'
         market = self.market(symbol)
         symbolValue = market['symbol']
-        url = (self.urls['api'])['ws']['publicV2']
+        url = self.urls['api']['ws']['publicV2']
         requestId = self.request_id()
         messageHash = self.get_message_hash('ohlcv', None, symbolValue)
+        interval = self.safe_integer(self.timeframes, timeframe)
+        candleParams = {
+            'channel': 'ohlc',
+            'symbol': [symbolValue],
+            'interval': interval,
+        }
+        if interval is None:
+            candleParams['interval'] = timeframe
         subscribe = {
             'method': 'subscribe',
-            'params': {
-                'channel': name,
-                'symbol': [symbolValue],
-                'interval': self.safe_value(self.timeframes, timeframe, timeframe),
-            },
+            'params': candleParams,
             'req_id': requestId,
         }
         request = self.deep_extend(subscribe, params)
@@ -859,22 +869,25 @@ class kraken(ccxt.async_support.kraken):
         await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        interval = self.safe_string(self.timeframes, timeframe, timeframe)
-        unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', interval, symbolValue)
+        interval = self.safe_integer(self.timeframes, timeframe)
+        candleParams = {
+            'channel': 'ohlc',
+            'symbol': [symbolValue],
+            'interval': interval,
+        }
+        if interval is None:
+            candleParams['interval'] = timeframe
+        unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', self.safe_string(self.timeframes, timeframe, timeframe), symbolValue)
         unsubscribe = {
             'method': 'unsubscribe',
-            'params': {
-                'channel': 'ohlc',
-                'symbol': [symbolValue],
-                'interval': self.safe_value(self.timeframes, timeframe, timeframe),
-            },
+            'params': candleParams,
             'req_id': self.request_id(),
         }
         request = self.deep_extend(unsubscribe, params)
-        url = (self.urls['api'])['ws']['publicV2']
+        url = self.urls['api']['ws']['publicV2']
         return await self.watch(url, unsubMessageHash, request, unsubMessageHash)
 
-    async def load_markets(self, reload=False, params: dict = {}):
+    async def load_markets(self, reload=False, params: dict = {}) -> dict:
         markets = await super(kraken, self).load_markets(reload, params)
         marketsByWsName = self.safe_dict(self.options, 'marketsByWsName')
         if (marketsByWsName is None) or reload:
@@ -890,7 +903,7 @@ class kraken(ccxt.async_support.kraken):
             self.options['marketsByWsName'] = marketsByWsName
         return markets
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         url = client.url
         request = {}
         if url.find('v2') >= 0:
@@ -903,7 +916,7 @@ class kraken(ccxt.async_support.kraken):
         client.lastPong = self.milliseconds()
         return message
 
-    async def watch_heartbeat(self, params: dict = {}):
+    async def watch_heartbeat(self, params: dict = {}) -> dict:
         await self.load_markets()
         event = 'heartbeat'
         url = (self.urls['api'])['ws']['publicV2']
@@ -1003,7 +1016,8 @@ class kraken(ccxt.async_support.kraken):
             # carry fewer levels than the subscription and must not cap the book
             limit = self.parse_to_int(self.safe_integer(subscription, 'limit', 10))
             asksLength = len(a)
-            depth = self.parse_to_int(asksLength if (asksLength > limit) else limit)
+            depthValue = asksLength if (asksLength > limit) else limit
+            depth = self.parse_to_int(depthValue)
             depths = self.safe_dict(self.options, 'wsOrderBookDepths', {})
             storedDepth = self.safe_integer(depths, symbol)
             if not (symbol in self.orderbooks) or (storedDepth != depth):
@@ -1016,14 +1030,16 @@ class kraken(ccxt.async_support.kraken):
             # updates after a reconnect snapshot (a new object would orphan them)
             orderbook = self.orderbooks[symbol]
             orderbook.reset({})
-            keys = ['asks', 'bids']
-            for i in range(0, len(keys)):
-                key = keys[i]
-                bookside = orderbook[key]
-                deltas = self.safe_list(first, key, [])
-                deltasLength = len(deltas)
-                if deltasLength > 0:
-                    self.custom_handle_deltas(bookside, deltas)
+            snapshotStoredAsks = orderbook['asks']
+            snapshotStoredBids = orderbook['bids']
+            snapshotAsks = self.safe_list(first, 'asks', [])
+            snapshotAsksLength = len(snapshotAsks)
+            if snapshotAsksLength > 0:
+                self.custom_handle_deltas(snapshotStoredAsks, snapshotAsks)
+            snapshotBids = self.safe_list(first, 'bids', [])
+            snapshotBidsLength = len(snapshotBids)
+            if snapshotBidsLength > 0:
+                self.custom_handle_deltas(snapshotStoredBids, snapshotBids)
             orderbook['symbol'] = symbol
         orderbook.limit()
         # checksum temporarily disabled because the exchange checksum was not reliable
@@ -1040,14 +1056,14 @@ class kraken(ccxt.async_support.kraken):
                     currentAskLength = len(currentAsk)
                     formattedAsk = ''
                     if currentAskLength > 1:
-                        formattedAsk = self.format_number(currentAsk[0]) + self.format_number(currentAsk[1])
+                        formattedAsk = self.format_number(self.safe_string(currentAsk, 0, '')) + self.format_number(self.safe_string(currentAsk, 1, ''))
                     payloadArray.append(formattedAsk)
                 for i in range(0, 10):
                     currentBid = self.safe_list(checkBids, i, [])
                     currentBidLength = len(currentBid)
                     formattedBid = ''
                     if currentBidLength > 1:
-                        formattedBid = self.format_number(currentBid[0]) + self.format_number(currentBid[1])
+                        formattedBid = self.format_number(self.safe_string(currentBid, 0, '')) + self.format_number(self.safe_string(currentBid, 1, ''))
                     payloadArray.append(formattedBid)
             payload = ''.join(payloadArray)
             localChecksum = self.crc32(payload, False)
@@ -1059,28 +1075,20 @@ class kraken(ccxt.async_support.kraken):
                 return
         client.resolve(orderbook, messageHash)
 
-    def custom_handle_deltas(self, bookside: object, deltas: list[object]):
+    def custom_handle_deltas(self, bookside: object, deltas: list):
         # const sortOrder = (key === 'bids') ? true : false;
         for j in range(0, len(deltas)):
             delta = self.safe_dict(deltas, j)
             price = self.safe_number(delta, 'price')
             amount = self.safe_number(delta, 'qty')
             bookside.store(price, amount)
-            # if (amount === 0) {
-            #     const index = bookside.findIndex ((x: Int) => x[0] === price);
-            #     bookside.splice (index, 1);
-            # } else {
-            #     bookside.store (price, amount);
-            # }
-            # bookside = this.sortBy (bookside, 0, sortOrder);
-            # bookside.slice (0, 9);
 
     def format_number(self, data: str) -> str:
         parts = data.split('.')
         integer = self.safe_string(parts, 0, '')
         decimals = self.safe_string(parts, 1, '')
         joinedResult = integer + decimals
-        while(joinedResult.startswith('0')):
+        while joinedResult.startswith('0'):
             joinedResult = joinedResult[1:]
         return joinedResult
 
@@ -1117,7 +1125,7 @@ class kraken(ccxt.async_support.kraken):
         url = (self.urls['api'])['ws']['private']
         client = self.client(url)
         authenticated = 'authenticated'
-        subscription = self.safe_value(client.subscriptions, authenticated)
+        subscription = self.safe_dict(client.subscriptions, authenticated)
         now = self.seconds()
         start = self.safe_integer(subscription, 'start')
         expires = self.safe_integer(subscription, 'expires', -1)
@@ -1153,7 +1161,9 @@ class kraken(ccxt.async_support.kraken):
                 #         }
                 #     }
                 #
-                subscription = self.extend(self.safe_dict(response, 'result'), {'start': now})
+                subscription = self.extend(self.safe_dict(response, 'result'), {
+                    'start': now,
+                })
                 token = self.safe_string(subscription, 'token')
                 if token is None:
                     # reject instead of caching an empty credential, so
@@ -1170,10 +1180,10 @@ class kraken(ccxt.async_support.kraken):
             # rethrows the leader's own failure and attaches the handler that
             # keeps an alone leader's rejection from killing the process
             await future
-            subscription = self.safe_dict(client.subscriptions, authenticated)
+            return self.safe_string(self.safe_dict(client.subscriptions, authenticated), 'token')
         return self.safe_string(subscription, 'token')
 
-    async def watch_private(self, name: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_private(self, name: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list:
         await self.load_markets()
         token = await self.authenticate()
         subscriptionHash = 'executions'
@@ -1260,7 +1270,8 @@ class kraken(ccxt.async_support.kraken):
                 parsed = self.parse_ws_trade(trade)
                 stored.append(parsed)
                 symbol = parsed['symbol']
-                symbols[symbol] = True
+                if symbol is not None:
+                    symbols[symbol] = True
             name = 'myTrades'
             client.resolve(self.myTrades, name)
             keys = list(symbols.keys())
@@ -1297,8 +1308,8 @@ class kraken(ccxt.async_support.kraken):
         if market is not None:
             symbol = self.safe_string(market, 'symbol')
         fee = None
-        if 'fees' in trade:
-            fees = self.safe_list(trade, 'fees', [])
+        fees = self.safe_list(trade, 'fees')
+        if fees is not None:
             firstFee = self.safe_dict(fees, 0, {})
             fee = {
                 'cost': self.safe_number(firstFee, 'qty'),
@@ -1337,7 +1348,9 @@ class kraken(ccxt.async_support.kraken):
         :param dict [params]: maximum number of orderic to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        return self.watch_private('orders', symbol, since, limit, self.extend(params, {'snap_orders': True}))
+        return self.watch_private('orders', symbol, since, limit, self.extend(params, {
+            'snap_orders': True,
+        }))
 
     def handle_orders(self, client: Client, message: dict, subscription: dict | None = None):
         #
@@ -1374,6 +1387,7 @@ class kraken(ccxt.async_support.kraken):
             if self.orders is None:
                 self.orders = ArrayCacheBySymbolById(limit)
             stored = self.orders
+            orderRows = self.orders
             symbols = {}
             for i in range(0, len(allOrders)):
                 order = self.safe_dict(allOrders, i, {})
@@ -1386,13 +1400,13 @@ class kraken(ccxt.async_support.kraken):
                 if previousOrder is not None:
                     newRawOrder = self.extend(previousOrder['info'], parsed['info'])
                     newOrder = self.parse_ws_order(newRawOrder)
-                length = len(stored)
+                length = len(orderRows)
                 if length == limit and (previousOrder is None):
-                    first = stored[0]
+                    first = self.safe_dict(orderRows, 0)
                     symbolsByOrderId = self.safe_dict(self.options, 'symbolsByOrderId', {})
                     firstId = self.safe_string(first, 'id')
                     if (firstId is not None) and (firstId in symbolsByOrderId):
-                        del symbolsByOrderId[firstId]
+                        self.options['symbolsByOrderId'] = self.omit(symbolsByOrderId, firstId)
                 stored.append(newOrder)
                 if symbol is not None:
                     symbols[symbol] = True
@@ -1474,7 +1488,7 @@ class kraken(ccxt.async_support.kraken):
             'trades': None,
         })
 
-    async def watch_multi_helper(self, unifiedName: str, channelName: str, symbols: Strings = None, subscriptionArgs: dict | None = None, params: dict = {}):
+    async def watch_multi_helper(self, unifiedName: str, channelName: str, symbols: Strings = None, subscriptionArgs: dict | None = None, params: dict = {}) -> object:
         await self.load_markets()
         # symbols are required
         symbolsNormalized = self.market_symbols(symbols, None, False, True, False)
@@ -1555,7 +1569,8 @@ class kraken(ccxt.async_support.kraken):
         if self.balance is None:
             self.balance = {}
         self.balance[type] = self.safe_dict(self.balance, type, {})
-        self.balance[type]['info'] = message
+        balance = self.safe_dict(self.balance, type, {})
+        balance['info'] = message
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             currencyId = self.safe_string(data[i], 'asset')
@@ -1563,8 +1578,8 @@ class kraken(ccxt.async_support.kraken):
             account = self.account()
             eq = self.safe_string(data[i], 'balance')
             account['total'] = eq
-            self.balance[type][code] = account
-        self.balance[type] = self.safe_balance(self.balance[type])
+            balance[code] = account
+        self.balance[type] = self.safe_balance(balance)
         channel = self.safe_string(message, 'channel')
         client.resolve(self.balance[type], channel)
 
@@ -1608,10 +1623,6 @@ class kraken(ccxt.async_support.kraken):
         channelId = self.safe_string(message, 'channelID')
         if channelId is not None:
             client.subscriptions[channelId] = message
-        # const requestId = this.safeString (message, "reqid");
-        # if (requestId in client.futures) {
-        #     delete client.futures[requestId];
-        # }
 
     def handle_unsubscription_status(self, client: Client, message: dict) -> dict:
         #
@@ -1631,18 +1642,27 @@ class kraken(ccxt.async_support.kraken):
         symbol = self.safe_symbol(self.safe_string(result, 'symbol'))
         if channel == 'trade':
             subMessageHash = self.get_message_hash('trade', None, symbol)
-            self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-            self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+            self.clean_cache({
+                'topic': 'trades',
+                'symbols': [symbol],
+            })
+            unsubHash = 'unsubscribe:' + subMessageHash
+            self.clean_unsubscription(client, subMessageHash, unsubHash)
         elif channel == 'ohlc':
-            interval = self.safe_integer(result, 'interval')
+            interval = self.safe_string(result, 'interval')
             timeframe = self.find_timeframe(interval)
             subMessageHash = self.get_message_hash('ohlcv', None, symbol)
-            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', self.number_to_string(interval), symbol)
-            self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
+            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', interval, symbol)
+            self.clean_cache({
+                'topic': 'ohlcv',
+                'symbolsAndTimeframes': [
+                    [symbol, timeframe],
+                ],
+            })
             self.clean_unsubscription(client, subMessageHash, unsubMessageHash)
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "errorMessage": "Currency pair not in ISO 4217-A3 format foobar",
@@ -1665,15 +1685,13 @@ class kraken(ccxt.async_support.kraken):
         errorMessage = self.safe_string_2(message, 'errorMessage', 'error')
         if errorMessage is not None:
             requestId = self.safe_string_2(message, 'reqid', 'req_id')
-            broad = self.exceptions['ws']['broad']
-            broadKey = self.find_broadly_matched_key(broad, errorMessage)
-            exception = None
-            if broadKey is None:
-                exception = ExchangeError(errorMessage)  # c# requirement to convert the errorMessage to string
-            else:
-                exception = broad[broadKey](errorMessage)
             if requestId is not None:
-                client.reject(exception, requestId)
+                broad = self.exceptions['ws']['broad']
+                try:
+                    self.throw_broadly_matched_exception(broad, errorMessage, errorMessage)
+                    raise ExchangeError(errorMessage)
+                except Exception as e:
+                    client.reject(e, requestId)
             return False
         return True
 
@@ -1695,8 +1713,8 @@ class kraken(ccxt.async_support.kraken):
                 'myTrades': self.handle_my_trades,
                 'orders': self.handle_orders,
             }
-            method = self.safe_value(methods, channel)
-            if method is not None:
+            if channel in methods:
+                method = methods[channel]
                 method(client, message)
         if self.handle_error_message(client, message) is True:
             event = self.safe_string_2(message, 'event', 'method')
@@ -1711,6 +1729,6 @@ class kraken(ccxt.async_support.kraken):
                 'cancel_all': self.handle_cancel_all_orders,
                 'pong': self.handle_pong,
             }
-            method = self.safe_value(methods, event)
-            if method is not None:
+            if (event is not None) and (event in methods):
+                method = methods[event]
                 method(client, message)

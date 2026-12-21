@@ -13,7 +13,7 @@ class aster extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'aster',
             'name' => 'Aster',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             // 3 req/s for free
             // 150 req/s for subscribers: https://aster.markets/data
             // for brokers: https://aster.markets/docs/api-references/broker-api/#authentication-and-rate-limit
@@ -185,225 +185,599 @@ class aster extends Exchange {
             'api' => array(
                 'fapiPublic' => array(
                     'get' => array(
-                        'v1/ping' => array( 'cost' => 1 ),
-                        'v3/ping' => array( 'cost' => 1 ),
-                        'v1/time' => array( 'cost' => 1 ),
-                        'v3/time' => array( 'cost' => 1 ),
-                        'v1/exchangeInfo' => array( 'cost' => 1 ),
-                        'v3/exchangeInfo' => array( 'cost' => 1 ),
-                        'v1/depth' => array( 'cost' => 1 ),
-                        'v3/depth' => array( 'cost' => 2 ), // dynamic: 5, 10, 20, 50->2, 100->5, 500->10, 1000->20
-                        'v1/trades' => array( 'cost' => 1 ),
-                        'v3/trades' => array( 'cost' => 1 ),
-                        'v1/historicalTrades' => array( 'cost' => 1 ),
-                        'v3/historicalTrades' => array( 'cost' => 20 ),
-                        'v1/aggTrades' => array( 'cost' => 1 ),
-                        'v3/aggTrades' => array( 'cost' => 20 ),
-                        'v1/klines' => array( 'cost' => 1 ),
-                        'v3/klines' => array( 'cost' => 1 ), // dynamic [1,100) ->1,  [100, 500)->2, [500, 1000]->5, [1000 -> 10
-                        'v1/indexPriceKlines' => array( 'cost' => 1 ),
-                        'v3/indexPriceKlines' => array( 'cost' => 1 ), // same as klines
-                        'v1/markPriceKlines' => array( 'cost' => 1 ),
-                        'v3/markPriceKlines' => array( 'cost' => 1 ), // same as klines
-                        'v1/premiumIndex' => array( 'cost' => 1 ),
-                        'v3/premiumIndex' => array( 'cost' => 1 ),
-                        'v1/fundingRate' => array( 'cost' => 1 ),
-                        'v3/fundingRate' => array( 'cost' => 1 ),
-                        'v1/fundingInfo' => array( 'cost' => 1 ),
-                        'v3/fundingInfo' => array( 'cost' => 1 ),
-                        'v1/ticker/24hr' => array( 'cost' => 1 ),
-                        'v3/ticker/24hr' => array( 'cost' => 1 ), // 1 single-symbol, otherwise 40
-                        'v1/ticker/price' => array( 'cost' => 1 ),
-                        'v3/ticker/price' => array( 'cost' => 1 ), // 1 single-symbol, otherwise 2
-                        'v1/ticker/bookTicker' => array( 'cost' => 1 ),
-                        'v3/ticker/bookTicker' => array( 'cost' => 1 ), // 1 single-symbol, otherwise 2
+                        'v1/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/time' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/time' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/exchangeInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/exchangeInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/depth' => array(
+                            'cost' => 2,
+                        ),
+                        'v1/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/historicalTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/historicalTrades' => array(
+                            'cost' => 20,
+                        ),
+                        'v1/aggTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/aggTrades' => array(
+                            'cost' => 20,
+                        ),
+                        'v1/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/indexPriceKlines' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/indexPriceKlines' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markPriceKlines' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/markPriceKlines' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/premiumIndex' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/premiumIndex' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/fundingRate' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/fundingRate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/fundingInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/fundingInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/ticker/24hr' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/ticker/24hr' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
                         // different endpoints
-                        'v1/adlQuantile' => array( 'cost' => 1 ),
-                        'v1/forceOrders' => array( 'cost' => 1 ),
-                        'v3/indexreferences' => array( 'cost' => 1 ),
+                        'v1/adlQuantile' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/forceOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/indexreferences' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'fapiPrivate' => array(
                     'get' => array(
-                        'v1/positionSide/dual' => array( 'cost' => 1 ),
-                        'v3/positionSide/dual' => array( 'cost' => 30 ),
-                        'v1/multiAssetsMargin' => array( 'cost' => 1 ),
-                        'v3/multiAssetsMargin' => array( 'cost' => 1 ),
-                        'v1/order' => array( 'cost' => 1 ),
-                        'v3/order' => array( 'cost' => 1 ),
-                        'v1/openOrder' => array( 'cost' => 1 ),
-                        'v3/openOrder' => array( 'cost' => 1 ),
-                        'v1/openOrders' => array( 'cost' => 1 ),
-                        'v3/openOrders' => array( 'cost' => 1 ),
-                        'v1/allOrders' => array( 'cost' => 1 ),
-                        'v3/allOrders' => array( 'cost' => 1 ),
-                        'v2/balance' => array( 'cost' => 1 ),
-                        'v3/balance' => array( 'cost' => 1 ),
-                        'v3/account' => array( 'cost' => 1 ),
-                        'v1/positionMargin/history' => array( 'cost' => 1 ),
-                        'v3/positionMargin/history' => array( 'cost' => 1 ),
-                        'v2/positionRisk' => array( 'cost' => 1 ),
-                        'v3/positionRisk' => array( 'cost' => 1 ),
-                        'v1/userTrades' => array( 'cost' => 1 ),
-                        'v3/userTrades' => array( 'cost' => 5 ),
-                        'v1/income' => array( 'cost' => 1 ),
-                        'v3/income' => array( 'cost' => 1 ),
-                        'v1/leverageBracket' => array( 'cost' => 1 ),
-                        'v3/leverageBracket' => array( 'cost' => 1 ),
-                        'v1/commissionRate' => array( 'cost' => 1 ),
-                        'v3/commissionRate' => array( 'cost' => 1 ),
+                        'v1/positionSide/dual' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/positionSide/dual' => array(
+                            'cost' => 30,
+                        ),
+                        'v1/multiAssetsMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/multiAssetsMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/openOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/openOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/allOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/allOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/positionMargin/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/positionMargin/history' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/positionRisk' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/positionRisk' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/userTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/userTrades' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/income' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/income' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/leverageBracket' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/leverageBracket' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/commissionRate' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/commissionRate' => array(
+                            'cost' => 1,
+                        ),
                         // others
-                        'v3/adlQuantile' => array( 'cost' => 1 ),
-                        'v3/forceOrders' => array( 'cost' => 1 ),
-                        'v3/mmp' => array( 'cost' => 1 ),
-                        'v3/accountWithJoinMargin' => array( 'cost' => 1 ),
-                        'v4/account' => array( 'cost' => 1 ),
+                        'v3/adlQuantile' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/forceOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/mmp' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/accountWithJoinMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v4/account' => array(
+                            'cost' => 1,
+                        ),
                         // builder
-                        'v3/agent' => array( 'cost' => 1 ),
-                        'v3/builder' => array( 'cost' => 1 ),
-                        'v3/builder/userTrades' => array( 'cost' => 5 ),
-                        'v3/builder/approvedUserList' => array( 'cost' => 5 ),
-                        'v3/stpMode' => array( 'cost' => 30 ),
-                        'v3/asset/migrateUser/history' => array( 'cost' => 50 ),
+                        'v3/agent' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/builder' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/builder/userTrades' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/builder/approvedUserList' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/stpMode' => array(
+                            'cost' => 30,
+                        ),
+                        'v3/asset/migrateUser/history' => array(
+                            'cost' => 50,
+                        ),
                         // strategy
-                        'v3/strategyOpenOrder' => array( 'cost' => 5 ),
-                        'v3/strategyHistoryOrder' => array( 'cost' => 5 ),
+                        'v3/strategyOpenOrder' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/strategyHistoryOrder' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'post' => array(
-                        'v1/positionSide/dual' => array( 'cost' => 1 ),
-                        'v3/positionSide/dual' => array( 'cost' => 1 ),
-                        'v1/multiAssetsMargin' => array( 'cost' => 1 ),
-                        'v3/multiAssetsMargin' => array( 'cost' => 1 ),
-                        'v1/order' => array( 'cost' => 1 ),
-                        'v3/order' => array( 'cost' => 1 ),
-                        'v1/order/test' => array( 'cost' => 1 ),
-                        'v3/order/test' => array( 'cost' => 1 ),
-                        'v1/batchOrders' => array( 'cost' => 1 ),
-                        'v3/batchOrders' => array( 'cost' => 1 ),
-                        'v1/asset/wallet/transfer' => array( 'cost' => 1 ),
-                        'v3/asset/wallet/transfer' => array( 'cost' => 1 ),
-                        'v1/countdownCancelAll' => array( 'cost' => 1 ),
-                        'v3/countdownCancelAll' => array( 'cost' => 1 ),
-                        'v1/leverage' => array( 'cost' => 1 ),
-                        'v3/leverage' => array( 'cost' => 1 ),
-                        'v1/marginType' => array( 'cost' => 1 ),
-                        'v3/marginType' => array( 'cost' => 1 ),
-                        'v1/positionMargin' => array( 'cost' => 1 ),
-                        'v3/positionMargin' => array( 'cost' => 1 ),
-                        'v1/listenKey' => array( 'cost' => 1 ),
-                        'v3/listenKey' => array( 'cost' => 1 ),
+                        'v1/positionSide/dual' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/positionSide/dual' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/multiAssetsMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/multiAssetsMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order/test' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/order/test' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/batchOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/batchOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/asset/wallet/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/asset/wallet/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/countdownCancelAll' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/countdownCancelAll' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/marginType' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/marginType' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/positionMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/positionMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/listenKey' => array(
+                            'cost' => 1,
+                        ),
                         // others
-                        'v3/mmp' => array( 'cost' => 1 ),
-                        'v3/mmpReset' => array( 'cost' => 1 ),
-                        'v3/noop' => array( 'cost' => 1 ),
+                        'v3/mmp' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/mmpReset' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/noop' => array(
+                            'cost' => 1,
+                        ),
                         // builder
-                        'v3/approveAgent' => array( 'cost' => 1 ),
-                        'v3/updateAgent' => array( 'cost' => 1 ),
-                        'v3/approveBuilder' => array( 'cost' => 1 ),
-                        'v3/updateBuilder' => array( 'cost' => 1 ),
-                        'v3/registerAndApproveAgent' => array( 'cost' => 50 ),
-                        'v3/asset/migrateUser' => array( 'cost' => 50 ),
-                        'v3/chase' => array( 'cost' => 1 ),
-                        'v3/stpMode' => array( 'cost' => 1 ),
+                        'v3/approveAgent' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/updateAgent' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/approveBuilder' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/updateBuilder' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/registerAndApproveAgent' => array(
+                            'cost' => 50,
+                        ),
+                        'v3/asset/migrateUser' => array(
+                            'cost' => 50,
+                        ),
+                        'v3/chase' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/stpMode' => array(
+                            'cost' => 1,
+                        ),
                         // strategy
-                        'v3/placeStrategyOrder' => array( 'cost' => 50 ),
-                        'v3/updateStrategyOrder' => array( 'cost' => 50 ),
+                        'v3/placeStrategyOrder' => array(
+                            'cost' => 50,
+                        ),
+                        'v3/updateStrategyOrder' => array(
+                            'cost' => 50,
+                        ),
                     ),
                     'put' => array(
-                        'v1/listenKey' => array( 'cost' => 1 ),
-                        'v3/listenKey' => array( 'cost' => 1 ),
+                        'v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'v1/order' => array( 'cost' => 1 ),
-                        'v3/order' => array( 'cost' => 1 ),
-                        'v1/allOpenOrders' => array( 'cost' => 1 ),
-                        'v3/allOpenOrders' => array( 'cost' => 1 ),
-                        'v1/batchOrders' => array( 'cost' => 1 ),
-                        'v3/batchOrders' => array( 'cost' => 1 ),
-                        'v3/guardedCancelOrder' => array( 'cost' => 1 ),
-                        'v3/guardedBatchOrders' => array( 'cost' => 1 ),
-                        'v3/mmp' => array( 'cost' => 1 ),
-                        'v1/listenKey' => array( 'cost' => 1 ),
-                        'v3/listenKey' => array( 'cost' => 1 ),
+                        'v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/allOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/allOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/batchOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/batchOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/guardedCancelOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/guardedBatchOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/mmp' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/listenKey' => array(
+                            'cost' => 1,
+                        ),
                         // builder
-                        'v3/agent' => array( 'cost' => 1 ),
-                        'v3/builder' => array( 'cost' => 1 ),
+                        'v3/agent' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/builder' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'sapiPublic' => array(
                     'get' => array(
                         // v1
-                        'v1/ping' => array( 'cost' => 1 ),
-                        'v1/time' => array( 'cost' => 1 ),
-                        'v1/exchangeInfo' => array( 'cost' => 1 ),
-                        'v1/depth' => array( 'cost' => 1 ),
-                        'v1/trades' => array( 'cost' => 1 ),
-                        'v1/historicalTrades' => array( 'cost' => 1 ),
-                        'v1/aggTrades' => array( 'cost' => 1 ),
-                        'v1/klines' => array( 'cost' => 1 ),
-                        'v1/ticker/24hr' => array( 'cost' => 1 ),
-                        'v1/ticker/price' => array( 'cost' => 1 ),
-                        'v1/ticker/bookTicker' => array( 'cost' => 1 ),
-                        'v1/aster/withdraw/estimateFee' => array( 'cost' => 1 ),
+                        'v1/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/time' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/exchangeInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/historicalTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/aggTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/ticker/24hr' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/aster/withdraw/estimateFee' => array(
+                            'cost' => 1,
+                        ),
                         // v3
-                        'v3/ping' => array( 'cost' => 1 ),
-                        'v3/time' => array( 'cost' => 1 ),
-                        'v3/exchangeInfo' => array( 'cost' => 1 ),
-                        'v3/depth' => array( 'cost' => 2, 'byLimit' => array( array( 50, 2 ), array( 100, 5 ), array( 500, 10 ), array( 1000, 20 ) ) ),
-                        'v3/trades' => array( 'cost' => 1 ),
-                        'v3/historicalTrades' => array( 'cost' => 20 ),
-                        'v3/aggTrades' => array( 'cost' => 20 ),
-                        'v3/klines' => array( 'cost' => 1, 'byLimit' => array( array( 99, 1 ), array( 499, 2 ), array( 1000, 5 ), array( 10000, 10 ) ) ), // todo: not specified in docs
-                        'v3/ticker/24hr' => array( 'cost' => 1, 'noSymbol' => 40 ),
-                        'v3/ticker/price' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'v3/ticker/bookTicker' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'v3/aster/withdraw/estimateFee' => array( 'cost' => 1 ),
+                        'v3/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/time' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/exchangeInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/depth' => array(
+                            'cost' => 2,
+                            'byLimit' => array(
+                                array(50, 2),
+                                array(100, 5),
+                                array(500, 10),
+                                array(1000, 20),
+                            ),
+                        ),
+                        'v3/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/historicalTrades' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/aggTrades' => array(
+                            'cost' => 20,
+                        ),
+                        'v3/klines' => array(
+                            'cost' => 1,
+                            'byLimit' => array(
+                                array(99, 1),
+                                array(499, 2),
+                                array(1000, 5),
+                                array(10000, 10),
+                            ),
+                        ),
+                        'v3/ticker/24hr' => array(
+                            'cost' => 1,
+                            'noSymbol' => 40,
+                        ),
+                        'v3/ticker/price' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'v3/ticker/bookTicker' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'v3/aster/withdraw/estimateFee' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'sapiPrivate' => array(
                     'get' => array(
                         // v1
-                        'v1/commissionRate' => array( 'cost' => 1 ),
-                        'v1/order' => array( 'cost' => 1 ),
-                        'v1/openOrders' => array( 'cost' => 1 ),
-                        'v1/allOrders' => array( 'cost' => 1 ),
-                        'v1/transactionHistory' => array( 'cost' => 1 ),
-                        'v1/account' => array( 'cost' => 1 ),
-                        'v1/userTrades' => array( 'cost' => 1 ),
+                        'v1/commissionRate' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/allOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/transactionHistory' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/userTrades' => array(
+                            'cost' => 1,
+                        ),
                         // v3
-                        'v3/commissionRate' => array( 'cost' => 1, 'noSymbol' => 2 ),
-                        'v3/order' => array( 'cost' => 1 ),
-                        'v3/openOrders' => array( 'cost' => 1 ), // with symbol 1, otherwise 40
-                        'v3/allOrders' => array( 'cost' => 5 ),
-                        'v3/account' => array( 'cost' => 5 ),
-                        'v3/userTrades' => array( 'cost' => 5 ),
-                        'v3/openOrder' => array( 'cost' => 1 ),
+                        'v3/commissionRate' => array(
+                            'cost' => 1,
+                            'noSymbol' => 2,
+                        ),
+                        'v3/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/allOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/account' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/userTrades' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/openOrder' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
                         // v1
-                        'v1/order' => array( 'cost' => 1 ),
-                        'v1/asset/wallet/transfer' => array( 'cost' => 5 ),
-                        'v1/asset/sendToAddress' => array( 'cost' => 1 ), // inexistent in v3
-                        'v1/listenKey' => array( 'cost' => 1 ),
+                        'v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/asset/wallet/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'v1/asset/sendToAddress' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
                         // v3
-                        'v3/order' => array( 'cost' => 1 ),
-                        'v3/asset/wallet/transfer' => array( 'cost' => 5 ),
-                        'v3/aster/user-withdraw' => array( 'cost' => 1 ),
-                        'v3/listenKey' => array( 'cost' => 1 ),
+                        'v3/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/asset/wallet/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'v3/aster/user-withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'v1/listenKey' => array( 'cost' => 1 ),
-                        'v3/listenKey' => array( 'cost' => 1 ),
+                        'v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
                         // v1
-                        'v1/order' => array( 'cost' => 1 ),
-                        'v1/allOpenOrders' => array( 'cost' => 1 ),
-                        'v1/listenKey' => array( 'cost' => 1 ),
+                        'v1/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/allOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/listenKey' => array(
+                            'cost' => 1,
+                        ),
                         // v3
-                        'v3/allOpenOrders' => array( 'cost' => 1 ),
-                        'v3/order' => array( 'cost' => 1 ),
-                        'v3/listenKey' => array( 'cost' => 1 ),
+                        'v3/allOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v3/listenKey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -570,12 +944,12 @@ class aster extends Exchange {
             ),
             'options' => array(
                 'defaultType' => 'spot',
-                'recvWindow' => 10 * 1000, // 10 sec
+                'recvWindow' => 10 * 1000,
                 'zeroAddress' => '0x0000000000000000000000000000000000000000',
-                'v3ChainId' => 1666, // Aster chain ID used for EIP-712 v3 signing
+                'v3ChainId' => 1666,
                 'createOrder' => array(
-                    'timeInForce' => 'GTC', // 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
-                    'quoteOrderQty' => true, // whether market orders support amounts in quote currency
+                    'timeInForce' => 'GTC',
+                    'quoteOrderQty' => true,
                 ),
                 'accountsByType' => array(
                     'spot' => 'SPOT',
@@ -594,7 +968,7 @@ class aster extends Exchange {
                     'Arbitrum' => 42161,
                 ),
                 'fetchOpenOrders' => array(
-                    'warnIfNoSymbol' => true, // set to false to suppress warning when calling fetchOpenOrders without symbol
+                    'warnIfNoSymbol' => true,
                 ),
                 'builderFee' => true,
                 'builder' => '0x1F5877C19e3777Cfd15F9d57253eA4aA5254Ec39',
@@ -603,174 +977,173 @@ class aster extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     // 10xx - General Server or Network issues
-                    '-1000' => '\\ccxt\\OperationRejected', // UNKNOWN
-                    '-1001' => '\\ccxt\\NetworkError', // DISCONNECTED
-                    '-1002' => '\\ccxt\\AuthenticationError', // UNAUTHORIZED
-                    '-1003' => '\\ccxt\\RateLimitExceeded', // TOO_MANY_REQUESTS
-                    '-1004' => '\\ccxt\\DuplicateOrderId', // DUPLICATE_IP
-                    '-1005' => '\\ccxt\\BadRequest', // NO_SUCH_IP
-                    '-1006' => '\\ccxt\\BadResponse', // UNEXPECTED_RESP
-                    '-1007' => '\\ccxt\\RequestTimeout', // TIMEOUT
-                    '-1010' => '\\ccxt\\OperationRejected', // ERROR_MSG_RECEIVED
-                    '-1011' => '\\ccxt\\PermissionDenied', // NON_WHITE_LIST
-                    '-1013' => '\\ccxt\\BadRequest', // INVALID_MESSAGE
-                    '-1014' => '\\ccxt\\OrderNotFillable', // UNKNOWN_ORDER_COMPOSITION
-                    '-1015' => '\\ccxt\\RateLimitExceeded', // TOO_MANY_ORDERS
-                    '-1016' => '\\ccxt\\ExchangeClosedByUser', // SERVICE_SHUTTING_DOWN
-                    '-1020' => '\\ccxt\\NotSupported', // UNSUPPORTED_OPERATION
-                    '-1021' => '\\ccxt\\InvalidNonce', // INVALID_TIMESTAMP
-                    '-1022' => '\\ccxt\\AuthenticationError', // INVALID_SIGNATURE
-                    '-1023' => '\\ccxt\\BadRequest', // START_TIME_GREATER_THAN_END_TIME
+                    '-1000' => '\\ccxt\\OperationRejected',
+                    '-1001' => '\\ccxt\\NetworkError',
+                    '-1002' => '\\ccxt\\AuthenticationError',
+                    '-1003' => '\\ccxt\\RateLimitExceeded',
+                    '-1004' => '\\ccxt\\DuplicateOrderId',
+                    '-1005' => '\\ccxt\\BadRequest',
+                    '-1006' => '\\ccxt\\BadResponse',
+                    '-1007' => '\\ccxt\\RequestTimeout',
+                    '-1010' => '\\ccxt\\OperationRejected',
+                    '-1011' => '\\ccxt\\PermissionDenied',
+                    '-1013' => '\\ccxt\\BadRequest',
+                    '-1014' => '\\ccxt\\OrderNotFillable',
+                    '-1015' => '\\ccxt\\RateLimitExceeded',
+                    '-1016' => '\\ccxt\\ExchangeClosedByUser',
+                    '-1020' => '\\ccxt\\NotSupported',
+                    '-1021' => '\\ccxt\\InvalidNonce',
+                    '-1022' => '\\ccxt\\AuthenticationError',
+                    '-1023' => '\\ccxt\\BadRequest',
                     // 11xx - Request issues
-                    '-1100' => '\\ccxt\\BadRequest', // ILLEGAL_CHARS
-                    '-1101' => '\\ccxt\\BadRequest', // TOO_MANY_PARAMETERS
-                    '-1102' => '\\ccxt\\ArgumentsRequired', // MANDATORY_PARAM_EMPTY_OR_MALFORMED
-                    '-1103' => '\\ccxt\\BadRequest', // UNKNOWN_PARAM
-                    '-1104' => '\\ccxt\\BadRequest', // UNREAD_PARAMETERS
-                    '-1105' => '\\ccxt\\ArgumentsRequired', // PARAM_EMPTY
-                    '-1106' => '\\ccxt\\BadRequest', // PARAM_NOT_REQUIRED
-                    '-1108' => '\\ccxt\\BadRequest', // BAD_ASSET
-                    '-1109' => '\\ccxt\\BadRequest', // BAD_ACCOUNT
-                    '-1110' => '\\ccxt\\BadSymbol', // BAD_INSTRUMENT_TYPE
-                    '-1111' => '\\ccxt\\BadRequest', // BAD_PRECISION
-                    '-1112' => '\\ccxt\\BadRequest', // NO_DEPTH
-                    '-1113' => '\\ccxt\\BadRequest', // WITHDRAW_NOT_NEGATIVE
-                    '-1114' => '\\ccxt\\BadRequest', // TIF_NOT_REQUIRED
-                    '-1115' => '\\ccxt\\InvalidOrder', // INVALID_TIF
-                    '-1116' => '\\ccxt\\InvalidOrder', // INVALID_ORDER_TYPE
-                    '-1117' => '\\ccxt\\InvalidOrder', // INVALID_SIDE
-                    '-1118' => '\\ccxt\\InvalidOrder', // EMPTY_NEW_CL_ORD_ID
-                    '-1119' => '\\ccxt\\InvalidOrder', // EMPTY_ORG_CL_ORD_ID
-                    '-1120' => '\\ccxt\\BadRequest', // BAD_INTERVAL
-                    '-1121' => '\\ccxt\\BadSymbol', // BAD_SYMBOL
-                    '-1125' => '\\ccxt\\AuthenticationError', // INVALID_LISTEN_KEY
-                    '-1127' => '\\ccxt\\BadRequest', // MORE_THAN_XX_HOURS
-                    '-1128' => '\\ccxt\\BadRequest', // OPTIONAL_PARAMS_BAD_COMBO
-                    '-1130' => '\\ccxt\\BadRequest', // INVALID_PARAMETER
-                    '-1136' => '\\ccxt\\InvalidOrder', // INVALID_NEW_ORDER_RESP_TYPE
+                    '-1100' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\BadRequest',
+                    '-1102' => '\\ccxt\\ArgumentsRequired',
+                    '-1103' => '\\ccxt\\BadRequest',
+                    '-1104' => '\\ccxt\\BadRequest',
+                    '-1105' => '\\ccxt\\ArgumentsRequired',
+                    '-1106' => '\\ccxt\\BadRequest',
+                    '-1108' => '\\ccxt\\BadRequest',
+                    '-1109' => '\\ccxt\\BadRequest',
+                    '-1110' => '\\ccxt\\BadSymbol',
+                    '-1111' => '\\ccxt\\BadRequest',
+                    '-1112' => '\\ccxt\\BadRequest',
+                    '-1113' => '\\ccxt\\BadRequest',
+                    '-1114' => '\\ccxt\\BadRequest',
+                    '-1115' => '\\ccxt\\InvalidOrder',
+                    '-1116' => '\\ccxt\\InvalidOrder',
+                    '-1117' => '\\ccxt\\InvalidOrder',
+                    '-1118' => '\\ccxt\\InvalidOrder',
+                    '-1119' => '\\ccxt\\InvalidOrder',
+                    '-1120' => '\\ccxt\\BadRequest',
+                    '-1121' => '\\ccxt\\BadSymbol',
+                    '-1125' => '\\ccxt\\AuthenticationError',
+                    '-1127' => '\\ccxt\\BadRequest',
+                    '-1128' => '\\ccxt\\BadRequest',
+                    '-1130' => '\\ccxt\\BadRequest',
+                    '-1136' => '\\ccxt\\InvalidOrder',
                     // 20xx - Processing Issues
-                    '-2010' => '\\ccxt\\InvalidOrder', // NEW_ORDER_REJECTED
-                    '-2011' => '\\ccxt\\OrderNotFound', // CANCEL_REJECTED
-                    '-2013' => '\\ccxt\\OrderNotFound', // NO_SUCH_ORDER
-                    '-2014' => '\\ccxt\\AuthenticationError', // BAD_API_KEY_FMT
-                    '-2015' => '\\ccxt\\AuthenticationError', // REJECTED_MBX_KEY
-                    '-2016' => '\\ccxt\\MarketClosed', // NO_TRADING_WINDOW
-                    '-2018' => '\\ccxt\\InsufficientFunds', // BALANCE_NOT_SUFFICIENT
-                    '-2019' => '\\ccxt\\InsufficientFunds', // MARGIN_NOT_SUFFICIEN
-                    '-2020' => '\\ccxt\\OrderNotFillable', // UNABLE_TO_FILL
-                    '-2021' => '\\ccxt\\OrderImmediatelyFillable', // ORDER_WOULD_IMMEDIATELY_TRIGGER
-                    '-2022' => '\\ccxt\\OperationRejected', // REDUCE_ONLY_REJECT
-                    '-2023' => '\\ccxt\\AccountSuspended', // USER_IN_LIQUIDATION
-                    '-2024' => '\\ccxt\\InsufficientFunds', // POSITION_NOT_SUFFICIENT
-                    '-2025' => '\\ccxt\\RateLimitExceeded', // MAX_OPEN_ORDER_EXCEEDED
-                    '-2026' => '\\ccxt\\NotSupported', // REDUCE_ONLY_ORDER_TYPE_NOT_SUPPORTED
-                    '-2027' => '\\ccxt\\BadRequest', // MAX_LEVERAGE_RATIO
-                    '-2028' => '\\ccxt\\BadRequest', // MIN_LEVERAGE_RATIO
+                    '-2010' => '\\ccxt\\InvalidOrder',
+                    '-2011' => '\\ccxt\\OrderNotFound',
+                    '-2013' => '\\ccxt\\OrderNotFound',
+                    '-2014' => '\\ccxt\\AuthenticationError',
+                    '-2015' => '\\ccxt\\AuthenticationError',
+                    '-2016' => '\\ccxt\\MarketClosed',
+                    '-2018' => '\\ccxt\\InsufficientFunds',
+                    '-2019' => '\\ccxt\\InsufficientFunds',
+                    '-2020' => '\\ccxt\\OrderNotFillable',
+                    '-2021' => '\\ccxt\\OrderImmediatelyFillable',
+                    '-2022' => '\\ccxt\\OperationRejected',
+                    '-2023' => '\\ccxt\\AccountSuspended',
+                    '-2024' => '\\ccxt\\InsufficientFunds',
+                    '-2025' => '\\ccxt\\RateLimitExceeded',
+                    '-2026' => '\\ccxt\\NotSupported',
+                    '-2027' => '\\ccxt\\BadRequest',
+                    '-2028' => '\\ccxt\\BadRequest',
                     // 40xx - Filters and other Issues
-                    '-4000' => '\\ccxt\\InvalidOrder', // INVALID_ORDER_STATUS
-                    '-4001' => '\\ccxt\\InvalidOrder', // PRICE_LESS_THAN_ZERO
-                    '-4002' => '\\ccxt\\InvalidOrder', // PRICE_GREATER_THAN_MAX_PRICE
-                    '-4003' => '\\ccxt\\InvalidOrder', // QTY_LESS_THAN_ZERO
-                    '-4004' => '\\ccxt\\InvalidOrder', // QTY_LESS_THAN_MIN_QTY
-                    '-4005' => '\\ccxt\\InvalidOrder', // QTY_GREATER_THAN_MAX_QTY
-                    '-4006' => '\\ccxt\\InvalidOrder', // STOP_PRICE_LESS_THAN_ZERO
-                    '-4007' => '\\ccxt\\InvalidOrder', // STOP_PRICE_GREATER_THAN_MAX_PRICE
-                    '-4008' => '\\ccxt\\InvalidOrder', // TICK_SIZE_LESS_THAN_ZERO
-                    '-4009' => '\\ccxt\\InvalidOrder', // MAX_PRICE_LESS_THAN_MIN_PRICE
-                    '-4010' => '\\ccxt\\InvalidOrder', // MAX_QTY_LESS_THAN_MIN_QTY
-                    '-4011' => '\\ccxt\\InvalidOrder', // STEP_SIZE_LESS_THAN_ZERO
-                    '-4012' => '\\ccxt\\RateLimitExceeded', // MAX_NUM_ORDERS_LESS_THAN_ZERO
-                    '-4013' => '\\ccxt\\InvalidOrder', // PRICE_LESS_THAN_MIN_PRICE
-                    '-4014' => '\\ccxt\\InvalidOrder', // PRICE_NOT_INCREASED_BY_TICK_SIZE
-                    '-4015' => '\\ccxt\\InvalidOrder', // INVALID_CL_ORD_ID_LEN
-                    '-4016' => '\\ccxt\\InvalidOrder', // PRICE_HIGHTER_THAN_MULTIPLIER_UP
-                    '-4017' => '\\ccxt\\InvalidOrder', // MULTIPLIER_UP_LESS_THAN_ZERO
-                    '-4018' => '\\ccxt\\InvalidOrder', // MULTIPLIER_DOWN_LESS_THAN_ZERO
-                    '-4019' => '\\ccxt\\BadRequest', // COMPOSITE_SCALE_OVERFLOW
-                    '-4020' => '\\ccxt\\BadRequest', // TARGET_STRATEGY_INVALID
-                    '-4021' => '\\ccxt\\BadRequest', // INVALID_DEPTH_LIMIT
-                    '-4022' => '\\ccxt\\MarketClosed', // WRONG_MARKET_STATUS
-                    '-4023' => '\\ccxt\\InvalidOrder', // QTY_NOT_INCREASED_BY_STEP_SIZE
-                    '-4024' => '\\ccxt\\InvalidOrder', // PRICE_LOWER_THAN_MULTIPLIER_DOWN
-                    '-4025' => '\\ccxt\\BadRequest', // MULTIPLIER_DECIMAL_LESS_THAN_ZERO
-                    '-4026' => '\\ccxt\\BadRequest', // COMMISSION_INVALID
-                    '-4027' => '\\ccxt\\BadRequest', // INVALID_ACCOUNT_TYPE
-                    '-4028' => '\\ccxt\\BadRequest', // INVALID_LEVERAGE
-                    '-4029' => '\\ccxt\\BadRequest', // INVALID_TICK_SIZE_PRECISION
-                    '-4030' => '\\ccxt\\BadRequest', // INVALID_STEP_SIZE_PRECISION
-                    '-4031' => '\\ccxt\\BadRequest', // INVALID_WORKING_TYPE
-                    '-4032' => '\\ccxt\\RateLimitExceeded', // EXCEED_MAX_CANCEL_ORDER_SIZE
-                    '-4033' => '\\ccxt\\AccountNotEnabled', // INSURANCE_ACCOUNT_NOT_FOUND
-                    '-4044' => '\\ccxt\\BadRequest', // INVALID_BALANCE_TYPE
-                    '-4045' => '\\ccxt\\RateLimitExceeded', // MAX_STOP_ORDER_EXCEEDED
-                    '-4046' => '\\ccxt\\NoChange', // NO_NEED_TO_CHANGE_MARGIN_TYPE
-                    '-4047' => '\\ccxt\\OperationRejected', // THERE_EXISTS_OPEN_ORDERS
-                    '-4048' => '\\ccxt\\OperationRejected', // THERE_EXISTS_QUANTITY
-                    '-4049' => '\\ccxt\\OperationRejected', // ADD_ISOLATED_MARGIN_REJECT
-                    '-4050' => '\\ccxt\\InsufficientFunds', // CROSS_BALANCE_INSUFFICIENT
-                    '-4051' => '\\ccxt\\InsufficientFunds', // ISOLATED_BALANCE_INSUFFICIENT
-                    '-4052' => '\\ccxt\\NoChange', // NO_NEED_TO_CHANGE_AUTO_ADD_MARGIN
-                    '-4053' => '\\ccxt\\OperationRejected', // AUTO_ADD_CROSSED_MARGIN_REJECT
-                    '-4054' => '\\ccxt\\OperationRejected', // ADD_ISOLATED_MARGIN_NO_POSITION_REJECT
-                    '-4055' => '\\ccxt\\ArgumentsRequired', // AMOUNT_MUST_BE_POSITIVE
-                    '-4056' => '\\ccxt\\AuthenticationError', // INVALID_API_KEY_TYPE
-                    '-4057' => '\\ccxt\\AuthenticationError', // INVALID_RSA_PUBLIC_KEY
-                    '-4058' => '\\ccxt\\InvalidOrder', // MAX_PRICE_TOO_LARGE
-                    '-4059' => '\\ccxt\\NoChange', // NO_NEED_TO_CHANGE_POSITION_SIDE
-                    '-4060' => '\\ccxt\\InvalidOrder', // INVALID_POSITION_SIDE
-                    '-4061' => '\\ccxt\\InvalidOrder', // POSITION_SIDE_NOT_MATCH
-                    '-4062' => '\\ccxt\\OperationRejected', // REDUCE_ONLY_CONFLICT
-                    '-4063' => '\\ccxt\\BadRequest', // INVALID_OPTIONS_REQUEST_TYPE
-                    '-4064' => '\\ccxt\\BadRequest', // INVALID_OPTIONS_TIME_FRAME
-                    '-4065' => '\\ccxt\\BadRequest', // INVALID_OPTIONS_AMOUNT
-                    '-4066' => '\\ccxt\\BadRequest', // INVALID_OPTIONS_EVENT_TYPE
-                    '-4067' => '\\ccxt\\OperationRejected', // POSITION_SIDE_CHANGE_EXISTS_OPEN_ORDERS
-                    '-4068' => '\\ccxt\\OperationRejected', // POSITION_SIDE_CHANGE_EXISTS_QUANTITY
-                    '-4069' => '\\ccxt\\BadRequest', // INVALID_OPTIONS_PREMIUM_FEE
-                    '-4070' => '\\ccxt\\InvalidOrder', // INVALID_CL_OPTIONS_ID_LEN
-                    '-4071' => '\\ccxt\\InvalidOrder', // INVALID_OPTIONS_DIRECTION
-                    '-4072' => '\\ccxt\\NoChange', // OPTIONS_PREMIUM_NOT_UPDATE
-                    '-4073' => '\\ccxt\\BadRequest', // OPTIONS_PREMIUM_INPUT_LESS_THAN_ZERO
-                    '-4074' => '\\ccxt\\InvalidOrder', // OPTIONS_AMOUNT_BIGGER_THAN_UPPER
-                    '-4075' => '\\ccxt\\OperationRejected', // OPTIONS_PREMIUM_OUTPUT_ZERO
-                    '-4076' => '\\ccxt\\OperationRejected', // OPTIONS_PREMIUM_TOO_DIFF
-                    '-4077' => '\\ccxt\\RateLimitExceeded', // OPTIONS_PREMIUM_REACH_LIMIT
-                    '-4078' => '\\ccxt\\BadRequest', // OPTIONS_COMMON_ERROR
-                    '-4079' => '\\ccxt\\BadRequest', // INVALID_OPTIONS_ID
-                    '-4080' => '\\ccxt\\BadRequest', // OPTIONS_USER_NOT_FOUND
-                    '-4081' => '\\ccxt\\BadRequest', // OPTIONS_NOT_FOUND
-                    '-4082' => '\\ccxt\\RateLimitExceeded', // INVALID_BATCH_PLACE_ORDER_SIZE
-                    '-4083' => '\\ccxt\\OperationFailed', // PLACE_BATCH_ORDERS_FAIL
-                    '-4084' => '\\ccxt\\NotSupported', // UPCOMING_METHOD
-                    '-4085' => '\\ccxt\\BadRequest', // INVALID_NOTIONAL_LIMIT_COEF
-                    '-4086' => '\\ccxt\\BadRequest', // INVALID_PRICE_SPREAD_THRESHOLD
-                    '-4087' => '\\ccxt\\PermissionDenied', // REDUCE_ONLY_ORDER_PERMISSION
-                    '-4088' => '\\ccxt\\PermissionDenied', // NO_PLACE_ORDER_PERMISSION
-                    '-4104' => '\\ccxt\\BadSymbol', // INVALID_CONTRACT_TYPE
-                    '-4114' => '\\ccxt\\InvalidOrder', // INVALID_CLIENT_TRAN_ID_LEN
-                    '-4115' => '\\ccxt\\DuplicateOrderId', // DUPLICATED_CLIENT_TRAN_ID
-                    '-4118' => '\\ccxt\\InsufficientFunds', // REDUCE_ONLY_MARGIN_CHECK_FAILED
-                    '-4131' => '\\ccxt\\InvalidOrder', // MARKET_ORDER_REJECT
-                    '-4135' => '\\ccxt\\InvalidOrder', // INVALID_ACTIVATION_PRICE
-                    '-4137' => '\\ccxt\\InvalidOrder', // QUANTITY_EXISTS_WITH_CLOSE_POSITION
-                    '-4138' => '\\ccxt\\OperationRejected', // REDUCE_ONLY_MUST_BE_TRUE
-                    '-4139' => '\\ccxt\\InvalidOrder', // ORDER_TYPE_CANNOT_BE_MKT
-                    '-4140' => '\\ccxt\\OperationRejected', // INVALID_OPENING_POSITION_STATUS
-                    '-4141' => '\\ccxt\\MarketClosed', // SYMBOL_ALREADY_CLOSED
-                    '-4142' => '\\ccxt\\InvalidOrder', // STRATEGY_INVALID_TRIGGER_PRICE
-                    '-4144' => '\\ccxt\\BadSymbol', // INVALID_PAIR
-                    '-4161' => '\\ccxt\\OperationRejected', // ISOLATED_LEVERAGE_REJECT_WITH_POSITION
-                    '-4164' => '\\ccxt\\InvalidOrder', // MIN_NOTIONAL
-                    '-4165' => '\\ccxt\\BadRequest', // INVALID_TIME_INTERVAL
-                    '-4183' => '\\ccxt\\InvalidOrder', // PRICE_HIGHTER_THAN_STOP_MULTIPLIER_UP
-                    '-4184' => '\\ccxt\\InvalidOrder', // PRICE_LOWER_THAN_STOP_MULTIPLIER_DOWN
-                    '-5060' => '\\ccxt\\OperationRejected', // {"code":-5060,"msg":"The limit order price does not meet the PERCENT_PRICE filter limit."}
-                    '-5076' => '\\ccxt\\OperationRejected', // {"code":-5076,"msg":"Total order value should be more than 5 USDT"}
+                    '-4000' => '\\ccxt\\InvalidOrder',
+                    '-4001' => '\\ccxt\\InvalidOrder',
+                    '-4002' => '\\ccxt\\InvalidOrder',
+                    '-4003' => '\\ccxt\\InvalidOrder',
+                    '-4004' => '\\ccxt\\InvalidOrder',
+                    '-4005' => '\\ccxt\\InvalidOrder',
+                    '-4006' => '\\ccxt\\InvalidOrder',
+                    '-4007' => '\\ccxt\\InvalidOrder',
+                    '-4008' => '\\ccxt\\InvalidOrder',
+                    '-4009' => '\\ccxt\\InvalidOrder',
+                    '-4010' => '\\ccxt\\InvalidOrder',
+                    '-4011' => '\\ccxt\\InvalidOrder',
+                    '-4012' => '\\ccxt\\RateLimitExceeded',
+                    '-4013' => '\\ccxt\\InvalidOrder',
+                    '-4014' => '\\ccxt\\InvalidOrder',
+                    '-4015' => '\\ccxt\\InvalidOrder',
+                    '-4016' => '\\ccxt\\InvalidOrder',
+                    '-4017' => '\\ccxt\\InvalidOrder',
+                    '-4018' => '\\ccxt\\InvalidOrder',
+                    '-4019' => '\\ccxt\\BadRequest',
+                    '-4020' => '\\ccxt\\BadRequest',
+                    '-4021' => '\\ccxt\\BadRequest',
+                    '-4022' => '\\ccxt\\MarketClosed',
+                    '-4023' => '\\ccxt\\InvalidOrder',
+                    '-4024' => '\\ccxt\\InvalidOrder',
+                    '-4025' => '\\ccxt\\BadRequest',
+                    '-4026' => '\\ccxt\\BadRequest',
+                    '-4027' => '\\ccxt\\BadRequest',
+                    '-4028' => '\\ccxt\\BadRequest',
+                    '-4029' => '\\ccxt\\BadRequest',
+                    '-4030' => '\\ccxt\\BadRequest',
+                    '-4031' => '\\ccxt\\BadRequest',
+                    '-4032' => '\\ccxt\\RateLimitExceeded',
+                    '-4033' => '\\ccxt\\AccountNotEnabled',
+                    '-4044' => '\\ccxt\\BadRequest',
+                    '-4045' => '\\ccxt\\RateLimitExceeded',
+                    '-4046' => '\\ccxt\\NoChange',
+                    '-4047' => '\\ccxt\\OperationRejected',
+                    '-4048' => '\\ccxt\\OperationRejected',
+                    '-4049' => '\\ccxt\\OperationRejected',
+                    '-4050' => '\\ccxt\\InsufficientFunds',
+                    '-4051' => '\\ccxt\\InsufficientFunds',
+                    '-4052' => '\\ccxt\\NoChange',
+                    '-4053' => '\\ccxt\\OperationRejected',
+                    '-4054' => '\\ccxt\\OperationRejected',
+                    '-4055' => '\\ccxt\\ArgumentsRequired',
+                    '-4056' => '\\ccxt\\AuthenticationError',
+                    '-4057' => '\\ccxt\\AuthenticationError',
+                    '-4058' => '\\ccxt\\InvalidOrder',
+                    '-4059' => '\\ccxt\\NoChange',
+                    '-4060' => '\\ccxt\\InvalidOrder',
+                    '-4061' => '\\ccxt\\InvalidOrder',
+                    '-4062' => '\\ccxt\\OperationRejected',
+                    '-4063' => '\\ccxt\\BadRequest',
+                    '-4064' => '\\ccxt\\BadRequest',
+                    '-4065' => '\\ccxt\\BadRequest',
+                    '-4066' => '\\ccxt\\BadRequest',
+                    '-4067' => '\\ccxt\\OperationRejected',
+                    '-4068' => '\\ccxt\\OperationRejected',
+                    '-4069' => '\\ccxt\\BadRequest',
+                    '-4070' => '\\ccxt\\InvalidOrder',
+                    '-4071' => '\\ccxt\\InvalidOrder',
+                    '-4072' => '\\ccxt\\NoChange',
+                    '-4073' => '\\ccxt\\BadRequest',
+                    '-4074' => '\\ccxt\\InvalidOrder',
+                    '-4075' => '\\ccxt\\OperationRejected',
+                    '-4076' => '\\ccxt\\OperationRejected',
+                    '-4077' => '\\ccxt\\RateLimitExceeded',
+                    '-4078' => '\\ccxt\\BadRequest',
+                    '-4079' => '\\ccxt\\BadRequest',
+                    '-4080' => '\\ccxt\\BadRequest',
+                    '-4081' => '\\ccxt\\BadRequest',
+                    '-4082' => '\\ccxt\\RateLimitExceeded',
+                    '-4083' => '\\ccxt\\OperationFailed',
+                    '-4084' => '\\ccxt\\NotSupported',
+                    '-4085' => '\\ccxt\\BadRequest',
+                    '-4086' => '\\ccxt\\BadRequest',
+                    '-4087' => '\\ccxt\\PermissionDenied',
+                    '-4088' => '\\ccxt\\PermissionDenied',
+                    '-4104' => '\\ccxt\\BadSymbol',
+                    '-4114' => '\\ccxt\\InvalidOrder',
+                    '-4115' => '\\ccxt\\DuplicateOrderId',
+                    '-4118' => '\\ccxt\\InsufficientFunds',
+                    '-4131' => '\\ccxt\\InvalidOrder',
+                    '-4135' => '\\ccxt\\InvalidOrder',
+                    '-4137' => '\\ccxt\\InvalidOrder',
+                    '-4138' => '\\ccxt\\OperationRejected',
+                    '-4139' => '\\ccxt\\InvalidOrder',
+                    '-4140' => '\\ccxt\\OperationRejected',
+                    '-4141' => '\\ccxt\\MarketClosed',
+                    '-4142' => '\\ccxt\\InvalidOrder',
+                    '-4144' => '\\ccxt\\BadSymbol',
+                    '-4161' => '\\ccxt\\OperationRejected',
+                    '-4164' => '\\ccxt\\InvalidOrder',
+                    '-4165' => '\\ccxt\\BadRequest',
+                    '-4183' => '\\ccxt\\InvalidOrder',
+                    '-4184' => '\\ccxt\\InvalidOrder',
+                    '-5060' => '\\ccxt\\OperationRejected',
+                    '-5076' => '\\ccxt\\OperationRejected',
                     // occured errors:
-                    '-4168' => '\\ccxt\\OperationRejected', // Unable to adjust to isolated-margin mode under the Multi-Assets mode.
+                    '-4168' => '\\ccxt\\OperationRejected',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
         ));
     }
@@ -844,7 +1217,7 @@ class aster extends Exchange {
                 ),
             ),
             'networks' => null,
-            'type' => 'crypto', // atm exchange api provides only cryptos
+            'type' => 'crypto',
         ));
     }
 
@@ -856,12 +1229,9 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#exchange-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
-        $promises = array(
-            $this->sapiPublicGetV3ExchangeInfo($params),
-            $this->fapiPublicGetV3ExchangeInfo($params),
-        );
+        $promises = array($this->sapiPublicGetV3ExchangeInfo($params), $this->fapiPublicGetV3ExchangeInfo($params));
         $promises[] = $this->sign_in();
         $results = $promises;
         $sapiResult = $this->safe_dict($results, 0, array());
@@ -970,11 +1340,11 @@ class aster extends Exchange {
                 $fapiRowsFiltered[] = $market;
             }
         }
-        $rows = $this->array_concat($sapiRows, $fapiRowsFiltered);
+        $rows = array_merge($sapiRows, $fapiRowsFiltered);
         return $this->parse_markets($rows);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $baseId = $this->safe_string($market, 'baseAsset');
         $quoteId = $this->safe_string($market, 'quoteAsset');
@@ -984,7 +1354,7 @@ class aster extends Exchange {
             return null;
         }
         $active = $this->safe_string($market, 'status') === 'TRADING';
-        $tradingFees = $this->safe_dict($this->fees, 'trading', array());
+        $tradingFees = $this->fees['trading'];
         $spot = null;
         $symbol = null;
         $settle = null;
@@ -1001,6 +1371,9 @@ class aster extends Exchange {
             $swap = true;
             $settleId = $this->safe_string($market, 'marginAsset');
             $settleCode = $this->safe_currency_code($settleId);
+            if ($settleCode === null) {
+                return null;
+            }
             $settle = $settleCode;
             $symbol = $base . '/' . $quote . ':' . $settleCode;
             $linear = $settleCode === $quote;
@@ -1023,6 +1396,7 @@ class aster extends Exchange {
             $pricePrecision = $this->parse_number($this->parse_precision($this->safe_string($market, 'pricePrecision')));
         }
         $amountPrecision = ($filterLotSize !== null) ? $this->safe_number($filterLotSize, 'stepSize') : $this->parse_number($this->parse_precision($this->safe_string($market, 'quantityPrecision')));
+        $marketType = $isContract ? 'swap' : 'spot';
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -1032,7 +1406,7 @@ class aster extends Exchange {
             'baseId' => $baseId,
             'quoteId' => $quoteId,
             'settleId' => $settleId,
-            'type' => $isContract ? 'swap' : 'spot',
+            'type' => $marketType,
             'spot' => $spot,
             'margin' => false,
             'swap' => $swap,
@@ -1093,11 +1467,7 @@ class aster extends Exchange {
          * @return {int} the current integer timestamp in milliseconds from the exchange server
          */
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchTime', null, $params);
-        if ($marketType === 'swap') {
-            $response = $this->fapiPublicGetV3Time($paramsMarketType);
-        } else {
-            $response = $this->sapiPublicGetV3Time($paramsMarketType);
-        }
+        $response = ($marketType === 'swap') ? $this->fapiPublicGetV3Time($paramsMarketType) : $this->sapiPublicGetV3Time($paramsMarketType);
         //
         // both SPOT & PERP has same format
         //
@@ -1139,20 +1509,20 @@ class aster extends Exchange {
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#k-line-data
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#klinecandlestick-data
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#index-$price-klinecandlestick-data
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#mark-$price-klinecandlestick-data
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#index-price-klinecandlestick-data
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#mark-price-klinecandlestick-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->price] "mark" or "index" for mark $price and index $price candles
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
+         * @param {string} [$params.price] "mark" or "index" for mark price and index price candles
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1169,22 +1539,19 @@ class aster extends Exchange {
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         $requestUntil['interval'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $price = $this->safe_string($paramsUntil, 'price');
-        $isMark = ($price === 'mark');
-        $isIndex = ($price === 'index');
+        $symbolKey = ($price === 'index') ? 'pair' : 'symbol';
+        $requestUntil[$symbolKey] = $market['id'];
         $paramsOmitted = $this->omit($paramsUntil, 'price');
-        if ($isMark) {
-            $requestUntil['symbol'] = $this->safe_string($market, 'id', '');
-            $response = $this->fapiPublicGetV3MarkPriceKlines($this->extend($requestUntil, $paramsOmitted));
-        } elseif ($isIndex) {
-            $requestUntil['pair'] = $this->safe_string($market, 'id', '');
-            $response = $this->fapiPublicGetV3IndexPriceKlines($this->extend($requestUntil, $paramsOmitted));
+        $response = $this->fetch_klines_by_price($market, $price, $this->extend($requestUntil, $paramsOmitted));
+        return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limit);
+    }
+
+    public function fetch_klines_by_price(?array $market, ?string $price, array $request): array {
+        if ($price === 'mark') {
+            return $this->fapiPublicGetV3MarkPriceKlines($request);
+        } elseif ($price === 'index') {
+            return $this->fapiPublicGetV3IndexPriceKlines($request);
         } else {
-            $requestUntil['symbol'] = $this->safe_string($market, 'id', '');
-            if ($this->safe_bool($market, 'linear', false)) {
-                $response = $this->fapiPublicGetV3Klines($this->extend($requestUntil, $paramsOmitted));
-            } else {
-                $response = $this->sapiPublicGetV3Klines($this->extend($requestUntil, $paramsOmitted));
-            }
             //
             // both SPOT & PERP has same format
             //
@@ -1205,8 +1572,11 @@ class aster extends Exchange {
             //     ]
             //  ]
             //
+            if ($this->safe_bool($market, 'linear', false)) {
+                return $this->fapiPublicGetV3Klines($request);
+            }
+            return $this->sapiPublicGetV3Klines($request);
         }
-        return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limit);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1262,7 +1632,7 @@ class aster extends Exchange {
         $id = $this->safe_string_2($trade, 'id', 'a');
         $marketId = $this->safe_string($trade, 'symbol');
         $marketType = 'spot';
-        if (is_array($trade) && array_key_exists('positionSide' ?? '', $trade)) {
+        if ($this->safe_string($trade, 'positionSide') !== null) {
             $marketType = 'swap';
         }
         $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
@@ -1310,18 +1680,18 @@ class aster extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#compressedaggregate-trades-list
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1334,20 +1704,19 @@ class aster extends Exchange {
             $request['limit'] = min($limit, 1000);
         }
         $sinceDefined = $since !== null;
-        $untilDefined = (is_array($params) && array_key_exists('until' ?? '', $params));
+        $untilDefined = (is_array($params) && array_key_exists('until', $params));
         if ($sinceDefined) {
             $request['startTime'] = $since;
         }
+        $paramsUntil = $params;
         if ($untilDefined) {
-            $request = $this->handle_until_option('endTime', $request, $params);
+            list($request, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         }
+        $query = $this->extend($request, $paramsUntil);
+        $swap = $market['swap'];
         // use historical endpoint for targeted requests
         if ($sinceDefined) {
-            if ($this->safe_bool($market, 'swap', false)) {
-                $response = $this->fapiPublicGetV3AggTrades($this->extend($request, $params));
-            } else {
-                $response = $this->sapiPublicGetV3AggTrades($this->extend($request, $params));
-            }
+            $trades = ($swap) ? $this->fapiPublicGetV3AggTrades($query) : $this->sapiPublicGetV3AggTrades($query);
             //
             // both FAPI and SAPI have same response format
             //
@@ -1363,12 +1732,9 @@ class aster extends Exchange {
             //     }
             // ]
             //
+            return $this->parse_trades($trades, $market, $since, $limit);
         } else {
-            if ($this->safe_bool($market, 'swap', false)) {
-                $response = $this->fapiPublicGetV3Trades($this->extend($request, $params));
-            } else {
-                $response = $this->sapiPublicGetV3Trades($this->extend($request, $params));
-            }
+            $trades = ($swap) ? $this->fapiPublicGetV3Trades($query) : $this->sapiPublicGetV3Trades($query);
             //
             // SAPI & FAPI have only one field difference
             //
@@ -1383,8 +1749,8 @@ class aster extends Exchange {
             //            "isBuyerMaker": false
             //        }, ...
             //
+            return $this->parse_trades($trades, $market, $since, $limit);
         }
-        return $this->parse_trades($response, $market, $since, $limit);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1394,12 +1760,12 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#account-trade-history-user_data
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#account-trade-list-user_data
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is null
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is undefined
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $this->load_markets_and_sign_in();
         $request = array();
@@ -1416,11 +1782,8 @@ class aster extends Exchange {
             $request['limit'] = min($limit, 1000);
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsMarketType);
-        if ($marketType === 'swap') {
-            $response = $this->fapiPrivateGetV3UserTrades($this->extend($requestUntil, $paramsUntil));
-        } else {
-            $response = $this->sapiPrivateGetV3UserTrades($this->extend($requestUntil, $paramsUntil));
-        }
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $response = ($marketType === 'swap') ? $this->fapiPrivateGetV3UserTrades($query) : $this->sapiPrivateGetV3UserTrades($query);
         //
         // SPOT & PERP have similar format
         //
@@ -1454,10 +1817,10 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#depth-information
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1467,13 +1830,18 @@ class aster extends Exchange {
             'symbol' => $market['id'],
         );
         if ($limit !== null) {
-            $request['limit'] = $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100, 500, 1000 ), $limit);
+            $request['limit'] = $this->find_nearest_ceiling(array(
+                5,
+                10,
+                20,
+                50,
+                100,
+                500,
+                1000,
+            ), $limit);
         }
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPublicGetV3Depth($this->extend($request, $params));
-        } else {
-            $response = $this->sapiPublicGetV3Depth($this->extend($request, $params));
-        }
+        $query = $this->extend($request, $params);
+        $response = ($market['swap']) ? $this->fapiPublicGetV3Depth($query) : $this->sapiPublicGetV3Depth($query);
         //
         // both SPOT & PERP has same format
         //
@@ -1550,12 +1918,12 @@ class aster extends Exchange {
         $baseVolume = $this->safe_string($ticker, 'volume');
         $high = $this->safe_string($ticker, 'highPrice');
         $low = $this->safe_string($ticker, 'lowPrice');
-        $isTickerResponse = (is_array($ticker) && array_key_exists('priceChange' ?? '', $ticker));
+        $isTickerResponse = ($this->safe_string($ticker, 'priceChange') !== null);
         $marketType = null;
         if ($isTickerResponse) {
-            $marketType = (is_array($ticker) && array_key_exists('baseAsset' ?? '', $ticker)) ? 'spot' : 'swap';
+            $marketType = ($this->safe_string($ticker, 'baseAsset') !== null) ? 'spot' : 'swap';
         } else {
-            $marketType = (is_array($ticker) && array_key_exists('lastUpdateId' ?? '', $ticker)) ? 'swap' : 'spot';
+            $marketType = ($this->safe_integer($ticker, 'lastUpdateId') !== null) ? 'swap' : 'spot';
         }
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
@@ -1587,14 +1955,14 @@ class aster extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#24h-price-change
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#24hr-ticker-price-change-statistics
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1603,11 +1971,8 @@ class aster extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPublicGetV3Ticker24hr($this->extend($request, $params));
-        } else {
-            $response = $this->sapiPublicGetV3Ticker24hr($this->extend($request, $params));
-        }
+        $query = $this->extend($request, $params);
+        $response = ($market['swap']) ? $this->fapiPublicGetV3Ticker24hr($query) : $this->sapiPublicGetV3Ticker24hr($query);
         //
         // both SPOT & PERP has same format
         //
@@ -1636,21 +2001,21 @@ class aster extends Exchange {
         //        "askQty": "0.32399"            // only in SPOT
         //    }
         //
-        return $this->parse_ticker($response, $market);
+        return $this->parse_ticker($this->extend(array(), $response), $market);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#24h-price-change
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#24hr-ticker-price-change-statistics
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @param {string} [$params->type] 'spot', 'option', use $params["subType"] for swap and future markets
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @param {string} [$params.type] 'spot', 'option', use params["subType"] for swap and future markets
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1658,12 +2023,6 @@ class aster extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $market = $this->get_market_from_symbols($symbolsNormalized);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
-        $response = null;
-        if ($marketType === 'swap') {
-            $response = $this->fapiPublicGetV3Ticker24hr($paramsMarketType);
-        } elseif ($marketType === 'spot') {
-            $response = $this->sapiPublicGetV3Ticker24hr($paramsMarketType);
-        }
         //
         //     [
         //         {
@@ -1692,7 +2051,12 @@ class aster extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_tickers($response, $symbolsNormalized);
+        if ($marketType === 'swap') {
+            return $this->parse_tickers($this->fapiPublicGetV3Ticker24hr($paramsMarketType), $symbolsNormalized);
+        } elseif ($marketType === 'spot') {
+            return $this->parse_tickers($this->sapiPublicGetV3Ticker24hr($paramsMarketType), $symbolsNormalized);
+        }
+        return $this->parse_tickers(null, $symbolsNormalized);
     }
 
     public function fetch_last_prices(?array $symbols = null, $params = array()): array {
@@ -1702,9 +2066,9 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#latest-price
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-price-ticker
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the last prices
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the last prices
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
+         * @param {string} [$params.subType] "linear" or "inverse"
          * @return {array} a dictionary of lastprices structures
          */
         if ($this->markets === null) {
@@ -1713,12 +2077,10 @@ class aster extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $market = $this->get_market_from_symbols($symbolsNormalized);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchLastPrices', $market, $params);
-        $response = null;
-        if ($marketType === 'swap') {
-            $response = $this->fapiPublicGetV3TickerPrice($paramsMarketType);
-        } elseif ($marketType === 'spot') {
-            $response = $this->sapiPublicGetV3TickerPrice($paramsMarketType);
+        if (($marketType !== 'swap') && ($marketType !== 'spot')) {
+            throw new NullResponse($this->id . ' fetchLastPrices() returned empty response');
         }
+        $response = ($marketType === 'swap') ? $this->fapiPublicGetV3TickerPrice($paramsMarketType) : $this->sapiPublicGetV3TickerPrice($paramsMarketType);
         //
         // both SPOT & SWAP has same format
         //
@@ -1739,7 +2101,7 @@ class aster extends Exchange {
         for ($i = 0; $i < count($rows); $i++) {
             $marketId = $this->safe_string($rows[$i], 'symbol');
             $safeMarket = $this->safe_market($marketId, null, null, $marketType);
-            $priceData = $this->extend($this->parse_last_price($rows[$i], $safeMarket), $paramsMarketType);
+            $priceData = $this->extend($this->parse_last_price($this->extend(array(), $rows[$i]), $safeMarket), $paramsMarketType);
             $results[] = $priceData;
         }
         $symbolsNormalized2 = $this->market_symbols($symbolsNormalized);
@@ -1774,10 +2136,10 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#current-best-order
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-order-book-ticker
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1785,12 +2147,10 @@ class aster extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $market = $this->get_market_from_symbols($symbolsNormalized);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBidsAsks', $market, $params);
-        $response = null;
-        if ($marketType === 'swap') {
-            $response = $this->fapiPublicGetV3TickerBookTicker($paramsMarketType);
-        } elseif ($marketType === 'spot') {
-            $response = $this->sapiPublicGetV3TickerBookTicker($paramsMarketType);
+        if (($marketType !== 'swap') && ($marketType !== 'spot')) {
+            return $this->parse_tickers(null, $symbolsNormalized);
         }
+        $response = ($marketType === 'swap') ? $this->fapiPublicGetV3TickerBookTicker($paramsMarketType) : $this->sapiPublicGetV3TickerBookTicker($paramsMarketType);
         //
         // SPOT & PERP have only one field difference
         //
@@ -1808,7 +2168,7 @@ class aster extends Exchange {
         return $this->parse_tickers($response, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         // fundingRate
         //
@@ -1868,11 +2228,11 @@ class aster extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#$symbol-price-ticker
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-price-ticker
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRate() requires a symbol argument');
@@ -1897,18 +2257,18 @@ class aster extends Exchange {
         //         "time": 1750146970000
         //     }
         //
-        return $this->parse_funding_rate($response, $market);
+        return $this->parse_funding_rate($this->extend(array(), $response), $market);
     }
 
     public function fetch_funding_rates(?array $symbols = null, $params = array()): array {
         /**
-         * fetch the current funding rate for multiple $symbols
+         * fetch the current funding rate for multiple symbols
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-price-ticker
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1929,7 +2289,7 @@ class aster extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_funding_rates($response, $symbolsNormalized);
+        return $this->parse_funding_rates($this->to_array($response), $symbolsNormalized);
     }
 
     public function fetch_funding_intervals(?array $symbols = null, $params = array()): array {
@@ -1938,9 +2298,9 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#get-funding-rate-config
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1968,12 +2328,12 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#get-funding-rate-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding rate
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2004,7 +2364,7 @@ class aster extends Exchange {
         return $this->parse_funding_rate_histories($response, $market);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "symbol": "BTCUSDT",
@@ -2030,16 +2390,14 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#futures-account-balance-v3-user_data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @param {string} [$params->type] 'spot', 'option', use $params["subType"] for swap and future markets
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @param {string} [$params.type] 'spot', 'option', use params["subType"] for swap and future markets
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $this->load_markets_and_sign_in();
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
-        $response = null;
-        $data = array();
         if ($marketType === 'swap') {
-            $data = $this->fapiPrivateGetV3Balance($paramsMarketType);
+            $balances = $this->fapiPrivateGetV3Balance($paramsMarketType);
             //
             //    [
             //        {
@@ -2054,9 +2412,10 @@ class aster extends Exchange {
             //            "updateTime": "0"
             //        }, ...
             //
+            return $this->parse_balance_list($balances);
         } elseif ($marketType === 'spot') {
-            $response = $this->sapiPrivateGetV3Account($paramsMarketType);
-            $data = $this->safe_list($response, 'balances', array());
+            $account = $this->sapiPrivateGetV3Account($paramsMarketType);
+            $balances = $this->safe_list($account, 'balances', array());
             //
             //     [
             //         {
@@ -2066,12 +2425,15 @@ class aster extends Exchange {
             //         }
             //     ]
             //
+            return $this->parse_balance_list($balances);
         }
-        return $this->parse_balance_list($data);
+        return $this->parse_balance_list(array());
     }
 
     public function parse_balance_list(array $response): array {
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $rows = $this->to_array($response);
         for ($i = 0; $i < count($rows); $i++) {
             $balance = $this->safe_dict($rows, $i);
@@ -2088,16 +2450,16 @@ class aster extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
          * set margin mode to 'cross' or 'isolated'
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-margin-type-trade
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
@@ -2126,7 +2488,7 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-current-position-modeuser_data
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an object detailing whether the market is in hedged or one-way mode
          */
@@ -2142,9 +2504,9 @@ class aster extends Exchange {
         );
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set $hedged to true or false for a market
+         * set hedged to true or false for a market
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-position-modetrade
          *
@@ -2185,25 +2547,22 @@ class aster extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
-         * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#get-$symbol-fees
+         * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#get-symbol-fees
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#user-commission-rate-user_data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         $this->load_markets_and_sign_in();
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivateGetV3CommissionRate($this->extend($request, $params));
-        } else {
-            $response = $this->sapiPrivateGetV3CommissionRate($this->extend($request, $params));
-        }
+        $query = $this->extend($request, $params);
+        $response = ($market['swap']) ? $this->fapiPrivateGetV3CommissionRate($query) : $this->sapiPrivateGetV3CommissionRate($query);
         //
         // both SPOT & SWAP has same format
         //
@@ -2225,7 +2584,7 @@ class aster extends Exchange {
             'REJECTED' => 'canceled',
             'EXPIRED' => 'canceled',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order_type(?string $type): ?string {
@@ -2238,7 +2597,7 @@ class aster extends Exchange {
             'TAKE_PROFIT_MARKET' => 'market',
             'TRAILING_STOP_MARKET' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2294,7 +2653,6 @@ class aster extends Exchange {
         //            "orderListId": "-1"
         //        }
         //
-        $info = $order;
         $positionSide = $this->safe_string($order, 'positionSide');
         $defaultType = 'spot';
         if ($positionSide !== null) {
@@ -2309,7 +2667,7 @@ class aster extends Exchange {
         $stopPriceString = $this->safe_string($order, 'stopPrice');
         $triggerPrice = $this->parse_number($this->omit_zero($stopPriceString));
         return $this->safe_order(array(
-            'info' => $info,
+            'info' => $order,
             'id' => $this->safe_string($order, 'orderId'),
             'clientOrderId' => $this->safe_string($order, 'clientOrderId'),
             'symbol' => $this->safe_symbol($marketId, $marketResolved),
@@ -2342,11 +2700,11 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#query-order-user_data
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#query-order-user_data
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -2357,17 +2715,14 @@ class aster extends Exchange {
             'symbol' => $market['id'],
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clientOid');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clientOid' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'clientOid'));
         if ($clientOrderId !== null) {
             $request['origClientOrderId'] = $clientOrderId;
         } else {
             $request['orderId'] = $id;
         }
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivateGetV3Order($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->sapiPrivateGetV3Order($this->extend($request, $paramsOmitted));
-        }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($market['swap']) ? $this->fapiPrivateGetV3Order($query) : $this->sapiPrivateGetV3Order($query);
         //
         // SPOT & SWAP has similar formats
         //
@@ -2402,15 +2757,15 @@ class aster extends Exchange {
 
     public function fetch_open_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetch an open order by the $id
+         * fetch an open order by the id
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#query-current-open-order-user_data
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#query-current-open-order-user_data
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrder() requires a symbol argument');
@@ -2421,17 +2776,14 @@ class aster extends Exchange {
             'symbol' => $market['id'],
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clientOid');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clientOid' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'clientOid'));
         if ($clientOrderId !== null) {
             $request['origClientOrderId'] = $clientOrderId;
         } else {
             $request['orderId'] = $id;
         }
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = $this->sapiPrivateGetV3OpenOrder($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->fapiPrivateGetV3OpenOrder($this->extend($request, $paramsOmitted));
-        }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($market['spot']) ? $this->sapiPrivateGetV3OpenOrder($query) : $this->fapiPrivateGetV3OpenOrder($query);
         //
         // SPOT & SWAP has similar formats
         //
@@ -2471,12 +2823,12 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#query-all-orders-user_data
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#all-orders-user_data
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -2493,11 +2845,8 @@ class aster extends Exchange {
             $request['startTime'] = $since;
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivateGetV3AllOrders($this->extend($requestUntil, $paramsUntil));
-        } else {
-            $response = $this->sapiPrivateGetV3AllOrders($this->extend($requestUntil, $paramsUntil));
-        }
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $response = ($market['swap']) ? $this->fapiPrivateGetV3AllOrders($query) : $this->sapiPrivateGetV3AllOrders($query);
         //
         // SPOT & SWAP has similar responses
         //
@@ -2538,13 +2887,13 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#current-open-orders-user_data
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#current-all-open-orders-user_data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @param {string} [$params->type] 'spot', 'option', use $params["subType"] for swap and future markets
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @param {string} [$params.type] 'spot', 'option', use params["subType"] for swap and future markets
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->load_markets_and_sign_in();
         $request = array();
@@ -2555,7 +2904,7 @@ class aster extends Exchange {
         }
         if ($symbol === null) {
             if ($this->safe_bool($this->options['fetchOpenOrders'], 'warnIfNoSymbol', false)) {
-                throw new ExchangeError($this->id . ' fetchOpenOrders() => WARNING - this method without providing "symbol" argument uses 40 times more rate-limit quota. If you acknowledge this warning, set ' . $this->id . '.options["fetchOpenOrders"]["warnIfNoSymbol"] = false to suppress this warning message.');
+                throw new ExchangeError($this->id . ' fetchOpenOrders(): WARNING - this method without providing "symbol" argument uses 40 times more rate-limit quota. If you acknowledge this warning, set ' . $this->id . '.options["fetchOpenOrders"]["warnIfNoSymbol"] = false to suppress this warning message.');
             }
         } else {
             $market = $this->market($symbol);
@@ -2563,12 +2912,11 @@ class aster extends Exchange {
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchOpenOrders', $market, $paramsMarketType);
-        $response = null;
         if ($this->is_linear($marketType, $subType)) {
-            $response = $this->fapiPrivateGetV3OpenOrders($this->extend($request, $paramsSubType));
-        } elseif ($marketType === 'spot') {
-            $response = $this->sapiPrivateGetV3OpenOrders($this->extend($request, $paramsSubType));
+            $orders = $this->fapiPrivateGetV3OpenOrders($this->extend($request, $paramsSubType));
+            return $this->parse_orders($orders, $market, $since, $limit);
         }
+        $response = ($marketType === 'spot') ? $this->sapiPrivateGetV3OpenOrders($this->extend($request, $paramsSubType)) : null;
         //
         // SPOT & SWAP has similar responses
         //
@@ -2610,30 +2958,26 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#place-order-trade
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#new-order-trade
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or 'STOP' or 'STOP_MARKET' or 'TAKE_PROFIT' or 'TAKE_PROFIT_MARKET' or 'TRAILING_STOP_MARKET'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->reduceOnly] for swap and future reduceOnly is a string 'true' or 'false' that cant be sent with close position set to true or in hedge mode. For spot margin and option reduceOnly is a boolean.
-         * @param {boolean} [$params->test] whether to use the test endpoint or not, default is false
-         * @param {float} [$params->trailingPercent] the percent to trail away from the current $market $price
-         * @param {float} [$params->trailingTriggerPrice] the $price to trigger a trailing order, default uses the $price argument
-         * @param {string} [$params->positionSide] "BOTH" for one-way mode, "LONG" for buy $side of hedged mode, "SHORT" for sell $side of hedged mode
-         * @param {float} [$params->triggerPrice] the $price that a trigger order is triggered at
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.reduceOnly] for swap and future reduceOnly is a string 'true' or 'false' that cant be sent with close position set to true or in hedge mode. For spot margin and option reduceOnly is a boolean.
+         * @param {boolean} [$params.test] whether to use the test endpoint or not, default is false
+         * @param {float} [$params.trailingPercent] the percent to trail away from the current market price
+         * @param {float} [$params.trailingTriggerPrice] the price to trigger a trailing order, default uses the price argument
+         * @param {string} [$params.positionSide] "BOTH" for one-way mode, "LONG" for buy side of hedged mode, "SHORT" for sell side of hedged mode
+         * @param {float} [$params.triggerPrice] the price that a trigger order is triggered at
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets_and_sign_in();
         $market = $this->market($symbol);
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivatePostV3Order($request);
-        } else {
-            $response = $this->sapiPrivatePostV3Order($request);
-        }
+        $response = ($market['swap']) ? $this->fapiPrivatePostV3Order($request) : $this->sapiPrivatePostV3Order($request);
         //
         // SPOT & SWAP has similar responses
         //
@@ -2669,13 +3013,13 @@ class aster extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#new-order-trade
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $this->load_markets_and_sign_in();
         $ordersRequests = array();
@@ -2699,8 +3043,8 @@ class aster extends Exchange {
         }
         $orderSymbolsResolved = $this->market_symbols($orderSymbols, null, false, true, true);
         $market = $this->market($orderSymbolsResolved[0]);
-        if ($this->safe_bool($market, 'spot', false)) {
-            throw new NotSupported($this->id . ' createOrders() does not support ' . $this->safe_string($market, 'type', '') . ' orders');
+        if ($market['spot']) {
+            throw new NotSupported($this->id . ' createOrders() does not support ' . $market['type'] . ' orders');
         }
         $request = array(
             'batchOrders' => $ordersRequests,
@@ -2747,15 +3091,17 @@ class aster extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build the $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $request to be sent to the exchange
+         * @name aster#createOrderRequest
+         * @description helper function to build the request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency
+         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} request to be sent to the exchange
          */
         $market = $this->market($symbol);
         $initialUppercaseType = strtoupper($type);
@@ -2774,14 +3120,14 @@ class aster extends Exchange {
         $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
         $trailingDelta = $this->safe_string($params, 'trailingDelta');
         $trailingTriggerPrice = $this->safe_string_2($params, 'trailingTriggerPrice', 'activationPrice');
-        $trailingPercent = $this->safe_string_n($params, array( 'trailingPercent', 'callbackRate', 'trailingDelta' ));
+        $trailingPercent = $this->safe_string_n($params, array('trailingPercent', 'callbackRate', 'trailingDelta'));
         $isTrailingPercentOrder = $trailingPercent !== null;
         $isStopLoss = $stopLossPrice !== null || $trailingDelta !== null;
         $isTakeProfit = $takeProfitPrice !== null;
         $uppercaseType = $initialUppercaseType;
         $stopPrice = null;
         if ($isTrailingPercentOrder) {
-            if ($this->safe_bool($market, 'swap', false)) {
+            if ($market['swap']) {
                 $uppercaseType = 'TRAILING_STOP_MARKET';
                 $request['callbackRate'] = $trailingPercent;
                 if ($trailingTriggerPrice !== null) {
@@ -2803,7 +3149,7 @@ class aster extends Exchange {
                 $uppercaseType = 'TAKE_PROFIT';
             }
         }
-        $postOnly = $this->is_post_only($isMarketOrder, null, $params);
+        $postOnly = $this->is_post_only($isMarketOrder, false, $params);
         if ($postOnly) {
             $request['timeInForce'] = 'GTX';
         }
@@ -2819,7 +3165,7 @@ class aster extends Exchange {
         $quantityIsRequired = false;
         $request['type'] = $uppercaseType;
         if ($uppercaseType === 'MARKET') {
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 $quoteOrderQty = $this->handle_option('createOrder', 'quoteOrderQty', true);
                 if ($quoteOrderQty === true) {
                     $quoteOrderQtyNew = $this->safe_string_2($params, 'quoteOrderQty', 'cost');
@@ -2889,7 +3235,18 @@ class aster extends Exchange {
         }
         list($tifOption, $paramsTifOption) = $this->handle_option_string_and_params($params, 'createOrder', 'timeInForce');
         $tifIsMissing = $timeInForceIsRequired && ($this->safe_string($params, 'timeInForce') === null) && ($this->safe_string($request, 'timeInForce') === null);
-        $omitKeys = array( 'newClientOrderId', 'clientOrderId', 'stopPrice', 'triggerPrice', 'trailingTriggerPrice', 'trailingPercent', 'trailingDelta', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' );
+        $omitKeys = array(
+            'newClientOrderId',
+            'clientOrderId',
+            'stopPrice',
+            'triggerPrice',
+            'trailingTriggerPrice',
+            'trailingPercent',
+            'trailingDelta',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        );
         $requestParams = null;
         if ($tifIsMissing) {
             $request['timeInForce'] = $tifOption;
@@ -2897,7 +3254,7 @@ class aster extends Exchange {
         } else {
             $requestParams = $this->omit($params, $omitKeys);
         }
-        if (($this->safe_bool($this->options, 'builderFee', false)) && ($this->safe_bool($market, 'swap', false))) {
+        if (($this->safe_bool($this->options, 'builderFee', false)) && ($market['swap'])) {
             $request['builder'] = $this->safe_string($this->options, 'builder');
             $request['feeRate'] = $this->safe_string($this->options, 'builderRate');
         }
@@ -2906,14 +3263,14 @@ class aster extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#cancel-all-open-orders-trade
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#current-all-open-orders-user_data
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -2923,11 +3280,15 @@ class aster extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
-        } else {
-            $response = $this->sapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
+        if ($market['swap']) {
+            $result = $this->fapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
+            return array(
+                $this->safe_order(array(
+                    'info' => $result,
+                )),
+            );
         }
+        $response = $this->sapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
         //
         // SPOT & SWAP has same response
         //
@@ -2950,10 +3311,10 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#cancel-order-trade
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#cancel-order-trade
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -2969,12 +3330,9 @@ class aster extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        $paramsOmitted = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivateDeleteV3Order($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->sapiPrivateDeleteV3Order($this->extend($request, $paramsOmitted));
-        }
+        $paramsOmitted = $this->omit($params, array('origClientOrderId', 'clientOrderId'));
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($market['swap']) ? $this->fapiPrivateDeleteV3Order($query) : $this->sapiPrivateDeleteV3Order($query);
         return $this->parse_order($response, $market);
     }
 
@@ -2985,14 +3343,14 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#cancel-all-open-orders-trade
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#cancel-multiple-orders-trade
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string[]} [$params->origClientOrderIdList] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
-         * @param {int[]} [$params->recvWindow]
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.origClientOrderIdList] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
+         * @param {int[]} [$params.recvWindow]
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
@@ -3006,10 +3364,15 @@ class aster extends Exchange {
         if ($clientOrderIdList !== null) {
             $request['origClientOrderIdList'] = $clientOrderIdList;
         } else {
-            $request['orderIdList'] = $ids;
+            // the api takes LONG[] order ids
+            $orderIdList = array();
+            for ($i = 0; $i < count($ids); $i++) {
+                $orderIdList[] = $this->parse_to_numeric($ids[$i]);
+            }
+            $request['orderIdList'] = $orderIdList;
         }
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->fapiPrivateDeleteV3BatchOrders($this->extend($request, $params));
+        if ($market['swap']) {
+            $orders = $this->fapiPrivateDeleteV3BatchOrders($this->extend($request, $params));
             //
             //    [
             //        {
@@ -3042,25 +3405,26 @@ class aster extends Exchange {
             //        }
             //    ]
             //
+            return $this->parse_orders($orders, $market);
         } else {
-            $response = $this->sapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
+            $orders = $this->sapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
             //
             //  {"code": 200,"msg": "The operation of cancel all open order is done."}
             //
+            return $this->parse_orders($orders, $market);
         }
-        return $this->parse_orders($response, $market);
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-initial-$leverage-trade
+         * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-initial-leverage-trade
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -3091,9 +3455,9 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=leverage-structure leverage structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=leverage-structure leverage structures}
          */
         $this->load_markets_and_sign_in();
         $response = $this->fapiPrivateGetV3PositionRisk($params);
@@ -3170,9 +3534,9 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
          *
-         * @param {string[]} $symbols unified market $symbols
+         * @param {string[]} $symbols unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structures}
          */
         $this->load_markets_and_sign_in();
         $response = $this->fapiPrivateGetV3PositionRisk($params);
@@ -3231,19 +3595,19 @@ class aster extends Exchange {
         );
     }
 
-    public function fetch_margin_adjustment_history(?string $symbol = null, ?string $type = null, ?float $since = null, ?float $limit = null, $params = array()): array {
+    public function fetch_margin_adjustment_history(?string $symbol = null, ?string $type = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetches the history of margin added or reduced from contract isolated positions
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-position-margin-change-history-trade
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {string} [$type] "add" or "reduce"
          * @param {int} [$since] timestamp in ms of the earliest change to fetch
          * @param {int} [$limit] the maximum amount of changes to fetch
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest change to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=margin-loan-structure margin structures~
+         * @param {int} [$params.until] timestamp in ms of the latest change to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=margin-loan-structure margin structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMarginAdjustmentHistory () requires a symbol argument');
@@ -3309,21 +3673,23 @@ class aster extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market, null, 'swap');
         $noErrorCode = $errorCode === null;
         $success = $errorCode === '200';
+        $changeType = ($rawType === 1) ? 'add' : 'reduce';
+        $status = ($success || $noErrorCode) ? 'ok' : 'failed';
         return array(
             'info' => $data,
             'symbol' => $marketResolved['symbol'],
-            'type' => ($rawType === 1) ? 'add' : 'reduce',
+            'type' => $changeType,
             'marginMode' => 'isolated',
             'amount' => $this->safe_number($data, 'amount'),
             'code' => $this->safe_string($data, 'asset'),
             'total' => null,
-            'status' => ($success || $noErrorCode) ? 'ok' : 'failed',
+            'status' => $status,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );
     }
 
-    public function modify_margin_helper(string $symbol, mixed $amount, float $addOrReduce, $params = array()): array {
+    public function modify_margin_helper(string $symbol, float $amount, float $addOrReduce, $params = array()): array {
         $this->load_markets_and_sign_in();
         $market = $this->market($symbol);
         $amountValue = $this->amount_to_precision($symbol, $amount);
@@ -3342,7 +3708,9 @@ class aster extends Exchange {
         //         "type": 1
         //     }
         //
-        return $this->extend($this->parse_margin_modification($response, $market), array( 'code' => $code ));
+        return $this->extend($this->parse_margin_modification($response, $market), array(
+            'code' => $code,
+        ));
     }
 
     public function reduce_margin(string $symbol, float $amount, $params = array()): array {
@@ -3351,10 +3719,10 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#modify-isolated-position-margin-trade
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=reduce-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=reduce-margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 2, $params);
     }
@@ -3365,10 +3733,10 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#modify-isolated-position-margin-trade
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=add-margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=add-margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, 1, $params);
     }
@@ -3406,19 +3774,19 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-income-historyuser_data
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding history entry
-         * @param {boolean} [$params->portfolioMargin] set to true if you would like to fetch the funding history for a portfolio margin account
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {int} [$params.until] timestamp in ms of the latest funding history entry
+         * @param {boolean} [$params.portfolioMargin] set to true if you would like to fetch the funding history for a portfolio margin account
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         $this->load_markets_and_sign_in();
         $market = null;
         $request = array(
-            'incomeType' => 'FUNDING_FEE', // "TRANSFER"，"WELCOME_BONUS", "REALIZED_PNL"，"FUNDING_FEE", "COMMISSION", "INSURANCE_CLEAR", and "MARKET_MERCHANT_RETURN_REWARD"
+            'incomeType' => 'FUNDING_FEE',
         );
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -3490,7 +3858,7 @@ class aster extends Exchange {
             'INSURANCE_CLEAR' => 'settlement',
             'MARKET_MERCHANT_RETURN_REWARD' => 'cashback',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3499,12 +3867,12 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-income-historyuser_data
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger ledger structure~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger ledger structure}
          */
         $this->load_markets_and_sign_in();
         $currency = null;
@@ -3569,11 +3937,10 @@ class aster extends Exchange {
         $notionalStringAbs = Precise::string_abs($notionalString);
         $maintenanceMarginPercentageString = null;
         for ($i = 0; $i < count($leverageBracket); $i++) {
-            $bracket = $leverageBracket[$i];
-            if (Precise::string_lt($notionalStringAbs, $this->safe_string($bracket, 0))) {
+            if (Precise::string_lt($notionalStringAbs, $this->safe_string($leverageBracket[$i], 0))) {
                 break;
             }
-            $maintenanceMarginPercentageString = $this->safe_string($bracket, 1);
+            $maintenanceMarginPercentageString = $this->safe_string($leverageBracket[$i], 1);
         }
         $notional = $this->parse_number($notionalStringAbs);
         $contractsAbs = Precise::string_abs($this->safe_string($position, 'positionAmt'));
@@ -3598,7 +3965,7 @@ class aster extends Exchange {
         $contractSize = $this->safe_number($marketResolved, 'contractSize');
         $contractSizeString = $this->number_to_string($contractSize);
         // as oppose to notionalValue
-        $linear = (is_array($position) && array_key_exists('notional' ?? '', $position));
+        $linear = ($this->safe_string($position, 'notional') !== null);
         if ($marginMode === 'cross') {
             // calculate collateral
             $precision = $this->safe_dict($marketResolved, 'precision', array());
@@ -3720,12 +4087,12 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} data on the positions risk
          */
         if ($symbols !== null) {
-            if ((gettype($symbols) !== 'array' || array_keys($symbols) !== array_keys(array_keys($symbols)))) {
+            if (!(gettype($symbols) === 'array' && array_is_list($symbols))) {
                 throw new ArgumentsRequired($this->id . ' fetchPositionsRisk() requires an array argument for symbols');
             }
         }
@@ -3771,10 +4138,10 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] method name to call, "positionRisk", "account" or "option", default is "positionRisk"
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.method] method name to call, "positionRisk", "account" or "option", default is "positionRisk"
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         list($methodOption, $paramsMethod) = $this->handle_option_string_and_params($params, 'fetchPositions', 'method');
         $defaultMethod = $methodOption;
@@ -3817,7 +4184,12 @@ class aster extends Exchange {
             $position = $positions[$i];
             $marketId = $this->safe_string($position, 'symbol');
             $market = $this->safe_market($marketId, null, null, 'contract');
-            $code = ($this->safe_bool($market, 'linear', false)) ? $market['quote'] : $market['base'];
+            $code = null;
+            if ($market['linear']) {
+                $code = $this->safe_string($market, 'quote');
+            } else {
+                $code = $this->safe_string($market, 'base');
+            }
             $maintenanceMargin = $this->safe_string($position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             $isPositionOpen = ($maintenanceMargin !== '0') && ($maintenanceMargin !== '0.00000000');
@@ -3853,7 +4225,7 @@ class aster extends Exchange {
             }
         }
         // as oppose to notionalValue
-        $usdm = (is_array($position) && array_key_exists('notional' ?? '', $position));
+        $usdm = (is_array($position) && array_key_exists('notional', $position));
         $maintenanceMarginString = $this->safe_string($position, 'maintMargin');
         $maintenanceMargin = $this->parse_number($maintenanceMarginString);
         $entryPriceString = $this->safe_string($position, 'entryPrice');
@@ -3874,11 +4246,10 @@ class aster extends Exchange {
         $leverageBracket = $this->safe_list($leverageBrackets, $symbol, array());
         $maintenanceMarginPercentageString = null;
         for ($i = 0; $i < count($leverageBracket); $i++) {
-            $bracket = $leverageBracket[$i];
-            if (Precise::string_lt($notionalStringAbs, $this->safe_string($bracket, 0))) {
+            if (Precise::string_lt($notionalStringAbs, $this->safe_string($leverageBracket[$i], 0))) {
                 break;
             }
-            $maintenanceMarginPercentageString = $this->safe_string($bracket, 1);
+            $maintenanceMarginPercentageString = $this->safe_string($leverageBracket[$i], 1);
         }
         $maintenanceMarginPercentage = $this->parse_number($maintenanceMarginPercentageString);
         $unrealizedPnlString = $this->safe_string($position, 'unrealizedProfit');
@@ -4016,12 +4387,12 @@ class aster extends Exchange {
          *
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} data on account positions
          */
         if ($symbols !== null) {
-            if ((gettype($symbols) !== 'array' || array_keys($symbols) !== array_keys(array_keys($symbols)))) {
+            if (!(gettype($symbols) === 'array' && array_is_list($symbols))) {
                 throw new ArgumentsRequired($this->id . ' fetchPositions() requires an array argument for symbols');
             }
         }
@@ -4076,23 +4447,25 @@ class aster extends Exchange {
                     $bracket = $this->safe_dict($brackets, $j);
                     $floorValue = $this->safe_string($bracket, 'notionalFloor');
                     $maintenanceMarginPercentage = $this->safe_string($bracket, 'maintMarginRatio');
-                    $result[] = array( $floorValue, $maintenanceMarginPercentage );
+                    $result[] = array($floorValue, $maintenanceMarginPercentage);
                 }
-                $this->options['leverageBrackets'][$symbol] = $result;
+                $leverageBracketsDict = $this->safe_dict($this->options, 'leverageBrackets', array());
+                $leverageBracketsDict[$symbol] = $result;
+                $this->options['leverageBrackets'] = $leverageBracketsDict;
             }
         }
         return $this->options['leverageBrackets'];
     }
 
-    public function keccak_message(mixed $message): string {
+    public function keccak_message(string $message): string {
         return '0x' . $this->hash($message, 'keccak', 'hex');
     }
 
-    public function sign_message(mixed $message, string $privateKey): string {
+    public function sign_message(string $message, string $privateKey): string {
         return $this->sign_hash($this->keccak_message($message), mb_substr($privateKey, -64));
     }
 
-    public function sign_withdraw_payload(mixed $withdrawPayload, mixed $network): string {
+    public function sign_withdraw_payload(array $withdrawPayload, ?string $network): string {
         $chainId = $this->safe_integer($withdrawPayload, 'chainId');
         $domain = array(
             'chainId' => $chainId,
@@ -4102,14 +4475,38 @@ class aster extends Exchange {
         );
         $messageTypes = array(
             'Action' => array(
-                array( 'name' => 'type', 'type' => 'string' ),
-                array( 'name' => 'destination', 'type' => 'address' ),
-                array( 'name' => 'destination Chain', 'type' => 'string' ),
-                array( 'name' => 'token', 'type' => 'string' ),
-                array( 'name' => 'amount', 'type' => 'string' ),
-                array( 'name' => 'fee', 'type' => 'string' ),
-                array( 'name' => 'nonce', 'type' => 'uint256' ),
-                array( 'name' => 'aster chain', 'type' => 'string' ),
+                array(
+                    'name' => 'type',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'destination',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'destination Chain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'token',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'amount',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'fee',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'aster chain',
+                    'type' => 'string',
+                ),
             ),
         );
         $request = array(
@@ -4135,12 +4532,12 @@ class aster extends Exchange {
          * @see https://asterdex.github.io/aster-api-website/futures-v3/deposit%26withdrawal/#withdraw-by-fapiv3-evm-futures
          * @see https://asterdex.github.io/aster-api-website/futures-v3/deposit%26withdrawal/#withdraw-by-fapiv3-evm-spot
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -4150,18 +4547,18 @@ class aster extends Exchange {
         $request = array(
             'asset' => $currency['id'],
             'receiver' => $address,
-            'userNonce' => (string) $nonce,
+            'userNonce' => ((string) $nonce),
         );
         $chainId = $this->safe_integer($paramsWithdrawTag, 'chainId');
         // TODO: check how ARBI signature would work
-        $networks = $this->safe_dict($this->options, 'networks', array());
+        $networks = $this->options['networks'];
         $network = $this->safe_string_upper($paramsWithdrawTag, 'network');
         if ($network !== null) {
             $network = $this->safe_string($this->networkAliases, $network, $network); // accepts aliases like ETH for ERC20
         }
         $network = $this->safe_string($networks, $network, $network);
         if (($chainId === null) && ($network !== null)) {
-            $chainIds = $this->safe_dict($this->options, 'networksToChainId', array());
+            $chainIds = $this->options['networksToChainId'];
             $chainId = $this->safe_integer($chainIds, $network);
         }
         if ($chainId === null) {
@@ -4173,7 +4570,7 @@ class aster extends Exchange {
             throw new ArgumentsRequired($this->id . ' withdraw require fee parameter');
         }
         $request['fee'] = $fee;
-        $paramsOmitted = $this->omit($paramsWithdrawTag, array( 'chainId', 'network', 'fee' ));
+        $paramsOmitted = $this->omit($paramsWithdrawTag, array('chainId', 'network', 'fee'));
         $request['amount'] = $this->currency_to_precision($code, $amount, $network);
         $request['userSignature'] = $this->sign_withdraw_payload($request, $network);
         $response = $this->sapiPrivatePostV3AsterUserWithdraw($this->extend($request, $paramsOmitted));
@@ -4213,17 +4610,17 @@ class aster extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#perp-spot-transfer-trade
          * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#transfer-between-futures-and-spot-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         $this->load_markets_and_sign_in();
         $currency = $this->currency($code);
@@ -4269,24 +4666,24 @@ class aster extends Exchange {
         $statuses = array(
             'SUCCESS' => 'ok',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
-    public function hash_message(mixed $binaryMessage): string {
+    public function hash_message(string $binaryMessage): string {
         // const binaryMessage = this.encode (message);
-        $binaryMessageLength = $this->binary_length($binaryMessage);
+        $binaryMessageLength = strlen($binaryMessage);
         $x19 = $this->base16_to_binary('19');
         $newline = $this->base16_to_binary('0a');
-        $prefix = $this->binary_concat($x19, $this->encode('Ethereum Signed Message:'), $newline, $this->encode($this->number_to_string($binaryMessageLength)));
-        return '0x' . $this->hash($this->binary_concat($prefix, $binaryMessage), 'keccak', 'hex');
+        $prefix = ($x19 . $this->encode('Ethereum Signed Message:') . $newline . $this->encode($this->number_to_string($binaryMessageLength)));
+        return '0x' . $this->hash(($prefix . $binaryMessage), 'keccak', 'hex');
     }
 
     public function sign_hash(string $hash, string $privateKey): string {
         $this->check_required_credentials();
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
+        $v = $this->int_to_base16(array_sum(array_filter(array(27, $signature['v']), 'is_numeric')));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . $v;
     }
 
@@ -4327,36 +4724,60 @@ class aster extends Exchange {
             );
             $messageTypes = array(
                 'Message' => array(
-                    array( 'name' => 'msg', 'type' => 'string' ),
+                    array(
+                        'name' => 'msg',
+                        'type' => 'string',
+                    ),
                 ),
             );
             // Build v3 params: original endpoint params + nonce (microseconds) + user + signer
             // Note: timestamp and recvWindow are not used for v3; nonce replaces timestamp
             $finalParams = $this->extend(array(
-                'nonce' => (string) $nonce,
+                'nonce' => ((string) $nonce),
                 'user' => $walletAddress,
                 'signer' => $signerAddress,
             ), $params);
             $paramString = null;
+            $paramsToEncode = null;
             $isApproveBuilder = (mb_strpos($path, '/approveBuilder') !== false);
             if ($isApproveBuilder) {
                 // domain['name'] = 'Aster';
                 $messageTypes = array(
                     'ApproveBuilder' => array(
-                        array( 'name' => 'Builder', 'type' => 'string' ),
-                        array( 'name' => 'MaxFeeRate', 'type' => 'string' ),
-                        array( 'name' => 'BuilderName', 'type' => 'string' ),
-                        array( 'name' => 'AsterChain', 'type' => 'string' ),
-                        array( 'name' => 'User', 'type' => 'string' ),
-                        array( 'name' => 'Nonce', 'type' => 'uint256' ),
+                        array(
+                            'name' => 'Builder',
+                            'type' => 'string',
+                        ),
+                        array(
+                            'name' => 'MaxFeeRate',
+                            'type' => 'string',
+                        ),
+                        array(
+                            'name' => 'BuilderName',
+                            'type' => 'string',
+                        ),
+                        array(
+                            'name' => 'AsterChain',
+                            'type' => 'string',
+                        ),
+                        array(
+                            'name' => 'User',
+                            'type' => 'string',
+                        ),
+                        array(
+                            'name' => 'Nonce',
+                            'type' => 'uint256',
+                        ),
                     ),
                 );
-                unset($finalParams['signer']); // signer is not needed for approveBuilder endpoint
-                $paramString = $this->encode_values_with_json($finalParams);
-                $paramsToEncode = $this->capitalize_keys($finalParams);
+                $builderParams = $this->omit($finalParams, 'signer'); // signer is not needed for approveBuilder endpoint
+                $paramString = $this->encode_values_with_json($builderParams);
+                $paramsToEncode = $this->capitalize_keys($builderParams);
             } else {
                 $paramString = $this->encode_values_with_json($finalParams);
-                $paramsToEncode = array( 'msg' => $paramString );
+                $paramsToEncode = array(
+                    'msg' => $paramString,
+                );
             }
             $encodedMessage = $this->eth_encode_structured_data($domain, $messageTypes, $paramsToEncode);
             $signature = $this->sign_message($encodedMessage, $this->privateKey);
@@ -4367,29 +4788,45 @@ class aster extends Exchange {
                 $formHeaders = array(
                     'Content-Type' => 'application/x-www-form-urlencoded',
                 );
-                return array( 'url' => $url, 'method' => $method, 'body' => $queryString, 'headers' => $formHeaders );
+                return array(
+                    'url' => $url,
+                    'method' => $method,
+                    'body' => $queryString,
+                    'headers' => $formHeaders,
+                );
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
     public function encode_values_with_json(array $values): string {
         $encodedString = '';
-        $keys = is_array($values) ? array_keys($values) : array();
+        $keys = (is_array($values) ? array_keys($values) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $value = $values[$key];
-            $isObj = (gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value))) || $this->is_dictionary($value);
-            $valueJsonified = $isObj ? $this->json($value) : (string) $value;
+            $isObj = (gettype($value) === 'array' && array_is_list($value)) || $this->is_dictionary($value);
+            $isBool = $this->safe_bool($values, $key) !== null;
+            $valueJsonified = '';
+            if ($isObj || $isBool) {
+                $valueJsonified = $this->json($value);
+            } else {
+                $valueJsonified = $this->safe_string($values, $key, '');
+            }
             $encoded = $this->encode_uri_component($valueJsonified);
             $encodedString .= $key . '=' . $encoded . '&';
         }
-        return mb_substr($encodedString, 0, -1 - 0);
+        return mb_substr($encodedString, 0, -1);
     }
 
     public function capitalize_keys(array $dict): array {
         $capitalized = array();
-        $keys = is_array($dict) ? array_keys($dict) : array();
+        $keys = (is_array($dict) ? array_keys($dict) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $value = $dict[$key];
@@ -4400,10 +4837,10 @@ class aster extends Exchange {
     }
 
     public function load_markets_and_sign_in() {
-        array( $this->load_markets(), $this->sign_in() );
+        array($this->load_markets(), $this->sign_in());
     }
 
-    public function sign_in($params = array()) {
+    public function sign_in($params = array()): bool {
         /**
          * sign in, must be called prior to using other authenticated methods
          *
@@ -4418,7 +4855,7 @@ class aster extends Exchange {
             }
             return false;
         }
-        if (strlen($this->privateKey) > 66) {
+        if (mb_strlen($this->privateKey) > 66) {
             throw new NotSupported($this->id . ' after the latest update (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.');
         }
         $this->initialize_client($params);
@@ -4483,7 +4920,7 @@ class aster extends Exchange {
         return null; // just c#
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

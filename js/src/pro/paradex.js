@@ -8,7 +8,7 @@
 import paradexRest from '../paradex.js';
 import Precise from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import { ArgumentsRequired, ExchangeError } from '../base/errors.js';
+import { ArgumentsRequired, ExchangeError, RequestTimeout } from '../base/errors.js';
 //  ---------------------------------------------------------------------------
 export default class paradex extends paradexRest {
     describe() {
@@ -32,6 +32,14 @@ export default class paradex extends paradexRest {
                 'watchTradesForSymbols': true,
                 'watchBalance': true,
                 'watchOHLCV': false,
+                'unWatchBidsAsks': true,
+                'unWatchFundingRate': true,
+                'unWatchOrderBook': true,
+                'unWatchOrderBookForSymbols': true,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchTrades': true,
+                'unWatchTradesForSymbols': true,
             },
             'urls': {
                 'logo': 'https://x.com/tradeparadex/photo',
@@ -61,6 +69,8 @@ export default class paradex extends paradexRest {
                     // the book is the 15-level snapshot sent every 100ms
                     'deltas': false,
                 },
+                // ms a watch waits for the acknowledgement of an unsubscribe of its channel
+                'unsubscribeTimeout': 10000,
                 'ws': {
                     // paces the requests sent on a connection: a subscribe per market adds up when
                     // many symbols are watched at once
@@ -75,8 +85,10 @@ export default class paradex extends paradexRest {
         if (!this.safeBool(this.options, 'sbe', true)) {
             return url;
         }
-        const schemaVersion = this.safeString(this.options, 'sbeSchemaVersion', '3');
-        return url + '?sbeSchemaId=1&sbeSchemaVersion=' + schemaVersion;
+        else {
+            const schemaVersion = this.safeString(this.options, 'sbeSchemaVersion', '3');
+            return url + '?sbeSchemaId=1&sbeSchemaVersion=' + schemaVersion;
+        }
     }
     getOrderBookChannel(marketId, deltas = false) {
         if (deltas) {
@@ -140,7 +152,7 @@ export default class paradex extends paradexRest {
      * @returns {object} the reply
      */
     async sendRequest(url, request, subscribeHash = undefined) {
-        const requestHash = 'request:' + this.safeString(request, 'id');
+        const requestHash = 'request:' + this.safeString(request, 'id', '');
         const subscription = {
             'id': request['id'],
             'messageHashes': [requestHash],
@@ -163,6 +175,7 @@ export default class paradex extends paradexRest {
         // messageHashes[i] is the hash the updates of channels[i] resolve. The channels still to subscribe are
         // looked up again after each await: another watch may have subscribed one meanwhile, and a reconnect
         // starts a client without any. Each but the last is sent once the previous one is acknowledged
+        await this.waitForPendingUnsubscribe(url, channels);
         const channelsLength = channels.length;
         for (let attempt = 0; attempt < channelsLength; attempt++) {
             const pending = this.unsubscribedChannels(url, channels);
@@ -170,7 +183,7 @@ export default class paradex extends paradexRest {
             if (pendingLength < 2) {
                 break;
             }
-            const channel = channels[pending[0]];
+            const channel = this.firstUnsubscribedChannel(url, channels);
             const pendingRequest = this.subscribeRequest(channel);
             await this.sendRequest(url, this.deepExtend(pendingRequest, params), channel);
         }
@@ -181,13 +194,32 @@ export default class paradex extends paradexRest {
             return await this.watchMultiple(url, messageHashes, undefined, channels);
         }
         const index = missing[0];
-        const request = this.subscribeRequest(channels[index]);
+        const lastChannel = this.safeString(channels, index, '');
+        const request = this.subscribeRequest(lastChannel);
         // a failed subscribe rejects the watchers of its own channel only
         const subscription = {
             'id': request['id'],
-            'messageHashes': [messageHashes[index]],
+            'messageHashes': [this.safeString(messageHashes, index, '')],
         };
-        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), [channels[index]], subscription);
+        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), [lastChannel], subscription);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    firstUnsubscribedChannel(url, channels) {
+        const client = this.client(url);
+        for (let i = 0; i < channels.length; i++) {
+            if (!(channels[i] in client.subscriptions)) {
+                return channels[i];
+            }
+        }
+        return '';
     }
     unsubscribedChannels(url, channels) {
         const client = this.client(url);
@@ -199,12 +231,177 @@ export default class paradex extends paradexRest {
         }
         return result;
     }
+    /**
+     * @ignore
+     * @method
+     * @name paradex#sendUnsubscribe
+     * @description sends an unsubscribe or modify request and waits for its reply, which forgets the subscriptions it ends and rejects their watchers
+     * @param {string} url the websocket url
+     * @param {string} unsubHash the message hash the reply resolves
+     * @param {object} request the json-rpc request
+     * @param {object} subscription what the reply cleans up: subscribeHashes, subMessageHashes, prefix, topic and symbols
+     * @param {object} [params] extra parameters merged into the request
+     * @returns {boolean} true once the reply is in
+     */
+    async sendUnsubscribe(url, unsubHash, request, subscription, params = {}) {
+        // an error reply rejects the unwatch only, the watchers keep their subscription
+        const unsubscription = this.extend(subscription, {
+            'id': request['id'],
+            'messageHashes': [unsubHash],
+        });
+        // a lost acknowledgement is timed out, so that neither the unwatch nor a watch waiting on it can hang
+        const client = this.client(url);
+        const timeout = this.safeInteger(this.options, 'unsubscribeTimeout', 10000);
+        this.delay(timeout, this.expirePendingUnsubscribe, client, unsubHash, this.safeString(unsubscription, 'id'));
+        return await this.watch(url, unsubHash, this.deepExtend(request, params), unsubHash, unsubscription);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeChannels
+     * @description unsubscribes from a list of channels, one request per channel as the server takes one channel per request, each sent once the previous one is acknowledged, a refused channel does not stop the others
+     * @param {string} url the websocket url
+     * @param {string} topic the cache the replies clear, see cleanCache
+     * @param {string[]} channels the channels to unsubscribe from
+     * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
+     * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
+     * @param {object} [params] extra parameters merged into each unsubscribe request
+     * @returns {boolean} true once every channel is unsubscribed
+     */
+    async unsubscribeChannels(url, topic, channels, subMessageHashes, symbols, params = {}) {
+        for (let i = 0; i < channels.length; i++) {
+            const channel = channels[i];
+            try {
+                await this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, i, params);
+            }
+            catch (e) {
+                // a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
+                await this.unsubscribeChannelsFrom(url, topic, channels, subMessageHashes, symbols, i + 1, params);
+                throw e;
+            }
+        }
+        return true;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeChannelsFrom
+     * @description unsubscribes from the channels from an index on, after one was refused, their errors are dropped as the first one is thrown
+     * @param {string} url the websocket url
+     * @param {string} topic the cache the replies clear, see cleanCache
+     * @param {string[]} channels the channels to unsubscribe from
+     * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
+     * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
+     * @param {int} start the index of the first channel to unsubscribe from
+     * @param {object} [params] extra parameters merged into each unsubscribe request
+     * @returns {int} the number of channels refused
+     */
+    async unsubscribeChannelsFrom(url, topic, channels, subMessageHashes, symbols, start, params = {}) {
+        let refused = 0;
+        for (let i = 0; i < channels.length; i++) {
+            if (i >= start) {
+                const channel = channels[i];
+                try {
+                    await this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, i, params);
+                }
+                catch (e) {
+                    refused = refused + 1;
+                }
+            }
+        }
+        return refused;
+    }
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeChannelAt
+     * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
+     * @param {string} url the websocket url
+     * @param {string} topic the cache the reply clears, see cleanCache
+     * @param {string} channel the channel to unsubscribe from
+     * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
+     * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
+     * @param {int} index the index of the channel to unsubscribe from
+     * @param {object} [params] extra parameters merged into the unsubscribe request
+     * @returns {boolean} true once unsubscribed
+     */
+    async unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, index, params = {}) {
+        const symbol = this.safeString(symbols, index);
+        const hashes = [this.safeString(subMessageHashes, index, '')];
+        const channelSymbols = [];
+        if (symbol !== undefined) {
+            channelSymbols.push(symbol);
+            if (topic === 'trades') {
+                // the liquidations of a market come from its trades channel
+                hashes.push('liquidations:' + symbol);
+            }
+        }
+        const subscription = {
+            'topic': topic,
+            'subscribeHashes': [channel],
+            'subMessageHashes': hashes,
+            'symbols': channelSymbols,
+        };
+        const request = this.unsubscribeRequest(channel);
+        return await this.sendUnsubscribe(url, 'unsubscribe:' + channel, request, subscription, params);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name paradex#waitForPendingUnsubscribe
+     * @description waits for the unsubscribes in flight of any of these subscriptions, a watch made meanwhile would find the subscription still there, send nothing, and be rejected by the reply
+     * @param {string} url the websocket url
+     * @param {string[]} subscribeHashes the subscriptions the watch relies on
+     * @returns {undefined}
+     */
+    async waitForPendingUnsubscribe(url, subscribeHashes) {
+        if (!(url in this.clients)) {
+            return undefined;
+        }
+        const client = this.client(url);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
+        for (let i = 0; i < keys.length; i++) {
+            const unsubHash = keys[i];
+            if (unsubHash.indexOf('unsubscribe:') !== 0) {
+                continue;
+            }
+            const unsubscription = this.safeDict(client.subscriptions, unsubHash);
+            const pendingHashes = this.safeList(unsubscription, 'subscribeHashes', []);
+            let pending = false;
+            for (let j = 0; j < pendingHashes.length; j++) {
+                if (this.inArray(pendingHashes[j], subscribeHashes)) {
+                    pending = true;
+                }
+            }
+            if (pending) {
+                try {
+                    await client.future(unsubHash);
+                }
+                catch (e) {
+                    // the error of the unsubscribe belongs to the unwatch, the watch goes on with the subscriptions as the reply left them
+                    pending = false;
+                }
+            }
+        }
+        return undefined;
+    }
+    async expirePendingUnsubscribe(client, unsubHash, requestId) {
+        const unsubscription = this.safeDict(client.subscriptions, unsubHash, {});
+        const pendingId = this.safeString(unsubscription, 'id');
+        if (requestId === pendingId) {
+            const error = new RequestTimeout(this.id + ' ' + unsubHash + ' was not acknowledged');
+            client.reject(error, unsubHash);
+            // the subscriptions are forgotten, so that the next watch subscribes them again
+            this.cleanUnsubscribed(client, unsubHash, unsubscription);
+        }
+    }
     async authenticate(params = {}) {
         const url = this.getWsUrl();
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture('authenticated');
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeDict(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const token = await this.authenticateRest();
             const requestId = this.requestId();
@@ -232,8 +429,8 @@ export default class paradex extends paradexRest {
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        const future = this.safeValue(client.futures, 'authenticated');
-        if (future !== undefined) {
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve(true);
         }
     }
@@ -265,6 +462,7 @@ export default class paradex extends paradexRest {
             this.handleAuthenticationMessage(client, message);
         }
         if (requestId !== undefined) {
+            this.handleUnsubscribeReply(client, requestId);
             // sendRequest waits on the request id, a request without a subscription of its own is kept under it
             const requestHash = 'request:' + requestId;
             if (requestHash in client.subscriptions) {
@@ -272,6 +470,56 @@ export default class paradex extends paradexRest {
             }
             client.resolve(message, requestHash);
         }
+    }
+    handleUnsubscribeReply(client, requestId) {
+        //
+        // the reply to an unsubscribe, a modify_subscription with remove is acknowledged the same way
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 2,
+        //         "result": { "channel": "trades.BTC-USD-PERP" }
+        //     }
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 4,
+        //         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
+        //     }
+        //
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
+        for (let i = 0; i < keys.length; i++) {
+            const unsubHash = keys[i];
+            if (unsubHash.indexOf('unsubscribe:') !== 0) {
+                continue;
+            }
+            const subscription = this.safeDict(client.subscriptions, unsubHash, {});
+            if (this.safeString(subscription, 'id') === requestId) {
+                this.cleanUnsubscribed(client, unsubHash, subscription);
+            }
+        }
+    }
+    cleanUnsubscribed(client, unsubHash, subscription) {
+        const subscribeHashes = this.safeList(subscription, 'subscribeHashes', []);
+        for (let j = 0; j < subscribeHashes.length; j++) {
+            const subscribeHash = this.safeString(subscribeHashes, j, '');
+            if (subscribeHash in client.subscriptions) {
+                delete client.subscriptions[subscribeHash];
+            }
+            // a market moved to the deltas feed goes back to the snapshots on its next watch
+            const requestedHash = subscribeHash + ':requested';
+            if (requestedHash in client.subscriptions) {
+                delete client.subscriptions[requestedHash];
+            }
+        }
+        const prefix = this.safeBool(subscription, 'prefix', false);
+        const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
+        for (let j = 0; j < subMessageHashes.length; j++) {
+            this.cleanUnsubscription(client, this.safeString(subMessageHashes, j), unsubHash, prefix);
+        }
+        this.cleanCache(subscription);
+        client.resolve(true, unsubHash);
     }
     /**
      * @method
@@ -291,9 +539,11 @@ export default class paradex extends paradexRest {
         let messageHash = 'trades.ALL';
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            messageHash = 'trades.' + market['id'];
+            const marketId = this.safeString(market, 'id', '');
+            messageHash = 'trades.' + marketId;
         }
         const url = this.getWsUrl();
+        await this.waitForPendingUnsubscribe(url, [messageHash]);
         const request = this.subscribeRequest(messageHash);
         const subscription = {
             'id': request['id'],
@@ -327,13 +577,16 @@ export default class paradex extends paradexRest {
             throw new ArgumentsRequired(this.id + ' watchTradesForSymbols() requires a non-empty array of symbols');
         }
         const channels = [];
+        const messageHashes = [];
         for (let i = 0; i < symbolsLength; i++) {
             const market = this.market(symbolsNormalized[i]);
-            channels.push('trades.' + market['id']);
+            const marketId = this.safeString(market, 'id', '');
+            channels.push('trades.' + marketId);
+            messageHashes.push('trades.' + marketId);
         }
         const url = this.getWsUrl();
         // handleTrade resolves the channel of each market
-        const trades = await this.subscribeChannels(url, channels, channels, params);
+        const trades = await this.subscribeChannels(url, messageHashes, channels, params);
         const first = this.safeDict(trades, 0);
         const tradeSymbol = this.safeString(first, 'symbol');
         let limitResolved = limit;
@@ -341,6 +594,47 @@ export default class paradex extends paradexRest {
             limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchTrades
+     * @description unsubscribes from the trades channel of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+     * @param {string} symbol unified symbol of the market, the all-markets channel when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchTrades(symbol, params = {}) {
+        if (symbol !== undefined) {
+            return await this.unWatchTradesForSymbols([symbol], params);
+        }
+        const channel = 'trades.ALL';
+        return await this.unsubscribeChannels(this.getWsUrl(), 'trades', [channel], [channel], [], params);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchTradesForSymbols
+     * @description unsubscribes from the trades channels of a list of markets, the liquidations of those markets end with them
+     * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+     * @param {string[]} symbols unified symbols of the markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchTradesForSymbols(symbols, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const channels = [];
+        const subMessageHashes = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market(symbolsNormalized[i]);
+            const marketId = this.safeString(market, 'id', '');
+            channels.push('trades.' + marketId);
+            subMessageHashes.push('trades.' + marketId);
+        }
+        // the watchers of a market wait on its channel
+        return await this.unsubscribeChannels(this.getWsUrl(), 'trades', channels, subMessageHashes, symbolsNormalized, params);
     }
     /**
      * @method
@@ -358,15 +652,21 @@ export default class paradex extends paradexRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const channel = 'trades.' + market['id'];
+        const marketId = this.safeString(market, 'id', '');
+        const channel = 'trades.' + marketId;
         const messageHash = 'liquidations:' + market['symbol'];
         const url = this.getWsUrl();
-        const liquidations = await this.subscribeChannels(url, [messageHash], [channel], params);
+        const cache = await this.subscribeChannels(url, [messageHash], [channel], params);
         let limitResolved = limit;
         if (this.newUpdates) {
-            limitResolved = liquidations.getLimit(market['symbol'], limit);
+            limitResolved = cache.getLimit(market['symbol'], limit);
         }
-        return this.filterBySinceLimit(liquidations, since, limitResolved, 'timestamp', true);
+        const filtered = this.filterBySinceLimit(cache, since, limitResolved, 'timestamp', true);
+        const result = [];
+        for (let i = 0; i < filtered.length; i++) {
+            result.push(this.safeDict(filtered, i, {}));
+        }
+        return result;
     }
     parseWsLiquidation(liquidation, market = undefined) {
         //
@@ -421,13 +721,12 @@ export default class paradex extends paradexRest {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const parsedTrade = this.parseTrade(data);
-        const symbol = parsedTrade['symbol'];
+        const symbol = this.safeString(parsedTrade, 'symbol', '');
         const messageHash = this.safeString(params, 'channel');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
-            stored = new ArrayCache(this.safeInteger(this.options, 'tradesLimit', 1000));
-            this.trades[symbol] = stored;
+        if (!(symbol in this.trades)) {
+            this.trades[symbol] = new ArrayCache(this.safeInteger(this.options, 'tradesLimit', 1000));
         }
+        const stored = this.trades[symbol];
         stored.append(parsedTrade);
         client.resolve(stored, messageHash);
         if (this.safeString(data, 'trade_type') === 'LIQUIDATION') {
@@ -435,14 +734,15 @@ export default class paradex extends paradexRest {
             // is typed as a single cache in some languages and initialized as a map in others
             const liquidation = this.parseWsLiquidation(data);
             const caches = this.safeDict(this.options, 'liquidationsBySymbol', {});
-            let liquidations = this.safeValue(caches, symbol);
-            if (liquidations === undefined) {
-                liquidations = new ArrayCache(this.safeInteger(this.options, 'liquidationsLimit', 1000));
-                caches[symbol] = liquidations;
+            if (!(symbol in caches)) {
+                caches[symbol] = new ArrayCache(this.safeInteger(this.options, 'liquidationsLimit', 1000));
                 this.options['liquidationsBySymbol'] = caches;
             }
+            const liquidations = caches[symbol];
             liquidations.append(liquidation);
-            client.resolve(liquidations, 'liquidations:' + symbol);
+            if (symbol !== undefined) {
+                client.resolve(liquidations, 'liquidations:' + symbol);
+            }
         }
         // an SBE frame names its market but not the subscription it was sent for,
         // so the trades.ALL subscription is resolved from the per-market channel too
@@ -486,16 +786,24 @@ export default class paradex extends paradexRest {
         if (symbolsLength === 0) {
             throw new ArgumentsRequired(this.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
-        const [deltasOption, paramsDeltas] = this.handleOptionAndParams(params, 'watchOrderBook', 'deltas', false);
+        const [deltasOption, paramsDeltas] = this.handleOptionBoolAndParams(params, 'watchOrderBook', 'deltas', false);
         const deltas = (deltasOption === true) || ((limit !== undefined) && (limit > 15));
         const url = this.getWsUrl();
+        // an unwatch in flight decides which feed each market is on once acknowledged
+        const feeds = [];
+        for (let i = 0; i < symbolsLength; i++) {
+            const feedMarket = this.market(symbolsNormalized[i]);
+            feeds.push(this.getOrderBookChannel(this.safeString(feedMarket, 'id', ''), true));
+            feeds.push(this.getOrderBookChannel(this.safeString(feedMarket, 'id', ''), false));
+        }
+        await this.waitForPendingUnsubscribe(url, feeds);
         const client = this.client(url);
         const channels = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsLength; i++) {
             const market = this.market(symbolsNormalized[i]);
-            const deltasChannel = this.getOrderBookChannel(market['id'], true);
-            const snapshotChannel = this.getOrderBookChannel(market['id'], false);
+            const deltasChannel = this.getOrderBookChannel(this.safeString(market, 'id', ''), true);
+            const snapshotChannel = this.getOrderBookChannel(this.safeString(market, 'id', ''), false);
             // one feed per market on a connection: both send BookEvent frames, which do not name their channel,
             // and the 15-level snapshots would cut a full-depth book down. The deltas feed is a superset, it stays
             // the market stays on the deltas feed from the first call that asks for it, a call made while the
@@ -518,6 +826,58 @@ export default class paradex extends paradexRest {
         }
         const orderbook = await this.subscribeChannels(url, messageHashes, channels, paramsDeltas);
         return orderbook.limit();
+    }
+    /**
+     * @method
+     * @name paradex#unWatchOrderBook
+     * @description unsubscribes from the order book feed of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+     * @param {string} symbol unified symbol of the market
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.deltas] the feed to unsubscribe from when the market is not watched on this connection, true for the full-depth deltas, default false
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchOrderBook(symbol, params = {}) {
+        return await this.unWatchOrderBookForSymbols([symbol], params);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchOrderBookForSymbols
+     * @description unsubscribes from the order book feeds of a list of markets
+     * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+     * @param {string[]} symbols unified symbols of the markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.deltas] the feed to unsubscribe from when a market is not watched on this connection, true for the full-depth deltas, default false
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchOrderBookForSymbols(symbols, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const [deltasOption, paramsDeltas] = this.handleOptionBoolAndParams(params, 'watchOrderBook', 'deltas', false);
+        const url = this.getWsUrl();
+        const client = this.client(url);
+        const channels = [];
+        const subMessageHashes = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market(symbolsNormalized[i]);
+            // the feed the market is on, a market is on one of them at a time
+            const deltasChannel = this.getOrderBookChannel(this.safeString(market, 'id', ''), true);
+            const snapshotChannel = this.getOrderBookChannel(this.safeString(market, 'id', ''), false);
+            let channel = (deltasOption === true) ? deltasChannel : snapshotChannel;
+            // a market switching to the deltas feed is on neither feed until its snapshot unsubscribe is acknowledged
+            const requestedHash = deltasChannel + ':requested';
+            if ((deltasChannel in client.subscriptions) || (requestedHash in client.subscriptions)) {
+                channel = deltasChannel;
+            }
+            else if (snapshotChannel in client.subscriptions) {
+                channel = snapshotChannel;
+            }
+            channels.push(channel);
+            subMessageHashes.push('orderbook:' + market['symbol']);
+        }
+        return await this.unsubscribeChannels(url, 'orderbook', channels, subMessageHashes, symbolsNormalized, paramsDeltas);
     }
     handleOrderBook(client, message) {
         //
@@ -600,18 +960,18 @@ export default class paradex extends paradexRest {
             }
         }
         if (this.safeString(data, 'update_type') === 'd') {
-            const deltasChannel = this.getOrderBookChannel(marketId, true);
-            const stored = this.safeValue(this.orderbooks, symbol);
+            const deltasChannel = this.getOrderBookChannel(this.safeString(data, 'market', ''), true);
             // a delta applies only to the book of the deltas feed
-            if ((stored === undefined) || !(deltasChannel in client.subscriptions)) {
+            if (!(symbol in this.orderbooks) || !(deltasChannel in client.subscriptions)) {
                 return;
             }
-            const storedNonce = stored['nonce'];
+            const stored = this.orderbooks[symbol];
+            const storedNonce = this.safeInteger(stored, 'nonce');
             // no book to apply it to: before the first snapshot, and between a resync and its snapshot
             if ((storedNonce === undefined) || (nonce === undefined) || (nonce <= storedNonce)) {
                 return;
             }
-            if (nonce !== this.sum(storedNonce, 1)) {
+            if (nonce !== storedNonce + 1) {
                 // a skipped delta leaves the book wrong, the feed is subscribed again for a fresh snapshot
                 stored['nonce'] = undefined;
                 this.spawn(this.resubscribeOrderBook, client, deltasChannel, messageHash);
@@ -664,7 +1024,7 @@ export default class paradex extends paradexRest {
         // the whole connection
         const unsubscribe = this.unsubscribeRequest(channel);
         const subscribe = this.subscribeRequest(channel);
-        const unsubscribeHash = 'request:' + this.safeString(unsubscribe, 'id');
+        const unsubscribeHash = 'request:' + this.safeString(unsubscribe, 'id', '');
         client.subscriptions[unsubscribeHash] = {
             'id': unsubscribe['id'],
             'messageHashes': [],
@@ -708,30 +1068,30 @@ export default class paradex extends paradexRest {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        let symbolsLength = 0;
-        if (symbolsNormalized !== undefined) {
-            symbolsLength = symbolsNormalized.length;
-        }
+        const tickerSymbols = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
+        const symbolsLength = tickerSymbols.length;
         const channel = 'markets_summary';
         const messageHashes = [];
-        let newTicker = undefined;
         if (symbolsLength > 0) {
             for (let i = 0; i < symbolsLength; i++) {
-                messageHashes.push(channel + '.' + symbolsNormalized[i]);
+                messageHashes.push(channel + '.' + tickerSymbols[i]);
             }
-            newTicker = await this.subscribeMarketsSummary(symbolsNormalized, messageHashes, params);
+            return this.getWatchedTickers(await this.subscribeMarketsSummary(tickerSymbols, messageHashes, params), symbolsNormalized);
         }
         else {
             // every listed market, options included
             const url = this.getWsUrl();
-            const client = this.client(url);
             const scopedHash = channel + ':scoped';
+            await this.waitForPendingUnsubscribe(url, [channel, scopedHash]);
+            const client = this.client(url);
             if (scopedHash in client.subscriptions) {
                 // a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
-                const subscribeHashes = Object.keys(client.subscriptions);
+                const subscriptionsByHash = client.subscriptions;
+                const subscribeHashes = Object.keys(subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
-                    if ((subscribeHashes[i] === scopedHash) || (subscribeHashes[i].indexOf(channel + '.') === 0)) {
-                        delete client.subscriptions[subscribeHashes[i]];
+                    const subscribeHash = this.safeString(subscribeHashes, i, '');
+                    if ((subscribeHash === scopedHash) || (subscribeHash.indexOf(channel + '.') === 0)) {
+                        delete client.subscriptions[subscribeHash];
                     }
                 }
                 const unsubscribe = this.unsubscribeRequest(channel);
@@ -742,8 +1102,10 @@ export default class paradex extends paradexRest {
                 'id': request['id'],
                 'messageHashes': [channel],
             };
-            newTicker = await this.watch(url, channel, this.deepExtend(request, params), channel, subscription);
+            return this.getWatchedTickers(await this.watch(url, channel, this.deepExtend(request, params), channel, subscription), symbolsNormalized);
         }
+    }
+    getWatchedTickers(newTicker, symbolsNormalized) {
         if (this.newUpdates) {
             const result = {};
             const newTickerSymbol = this.safeString(newTicker, 'symbol');
@@ -753,6 +1115,101 @@ export default class paradex extends paradexRest {
             return result;
         }
         return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchTicker
+     * @description stops watching the market summary of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string} symbol unified symbol of the market
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([symbol], params);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchTickers
+     * @description stops watching the market summaries of a list of markets, they are removed from the scoped subscription in place, the last ones unsubscribe it
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string[]} [symbols] unified symbols of the markets, the whole channel when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchTickers(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const tickerSymbols = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
+        const symbolsLength = tickerSymbols.length;
+        const channel = 'markets_summary';
+        const scopedHash = channel + ':scoped';
+        const url = this.getWsUrl();
+        const client = this.client(url);
+        const marketIds = [];
+        const removedIds = [];
+        const subscribeHashes = [];
+        const subMessageHashes = [];
+        for (let i = 0; i < symbolsLength; i++) {
+            const symbol = tickerSymbols[i];
+            const market = this.market(symbol);
+            const marketId = this.safeString(market, 'id', '');
+            marketIds.push(marketId);
+            removedIds.push(marketId);
+            subscribeHashes.push(channel + '.' + marketId);
+            subMessageHashes.push(channel + '.' + symbol);
+        }
+        if ((symbolsLength > 0) && (channel in client.subscriptions)) {
+            // the all-markets subscription has no market filter to remove these from, their watchers are ended here
+            for (let i = 0; i < subMessageHashes.length; i++) {
+                const subHash = this.safeString(subMessageHashes, i, '');
+                const unsubscribeHash = 'unsubscribe:' + subHash;
+                this.cleanUnsubscription(client, subHash, unsubscribeHash);
+            }
+            this.cleanCache({ 'topic': 'ticker', 'symbols': tickerSymbols });
+            return true;
+        }
+        // the markets left in the scoped subscription once these are removed
+        let othersRemain = false;
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
+        for (let i = 0; i < keys.length; i++) {
+            const key = this.safeString(keys, i, '');
+            if ((key.indexOf(channel + '.') === 0) && !this.inArray(key, subscribeHashes)) {
+                othersRemain = true;
+            }
+        }
+        if ((symbolsLength === 0) || ((scopedHash in client.subscriptions) && !othersRemain)) {
+            // a scoped subscription without markets stays open with an empty filter, it is unsubscribed instead
+            const channelSubscription = {
+                'topic': 'ticker',
+                'subscribeHashes': [channel, scopedHash],
+                'subMessageHashes': [channel],
+                'prefix': true,
+                'symbols': tickerSymbols,
+            };
+            const unsubscribe = this.unsubscribeRequest(channel);
+            return await this.sendUnsubscribe(url, 'unsubscribe:' + channel, unsubscribe, channelSubscription, params);
+        }
+        const request = {
+            'jsonrpc': '2.0',
+            'id': this.requestId(),
+            'method': 'modify_subscription',
+            'params': {
+                'channel': channel,
+                'remove': removedIds,
+            },
+        };
+        const subscription = {
+            'topic': 'ticker',
+            'subscribeHashes': subscribeHashes,
+            'subMessageHashes': subMessageHashes,
+            'symbols': tickerSymbols,
+        };
+        const unsubHash = 'unsubscribe:' + channel + ':' + marketIds.join(',');
+        return await this.sendUnsubscribe(url, unsubHash, request, subscription, params);
     }
     /**
      * @ignore
@@ -767,8 +1224,15 @@ export default class paradex extends paradexRest {
      */
     async subscribeMarketsSummary(symbols, messageHashes, params = {}) {
         const url = this.getWsUrl();
-        const client = this.client(url);
         const channel = 'markets_summary';
+        const pendingHashes = [channel, channel + ':scoped'];
+        for (let i = 0; i < symbols.length; i++) {
+            const market = this.market(symbols[i]);
+            const pendingId = this.safeString(market, 'id', '');
+            pendingHashes.push(channel + '.' + pendingId);
+        }
+        await this.waitForPendingUnsubscribe(url, pendingHashes);
+        const client = this.client(url);
         if (channel in client.subscriptions) {
             // the all-markets subscription carries these markets already
             return await this.watchMultiple(url, messageHashes, undefined, [channel]);
@@ -781,12 +1245,13 @@ export default class paradex extends paradexRest {
         const missingHashes = [];
         // messageHashes[i] is the hash the summaries of symbols[i] resolve
         for (let i = 0; i < symbols.length; i++) {
-            const marketId = this.market(symbols[i])['id'];
+            const market = this.market(symbols[i]);
+            const marketId = this.safeString(market, 'id', '');
             const subscribeHash = channel + '.' + marketId;
             subscribeHashes.push(subscribeHash);
             if (!(subscribeHash in client.subscriptions)) {
                 missing.push(marketId);
-                missingHashes.push(messageHashes[i]);
+                missingHashes.push(this.safeString(messageHashes, i, ''));
             }
         }
         const missingLength = missing.length;
@@ -806,14 +1271,14 @@ export default class paradex extends paradexRest {
             };
         }
         else {
-            request = this.subscribeRequest(channel);
-            request['params']['markets'] = missing;
+            const subscribeParams = { 'channel': channel, 'markets': missing };
+            request = this.extend(this.subscribeRequest(channel), { 'params': subscribeParams });
             subscribeHashes.push(scopedHash);
         }
         // a failed request is forgotten with every market it carried, the next watch sends them again, and
         // it rejects the watchers of those markets only
         const subscription = {
-            'id': request['id'],
+            'id': this.safeInteger(request, 'id'),
             'messageHashes': missingHashes,
         };
         return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), subscribeHashes, subscription);
@@ -863,10 +1328,11 @@ export default class paradex extends paradexRest {
         const url = this.getWsUrl();
         const channels = [];
         const messageHashes = [];
-        if (symbolsLength > 0) {
-            for (let i = 0; i < symbolsLength; i++) {
+        if ((symbolsNormalized !== undefined) && (symbolsLength > 0)) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
                 const market = this.market(symbolsNormalized[i]);
-                channels.push('bbo.' + market['id']);
+                const marketId = this.safeString(market, 'id', '');
+                channels.push('bbo.' + marketId);
                 messageHashes.push('bidask:' + market['symbol']);
             }
         }
@@ -877,10 +1343,47 @@ export default class paradex extends paradexRest {
         const newBidAsk = await this.subscribeChannels(url, messageHashes, channels, params);
         if (this.newUpdates) {
             const result = {};
-            result[newBidAsk['symbol']] = newBidAsk;
+            const bidAskSymbol = this.safeString(newBidAsk, 'symbol', '');
+            result[bidAskSymbol] = newBidAsk;
             return result;
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchBidsAsks
+     * @description unsubscribes from the best bid & ask channels of a list of markets
+     * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
+     * @param {string[]} [symbols] unified symbols of the markets, the all-markets channel when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchBidsAsks(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        const channels = [];
+        const subMessageHashes = [];
+        const bidAskSymbols = [];
+        if ((symbolsNormalized !== undefined) && (symbolsLength > 0)) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                const market = this.market(symbolsNormalized[i]);
+                const marketId = this.safeString(market, 'id', '');
+                channels.push('bbo.' + marketId);
+                subMessageHashes.push('bidask:' + market['symbol']);
+                bidAskSymbols.push(market['symbol']);
+            }
+        }
+        else {
+            channels.push('bbo.ALL');
+            subMessageHashes.push('bidask');
+        }
+        return await this.unsubscribeChannels(this.getWsUrl(), 'bidsasks', channels, subMessageHashes, bidAskSymbols, params);
     }
     handleBidAsk(client, message) {
         //
@@ -906,7 +1409,9 @@ export default class paradex extends paradexRest {
         const bidAsk = this.parseWsBidAsk(data);
         const symbol = bidAsk['symbol'];
         this.bidsasks[symbol] = bidAsk;
-        client.resolve(bidAsk, 'bidask:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve(bidAsk, 'bidask:' + symbol);
+        }
         // an SBE frame does not tell bbo.ALL from the per-market channel
         client.resolve(bidAsk, 'bidask');
     }
@@ -944,9 +1449,10 @@ export default class paradex extends paradexRest {
         let messageHash = 'orders';
         let channel = 'orders.ALL';
         const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
-        if (symbol !== undefined) {
+        if (symbolResolved !== undefined) {
             const market = this.market(symbol);
-            channel = 'orders.' + market['id'];
+            const marketId = this.safeString(market, 'id', '');
+            channel = 'orders.' + marketId;
             messageHash = 'orders:' + symbolResolved;
         }
         const url = this.getWsUrl();
@@ -993,7 +1499,7 @@ export default class paradex extends paradexRest {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const parsed = this.parseOrder(data);
-        const symbol = this.safeString(parsed, 'symbol');
+        const symbol = parsed['symbol'];
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById(limit);
@@ -1025,9 +1531,10 @@ export default class paradex extends paradexRest {
         let messageHash = 'myTrades';
         let channel = 'fills.ALL';
         const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
-        if (symbol !== undefined) {
+        if (symbolResolved !== undefined) {
             const market = this.market(symbol);
-            channel = 'fills.' + market['id'];
+            const marketId = this.safeString(market, 'id', '');
+            channel = 'fills.' + marketId;
             messageHash = 'myTrades:' + symbolResolved;
         }
         const url = this.getWsUrl();
@@ -1071,7 +1578,7 @@ export default class paradex extends paradexRest {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const trade = this.parseTrade(data);
-        const symbol = this.safeString(trade, 'symbol');
+        const symbol = trade['symbol'];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById(limit);
@@ -1113,8 +1620,10 @@ export default class paradex extends paradexRest {
             messageHashes.push(channel);
         }
         else {
-            for (let i = 0; i < symbolsLength; i++) {
-                messageHashes.push(channel + ':' + symbolsNormalized[i]);
+            if (symbolsNormalized !== undefined) {
+                for (let i = 0; i < symbolsNormalized.length; i++) {
+                    messageHashes.push(channel + ':' + symbolsNormalized[i]);
+                }
             }
         }
         const request = this.subscribeRequest(channel);
@@ -1159,7 +1668,7 @@ export default class paradex extends paradexRest {
         }
         const cache = this.positions;
         const position = this.parsePosition(data);
-        const symbol = position['symbol'];
+        const symbol = this.safeString(position, 'symbol');
         const newPositions = [];
         // one position per market, so a fill through zero flips its side: the cache keys by
         // symbol and side, and the opposite side it still holds is flattened here
@@ -1182,7 +1691,9 @@ export default class paradex extends paradexRest {
         cache.append(position);
         newPositions.push(position);
         client.resolve(newPositions, 'positions');
-        client.resolve(newPositions, 'positions:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve(newPositions, 'positions:' + symbol);
+        }
     }
     /**
      * @method
@@ -1245,7 +1756,8 @@ export default class paradex extends paradexRest {
             this.balance = {};
         }
         const reserved = ['free', 'used', 'total'];
-        const keys = Object.keys(balance);
+        const balanceCopy = this.extend({}, balance);
+        const keys = Object.keys(balanceCopy);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (this.inArray(key, reserved)) {
@@ -1305,7 +1817,7 @@ export default class paradex extends paradexRest {
         const data = this.safeDict(params, 'data', {});
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const channel = this.safeString(params, 'channel');
         const ticker = this.parseTicker(data, market);
         this.tickers[symbol] = ticker;
@@ -1330,10 +1842,31 @@ export default class paradex extends paradexRest {
         }
         const market = this.market(symbol);
         // the per-market channel, the all-markets one sends every perpetual's funding
-        const channel = 'funding_data.' + market['id'];
+        const marketId = this.safeString(market, 'id', '');
+        const channel = 'funding_data.' + marketId;
         const url = this.getWsUrl();
-        const messageHash = 'funding_data.' + market['symbol'];
+        // its own hash: funding_data.<symbol> is the hash of watchFundingRates on the all-markets channel
+        const messageHash = 'fundingRate:' + market['symbol'];
         return await this.subscribeChannels(url, [messageHash], [channel], params);
+    }
+    /**
+     * @method
+     * @name paradex#unWatchFundingRate
+     * @description unsubscribes from the funding data channel of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/funding-data-market-symbol/funding-data-market-symbol
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    async unWatchFundingRate(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
+        const channel = 'funding_data.' + marketId;
+        const messageHash = 'fundingRate:' + market['symbol'];
+        return await this.unsubscribeChannels(this.getWsUrl(), 'fundingRate', [channel], [messageHash], [market['symbol']], params);
     }
     /**
      * @method
@@ -1405,11 +1938,16 @@ export default class paradex extends paradexRest {
         const data = this.safeDict(params, 'data', {});
         const fundingRate = this.parseFundingRateWs(data);
         const symbol = this.safeString(fundingRate, 'symbol');
-        this.fundingRates[symbol] = fundingRate;
-        // watchFundingRates without symbols waits on the bare channel, the per-market and all-markets
-        // channels carry the same frame
+        if (symbol !== undefined) {
+            this.fundingRates[symbol] = fundingRate;
+        }
+        // watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
+        // watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
         client.resolve(fundingRate, 'funding_data');
-        client.resolve(fundingRate, 'funding_data.' + symbol);
+        if (symbol !== undefined) {
+            client.resolve(fundingRate, 'funding_data.' + symbol);
+            client.resolve(fundingRate, 'fundingRate:' + symbol);
+        }
     }
     parseFundingRateWs(contract, market = undefined) {
         //
@@ -1460,19 +1998,20 @@ export default class paradex extends paradexRest {
         // the shape of the matching JSON subscription message, so the JSON handlers parse both.
         // Requests, subscribe acks and errors stay JSON text frames.
         //
-        // Returns undefined for frames that carry nothing to route: heartbeats, binary acks, template
-        // ids this decoder does not know (the schema says to skip them), and malformed frames.
+        // Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
+        // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
-        const frameHex = this.binaryToBase16(message);
+        const frameHex = this.binaryToBase16(message).toString();
         const frameLength = this.parseToInt(frameHex.length / 2);
         if (frameLength < 8) {
-            return undefined;
+            return {};
         }
         const blockLength = this.parseToInt(this.sbeReadUint(frameHex, 0, 2));
         const templateId = this.parseToInt(this.sbeReadUint(frameHex, 2, 2));
         const schemaId = this.parseToInt(this.sbeReadUint(frameHex, 4, 2));
-        if ((schemaId !== 1) || (frameLength < this.sum(blockLength, 8))) {
-            return undefined;
+        const minimumFrameLength = blockLength + 8;
+        if ((schemaId !== 1) || (frameLength < minimumFrameLength)) {
+            return {};
         }
         let channel = undefined;
         let data = undefined;
@@ -1524,7 +2063,7 @@ export default class paradex extends paradexRest {
             channel = 'account';
         }
         if (data === undefined) {
-            return undefined;
+            return {};
         }
         return {
             'sbe': true,
@@ -1548,7 +2087,7 @@ export default class paradex extends paradexRest {
             const next = position + 2;
             const high = digits.indexOf(frameHex.slice(position, middle));
             const low = digits.indexOf(frameHex.slice(middle, next));
-            result = this.parseToInt(this.sum(result, high * 16 * factor, low * factor));
+            result = this.parseToInt(this.sum(result, high * factor * 16, low * factor));
             factor = this.parseToInt(factor * 256);
             position = this.parseToInt(next);
         }
@@ -1719,8 +2258,9 @@ export default class paradex extends paradexRest {
             }
             const entryLength = this.parseToInt(this.sbeReadUint(frameHex, position, 2));
             const numInGroup = this.parseToInt(this.sbeReadUint(frameHex, position + 2, 2));
-            position = this.parseToInt(position + 4);
-            if ((entryLength < 16) || (this.parseToInt(this.sum(position, numInGroup * entryLength)) > frameEnd)) {
+            position = position + 4;
+            const groupEnd = this.parseToInt(this.sum(position, numInGroup * entryLength));
+            if ((entryLength < 16) || (groupEnd > frameEnd)) {
                 return undefined;
             }
             for (let j = 0; j < numInGroup; j++) {
@@ -1738,16 +2278,24 @@ export default class paradex extends paradexRest {
             return undefined;
         }
         const isSnapshot = (pkgType === 0);
-        return {
+        const updateType = (isSnapshot) ? 's' : 'd';
+        const result = {
             'seq_no': this.sbeReadInt64(frameHex, 16),
             'market': this.safeString(strings, 0),
             'last_updated_at': this.sbeReadTimestamp(frameHex, 8),
-            'update_type': (isSnapshot) ? 's' : 'd',
-            'inserts': (isSnapshot) ? levels : [],
+            'update_type': updateType,
+            'inserts': [],
             // a delta does not tell an insert from an update, a removal is a size of 0 among them
-            'updates': (isSnapshot) ? [] : levels,
+            'updates': [],
             'deletes': [],
         };
+        if (isSnapshot) {
+            result['inserts'] = levels;
+        }
+        else {
+            result['updates'] = levels;
+        }
+        return result;
     }
     parseSbeMarketSummary(client, frameHex, blockLength, frameLength) {
         const blockSize = this.parseToInt(blockLength);
@@ -1881,8 +2429,9 @@ export default class paradex extends paradexRest {
         let bits = this.parseToInt(this.sbeReadUint(frameHex, offset, 1));
         for (let i = 0; i < names.length; i++) {
             const bit = this.parseToInt(bits % 2);
-            if ((bit === 1) && (names[i] !== '')) {
-                flags.push(names[i]);
+            const name = this.safeString(names, i, '');
+            if ((bit === 1) && (name !== '')) {
+                flags.push(name);
             }
             bits = this.parseToInt(bits / 2);
         }
@@ -2059,7 +2608,8 @@ export default class paradex extends paradexRest {
             const requestId = this.safeString(message, 'id');
             let handled = false;
             if (requestId !== undefined) {
-                const subscribeHashes = Object.keys(client.subscriptions);
+                const subscriptionsByHash = client.subscriptions;
+                const subscribeHashes = Object.keys(subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash = subscribeHashes[i];
                     const subscription = this.safeDict(client.subscriptions, subscribeHash);
@@ -2087,18 +2637,18 @@ export default class paradex extends paradexRest {
     }
     handleBinaryMessage(client, message) {
         const parsedMessage = this.parseSbeMessage(client, message);
-        if (parsedMessage === undefined) {
-            return;
+        if ('params' in parsedMessage) {
+            this.handleStreamMessage(client, parsedMessage);
         }
-        this.handleStreamMessage(client, parsedMessage);
     }
     handleMessage(client, message) {
-        this.handleStreamMessage(client, message);
-    }
-    handleStreamMessage(client, message) {
+        // error replies are JSON text frames only, the binary frames never carry one
         if (this.handleErrorMessage(client, message) !== true) {
             return;
         }
+        this.handleStreamMessage(client, message);
+    }
+    handleStreamMessage(client, message) {
         //
         // auth response
         //
@@ -2148,8 +2698,8 @@ export default class paradex extends paradexRest {
                 'positions': this.handlePositions,
                 'account': this.handleBalance,
             };
-            const method = this.safeValue(methods, name);
-            if (method !== undefined) {
+            if ((name !== undefined) && (name in methods)) {
+                const method = methods[name];
                 method.call(this, client, message);
             }
         }

@@ -2,6 +2,125 @@
     "exchange": "hollaex",
     "skipKeys": [],
     "methods": {
+        "fetchConvertQuote": [
+            {
+                "description": "fetchConvertQuote through a chain route with expiry",
+                "method": "fetchConvertQuote",
+                "input": [
+                    "ETH",
+                    "XRP",
+                    0.1
+                ],
+                "httpResponse": {
+                    "quote_amount": 175.82,
+                    "spending_currency": "eth",
+                    "receiving_currency": "xrp",
+                    "spending_amount": 0.1,
+                    "receiving_amount": 175.82,
+                    "expiry": "2026-12-02T12:40:35.873Z",
+                    "source": "chain"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "quote_amount": 175.82,
+                        "spending_currency": "eth",
+                        "receiving_currency": "xrp",
+                        "spending_amount": 0.1,
+                        "receiving_amount": 175.82,
+                        "expiry": "2026-12-02T12:40:35.873Z",
+                        "source": "chain"
+                    },
+                    "timestamp": 1796215235873,
+                    "datetime": "2026-12-02T12:40:35.873Z",
+                    "id": null,
+                    "fromCurrency": "ETH",
+                    "fromAmount": 0.1,
+                    "toCurrency": "XRP",
+                    "toAmount": 175.82,
+                    "price": null,
+                    "fee": null
+                }
+            },
+            {
+                "description": "fetchConvertQuote through the order book",
+                "method": "fetchConvertQuote",
+                "input": [
+                    "BTC",
+                    "USDT",
+                    0.001
+                ],
+                "httpResponse": {
+                    "spending_currency": "btc",
+                    "receiving_currency": "usdt",
+                    "spending_amount": 0.001,
+                    "type": "market",
+                    "source": "network_book",
+                    "route": [
+                        {
+                            "symbol": "btc-usdt",
+                            "side": "sell",
+                            "source": "network_book"
+                        }
+                    ],
+                    "receiving_amount": 59.9204
+                },
+                "parsedResponse": {
+                    "info": {
+                        "spending_currency": "btc",
+                        "receiving_currency": "usdt",
+                        "spending_amount": 0.001,
+                        "type": "market",
+                        "source": "network_book",
+                        "route": [
+                            {
+                                "symbol": "btc-usdt",
+                                "side": "sell",
+                                "source": "network_book"
+                            }
+                        ],
+                        "receiving_amount": 59.9204
+                    },
+                    "timestamp": null,
+                    "datetime": null,
+                    "id": null,
+                    "fromCurrency": "BTC",
+                    "fromAmount": 0.001,
+                    "toCurrency": "USDT",
+                    "toAmount": 59.9204,
+                    "price": null,
+                    "fee": null
+                }
+            }
+        ],
+        "fetchStatus": [
+            {
+                "description": "fetchStatus",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "name": "HollaEx",
+                    "version": "2.21.6",
+                    "host": "https://api.hollaex.com",
+                    "domain": "https://pro.hollaex.com",
+                    "basePath": "/v2",
+                    "uptime": 245186
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": null,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "name": "HollaEx",
+                        "version": "2.21.6",
+                        "host": "https://api.hollaex.com",
+                        "domain": "https://pro.hollaex.com",
+                        "basePath": "/v2",
+                        "uptime": 245186
+                    }
+                }
+            }
+        ],
         "fetchMyTrades": [
             {
                 "description": "fetch my trades for sandbox",

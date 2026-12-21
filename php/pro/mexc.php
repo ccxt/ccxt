@@ -6,10 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
-use ccxt\NotSupported;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -83,8 +83,7 @@ class mexc extends \ccxt\async\mexc {
                 'ping' => array($this, 'ping'),
                 'keepAlive' => 8000,
             ),
-            'exceptions' => array(
-            ),
+            'exceptions' => array(),
         ));
     }
 
@@ -94,21 +93,21 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://www.mexc.com/api-docs/spot-v3/websocket-$market-streams/individual-$symbol-book-ticker-streams // spot
+         * @see https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/individual-symbol-book-ticker-streams // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/get-a-single-ticker // swap
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $messageHash = 'ticker:' . $market['symbol'];
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
             return Async\await($this->watch_spot_public($channel, $messageHash, $params));
         } else {
@@ -120,7 +119,7 @@ class mexc extends \ccxt\async\mexc {
         }
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // swap
         //
@@ -188,18 +187,19 @@ class mexc extends \ccxt\async\mexc {
         //         "s": "BTCUSDT"
         //     }
         //
-        $rawTicker = $this->safe_dict_n($message, array( 'd', 'data', 'publicAggreBookTicker' ));
+        $rawTicker = $this->safe_dict_n($message, array('d', 'data', 'publicAggreBookTicker'));
         $marketId = $this->safe_string_2($message, 's', 'symbol');
         $timestamp = $this->safe_integer_2($message, 't', 'sendTime');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        if ($this->safe_bool($market, 'spot', false)) {
+        $ticker = null;
+        if ($market['spot']) {
             $this->handle_bid_ask($client, $message); // the bids-asks channel is spot only
-            $ticker = $this->parse_ws_ticker($rawTicker, $market);
+            $ticker = $this->parse_ws_ticker($this->safe_dict_n($message, array('d', 'data', 'publicAggreBookTicker'), array()), $market);
             $ticker['timestamp'] = $timestamp;
             $ticker['datetime'] = $this->iso8601($timestamp);
         } elseif ($rawTicker !== null) {
-            $ticker = $this->parse_ticker($rawTicker, $market);
+            $ticker = $this->parse_ticker($this->extend(array(), $rawTicker), $market);
         } else {
             return;
         }
@@ -214,13 +214,13 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          *
          * @see https://www.mexc.com/api-docs/futures/websocket-api/tickers
          *
-         * @param {string[]} $symbols unified symbol of the $market to fetch the $ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -238,50 +238,16 @@ class mexc extends \ccxt\async\mexc {
         $request = array();
         if ($isSpot) {
             throw new NotSupported($this->id . ' watchTickers does not support spot markets');
-            // let miniTicker = false;
-            // [ miniTicker, params ] = this.handleOptionAndParams (params, 'watchTickers', 'miniTicker');
-            // const topics = [];
-            // if (!miniTicker) {
-            //     if (symbols === undefined) {
-            //         throw new ArgumentsRequired (this.id + ' watchTickers required symbols argument for the bookTicker channel');
-            //     }
-            //     const marketIds = this.marketIds (symbols);
-            //     for (let i = 0; i < marketIds.length; i++) {
-            //         const marketId = marketIds[i];
-            //         messageHashes.push ('ticker:' + symbols[i]);
-            //         const channel = 'spot@public.bookTicker.v3.api@' + marketId;
-            //         topics.push (channel);
-            //     }
-            // } else {
-            //     topics.push ('spot@public.miniTickers.v3.api@UTC+8');
-            //     if (symbols === undefined) {
-            //         messageHashes.push ('spot:ticker');
-            //     } else {
-            //         for (let i = 0; i < symbols.length; i++) {
-            //             messageHashes.push ('ticker:' + symbols[i]);
-            //         }
-            //     }
-            // }
-            // request['method'] = 'SUBSCRIPTION';
-            // request['params'] = topics;
         } else {
             $request['method'] = 'sub.tickers';
             $request['params'] = array();
             $messageHashes[] = 'ticker';
         }
-        $ticker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes));
-        if ($isSpot && $this->newUpdates) {
-            $result = array();
-            $tickerSymbol = $this->safe_string($ticker, 'symbol');
-            if ($tickerSymbol !== null) {
-                $result[$tickerSymbol] = $ticker;
-            }
-            return $result;
-        }
+        Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes));
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_tickers(Client $client, array $message) {
+    public function handle_tickers(Client $client, array $message): void {
         //
         // swap
         //
@@ -357,13 +323,14 @@ class mexc extends \ccxt\async\mexc {
         $topic = $messageHashPrefix . 'ticker';
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
+            $entry = $this->safe_dict($data, $i, array());
+            $ticker = null;
             if ($isSpot === true) {
                 $ticker = $this->parse_ws_ticker($entry, $market);
             } else {
-                $ticker = $this->parse_ticker($entry);
+                $ticker = $this->parse_ticker($this->safe_dict($data, $i, array()));
             }
-            $symbol = $this->safe_string($ticker, 'symbol');
+            $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $this->tickers[$symbol] = $ticker;
             }
@@ -440,13 +407,12 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
+         * @see https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/individual-symbol-book-ticker-streams
          *
-         * @see https://www.mexc.com/api-docs/spot-v3/websocket-$market-streams/individual-symbol-book-$ticker-streams
-         *
-         * watches best bid & ask for $symbols
-         * @param {string[]} $symbols unified symbol of the $market to fetch the $ticker for
+         * watches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -455,8 +421,12 @@ class mexc extends \ccxt\async\mexc {
         if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' watchBidsAsks required symbols argument');
         }
-        $markets = $this->require_value($this->markets_for_symbols($symbolsNormalized), 'watchBidsAsks() markets is required');
-        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchBidsAsks', $markets[0], $params);
+        $symbolsLength = count($symbolsNormalized);
+        $firstMarket = null;
+        if ($symbolsLength > 0) {
+            $firstMarket = $this->market($symbolsNormalized[0]);
+        }
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchBidsAsks', $firstMarket, $params);
         $isSpot = $marketType === 'spot';
         if (!$isSpot) {
             throw new NotSupported($this->id . ' watchBidsAsks only support spot market');
@@ -487,7 +457,7 @@ class mexc extends \ccxt\async\mexc {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         // protobuf
         //
@@ -518,7 +488,7 @@ class mexc extends \ccxt\async\mexc {
         //    }
         //
         $parsedTicker = $this->parse_ws_bid_ask($message);
-        $symbol = $this->safe_string($parsedTicker, 'symbol');
+        $symbol = $parsedTicker['symbol'];
         if ($symbol === null) {
             return;
         }
@@ -528,7 +498,7 @@ class mexc extends \ccxt\async\mexc {
     }
 
     public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
-        $data = $this->safe_dict_n($ticker, array( 'd', 'data', 'publicAggreBookTicker' ));
+        $data = $this->safe_dict_n($ticker, array('d', 'data', 'publicAggreBookTicker'));
         $marketId = $this->safe_string_2($ticker, 's', 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $this->safe_string($marketResolved, 'symbol');
@@ -545,13 +515,13 @@ class mexc extends \ccxt\async\mexc {
         ), $marketResolved);
     }
 
-    public function watch_spot_public(string $channel, string $messageHash, $params = array()) {
+    public function watch_spot_public(string $channel, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_spot_public(...))($channel, $messageHash, $params);
     }
 
     private function do_watch_spot_public(string $channel, string $messageHash, $params = array()) {
         $unsubscribed = $this->safe_bool($params, 'unsubscribed', false);
-        $paramsOmitted = $this->omit($params, array( 'unsubscribed' ));
+        $paramsOmitted = $this->omit($params, array('unsubscribed'));
         $url = $this->urls['api']['ws']['spot'];
         $method = 'SUBSCRIPTION';
         if ($unsubscribed) {
@@ -559,34 +529,34 @@ class mexc extends \ccxt\async\mexc {
         }
         $request = array(
             'method' => $method,
-            'params' => array( $channel ),
+            'params' => array($channel),
         );
         $subscription = array(
-            'channel' => $channel, // the rejection frame names the channel, this maps it back to the hash
+            'channel' => $channel,
         );
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOmitted), $messageHash, $subscription));
     }
 
-    public function watch_spot_private(string $channel, string $messageHash, $params = array()) {
+    public function watch_spot_private(string $channel, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_spot_private(...))($channel, $messageHash, $params);
     }
 
     private function do_watch_spot_private(string $channel, string $messageHash, $params = array()) {
         $this->check_required_credentials();
         $listenKey = Async\await($this->authenticate($channel));
-        $wsUrl = $this->safe_string($this->urls['api']['ws'], 'spot');
-        if ($wsUrl === null) {
-            throw new ExchangeError($this->id . ' watchSpotPrivate() has no spot websocket url');
+        $wsUrl = $this->urls['api']['ws']['spot'];
+        if (($wsUrl === null) || ($listenKey === null)) {
+            throw new ExchangeError($this->id . ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
         $url = $wsUrl . '?listenKey=' . $listenKey;
         $request = array(
             'method' => 'SUBSCRIPTION',
-            'params' => array( $channel ),
+            'params' => array($channel),
         );
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $channel));
     }
 
-    public function watch_swap_public(string $channel, string $messageHash, array $requestParams, $params = array()) {
+    public function watch_swap_public(string $channel, string $messageHash, array $requestParams, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_swap_public(...))($channel, $messageHash, $requestParams, $params);
     }
 
@@ -600,7 +570,7 @@ class mexc extends \ccxt\async\mexc {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function watch_swap_private(string $messageHash, $params = array()) {
+    public function watch_swap_private(string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_swap_private(...))($messageHash, $params);
     }
 
@@ -608,7 +578,7 @@ class mexc extends \ccxt\async\mexc {
         $this->check_required_credentials();
         $channel = 'login';
         $url = $this->urls['api']['ws']['swap'];
-        $timestamp = (string) $this->milliseconds();
+        $timestamp = ((string) $this->milliseconds());
         $payload = $this->apiKey . $timestamp;
         $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
         $request = array(
@@ -629,12 +599,11 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.mexc.com/api-docs/spot-v3/websocket-$market-streams/k-line-streams // spot
+         * @see https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/k-line-streams // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/k-line-data // swap
          *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -645,23 +614,12 @@ class mexc extends \ccxt\async\mexc {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
-        $timeframeId = $this->safe_string($timeframes, $timeframe);
+        $symbolValue = $market['symbol'];
         $messageHash = 'candles:' . $symbolValue . ':' . $timeframe;
-        $ohlcv = null;
-        if ($this->safe_bool($market, 'spot', false)) {
-            $channel = 'spot@public.kline.v3.api.pb@' . $this->safe_string($market, 'id', '') . '@' . $timeframeId;
-            $ohlcv = Async\await($this->watch_spot_public($channel, $messageHash, $params));
-        } else {
-            $channel = 'sub.kline';
-            $requestParams = array(
-                'symbol' => $market['id'],
-                'interval' => $timeframeId,
-            );
-            $ohlcv = Async\await($this->watch_swap_public($channel, $messageHash, $requestParams, $params));
-        }
-        $ohlcv = $this->require_value($ohlcv, 'watchOHLCV() ohlcv is required');
+        $timeframes = $this->options['timeframes'];
+        $timeframeId = $this->safe_string($timeframes, $timeframe);
+        $ohlcv = Async\await($this->subscribe_ohlcv($market, $messageHash, $timeframeId, $params));
+        $this->require_value($ohlcv, 'watchOHLCV() ohlcv is required');
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $ohlcv->getLimit($symbolValue, $limit);
@@ -669,7 +627,26 @@ class mexc extends \ccxt\async\mexc {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function subscribe_ohlcv(array $market, string $messageHash, ?string $timeframeId, array $params): PromiseInterface {
+        return Async\async(self::do_subscribe_ohlcv(...))($market, $messageHash, $timeframeId, $params);
+    }
+
+    private function do_subscribe_ohlcv(array $market, string $messageHash, ?string $timeframeId, array $params) {
+        $marketId = $this->safe_string($market, 'id', '');
+        if ($market['spot']) {
+            $spotTimeframeId = ($timeframeId !== null) ? $timeframeId : '';
+            $spotChannel = 'spot@public.kline.v3.api.pb@' . $marketId . '@' . $spotTimeframeId;
+            return Async\await($this->watch_spot_public($spotChannel, $messageHash, $params));
+        }
+        $channel = 'sub.kline';
+        $requestParams = array(
+            'symbol' => $marketId,
+            'interval' => $timeframeId,
+        );
+        return Async\await($this->watch_swap_public($channel, $messageHash, $requestParams, $params));
+    }
+
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // spot
         //
@@ -734,37 +711,36 @@ class mexc extends \ccxt\async\mexc {
         //    }
         // }
         //
-        $symbol = null;
-        $timeframe = null;
-        if (is_array($message) && array_key_exists('publicSpotKline' ?? '', $message)) {
-            $symbol = $this->symbol($this->safe_string($message, 'symbol'));
+        $parsed = null;
+        $market = null;
+        $timeframeId = null;
+        if (is_array($message) && array_key_exists('publicSpotKline', $message)) {
+            $market = $this->safe_market($this->symbol($this->safe_string($message, 'symbol')));
             $data = $this->safe_dict($message, 'publicSpotKline', array());
             $timeframeId = $this->safe_string($data, 'interval');
-            $timeframe = $this->find_timeframe($timeframeId, $this->options['timeframes']);
-            $parsed = $this->parse_ws_ohlcv($data, $this->safe_market($symbol));
+            $parsed = $this->parse_ws_ohlcv($data, $market);
         } else {
             $d = $this->safe_dict_2($message, 'd', 'data', array());
             $rawOhlcv = $this->safe_dict($d, 'k', $d);
             $timeframeId = $this->safe_string_2($rawOhlcv, 'i', 'interval');
-            $timeframes = $this->safe_dict($this->options, 'timeframes', array());
-            $timeframe = $this->find_timeframe($timeframeId, $timeframes);
             $marketId = $this->safe_string_2($message, 's', 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
             $parsed = $this->parse_ws_ohlcv($rawOhlcv, $market);
         }
-        $messageHash = 'candles:' . $symbol . ':' . $timeframe;
-        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $this->ohlcvs[$symbol] = $symbolOhlcvs;
-        $stored = $this->safe_value($symbolOhlcvs, $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($timeframe !== null) {
-                $symbolOhlcvs[$timeframe] = $stored;
-            }
+        $timeframe = $this->find_timeframe($timeframeId, $this->options['timeframes']);
+        if ($timeframe === null) {
+            return;
         }
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $stored->append($parsed);
+        $messageHash = 'candles:' . $symbol . ':' . $timeframe;
         $client->resolve($stored, $messageHash);
     }
 
@@ -815,7 +791,7 @@ class mexc extends \ccxt\async\mexc {
         $volume = $this->safe_number_2($ohlcv, 'v', 'volume');
         // MEXC swap websocket klines publish contracts volume in `q`,
         // while spot/protobuf uses `v`/`volume`.
-        if (($market !== null) && (!$this->safe_bool($market, 'spot', false)) && ($volume === null)) {
+        if (($market !== null) && (!$market['spot']) && ($volume === null)) {
             $volume = $this->safe_number_2($ohlcv, 'q', 'v');
         }
         return array(
@@ -834,39 +810,37 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.mexc.com/api-docs/spot-v3/websocket-$market-streams/diffdepth-stream // spot
+         * @see https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/diffdepth-stream // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/order-book-depth // swap
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->frequency] the $frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.frequency] the frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'orderbook:' . $this->safe_string($market, 'symbol', '');
-        $orderbook = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        $messageHash = 'orderbook:' . $market['symbol'];
+        if ($market['spot']) {
             list($frequency, $paramsFrequency) = $this->handle_option_string_and_params($params, 'watchOrderBook', 'frequency', '100ms');
-            $channel = 'spot@public.aggre.depth.v3.api.pb@' . $frequency . '@' . $this->safe_string($market, 'id', '');
-            $orderbook = Async\await($this->watch_spot_public($channel, $messageHash, $paramsFrequency));
+            $spotChannel = 'spot@public.aggre.depth.v3.api.pb@' . $frequency . '@' . $this->safe_string($market, 'id', '');
+            $spotOrderbook = Async\await($this->watch_spot_public($spotChannel, $messageHash, $paramsFrequency));
+            return $spotOrderbook->limit();
         } else {
             $channel = 'sub.depth';
             $requestParams = array(
                 'symbol' => $market['id'],
             );
             $orderbook = Async\await($this->watch_swap_public($channel, $messageHash, $requestParams, $params));
+            return $orderbook->limit();
         }
-        $orderbook = $this->require_value($orderbook, 'watchOrderBook() orderbook is required');
-        return $orderbook->limit();
     }
 
-    public function handle_order_book_subscription(Client $client, array $message) {
+    public function handle_order_book_subscription(Client $client, array $message): void {
         // the ack echoes the subscribed channel, the market id is always its last segment
         //
         //     { id: 0, code: 0, msg: "spot@public.aggre.depth.v3.api.pb@100ms@BTCUSDT" }
@@ -889,7 +863,7 @@ class mexc extends \ccxt\async\mexc {
         // return the first index of the cache that can be applied to the orderbook or -1 if not possible
         $nonce = $this->safe_integer($orderbook, 'nonce');
         $firstDelta = $this->safe_dict($cache, 0);
-        $firstDeltaNonce = $this->safe_integer_n($firstDelta, array( 'r', 'version', 'fromVersion' ));
+        $firstDeltaNonce = $this->safe_integer_n($firstDelta, array('r', 'version', 'fromVersion'));
         if (($nonce === null) || ($firstDeltaNonce === null)) {
             return -1;
         }
@@ -898,7 +872,8 @@ class mexc extends \ccxt\async\mexc {
         }
         for ($i = 0; $i < count($cache); $i++) {
             $delta = $this->safe_dict($cache, $i);
-            $deltaNonce = $this->safe_integer_n($delta, array( 'r', 'version', 'fromVersion' ));
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            $deltaNonce = $this->safe_integer_n($delta, array('r', 'version', 'toVersion'));
             if ($deltaNonce === null) {
                 continue;
             }
@@ -909,7 +884,7 @@ class mexc extends \ccxt\async\mexc {
         return count($cache);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // spot
         //    {
@@ -977,7 +952,7 @@ class mexc extends \ccxt\async\mexc {
         //      }
         // }
         //
-        $data = $this->safe_dict_n($message, array( 'd', 'data', 'publicAggreDepths' ));
+        $data = $this->safe_dict_n($message, array('d', 'data', 'publicAggreDepths'));
         $marketId = $this->safe_string_2($message, 's', 'symbol');
         $symbol = $this->safe_symbol($marketId);
         $messageHash = 'orderbook:' . $symbol;
@@ -990,7 +965,8 @@ class mexc extends \ccxt\async\mexc {
         $nonce = $this->safe_integer($storedOrderBook, 'nonce');
         $shouldReturn = false;
         if ($nonce === null) {
-            $cacheLength = $this->parse_to_int(strlen($storedOrderBook->cache));
+            $cache = $storedOrderBook->cache;
+            $cacheLength = $this->parse_to_int(count($cache));
             $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 25));
             if ($cacheLength === $snapshotDelay) {
                 $this->spawn(array($this, 'load_order_book'), $client, $messageHash, $symbol, $limit, array());
@@ -1000,7 +976,7 @@ class mexc extends \ccxt\async\mexc {
         }
         try {
             $this->handle_book_delta($storedOrderBook, $data);
-            $timestamp = $this->safe_integer_n($message, array( 't', 'ts', 'sendTime' ));
+            $timestamp = $this->safe_integer_n($message, array('t', 'ts', 'sendTime'));
             $storedOrderBook['timestamp'] = $timestamp;
             $storedOrderBook['datetime'] = $this->iso8601($timestamp);
         } catch (Exception $e) {
@@ -1015,7 +991,7 @@ class mexc extends \ccxt\async\mexc {
         $client->resolve($storedOrderBook, $messageHash);
     }
 
-    public function handle_bookside_delta(mixed $bookside, array $bidasks) {
+    public function handle_bookside_delta(mixed $bookside, array $bidasks): void {
         //
         //    [{
         //        "p": "20290.89",
@@ -1023,10 +999,11 @@ class mexc extends \ccxt\async\mexc {
         //    }]
         //
         for ($i = 0; $i < count($bidasks); $i++) {
-            $bidask = $bidasks[$i];
-            if ((gettype($bidask) === 'array' && array_keys($bidask) === array_keys(array_keys($bidask)))) {
-                $bookside->storeArray($bidask);
+            $row = $this->safe_list($bidasks, $i);
+            if ($row !== null) {
+                $bookside->storeArray($row);
             } else {
+                $bidask = $this->safe_dict($bidasks, $i, array());
                 $price = $this->safe_float_2($bidask, 'p', 'price');
                 $amount = $this->safe_float_2($bidask, 'v', 'quantity');
                 $bookside->store($price, $amount);
@@ -1034,9 +1011,10 @@ class mexc extends \ccxt\async\mexc {
         }
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         $existingNonce = $this->safe_integer($orderbook, 'nonce');
-        $deltaNonce = $this->safe_integer_n($delta, array( 'r', 'version', 'fromVersion' ));
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        $deltaNonce = $this->safe_integer_n($delta, array('r', 'version', 'toVersion'));
         if (($deltaNonce !== null) && ($existingNonce !== null) && ($deltaNonce < $existingNonce)) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             // so, we just skip old updates
@@ -1057,43 +1035,46 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.mexc.com/api-docs/spot-v3/websocket-$market-streams/trade-streams // spot
+         * @see https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/trade-streams // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/deal // swap
          *
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'trades:' . $symbolValue;
-        $trades = null;
-        if ($this->safe_bool($market, 'spot', false)) {
-            $channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
-            $trades = Async\await($this->watch_spot_public($channel, $messageHash, $params));
-        } else {
-            $channel = 'sub.deal';
-            $requestParams = array(
-                'symbol' => $market['id'],
-            );
-            $trades = Async\await($this->watch_swap_public($channel, $messageHash, $requestParams, $params));
-        }
-        $trades = $this->require_value($trades, 'watchTrades() trades is required');
         $limitResolved = $limit;
+        $marketId = $this->safe_string($market, 'id', '');
+        if ($market['spot']) {
+            $spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' . $marketId;
+            $spotTrades = Async\await($this->watch_spot_public($spotChannel, $messageHash, $params));
+            $this->require_value($spotTrades, 'watchTrades() trades is required');
+            if ($this->newUpdates) {
+                $limitResolved = $spotTrades->getLimit($symbolValue, $limit);
+            }
+            return $this->filter_by_since_limit($spotTrades, $since, $limitResolved, 'timestamp', true);
+        }
+        $channel = 'sub.deal';
+        $requestParams = array(
+            'symbol' => $marketId,
+        );
+        $trades = Async\await($this->watch_swap_public($channel, $messageHash, $requestParams, $params));
+        $this->require_value($trades, 'watchTrades() trades is required');
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolValue, $limit);
         }
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         // protobuf
         // {
         // "channel": "spot@public.aggre.deals.v3.api.pb@100ms@BTCUSDT",
@@ -1148,22 +1129,22 @@ class mexc extends \ccxt\async\mexc {
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trades:' . $symbol;
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
-        $d = $this->safe_dict_n($message, array( 'd', 'publicAggreDeals' ));
-        $trades = $this->safe_list_2($d, 'deals', 'dealsList', array( $d ));
+        $stored = $this->trades[$symbol];
+        $d = $this->safe_dict_n($message, array('d', 'publicAggreDeals'));
+        $trades = $this->safe_list_2($d, 'deals', 'dealsList', array($d));
         if ($d === null) {
             $trades = $this->safe_list($message, 'data', array());
         }
         for ($j = 0; $j < count($trades); $j++) {
-            if ($this->safe_bool($market, 'spot', false)) {
-                $parsedTrade = $this->parse_ws_trade($trades[$j], $market);
+            $parsedTrade = null;
+            if ($market['spot']) {
+                $parsedTrade = $this->parse_ws_trade($this->safe_dict($trades, $j), $market);
             } else {
-                $parsedTrade = $this->parse_trade($trades[$j], $market);
+                $parsedTrade = $this->parse_trade($this->safe_dict($trades, $j, array()), $market);
             }
             $stored->append($parsedTrade);
         }
@@ -1176,16 +1157,15 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-deals // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/fill-details // swap
          *
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1195,27 +1175,32 @@ class mexc extends \ccxt\async\mexc {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : null;
         if ($symbol !== null) {
-            $messageHash = 'myTrades' . ':' . $this->safe_string($market, 'symbol', '');
+            $symbolValue = $this->safe_string($market, 'symbol', '');
+            $messageHash = 'myTrades' . ':' . $symbolValue;
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
-        $trades = null;
+        $limitResolved = $limit;
         if ($type === 'spot') {
             $channel = 'spot@private.deals.v3.api.pb';
             $trades = Async\await($this->watch_spot_private($channel, $messageHash, $paramsMarketType));
+            $this->require_value($trades, 'watchMyTrades() trades is required');
+            if ($this->newUpdates) {
+                $limitResolved = $trades->getLimit($symbolResolved, $limit);
+            }
+            return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
         } else {
             $trades = Async\await($this->watch_swap_private($messageHash, $paramsMarketType));
+            $this->require_value($trades, 'watchMyTrades() trades is required');
+            if ($this->newUpdates) {
+                $limitResolved = $trades->getLimit($symbolResolved, $limit);
+            }
+            return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
         }
-        $trades = $this->require_value($trades, 'watchMyTrades() trades is required');
-        $limitResolved = $limit;
-        if ($this->newUpdates) {
-            $limitResolved = $trades->getLimit($symbolResolved, $limit);
-        }
-        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trade(Client $client, array $message, ?array $subscription = null) {
+    public function handle_my_trade(Client $client, array $message, ?array $subscription = null): void {
         //
         //    {
         //        "c": "spot@private.deals.v3.api",
@@ -1251,15 +1236,16 @@ class mexc extends \ccxt\async\mexc {
         // }
         //
         $messageHash = 'myTrades';
-        $data = $this->safe_dict_n($message, array( 'd', 'data', 'privateDeals' ));
+        $data = $this->safe_dict_n($message, array('d', 'data', 'privateDeals'));
         $futuresMarketId = $this->safe_string($data, 'symbol');
         $marketId = $this->safe_string_2($message, 's', 'symbol', $futuresMarketId);
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        if ($this->safe_bool($market, 'spot', false)) {
+        $trade = null;
+        if ($market['spot']) {
             $trade = $this->parse_ws_trade($data, $market);
         } elseif ($data !== null) {
-            $trade = $this->parse_trade($data, $market);
+            $trade = $this->parse_trade($this->extend(array(), $data), $market);
         } else {
             return;
         }
@@ -1275,7 +1261,7 @@ class mexc extends \ccxt\async\mexc {
         $client->resolve($trades, $symbolSpecificMessageHash);
     }
 
-    public function parse_ws_trade(mixed $trade, ?array $market = null): array {
+    public function parse_ws_trade(?array $trade, ?array $market = null): array {
         //
         // public trade (protobuf)
         //    {
@@ -1341,6 +1327,7 @@ class mexc extends \ccxt\async\mexc {
         $isMaker = $this->safe_integer($trade, 'm');
         $feeAmount = $this->safe_string_2($trade, 'n', 'feeAmount');
         $feeCurrencyId = $this->safe_string_2($trade, 'N', 'feeCurrency');
+        $takerOrMaker = ($isMaker !== null && $isMaker !== 0) ? 'maker' : 'taker';
         return $this->safe_trade(array(
             'info' => $trade,
             'id' => $tradeId,
@@ -1350,7 +1337,7 @@ class mexc extends \ccxt\async\mexc {
             'symbol' => $this->safe_symbol(null, $market),
             'type' => null,
             'side' => $side,
-            'takerOrMaker' => ($isMaker !== null && $isMaker !== 0) ? 'maker' : 'taker',
+            'takerOrMaker' => $takerOrMaker,
             'price' => $priceString,
             'amount' => $amountString,
             'cost' => $this->safe_string($trade, 'amount'),
@@ -1367,17 +1354,16 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-$orders // spot
+         * @see https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-orders // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/order // swap
          *
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} $params->type the $type of $orders to retrieve, can be 'spot' or 'swap'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string|undefined} $params.type the type of orders to retrieve, can be 'spot' or 'swap'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1387,27 +1373,32 @@ class mexc extends \ccxt\async\mexc {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : null;
         if ($symbol !== null) {
-            $messageHash = 'orders' . ':' . $this->safe_string($market, 'symbol', '');
+            $symbolValue = $this->safe_string($market, 'symbol', '');
+            $messageHash = 'orders' . ':' . $symbolValue;
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchOrders', $market, $params);
-        $orders = null;
+        $limitResolved = $limit;
         if ($type === 'spot') {
             $channel = 'spot@private.orders.v3.api.pb';
             $orders = Async\await($this->watch_spot_private($channel, $messageHash, $paramsMarketType));
+            $this->require_value($orders, 'watchOrders() orders is required');
+            if ($this->newUpdates) {
+                $limitResolved = $orders->getLimit($symbolResolved, $limit);
+            }
+            return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
         } else {
             $orders = Async\await($this->watch_swap_private($messageHash, $paramsMarketType));
+            $this->require_value($orders, 'watchOrders() orders is required');
+            if ($this->newUpdates) {
+                $limitResolved = $orders->getLimit($symbolResolved, $limit);
+            }
+            return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
         }
-        $orders = $this->require_value($orders, 'watchOrders() orders is required');
-        $limitResolved = $limit;
-        if ($this->newUpdates) {
-            $limitResolved = $orders->getLimit($symbolResolved, $limit);
-        }
-        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         // spot
         //    {
@@ -1481,19 +1472,20 @@ class mexc extends \ccxt\async\mexc {
         //   }
         //
         $messageHash = 'orders';
-        $data = $this->safe_dict_n($message, array( 'd', 'data', 'privateOrders' ));
+        $data = $this->safe_dict_n($message, array('d', 'data', 'privateOrders'));
         $futuresMarketId = $this->safe_string($data, 'symbol');
         $marketId = $this->safe_string_2($message, 's', 'symbol', $futuresMarketId);
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        if ($this->safe_bool($market, 'spot', false)) {
+        $parsed = null;
+        if ($market['spot']) {
             $parsed = $this->parse_ws_order($data, $market);
             $sendTime = $this->safe_integer($message, 'sendTime');
             if ($sendTime !== null) {
                 $parsed['lastTradeTimestamp'] = $sendTime;
             }
         } elseif ($data !== null) {
-            $parsed = $this->parse_order($data, $market);
+            $parsed = $this->parse_order($this->extend(array(), $data), $market);
         } else {
             return;
         }
@@ -1509,7 +1501,7 @@ class mexc extends \ccxt\async\mexc {
         $client->resolve($orders, $symbolSpecificMessageHash);
     }
 
-    public function parse_ws_order(mixed $order, ?array $market = null) {
+    public function parse_ws_order(?array $order, ?array $market = null): array {
         //
         // spot
         //     {
@@ -1589,6 +1581,7 @@ class mexc extends \ccxt\async\mexc {
                 'cost' => null,
             );
         }
+        $sideValue = ($side === '1') ? 'buy' : 'sell';
         return $this->safe_order(array(
             'id' => $this->safe_string($order, 'id'),
             'clientOrderId' => $this->safe_string($order, 'clientId'),
@@ -1599,7 +1592,7 @@ class mexc extends \ccxt\async\mexc {
             'symbol' => $this->safe_symbol(null, $market),
             'type' => $this->parse_ws_order_type($type),
             'timeInForce' => $this->parse_ws_time_in_force($type),
-            'side' => ($side === '1') ? 'buy' : 'sell',
+            'side' => $sideValue,
             'price' => $this->safe_string($order, 'price'),
             'stopPrice' => $this->safe_string_2($order, 'triggerPrice', 'P'),
             'triggerPrice' => $this->safe_string_2($order, 'triggerPrice', 'P'),
@@ -1616,12 +1609,12 @@ class mexc extends \ccxt\async\mexc {
 
     public function parse_ws_order_status(?string $status, ?array $market = null): ?string {
         $statuses = array(
-            '0' => 'open',     // new/pending (OCO orders)
-            '1' => 'open',     // new order
-            '2' => 'closed',   // filled
-            '3' => 'open',     // partially filled
-            '4' => 'canceled', // canceled
-            '5' => 'closed',   // partially filled then canceled
+            '0' => 'open',
+            '1' => 'open',
+            '2' => 'closed',
+            '3' => 'open',
+            '4' => 'canceled',
+            '5' => 'closed',
             'NEW' => 'open',
             'CANCELED' => 'canceled',
             'EXECUTED' => 'closed',
@@ -1632,28 +1625,28 @@ class mexc extends \ccxt\async\mexc {
 
     public function parse_ws_order_type(?string $type): ?string {
         $types = array(
-            '1' => 'limit',   // LIMIT_ORDER
-            '2' => 'limit', // POST_ONLY
-            '3' => null, // IMMEDIATE_OR_CANCEL
-            '4' => null, // FILL_OR_KILL
-            '5' => 'market',  // MARKET_ORDER
-            '100' => 'limit', // STOP_LIMIT
-            '101' => 'limit', // OCO_STOP_LIMIT
-            '102' => 'limit', // OCO_LIMIT
+            '1' => 'limit',
+            '2' => 'limit',
+            '3' => null,
+            '4' => null,
+            '5' => 'market',
+            '100' => 'limit',
+            '101' => 'limit',
+            '102' => 'limit',
         );
         return $this->safe_string($types, $type);
     }
 
     public function parse_ws_time_in_force(?string $timeInForce): ?string {
         $timeInForceIds = array(
-            '1' => 'GTC',   // LIMIT_ORDER
-            '2' => 'PO', // POST_ONLY
-            '3' => 'IOC', // IMMEDIATE_OR_CANCEL
-            '4' => 'FOK', // FILL_OR_KILL
-            '5' => 'GTC',  // MARKET_ORDER
-            '100' => 'GTC', // STOP_LIMIT
-            '101' => 'GTC', // OCO_STOP_LIMIT
-            '102' => 'GTC', // OCO_LIMIT
+            '1' => 'GTC',
+            '2' => 'PO',
+            '3' => 'IOC',
+            '4' => 'FOK',
+            '5' => 'GTC',
+            '100' => 'GTC',
+            '101' => 'GTC',
+            '102' => 'GTC',
         );
         return $this->safe_string($timeInForceIds, $timeInForce);
     }
@@ -1664,13 +1657,12 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_watch_balance($params = array()) {
         /**
-         *
          * @see https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-update // spot
          * @see https://www.mexc.com/api-docs/futures/websocket-api/assets // swap
          *
          * watch balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1685,7 +1677,7 @@ class mexc extends \ccxt\async\mexc {
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot
         //
@@ -1726,24 +1718,27 @@ class mexc extends \ccxt\async\mexc {
             $type = 'spot';
         }
         $messageHash = 'balance:' . $type;
-        $data = $this->safe_dict_n($message, array( 'data', 'privateAccount' ));
+        $data = $this->safe_dict_n($message, array('data', 'privateAccount'));
         $futuresTimestamp = $this->safe_integer_2($message, 'ts', 'createTime');
         $timestamp = $this->safe_integer_2($data, 'time', $futuresTimestamp);
         if (!(is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             $this->balance[$type] = array();
         }
-        $this->balance[$type]['info'] = $data;
-        $this->balance[$type]['timestamp'] = $timestamp;
-        $this->balance[$type]['datetime'] = $this->iso8601($timestamp);
+        $this->balance[$type] = $this->extend($this->safe_dict($this->balance, $type, array()), array(
+            'info' => $data,
+        ));
+        $balance = $this->safe_dict($this->balance, $type, array());
+        $balance['timestamp'] = $timestamp;
+        $balance['datetime'] = $this->iso8601($timestamp);
         $currencyId = $this->safe_string_2($data, 'currency', 'vcoinName');
         $code = $this->safe_currency_code($currencyId);
         $account = $this->account();
         $account['free'] = $this->safe_string_2($data, 'balanceAmount', 'availableBalance');
         $account['used'] = $this->safe_string_2($data, 'frozenBalance', 'frozenAmount');
         if ($code !== null) {
-            $this->balance[$type][$code] = $account;
+            $balance[$code] = $account;
         }
-        $this->balance[$type] = $this->safe_balance($this->balance[$type]);
+        $this->balance[$type] = $this->safe_balance($balance);
         $client->resolve($this->balance[$type], $messageHash);
     }
 
@@ -1757,9 +1752,9 @@ class mexc extends \ccxt\async\mexc {
          *
          * @see https://www.mexc.com/api-docs/futures/websocket-api/funding-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1779,20 +1774,19 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_un_watch_funding_rate(string $symbol, $params = array()) {
         /**
-         * unWatches the current funding rate for a $symbol
+         * unWatches the current funding rate for a symbol
          *
          * @see https://www.mexc.com/api-docs/futures/websocket-api/funding-rate
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:fundingRate:' . $market['symbol'];
-        $url = null;
         $channel = 'unsub.funding.rate';
         $requestParams = array(
             'symbol' => $market['id'],
@@ -1800,11 +1794,11 @@ class mexc extends \ccxt\async\mexc {
         $url = $this->urls['api']['ws']['swap'];
         $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
         $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array( $messageHash ));
+        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
-    public function handle_funding_rate(Client $client, array $message) {
+    public function handle_funding_rate(Client $client, array $message): void {
         //
         //     {
         //         "symbol": "BTC_USDT",
@@ -1819,7 +1813,7 @@ class mexc extends \ccxt\async\mexc {
         //
         $data = $this->safe_dict($message, 'data', array());
         $fundingRate = $this->parse_funding_rate($data);
-        $symbol = $this->safe_string($fundingRate, 'symbol');
+        $symbol = $fundingRate['symbol'];
         if ($symbol !== null) {
             $this->fundingRates[$symbol] = $fundingRate;
         }
@@ -1834,9 +1828,9 @@ class mexc extends \ccxt\async\mexc {
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
          * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1845,7 +1839,7 @@ class mexc extends \ccxt\async\mexc {
         $messageHash = 'unsubscribe:ticker:' . $market['symbol'];
         $url = null;
         $channel = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
             $url = $this->urls['api']['ws']['spot'];
             $params['unsubscribed'] = true;
@@ -1859,7 +1853,7 @@ class mexc extends \ccxt\async\mexc {
             $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
         }
         $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array( $messageHash ));
+        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -1870,9 +1864,9 @@ class mexc extends \ccxt\async\mexc {
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
          * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1890,32 +1884,6 @@ class mexc extends \ccxt\async\mexc {
         $request = array();
         if ($isSpot) {
             throw new NotSupported($this->id . ' watchTickers does not support spot markets');
-            // let miniTicker = false;
-            // [ miniTicker, params ] = this.handleOptionAndParams (params, 'watchTickers', 'miniTicker');
-            // const topics = [];
-            // if (!miniTicker) {
-            //     if (symbols === undefined) {
-            //         throw new ArgumentsRequired (this.id + ' watchTickers required symbols argument for the bookTicker channel');
-            //     }
-            //     const marketIds = this.marketIds (symbols);
-            //     for (let i = 0; i < marketIds.length; i++) {
-            //         const marketId = marketIds[i];
-            //         messageHashes.push ('unsubscribe:ticker:' + symbols[i]);
-            //         const channel = 'spot@public.bookTicker.v3.api@' + marketId;
-            //         topics.push (channel);
-            //     }
-            // } else {
-            //     topics.push ('spot@public.miniTickers.v3.api@UTC+8');
-            //     if (symbols === undefined) {
-            //         messageHashes.push ('unsubscribe:spot:ticker');
-            //     } else {
-            //         for (let i = 0; i < symbols.length; i++) {
-            //             messageHashes.push ('unsubscribe:ticker:' + symbols[i]);
-            //         }
-            //     }
-            // }
-            // request['method'] = 'UNSUBSCRIPTION';
-            // request['params'] = topics;
         } else {
             $request['method'] = 'unsub.tickers';
             $request['params'] = array();
@@ -1933,10 +1901,10 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unWatches best bid & ask for $symbols
-         * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
+         * unWatches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1945,8 +1913,12 @@ class mexc extends \ccxt\async\mexc {
         if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' watchBidsAsks required symbols argument');
         }
-        $markets = $this->require_value($this->markets_for_symbols($symbolsNormalized), 'unWatchBidsAsks() markets is required');
-        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchBidsAsks', $markets[0], $params);
+        $symbolsLength = count($symbolsNormalized);
+        $firstMarket = null;
+        if ($symbolsLength > 0) {
+            $firstMarket = $this->market($symbolsNormalized[0]);
+        }
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchBidsAsks', $firstMarket, $params);
         $isSpot = $marketType === 'spot';
         if (!$isSpot) {
             throw new NotSupported($this->id . ' watchBidsAsks only support spot market');
@@ -1977,24 +1949,25 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
+         * @param {array} [$params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $timeframes = $this->options['timeframes'];
         $timeframeId = $this->safe_string($timeframes, $timeframe);
-        $messageHash = 'unsubscribe:candles:' . $this->safe_string($market, 'symbol', '') . ':' . $timeframe;
+        $messageHash = 'unsubscribe:candles:' . $market['symbol'] . ':' . $timeframe;
         $url = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $url = $this->urls['api']['ws']['spot'];
-            $channel = 'spot@public.kline.v3.api.pb@' . $this->safe_string($market, 'id', '') . '@' . $timeframeId;
+            $spotTimeframeId = $this->safe_string($timeframes, $timeframe, '');
+            $channel = 'spot@public.kline.v3.api.pb@' . $this->safe_string($market, 'id', '') . '@' . $spotTimeframeId;
             $params['unsubscribed'] = true;
             $this->spawn(array($this, 'watch_spot_public'), $channel, $messageHash, $params);
         } else {
@@ -2007,7 +1980,7 @@ class mexc extends \ccxt\async\mexc {
             $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
         }
         $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array( $messageHash ));
+        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -2020,16 +1993,16 @@ class mexc extends \ccxt\async\mexc {
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->frequency] the $frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.frequency] the frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'unsubscribe:orderbook:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'unsubscribe:orderbook:' . $market['symbol'];
         $url = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $url = $this->urls['api']['ws']['spot'];
             list($frequency, $paramsFrequency) = $this->handle_option_string_and_params($params, 'watchOrderBook', 'frequency', '100ms');
             $channel = 'spot@public.aggre.depth.v3.api.pb@' . $frequency . '@' . $this->safe_string($market, 'id', '');
@@ -2044,7 +2017,7 @@ class mexc extends \ccxt\async\mexc {
             $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
         }
         $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array( $messageHash ));
+        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -2054,19 +2027,19 @@ class mexc extends \ccxt\async\mexc {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unsubscribes from the trades $channel
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * unsubscribes from the trades channel
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {string} [$params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'unsubscribe:trades:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'unsubscribe:trades:' . $market['symbol'];
         $url = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $url = $this->urls['api']['ws']['spot'];
             $channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
             $params['unsubscribed'] = true;
@@ -2080,11 +2053,11 @@ class mexc extends \ccxt\async\mexc {
             $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
         }
         $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array( $messageHash ));
+        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
-    public function handle_unsubscriptions(Client $client, array $messageHashes) {
+    public function handle_unsubscriptions(Client $client, array $messageHashes): void {
         for ($i = 0; $i < count($messageHashes); $i++) {
             $messageHash = $this->safe_string($messageHashes, $i, '');
             $subMessageHash = str_replace('unsubscribe:', '', $messageHash);
@@ -2093,7 +2066,8 @@ class mexc extends \ccxt\async\mexc {
                 $symbol = str_replace('unsubscribe:ticker:', '', $messageHash);
                 if (mb_strpos($symbol, 'unsubscribe') !== false) {
                     // unWatchTickers
-                    $symbols = is_array($this->tickers) ? array_keys($this->tickers) : array();
+                    $tickers = $this->extend(array(), $this->tickers);
+                    $symbols = (is_array($tickers) ? array_keys($tickers) : array());
                     for ($j = 0; $j < count($symbols); $j++) {
                         unset($this->tickers[$symbols[$j]]);
                     }
@@ -2148,7 +2122,8 @@ class mexc extends \ccxt\async\mexc {
         // spot ws client - the first caller fetches the listenKey, concurrent
         // callers wait on the future and resume when the listenKey is ready,
         // otherwise the user-data subscriptions would be split across two connections
-        $client = $this->client($this->urls['api']['ws']['spot']);
+        $spotUrl = $this->urls['api']['ws']['spot'];
+        $client = $this->client($spotUrl);
         $messageHash = 'authenticate:listenKey';
         $isFetching = $this->safe_bool($this->options, 'listenKeyFetching', false);
         if ($isFetching) {
@@ -2157,21 +2132,20 @@ class mexc extends \ccxt\async\mexc {
         }
         $this->options['listenKeyFetching'] = true;
         $client->future($messageHash); // created ahead of the request below, so concurrent callers can find it
-        $response = null;
         try {
             $response = Async\await($this->spotPrivatePostUserDataStream($params));
+            $this->options['listenKeyFetching'] = false;
+            //
+            //    {
+            //        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
+            //    }
+            //
+            $listenKey = $this->safe_string($response, 'listenKey');
         } catch (Exception $e) {
             $this->options['listenKeyFetching'] = false;
             $client->reject($e, $messageHash);
             throw $e;
         }
-        $this->options['listenKeyFetching'] = false;
-        //
-        //    {
-        //        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
-        //    }
-        //
-        $listenKey = $this->safe_string($response, 'listenKey');
         $this->options['listenKey'] = $listenKey;
         $client->resolve($listenKey, $messageHash);
         $listenKeyRefreshRate = $this->safe_integer($this->options, 'listenKeyRefreshRate', 1200000);
@@ -2179,7 +2153,7 @@ class mexc extends \ccxt\async\mexc {
         return $listenKey;
     }
 
-    public function keep_alive_listen_key(?string $listenKey, $params = array()) {
+    public function keep_alive_listen_key(?string $listenKey, $params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($listenKey, $params);
     }
 
@@ -2195,7 +2169,7 @@ class mexc extends \ccxt\async\mexc {
             $listenKeyRefreshRate = $this->safe_integer($this->options, 'listenKeyRefreshRate', 1200000);
             $this->delay($listenKeyRefreshRate, array($this, 'keep_alive_listen_key'), $listenKey, $params);
         } catch (Exception $error) {
-            $wsUrl = $this->safe_string($this->urls['api']['ws'], 'spot');
+            $wsUrl = $this->urls['api']['ws']['spot'];
             if ($wsUrl === null) {
                 throw new ExchangeError($this->id . ' keepAliveListenKey() has no spot websocket url');
             }
@@ -2212,7 +2186,7 @@ class mexc extends \ccxt\async\mexc {
         return $message;
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         //    {
         //        "id": 0,
@@ -2232,11 +2206,12 @@ class mexc extends \ccxt\async\mexc {
         $msg = $this->safe_string($message, 'msg', '');
         if ($msg === 'PONG') {
             $this->handle_pong($client, $message);
-        } elseif (mb_strpos($msg, 'Not Subscribed successfully') > -1) {
+        } elseif (mb_strpos($msg, 'Not Subscribed successfully') !== false) {
             // the venue names the refused channel between brackets, reject only that watcher
             // and drop its subscription so a corrected retry sends a new frame
             $error = new ExchangeError($this->id . ' ' . $msg);
-            $subscriptionHashes = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+            $subscriptionsByHash = $client->subscriptions;
+            $subscriptionHashes = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
             $rejected = false;
             for ($i = 0; $i < count($subscriptionHashes); $i++) {
                 $subscriptionHash = $subscriptionHashes[$i];
@@ -2251,16 +2226,11 @@ class mexc extends \ccxt\async\mexc {
                 // nothing matched, the caller would hang otherwise
                 $client->reject($error);
             }
-        } elseif (mb_strpos($msg, '@') > -1) {
+        } elseif (mb_strpos($msg, '@') !== false) {
             $parts = explode('@', $msg);
             $channel = $this->safe_string($parts, 1);
-            $methods = array(
-                'public.increase.depth.v3.api' => array($this, 'handle_order_book_subscription'),
-                'public.aggre.depth.v3.api.pb' => array($this, 'handle_order_book_subscription'),
-            );
-            $method = $this->safe_value($methods, $channel);
-            if ($method !== null) {
-                $method($client, $message);
+            if (($channel === 'public.increase.depth.v3.api') || ($channel === 'public.aggre.depth.v3.api.pb')) {
+                $this->handle_order_book_subscription($client, $message);
             }
         }
     }
@@ -2305,20 +2275,20 @@ class mexc extends \ccxt\async\mexc {
         return true;
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'Invalid listen key') {
             $error = new AuthenticationError($this->id . ' invalid listen key');
             $client->reject($error);
         }
     }
 
-    public function handle_binary_message(Client $client, mixed $message) {
+    public function handle_binary_message(Client $client, mixed $message): void {
         $decodedMessage = $this->decode_proto_msg($message);
         $this->handle_protobuf_message($client, $decodedMessage);
     }
 
-    public function handle_message(Client $client, array $message) {
-        if (is_array($message) && array_key_exists('msg' ?? '', $message)) {
+    public function handle_message(Client $client, array $message): void {
+        if (is_array($message) && array_key_exists('msg', $message)) {
             $this->handle_subscription_status($client, $message);
             return;
         }
@@ -2351,13 +2321,15 @@ class mexc extends \ccxt\async\mexc {
             'pong' => array($this, 'handle_pong'),
             'push.funding.rate' => array($this, 'handle_funding_rate'),
         );
-        $method = $this->safe_value($methods, $channel);
-        if ($method !== null) {
+        if (($channel !== null) && (is_array($methods) && array_key_exists($channel ?? '', $methods))) {
+            $method = $methods[$channel];
             $method($client, $message);
         }
     }
 
-    public function ping(Client $client) {
-        return array( 'method' => 'ping' );
+    public function ping(Client $client): array {
+        return array(
+            'method' => 'ping',
+        );
     }
 }

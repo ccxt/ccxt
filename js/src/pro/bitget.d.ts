@@ -1,6 +1,7 @@
 import bitgetRest from '../bitget.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Market } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 /**
  * @class bitget
  * @augments Exchange
@@ -32,7 +33,7 @@ export default class bitget extends bitgetRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTicker(symbol: string, params?: {}): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitget#watchTickers
@@ -92,9 +93,9 @@ export default class bitget extends bitgetRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict | List, market?: Market): OHLCV;
     /**
      * @method
      * @name bitget#watchOrderBook
@@ -122,8 +123,8 @@ export default class bitget extends bitgetRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
-    unWatchChannel(symbol: string, channel: string, messageHashTopic: string, methodName: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
+    unWatchChannel(symbol: string, channel: string, messageHashTopic: string, methodName: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitget#watchOrderBookForSymbols
@@ -139,9 +140,9 @@ export default class bitget extends bitgetRest {
      */
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleCheckSumError(client: Client, symbol: string, messageHash: string): Promise<void>;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleCheckSumError(client: Client, symbol: string, messageHash: string, checksumMessage: string): Promise<void>;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     /**
      * @method
      * @name bitget#watchTrades
@@ -184,7 +185,7 @@ export default class bitget extends bitgetRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -264,18 +265,18 @@ export default class bitget extends bitgetRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
-    watchPublic(uta: boolean, messageHash: string, args: Dict, params?: Dict): Promise<any>;
-    unWatchPublic(uta: boolean, messageHash: string, args: Dict, params?: Dict): Promise<any>;
-    unWatchPrivate(uta: any, messageHash: any, args: any, params?: Dict): Promise<any>;
-    watchPublicMultiple(uta: boolean, messageHashes: string[], argsArray: any[], params?: Dict): Promise<any>;
-    authenticate(params?: Dict): Promise<any>;
-    watchPrivate(uta: boolean, messageHash: string, subscriptionHash: string, args: Dict, params?: Dict): Promise<any>;
+    watchPublic(uta: boolean, messageHash: string, args: Dict, params?: Dict): Promise<unknown>;
+    unWatchPublic(uta: boolean, messageHash: string, args: Dict, params?: Dict): Promise<unknown>;
+    unWatchPrivate(uta: boolean, messageHash: string, args: Dict, params?: Dict): Promise<unknown>;
+    watchPublicMultiple(uta: boolean, messageHashes: string[], argsArray: Dict[], params?: Dict): Promise<unknown>;
+    authenticate(params?: Dict): Promise<boolean>;
+    watchPrivate(uta: boolean, messageHash: string, subscriptionHash: string, args: Dict, params?: Dict): Promise<unknown>;
     handleAuthenticate(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
     ping(client: Client): string;
-    handlePong(client: Client, message: any): any;
+    handlePong(client: Client, message: string | Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
     handleOrderBookUnSubscription(client: Client, message: Dict): void;
     handleTradesUnSubscription(client: Client, message: Dict): void;

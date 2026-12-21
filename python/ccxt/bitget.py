@@ -7,27 +7,28 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitget import ImplicitAPI
 import hashlib
 import json
-from ccxt.base.types import Balances, BorrowInterest, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, IsolatedBorrowRate, LedgerEntry, Leverage, LeverageTier, Liquidation, LongShortRatio, MarginMode, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, BorrowInterest, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFee, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, IsolatedBorrowRate, LedgerEntry, Leverage, LeverageTier, Liquidation, LongShortRatio, MarginLoan, MarginMode, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import RestrictedLocation
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import InvalidNonce
 from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import CancelPending
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import MarketClosed
+from ccxt.base.errors import RestrictedLocation
+from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -40,7 +41,7 @@ class bitget(Exchange, ImplicitAPI):
             'name': 'Bitget',
             'countries': ['SG'],
             'version': 'v2',
-            'rateLimit': 50,  # up to 3000 requests per 5 minutes ≈ 600 requests per minute ≈ 10 requests per second ≈ 100 ms
+            'rateLimit': 50,
             'certified': True,
             'pro': True,
             'has': {
@@ -48,7 +49,7 @@ class bitget(Exchange, ImplicitAPI):
                 'spot': True,
                 'margin': True,
                 'swap': True,
-                'future': False,
+                'future': True,
                 'option': False,
                 'addMargin': True,
                 'borrowCrossMargin': True,
@@ -197,10 +198,7 @@ class bitget(Exchange, ImplicitAPI):
                     'uta': 'https://api.{hostname}',
                 },
                 'www': 'https://www.bitget.com',
-                'doc': [
-                    'https://www.bitget.com/docs/uta/Introduction',
-                    'https://www.bitget.com/docs/classic/Introduction',
-                ],
+                'doc': ['https://www.bitget.com/docs/uta/Introduction', 'https://www.bitget.com/docs/classic/Introduction'],
                 'fees': 'https://www.bitget.cc/zh-CN/rate?tab=1',
                 'referral': 'https://www.bitget.com/expressly?languageType=0&channelCode=ccxt&vipCode=tg9j',
             },
@@ -208,896 +206,2500 @@ class bitget(Exchange, ImplicitAPI):
                 'public': {
                     'common': {
                         'get': {
-                            'v2/public/annoucements': {'cost': 1},
-                            'v2/public/time': {'cost': 1},
+                            'v2/public/annoucements': {
+                                'cost': 1,
+                            },
+                            'v2/public/time': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'spot': {
                         'get': {
-                            'spot/v1/notice/queryAllNotices': {'cost': 1},  # 20 times/1s (IP) => 20/20 = 1
-                            'spot/v1/public/time': {'cost': 1},
-                            'spot/v1/public/currencies': {'cost': 6.6667},  # 3 times/1s (IP) => 20/3 = 6.6667
-                            'spot/v1/public/products': {'cost': 1},
-                            'spot/v1/public/product': {'cost': 1},
-                            'spot/v1/market/ticker': {'cost': 1},
-                            'spot/v1/market/tickers': {'cost': 1},
-                            'spot/v1/market/fills': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'spot/v1/market/fills-history': {'cost': 2},
-                            'spot/v1/market/candles': {'cost': 1},
-                            'spot/v1/market/depth': {'cost': 1},
-                            'spot/v1/market/spot-vip-level': {'cost': 2},
-                            'spot/v1/market/merge-depth': {'cost': 1},
-                            'spot/v1/market/history-candles': {'cost': 1},
-                            'spot/v1/public/loan/coinInfos': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'spot/v1/public/loan/hour-interest': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'v2/spot/public/coins': {'cost': 6.6667},
-                            'v2/spot/public/symbols': {'cost': 1},
-                            'v2/spot/market/vip-fee-rate': {'cost': 2},
-                            'v2/spot/market/tickers': {'cost': 1},
-                            'v2/spot/market/merge-depth': {'cost': 1},
-                            'v2/spot/market/orderbook': {'cost': 1},
-                            'v2/spot/market/candles': {'cost': 1},
-                            'v2/spot/market/history-candles': {'cost': 1},
-                            'v2/spot/market/fills': {'cost': 2},
-                            'v2/spot/market/fills-history': {'cost': 2},
+                            'spot/v1/notice/queryAllNotices': {
+                                'cost': 1,
+                            },
+                            'spot/v1/public/time': {
+                                'cost': 1,
+                            },
+                            'spot/v1/public/currencies': {
+                                'cost': 6.6667,
+                            },
+                            'spot/v1/public/products': {
+                                'cost': 1,
+                            },
+                            'spot/v1/public/product': {
+                                'cost': 1,
+                            },
+                            'spot/v1/market/ticker': {
+                                'cost': 1,
+                            },
+                            'spot/v1/market/tickers': {
+                                'cost': 1,
+                            },
+                            'spot/v1/market/fills': {
+                                'cost': 2,
+                            },
+                            'spot/v1/market/fills-history': {
+                                'cost': 2,
+                            },
+                            'spot/v1/market/candles': {
+                                'cost': 1,
+                            },
+                            'spot/v1/market/depth': {
+                                'cost': 1,
+                            },
+                            'spot/v1/market/spot-vip-level': {
+                                'cost': 2,
+                            },
+                            'spot/v1/market/merge-depth': {
+                                'cost': 1,
+                            },
+                            'spot/v1/market/history-candles': {
+                                'cost': 1,
+                            },
+                            'spot/v1/public/loan/coinInfos': {
+                                'cost': 2,
+                            },
+                            'spot/v1/public/loan/hour-interest': {
+                                'cost': 2,
+                            },
+                            'v2/spot/public/coins': {
+                                'cost': 6.6667,
+                            },
+                            'v2/spot/public/symbols': {
+                                'cost': 1,
+                            },
+                            'v2/spot/market/vip-fee-rate': {
+                                'cost': 2,
+                            },
+                            'v2/spot/market/tickers': {
+                                'cost': 1,
+                            },
+                            'v2/spot/market/merge-depth': {
+                                'cost': 1,
+                            },
+                            'v2/spot/market/orderbook': {
+                                'cost': 1,
+                            },
+                            'v2/spot/market/candles': {
+                                'cost': 1,
+                            },
+                            'v2/spot/market/history-candles': {
+                                'cost': 1,
+                            },
+                            'v2/spot/market/fills': {
+                                'cost': 2,
+                            },
+                            'v2/spot/market/fills-history': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'mix': {
                         'get': {
-                            'mix/v1/market/contracts': {'cost': 1},
-                            'mix/v1/market/depth': {'cost': 1},
-                            'mix/v1/market/ticker': {'cost': 1},
-                            'mix/v1/market/tickers': {'cost': 1},
-                            'mix/v1/market/contract-vip-level': {'cost': 2},
-                            'mix/v1/market/fills': {'cost': 1},
-                            'mix/v1/market/fills-history': {'cost': 2},
-                            'mix/v1/market/candles': {'cost': 1},
-                            'mix/v1/market/index': {'cost': 1},
-                            'mix/v1/market/funding-time': {'cost': 1},
-                            'mix/v1/market/history-fundRate': {'cost': 1},
-                            'mix/v1/market/current-fundRate': {'cost': 1},
-                            'mix/v1/market/open-interest': {'cost': 1},
-                            'mix/v1/market/mark-price': {'cost': 1},
-                            'mix/v1/market/symbol-leverage': {'cost': 1},
-                            'mix/v1/market/queryPositionLever': {'cost': 1},
-                            'mix/v1/market/open-limit': {'cost': 1},
-                            'mix/v1/market/history-candles': {'cost': 1},
-                            'mix/v1/market/history-index-candles': {'cost': 1},
-                            'mix/v1/market/history-mark-candles': {'cost': 1},
-                            'mix/v1/market/merge-depth': {'cost': 1},
-                            'v2/mix/market/vip-fee-rate': {'cost': 2},
-                            'v2/mix/market/union-interest-rate-history': {'cost': 4},
-                            'v2/mix/market/exchange-rate': {'cost': 4},
-                            'v2/mix/market/discount-rate': {'cost': 4},
-                            'v2/mix/market/merge-depth': {'cost': 1},
-                            'v2/mix/market/ticker': {'cost': 1},
-                            'v2/mix/market/tickers': {'cost': 1},
-                            'v2/mix/market/fills': {'cost': 1},
-                            'v2/mix/market/fills-history': {'cost': 2},
-                            'v2/mix/market/candles': {'cost': 1},
-                            'v2/mix/market/history-candles': {'cost': 1},
-                            'v2/mix/market/history-index-candles': {'cost': 1},
-                            'v2/mix/market/history-mark-candles': {'cost': 1},
-                            'v2/mix/market/open-interest': {'cost': 1},
-                            'v2/mix/market/funding-time': {'cost': 1},
-                            'v2/mix/market/symbol-price': {'cost': 1},
-                            'v2/mix/market/history-fund-rate': {'cost': 1},
-                            'v2/mix/market/current-fund-rate': {'cost': 1},
-                            'v2/mix/market/oi-limit': {'cost': 2},
-                            'v2/mix/market/contracts': {'cost': 1},
-                            'v2/mix/market/query-position-lever': {'cost': 2},
-                            'v2/mix/market/account-long-short': {'cost': 20},
+                            'mix/v1/market/contracts': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/depth': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/ticker': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/tickers': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/contract-vip-level': {
+                                'cost': 2,
+                            },
+                            'mix/v1/market/fills': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/fills-history': {
+                                'cost': 2,
+                            },
+                            'mix/v1/market/candles': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/index': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/funding-time': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/history-fundRate': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/current-fundRate': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/open-interest': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/mark-price': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/symbol-leverage': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/queryPositionLever': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/open-limit': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/history-candles': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/history-index-candles': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/history-mark-candles': {
+                                'cost': 1,
+                            },
+                            'mix/v1/market/merge-depth': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/vip-fee-rate': {
+                                'cost': 2,
+                            },
+                            'v2/mix/market/union-interest-rate-history': {
+                                'cost': 4,
+                            },
+                            'v2/mix/market/exchange-rate': {
+                                'cost': 4,
+                            },
+                            'v2/mix/market/discount-rate': {
+                                'cost': 4,
+                            },
+                            'v2/mix/market/merge-depth': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/ticker': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/tickers': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/fills': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/fills-history': {
+                                'cost': 2,
+                            },
+                            'v2/mix/market/candles': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/history-candles': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/history-index-candles': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/history-mark-candles': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/open-interest': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/funding-time': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/symbol-price': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/history-fund-rate': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/current-fund-rate': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/oi-limit': {
+                                'cost': 2,
+                            },
+                            'v2/mix/market/contracts': {
+                                'cost': 1,
+                            },
+                            'v2/mix/market/query-position-lever': {
+                                'cost': 2,
+                            },
+                            'v2/mix/market/account-long-short': {
+                                'cost': 20,
+                            },
                         },
                     },
                     'margin': {
                         'get': {
-                            'margin/v1/cross/public/interestRateAndLimit': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'margin/v1/isolated/public/interestRateAndLimit': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'margin/v1/cross/public/tierData': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'margin/v1/isolated/public/tierData': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'margin/v1/public/currencies': {'cost': 1},  # 20 times/1s (IP) => 20/20 = 1
-                            'v2/margin/currencies': {'cost': 2},
-                            'v2/margin/market/long-short-ratio': {'cost': 20},
+                            'margin/v1/cross/public/interestRateAndLimit': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/public/interestRateAndLimit': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/public/tierData': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/public/tierData': {
+                                'cost': 2,
+                            },
+                            'margin/v1/public/currencies': {
+                                'cost': 1,
+                            },
+                            'v2/margin/currencies': {
+                                'cost': 2,
+                            },
+                            'v2/margin/market/long-short-ratio': {
+                                'cost': 20,
+                            },
                         },
                     },
                     'earn': {
                         'get': {
-                            'v2/earn/loan/public/coinInfos': {'cost': 2},
-                            'v2/earn/loan/public/hour-interest': {'cost': 2},
+                            'v2/earn/loan/public/coinInfos': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/public/hour-interest': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'uta': {
                         'get': {
-                            'v3/market/instruments': {'cost': 1},
-                            'v3/market/tickers': {'cost': 1},
-                            'v3/market/orderbook': {'cost': 1},
-                            'v3/market/fills': {'cost': 1},
-                            'v3/market/proof-of-reserves': {'cost': 1},
-                            'v3/market/open-interest': {'cost': 1},
-                            'v3/market/candles': {'cost': 1},
-                            'v3/market/history-candles': {'cost': 1},
-                            'v3/market/current-fund-rate': {'cost': 1},
-                            'v3/market/history-fund-rate': {'cost': 1},
-                            'v3/market/risk-reserve': {'cost': 1},
-                            'v3/market/discount-rate': {'cost': 1},
-                            'v3/market/margin-loans': {'cost': 1},
-                            'v3/market/position-tier': {'cost': 1},
-                            'v3/market/oi-limit': {'cost': 2},
-                            'v3/market/index-components': {'cost': 2},
-                            'v3/market/risk-reserve-all': {'cost': 6.6667},  # 3 times/1s (IP) => 20/3 = 6.6667
-                            'v3/market/risk-reserve-hour': {'cost': 1},
-                            'v3/market/score-weights': {'cost': 4},
-                            'v3/market/fee-group': {'cost': 4},
-                            'v3/market/cash-dividend-records': {'cost': 2},
-                            'v3/market/split-records': {'cost': 4},
-                            'v3/market/liquidations': {'cost': 4},
-                            'v3/market/rpi-orderbook': {'cost': 2},
-                            'v3/market/rpi-symbols': {'cost': 2},
-                            'v3/market/spot-whale-flow': {'cost': 20},
-                            'v3/market/spot-fund-flow': {'cost': 20},
-                            'v3/market/spot-net-flow': {'cost': 20},
-                            'v3/market/margin-long-short': {'cost': 20},
-                            'v3/market/margin-loan-growth': {'cost': 20},
-                            'v3/market/margin-isolated-borrow': {'cost': 20},
-                            'v3/market/futures-active-buy-sell': {'cost': 20},
-                            'v3/market/futures-long-short': {'cost': 20},
-                            'v3/market/futures-position-long-short': {'cost': 20},
-                            'v3/market/futures-account-long-short': {'cost': 20},
-                            'v3/stockplus/market/static': {'cost': 2},
-                            'v3/stockplus/market/quote': {'cost': 2},
-                            'v3/stockplus/market/intraday': {'cost': 2},
-                            'v3/stockplus/market/depth': {'cost': 2},
-                            'v3/stockplus/market/candlestick': {'cost': 2},
-                            'v3/stockplus/market/history-candlestick': {'cost': 2},
-                            'v3/stockplus/market/trade': {'cost': 2},
-                            'v3/stockplus/market/option-quote': {'cost': 2},
-                            'v3/stockplus/market/option-chain-info': {'cost': 2},
-                            'v3/stockplus/market/option-expiry-date': {'cost': 2},
-                            'v3/stockplus/market/option-volume': {'cost': 2},
-                            'v3/reality/market/stock-info': {'cost': 20},
-                            'v3/reality/market/states': {'cost': 20},
-                            'v3/reality/market/calendar': {'cost': 20},
-                            'v3/reality/market/company-overview': {'cost': 20},
-                            'v3/reality/market/valuation-indicators': {'cost': 20},
-                            'v3/reality/market/earnings-forecast': {'cost': 20},
-                            'v3/reality/market/suspension-resumption-info': {'cost': 20},
-                            'v3/reality/market/dividends': {'cost': 20},
-                            'v3/reality/market/share-capital-change': {'cost': 20},
-                            'v3/reality/market/inner-trades': {'cost': 20},
-                            'v3/reality/market/executive-shareholdings': {'cost': 20},
-                            'v3/reality/market/sharehold-detail': {'cost': 20},
-                            'v3/account/custom-collateral-coins': {'cost': 2},
+                            'v3/market/instruments': {
+                                'cost': 1,
+                            },
+                            'v3/market/tickers': {
+                                'cost': 1,
+                            },
+                            'v3/market/orderbook': {
+                                'cost': 1,
+                            },
+                            'v3/market/fills': {
+                                'cost': 1,
+                            },
+                            'v3/market/proof-of-reserves': {
+                                'cost': 1,
+                            },
+                            'v3/market/open-interest': {
+                                'cost': 1,
+                            },
+                            'v3/market/candles': {
+                                'cost': 1,
+                            },
+                            'v3/market/history-candles': {
+                                'cost': 1,
+                            },
+                            'v3/market/current-fund-rate': {
+                                'cost': 1,
+                            },
+                            'v3/market/history-fund-rate': {
+                                'cost': 1,
+                            },
+                            'v3/market/risk-reserve': {
+                                'cost': 1,
+                            },
+                            'v3/market/discount-rate': {
+                                'cost': 1,
+                            },
+                            'v3/market/margin-loans': {
+                                'cost': 1,
+                            },
+                            'v3/market/position-tier': {
+                                'cost': 1,
+                            },
+                            'v3/market/oi-limit': {
+                                'cost': 2,
+                            },
+                            'v3/market/index-components': {
+                                'cost': 2,
+                            },
+                            'v3/market/risk-reserve-all': {
+                                'cost': 6.6667,
+                            },
+                            'v3/market/risk-reserve-hour': {
+                                'cost': 1,
+                            },
+                            'v3/market/score-weights': {
+                                'cost': 4,
+                            },
+                            'v3/market/fee-group': {
+                                'cost': 4,
+                            },
+                            'v3/market/cash-dividend-records': {
+                                'cost': 2,
+                            },
+                            'v3/market/split-records': {
+                                'cost': 4,
+                            },
+                            'v3/market/liquidations': {
+                                'cost': 4,
+                            },
+                            'v3/market/rpi-orderbook': {
+                                'cost': 2,
+                            },
+                            'v3/market/rpi-symbols': {
+                                'cost': 2,
+                            },
+                            'v3/market/spot-whale-flow': {
+                                'cost': 20,
+                            },
+                            'v3/market/spot-fund-flow': {
+                                'cost': 20,
+                            },
+                            'v3/market/spot-net-flow': {
+                                'cost': 20,
+                            },
+                            'v3/market/margin-long-short': {
+                                'cost': 20,
+                            },
+                            'v3/market/margin-loan-growth': {
+                                'cost': 20,
+                            },
+                            'v3/market/margin-isolated-borrow': {
+                                'cost': 20,
+                            },
+                            'v3/market/futures-active-buy-sell': {
+                                'cost': 20,
+                            },
+                            'v3/market/futures-long-short': {
+                                'cost': 20,
+                            },
+                            'v3/market/futures-position-long-short': {
+                                'cost': 20,
+                            },
+                            'v3/market/futures-account-long-short': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/market/static': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/quote': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/intraday': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/depth': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/candlestick': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/history-candlestick': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/trade': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-quote': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-chain-info': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-expiry-date': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-volume': {
+                                'cost': 2,
+                            },
+                            'v3/reality/market/stock-info': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/states': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/calendar': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/company-overview': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/valuation-indicators': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/earnings-forecast': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/suspension-resumption-info': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/dividends': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/share-capital-change': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/inner-trades': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/executive-shareholdings': {
+                                'cost': 20,
+                            },
+                            'v3/reality/market/sharehold-detail': {
+                                'cost': 20,
+                            },
+                            'v3/account/custom-collateral-coins': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
                 'private': {
                     'spot': {
                         'get': {
-                            'spot/v1/wallet/deposit-address': {'cost': 4},
-                            'spot/v1/wallet/withdrawal-list': {'cost': 1},
-                            'spot/v1/wallet/deposit-list': {'cost': 1},
-                            'spot/v1/account/getInfo': {'cost': 20},
-                            'spot/v1/account/assets': {'cost': 2},
-                            'spot/v1/account/assets-lite': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/account/transferRecords': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'spot/v1/convert/currencies': {'cost': 2},
-                            'spot/v1/convert/convert-record': {'cost': 2},
-                            'spot/v1/loan/ongoing-orders': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/loan/repay-history': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/loan/revise-history': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/loan/borrow-history': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/loan/debts': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/spot/trade/orderInfo': {'cost': 1},
-                            'v2/spot/trade/unfilled-orders': {'cost': 1},
-                            'v2/spot/trade/history-orders': {'cost': 1},
-                            'v2/spot/trade/fills': {'cost': 2},
-                            'v2/spot/trade/current-plan-order': {'cost': 1},
-                            'v2/spot/trade/history-plan-order': {'cost': 1},
-                            'v2/spot/account/info': {'cost': 20},
-                            'v2/spot/account/assets': {'cost': 2},
-                            'v2/spot/account/subaccount-assets': {'cost': 2},
-                            'v2/spot/account/bills': {'cost': 2},
-                            'v2/spot/account/transferRecords': {'cost': 1},
-                            'v2/account/funding-assets': {'cost': 2},
-                            'v2/account/bot-assets': {'cost': 2},
-                            'v2/account/all-account-balance': {'cost': 20},
-                            'v2/spot/wallet/deposit-address': {'cost': 2},
-                            'v2/spot/wallet/deposit-records': {'cost': 2},
-                            'v2/spot/wallet/withdrawal-records': {'cost': 2},
-                            'v2/spot/account/upgrade-status': {'cost': 20},
+                            'spot/v1/wallet/deposit-address': {
+                                'cost': 4,
+                            },
+                            'spot/v1/wallet/withdrawal-list': {
+                                'cost': 1,
+                            },
+                            'spot/v1/wallet/deposit-list': {
+                                'cost': 1,
+                            },
+                            'spot/v1/account/getInfo': {
+                                'cost': 20,
+                            },
+                            'spot/v1/account/assets': {
+                                'cost': 2,
+                            },
+                            'spot/v1/account/assets-lite': {
+                                'cost': 2,
+                            },
+                            'spot/v1/account/transferRecords': {
+                                'cost': 1,
+                            },
+                            'spot/v1/convert/currencies': {
+                                'cost': 2,
+                            },
+                            'spot/v1/convert/convert-record': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/ongoing-orders': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/repay-history': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/revise-history': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/borrow-history': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/debts': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/orderInfo': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/unfilled-orders': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/history-orders': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/fills': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/current-plan-order': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/history-plan-order': {
+                                'cost': 1,
+                            },
+                            'v2/spot/account/info': {
+                                'cost': 20,
+                            },
+                            'v2/spot/account/assets': {
+                                'cost': 2,
+                            },
+                            'v2/spot/account/subaccount-assets': {
+                                'cost': 2,
+                            },
+                            'v2/spot/account/bills': {
+                                'cost': 2,
+                            },
+                            'v2/spot/account/transferRecords': {
+                                'cost': 1,
+                            },
+                            'v2/account/funding-assets': {
+                                'cost': 2,
+                            },
+                            'v2/account/bot-assets': {
+                                'cost': 2,
+                            },
+                            'v2/account/all-account-balance': {
+                                'cost': 20,
+                            },
+                            'v2/spot/wallet/deposit-address': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/deposit-records': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/withdrawal-records': {
+                                'cost': 2,
+                            },
+                            'v2/spot/account/upgrade-status': {
+                                'cost': 20,
+                            },
                         },
                         'post': {
-                            'spot/v1/wallet/transfer': {'cost': 4},
-                            'spot/v1/wallet/transfer-v2': {'cost': 4},
-                            'spot/v1/wallet/subTransfer': {'cost': 10},
-                            'spot/v1/wallet/withdrawal': {'cost': 4},
-                            'spot/v1/wallet/withdrawal-v2': {'cost': 4},
-                            'spot/v1/wallet/withdrawal-inner': {'cost': 4},
-                            'spot/v1/wallet/withdrawal-inner-v2': {'cost': 4},
-                            'spot/v1/account/sub-account-spot-assets': {'cost': 200},
-                            'spot/v1/account/bills': {'cost': 2},
-                            'spot/v1/trade/orders': {'cost': 2},
-                            'spot/v1/trade/batch-orders': {'cost': 4},
-                            'spot/v1/trade/cancel-order': {'cost': 2},
-                            'spot/v1/trade/cancel-order-v2': {'cost': 2},
-                            'spot/v1/trade/cancel-symbol-order': {'cost': 2},
-                            'spot/v1/trade/cancel-batch-orders': {'cost': 4},
-                            'spot/v1/trade/cancel-batch-orders-v2': {'cost': 4},
-                            'spot/v1/trade/orderInfo': {'cost': 1},
-                            'spot/v1/trade/open-orders': {'cost': 1},
-                            'spot/v1/trade/history': {'cost': 1},
-                            'spot/v1/trade/fills': {'cost': 1},
-                            'spot/v1/plan/placePlan': {'cost': 1},
-                            'spot/v1/plan/modifyPlan': {'cost': 1},
-                            'spot/v1/plan/cancelPlan': {'cost': 1},
-                            'spot/v1/plan/currentPlan': {'cost': 1},
-                            'spot/v1/plan/historyPlan': {'cost': 1},
-                            'spot/v1/plan/batchCancelPlan': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/convert/quoted-price': {'cost': 4},
-                            'spot/v1/convert/trade': {'cost': 4},
-                            'spot/v1/loan/borrow': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/loan/repay': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/loan/revise-pledge': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/order/orderCurrentList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/order/orderHistoryList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/order/closeTrackingOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/order/updateTpsl': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/order/followerEndOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/order/spotInfoList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/config/getTraderSettings': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/config/getFollowerSettings': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/user/myTraders': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/config/setFollowerConfig': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/user/myFollowers': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/config/setProductCode': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/user/removeTrader': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/getRemovableFollower': {'cost': 2},
-                            'spot/v1/trace/user/removeFollower': {'cost': 2},
-                            'spot/v1/trace/profit/totalProfitInfo': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/profit/totalProfitList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/profit/profitHisList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/profit/profitHisDetailList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/profit/waitProfitDetailList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'spot/v1/trace/user/getTraderInfo': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/spot/trade/place-order': {'cost': 2},
-                            'v2/spot/trade/cancel-order': {'cost': 2},
-                            'v2/spot/trade/batch-orders': {'cost': 20},
-                            'v2/spot/trade/batch-cancel-order': {'cost': 2},
-                            'v2/spot/trade/cancel-symbol-order': {'cost': 4},
-                            'v2/spot/trade/place-plan-order': {'cost': 1},
-                            'v2/spot/trade/modify-plan-order': {'cost': 1},
-                            'v2/spot/trade/cancel-plan-order': {'cost': 1},
-                            'v2/spot/trade/cancel-replace-order': {'cost': 2},
-                            'v2/spot/trade/batch-cancel-plan-order': {'cost': 2},
-                            'v2/spot/wallet/transfer': {'cost': 2},
-                            'v2/spot/wallet/subaccount-transfer': {'cost': 2},
-                            'v2/spot/wallet/withdrawal': {'cost': 2},
-                            'v2/spot/wallet/cancel-withdrawal': {'cost': 2},
-                            'v2/spot/wallet/modify-deposit-account': {'cost': 2},
-                            'v2/spot/account/upgrade': {'cost': 20},
+                            'spot/v1/wallet/transfer': {
+                                'cost': 4,
+                            },
+                            'spot/v1/wallet/transfer-v2': {
+                                'cost': 4,
+                            },
+                            'spot/v1/wallet/subTransfer': {
+                                'cost': 10,
+                            },
+                            'spot/v1/wallet/withdrawal': {
+                                'cost': 4,
+                            },
+                            'spot/v1/wallet/withdrawal-v2': {
+                                'cost': 4,
+                            },
+                            'spot/v1/wallet/withdrawal-inner': {
+                                'cost': 4,
+                            },
+                            'spot/v1/wallet/withdrawal-inner-v2': {
+                                'cost': 4,
+                            },
+                            'spot/v1/account/sub-account-spot-assets': {
+                                'cost': 200,
+                            },
+                            'spot/v1/account/bills': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trade/orders': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trade/batch-orders': {
+                                'cost': 4,
+                            },
+                            'spot/v1/trade/cancel-order': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trade/cancel-order-v2': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trade/cancel-symbol-order': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trade/cancel-batch-orders': {
+                                'cost': 4,
+                            },
+                            'spot/v1/trade/cancel-batch-orders-v2': {
+                                'cost': 4,
+                            },
+                            'spot/v1/trade/orderInfo': {
+                                'cost': 1,
+                            },
+                            'spot/v1/trade/open-orders': {
+                                'cost': 1,
+                            },
+                            'spot/v1/trade/history': {
+                                'cost': 1,
+                            },
+                            'spot/v1/trade/fills': {
+                                'cost': 1,
+                            },
+                            'spot/v1/plan/placePlan': {
+                                'cost': 1,
+                            },
+                            'spot/v1/plan/modifyPlan': {
+                                'cost': 1,
+                            },
+                            'spot/v1/plan/cancelPlan': {
+                                'cost': 1,
+                            },
+                            'spot/v1/plan/currentPlan': {
+                                'cost': 1,
+                            },
+                            'spot/v1/plan/historyPlan': {
+                                'cost': 1,
+                            },
+                            'spot/v1/plan/batchCancelPlan': {
+                                'cost': 2,
+                            },
+                            'spot/v1/convert/quoted-price': {
+                                'cost': 4,
+                            },
+                            'spot/v1/convert/trade': {
+                                'cost': 4,
+                            },
+                            'spot/v1/loan/borrow': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/repay': {
+                                'cost': 2,
+                            },
+                            'spot/v1/loan/revise-pledge': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/order/orderCurrentList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/order/orderHistoryList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/order/closeTrackingOrder': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/order/updateTpsl': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/order/followerEndOrder': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/order/spotInfoList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/config/getTraderSettings': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/config/getFollowerSettings': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/user/myTraders': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/config/setFollowerConfig': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/user/myFollowers': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/config/setProductCode': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/user/removeTrader': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/getRemovableFollower': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/user/removeFollower': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/profit/totalProfitInfo': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/profit/totalProfitList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/profit/profitHisList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/profit/profitHisDetailList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/profit/waitProfitDetailList': {
+                                'cost': 2,
+                            },
+                            'spot/v1/trace/user/getTraderInfo': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/place-order': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/cancel-order': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/batch-orders': {
+                                'cost': 20,
+                            },
+                            'v2/spot/trade/batch-cancel-order': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/cancel-symbol-order': {
+                                'cost': 4,
+                            },
+                            'v2/spot/trade/place-plan-order': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/modify-plan-order': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/cancel-plan-order': {
+                                'cost': 1,
+                            },
+                            'v2/spot/trade/cancel-replace-order': {
+                                'cost': 2,
+                            },
+                            'v2/spot/trade/batch-cancel-plan-order': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/transfer': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/subaccount-transfer': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/withdrawal': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/cancel-withdrawal': {
+                                'cost': 2,
+                            },
+                            'v2/spot/wallet/modify-deposit-account': {
+                                'cost': 2,
+                            },
+                            'v2/spot/account/upgrade': {
+                                'cost': 20,
+                            },
                         },
                     },
                     'mix': {
                         'get': {
-                            'mix/v1/account/account': {'cost': 2},
-                            'mix/v1/account/accounts': {'cost': 2},
-                            'mix/v1/position/singlePosition': {'cost': 2},
-                            'mix/v1/position/singlePosition-v2': {'cost': 2},
-                            'mix/v1/position/allPosition': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/position/allPosition-v2': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/position/history-position': {'cost': 1},
-                            'mix/v1/account/accountBill': {'cost': 2},
-                            'mix/v1/account/accountBusinessBill': {'cost': 4},
-                            'mix/v1/order/current': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/order/marginCoinCurrent': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/order/history': {'cost': 2},
-                            'mix/v1/order/historyProductType': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/order/detail': {'cost': 2},
-                            'mix/v1/order/fills': {'cost': 2},
-                            'mix/v1/order/allFills': {'cost': 2},
-                            'mix/v1/plan/currentPlan': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/plan/historyPlan': {'cost': 2},
-                            'mix/v1/trace/currentTrack': {'cost': 2},
-                            'mix/v1/trace/followerOrder': {'cost': 2},
-                            'mix/v1/trace/followerHistoryOrders': {'cost': 2},
-                            'mix/v1/trace/historyTrack': {'cost': 2},
-                            'mix/v1/trace/summary': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/trace/profitSettleTokenIdGroup': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/trace/profitDateGroupList': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/trade/profitDateList': {'cost': 2},
-                            'mix/v1/trace/waitProfitDateList': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/trace/traderSymbols': {'cost': 1},  # 20 times/1s (UID) => 20/20 = 1
-                            'mix/v1/trace/traderList': {'cost': 2},
-                            'mix/v1/trace/traderDetail': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/queryTraceConfig': {'cost': 2},
-                            'v2/mix/account/account': {'cost': 2},
-                            'v2/mix/account/accounts': {'cost': 2},
-                            'v2/mix/account/sub-account-assets': {'cost': 200},
-                            'v2/mix/account/interest-history': {'cost': 4},
-                            'v2/mix/account/max-open': {'cost': 1},
-                            'v2/mix/account/liq-price': {'cost': 1},
-                            'v2/mix/account/open-count': {'cost': 2},
-                            'v2/mix/account/bill': {'cost': 2},
-                            'v2/mix/account/transfer-limits': {'cost': 20},
-                            'v2/mix/account/union-config': {'cost': 20},
-                            'v2/mix/account/switch-union-usdt': {'cost': 20},
-                            'v2/mix/account/isolated-symbols': {'cost': 2},
-                            'v2/mix/market/query-position-lever': {'cost': 2},
-                            'v2/mix/position/single-position': {'cost': 2},
-                            'v2/mix/position/all-position': {'cost': 4},
-                            'v2/mix/position/adlRank': {'cost': 4},
-                            'v2/mix/position/history-position': {'cost': 1},
-                            'v2/mix/order/detail': {'cost': 2},
-                            'v2/mix/order/fills': {'cost': 2},
-                            'v2/mix/order/fill-history': {'cost': 2},
-                            'v2/mix/order/orders-pending': {'cost': 2},
-                            'v2/mix/order/orders-history': {'cost': 2},
-                            'v2/mix/order/plan-sub-order': {'cost': 2},
-                            'v2/mix/order/orders-plan-pending': {'cost': 2},
-                            'v2/mix/order/orders-plan-history': {'cost': 2},
-                            'v2/mix/market/position-long-short': {'cost': 20},
+                            'mix/v1/account/account': {
+                                'cost': 2,
+                            },
+                            'mix/v1/account/accounts': {
+                                'cost': 2,
+                            },
+                            'mix/v1/position/singlePosition': {
+                                'cost': 2,
+                            },
+                            'mix/v1/position/singlePosition-v2': {
+                                'cost': 2,
+                            },
+                            'mix/v1/position/allPosition': {
+                                'cost': 4,
+                            },
+                            'mix/v1/position/allPosition-v2': {
+                                'cost': 4,
+                            },
+                            'mix/v1/position/history-position': {
+                                'cost': 1,
+                            },
+                            'mix/v1/account/accountBill': {
+                                'cost': 2,
+                            },
+                            'mix/v1/account/accountBusinessBill': {
+                                'cost': 4,
+                            },
+                            'mix/v1/order/current': {
+                                'cost': 1,
+                            },
+                            'mix/v1/order/marginCoinCurrent': {
+                                'cost': 1,
+                            },
+                            'mix/v1/order/history': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/historyProductType': {
+                                'cost': 4,
+                            },
+                            'mix/v1/order/detail': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/fills': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/allFills': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/currentPlan': {
+                                'cost': 1,
+                            },
+                            'mix/v1/plan/historyPlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/currentTrack': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/followerOrder': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/followerHistoryOrders': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/historyTrack': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/summary': {
+                                'cost': 1,
+                            },
+                            'mix/v1/trace/profitSettleTokenIdGroup': {
+                                'cost': 1,
+                            },
+                            'mix/v1/trace/profitDateGroupList': {
+                                'cost': 1,
+                            },
+                            'mix/v1/trade/profitDateList': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/waitProfitDateList': {
+                                'cost': 1,
+                            },
+                            'mix/v1/trace/traderSymbols': {
+                                'cost': 1,
+                            },
+                            'mix/v1/trace/traderList': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/traderDetail': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/queryTraceConfig': {
+                                'cost': 2,
+                            },
+                            'v2/mix/account/account': {
+                                'cost': 2,
+                            },
+                            'v2/mix/account/accounts': {
+                                'cost': 2,
+                            },
+                            'v2/mix/account/sub-account-assets': {
+                                'cost': 200,
+                            },
+                            'v2/mix/account/interest-history': {
+                                'cost': 4,
+                            },
+                            'v2/mix/account/max-open': {
+                                'cost': 1,
+                            },
+                            'v2/mix/account/liq-price': {
+                                'cost': 1,
+                            },
+                            'v2/mix/account/open-count': {
+                                'cost': 2,
+                            },
+                            'v2/mix/account/bill': {
+                                'cost': 2,
+                            },
+                            'v2/mix/account/transfer-limits': {
+                                'cost': 20,
+                            },
+                            'v2/mix/account/union-config': {
+                                'cost': 20,
+                            },
+                            'v2/mix/account/switch-union-usdt': {
+                                'cost': 20,
+                            },
+                            'v2/mix/account/isolated-symbols': {
+                                'cost': 2,
+                            },
+                            'v2/mix/market/query-position-lever': {
+                                'cost': 2,
+                            },
+                            'v2/mix/position/single-position': {
+                                'cost': 2,
+                            },
+                            'v2/mix/position/all-position': {
+                                'cost': 4,
+                            },
+                            'v2/mix/position/adlRank': {
+                                'cost': 4,
+                            },
+                            'v2/mix/position/history-position': {
+                                'cost': 1,
+                            },
+                            'v2/mix/order/detail': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/fills': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/fill-history': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/orders-pending': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/orders-history': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/plan-sub-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/orders-plan-pending': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/orders-plan-history': {
+                                'cost': 2,
+                            },
+                            'v2/mix/market/position-long-short': {
+                                'cost': 20,
+                            },
                         },
                         'post': {
-                            'mix/v1/account/sub-account-contract-assets': {'cost': 200},  # 0.1 times/1s (UID) => 20/0.1 = 200
-                            'mix/v1/account/open-count': {'cost': 1},
-                            'mix/v1/account/setLeverage': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/account/setMargin': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/account/setMarginMode': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/account/setPositionMode': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/order/placeOrder': {'cost': 2},
-                            'mix/v1/order/batch-orders': {'cost': 2},
-                            'mix/v1/order/cancel-order': {'cost': 2},
-                            'mix/v1/order/cancel-batch-orders': {'cost': 2},
-                            'mix/v1/order/modifyOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/order/cancel-symbol-orders': {'cost': 2},
-                            'mix/v1/order/cancel-all-orders': {'cost': 2},
-                            'mix/v1/order/close-all-positions': {'cost': 20},
-                            'mix/v1/plan/placePlan': {'cost': 2},
-                            'mix/v1/plan/modifyPlan': {'cost': 2},
-                            'mix/v1/plan/modifyPlanPreset': {'cost': 2},
-                            'mix/v1/plan/placeTPSL': {'cost': 2},
-                            'mix/v1/plan/placeTrailStop': {'cost': 2},
-                            'mix/v1/plan/placePositionsTPSL': {'cost': 2},
-                            'mix/v1/plan/modifyTPSLPlan': {'cost': 2},
-                            'mix/v1/plan/cancelPlan': {'cost': 2},
-                            'mix/v1/plan/cancelSymbolPlan': {'cost': 2},
-                            'mix/v1/plan/cancelAllPlan': {'cost': 2},
-                            'mix/v1/trace/closeTrackOrder': {'cost': 2},
-                            'mix/v1/trace/modifyTPSL': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/closeTrackOrderBySymbol': {'cost': 2},
-                            'mix/v1/trace/setUpCopySymbols': {'cost': 2},
-                            'mix/v1/trace/followerSetBatchTraceConfig': {'cost': 2},
-                            'mix/v1/trace/followerCloseByTrackingNo': {'cost': 2},
-                            'mix/v1/trace/followerCloseByAll': {'cost': 2},
-                            'mix/v1/trace/followerSetTpsl': {'cost': 2},
-                            'mix/v1/trace/cancelCopyTrader': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'mix/v1/trace/traderUpdateConfig': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/myTraderList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/myFollowerList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/removeFollower': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/public/getFollowerConfig': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/report/order/historyList': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'mix/v1/trace/report/order/currentList': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'mix/v1/trace/queryTraderTpslRatioConfig': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'mix/v1/trace/traderUpdateTpslRatioConfig': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/mix/account/set-auto-margin': {'cost': 4},
-                            'v2/mix/account/set-leverage': {'cost': 4},
-                            'v2/mix/account/set-all-leverage': {'cost': 4},
-                            'v2/mix/account/set-margin': {'cost': 4},
-                            'v2/mix/account/set-asset-mode': {'cost': 10},
-                            'v2/mix/account/set-margin-mode': {'cost': 4},
-                            'v2/mix/account/union-convert': {'cost': 20},
-                            'v2/mix/account/set-position-mode': {'cost': 4},
-                            'v2/mix/order/place-order': {'cost': 2},
-                            'v2/mix/order/click-backhand': {'cost': 20},
-                            'v2/mix/order/batch-place-order': {'cost': 20},
-                            'v2/mix/order/modify-order': {'cost': 2},
-                            'v2/mix/order/cancel-order': {'cost': 2},
-                            'v2/mix/order/batch-cancel-orders': {'cost': 2},
-                            'v2/mix/order/close-positions': {'cost': 20},
-                            'v2/mix/order/cancel-all-orders': {'cost': 20},
-                            'v2/mix/order/place-tpsl-order': {'cost': 2},
-                            'v2/mix/order/place-pos-tpsl': {'cost': 2},
-                            'v2/mix/order/place-plan-order': {'cost': 2},
-                            'v2/mix/order/modify-tpsl-order': {'cost': 2},
-                            'v2/mix/order/modify-plan-order': {'cost': 2},
-                            'v2/mix/order/cancel-plan-order': {'cost': 2},
+                            'mix/v1/account/sub-account-contract-assets': {
+                                'cost': 200,
+                            },
+                            'mix/v1/account/open-count': {
+                                'cost': 1,
+                            },
+                            'mix/v1/account/setLeverage': {
+                                'cost': 4,
+                            },
+                            'mix/v1/account/setMargin': {
+                                'cost': 4,
+                            },
+                            'mix/v1/account/setMarginMode': {
+                                'cost': 4,
+                            },
+                            'mix/v1/account/setPositionMode': {
+                                'cost': 4,
+                            },
+                            'mix/v1/order/placeOrder': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/batch-orders': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/cancel-order': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/cancel-batch-orders': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/modifyOrder': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/cancel-symbol-orders': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/cancel-all-orders': {
+                                'cost': 2,
+                            },
+                            'mix/v1/order/close-all-positions': {
+                                'cost': 20,
+                            },
+                            'mix/v1/plan/placePlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/modifyPlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/modifyPlanPreset': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/placeTPSL': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/placeTrailStop': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/placePositionsTPSL': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/modifyTPSLPlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/cancelPlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/cancelSymbolPlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/plan/cancelAllPlan': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/closeTrackOrder': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/modifyTPSL': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/closeTrackOrderBySymbol': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/setUpCopySymbols': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/followerSetBatchTraceConfig': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/followerCloseByTrackingNo': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/followerCloseByAll': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/followerSetTpsl': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/cancelCopyTrader': {
+                                'cost': 4,
+                            },
+                            'mix/v1/trace/traderUpdateConfig': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/myTraderList': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/myFollowerList': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/removeFollower': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/public/getFollowerConfig': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/report/order/historyList': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/report/order/currentList': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/queryTraderTpslRatioConfig': {
+                                'cost': 2,
+                            },
+                            'mix/v1/trace/traderUpdateTpslRatioConfig': {
+                                'cost': 2,
+                            },
+                            'v2/mix/account/set-auto-margin': {
+                                'cost': 4,
+                            },
+                            'v2/mix/account/set-leverage': {
+                                'cost': 4,
+                            },
+                            'v2/mix/account/set-all-leverage': {
+                                'cost': 4,
+                            },
+                            'v2/mix/account/set-margin': {
+                                'cost': 4,
+                            },
+                            'v2/mix/account/set-asset-mode': {
+                                'cost': 10,
+                            },
+                            'v2/mix/account/set-margin-mode': {
+                                'cost': 4,
+                            },
+                            'v2/mix/account/union-convert': {
+                                'cost': 20,
+                            },
+                            'v2/mix/account/set-position-mode': {
+                                'cost': 4,
+                            },
+                            'v2/mix/order/place-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/click-backhand': {
+                                'cost': 20,
+                            },
+                            'v2/mix/order/batch-place-order': {
+                                'cost': 20,
+                            },
+                            'v2/mix/order/modify-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/cancel-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/batch-cancel-orders': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/close-positions': {
+                                'cost': 20,
+                            },
+                            'v2/mix/order/cancel-all-orders': {
+                                'cost': 20,
+                            },
+                            'v2/mix/order/place-tpsl-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/place-pos-tpsl': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/place-plan-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/modify-tpsl-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/modify-plan-order': {
+                                'cost': 2,
+                            },
+                            'v2/mix/order/cancel-plan-order': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'user': {
                         'get': {
-                            'user/v1/fee/query': {'cost': 2},
-                            'user/v1/sub/virtual-list': {'cost': 2},
-                            'user/v1/sub/virtual-api-list': {'cost': 2},
-                            'user/v1/tax/spot-record': {'cost': 1},
-                            'user/v1/tax/future-record': {'cost': 1},
-                            'user/v1/tax/margin-record': {'cost': 1},
-                            'user/v1/tax/p2p-record': {'cost': 1},
-                            'v2/user/virtual-subaccount-list': {'cost': 2},
-                            'v2/user/virtual-subaccount-apikey-list': {'cost': 2},
+                            'user/v1/fee/query': {
+                                'cost': 2,
+                            },
+                            'user/v1/sub/virtual-list': {
+                                'cost': 2,
+                            },
+                            'user/v1/sub/virtual-api-list': {
+                                'cost': 2,
+                            },
+                            'user/v1/tax/spot-record': {
+                                'cost': 1,
+                            },
+                            'user/v1/tax/future-record': {
+                                'cost': 1,
+                            },
+                            'user/v1/tax/margin-record': {
+                                'cost': 1,
+                            },
+                            'user/v1/tax/p2p-record': {
+                                'cost': 1,
+                            },
+                            'v2/user/virtual-subaccount-list': {
+                                'cost': 2,
+                            },
+                            'v2/user/virtual-subaccount-apikey-list': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'user/v1/sub/virtual-create': {'cost': 4},
-                            'user/v1/sub/virtual-modify': {'cost': 4},
-                            'user/v1/sub/virtual-api-batch-create': {'cost': 20},  # 1 times/1s (UID) => 20/1 = 20
-                            'user/v1/sub/virtual-api-create': {'cost': 4},
-                            'user/v1/sub/virtual-api-modify': {'cost': 4},
-                            'v2/user/create-virtual-subaccount': {'cost': 4},
-                            'v2/user/modify-virtual-subaccount': {'cost': 4},
-                            'v2/user/batch-create-subaccount-and-apikey': {'cost': 20},
-                            'v2/user/create-virtual-subaccount-apikey': {'cost': 4},
-                            'v2/user/modify-virtual-subaccount-apikey': {'cost': 4},
-                            'v2/user/create-agent-subaccount': {'cost': 20},
+                            'user/v1/sub/virtual-create': {
+                                'cost': 4,
+                            },
+                            'user/v1/sub/virtual-modify': {
+                                'cost': 4,
+                            },
+                            'user/v1/sub/virtual-api-batch-create': {
+                                'cost': 20,
+                            },
+                            'user/v1/sub/virtual-api-create': {
+                                'cost': 4,
+                            },
+                            'user/v1/sub/virtual-api-modify': {
+                                'cost': 4,
+                            },
+                            'v2/user/create-virtual-subaccount': {
+                                'cost': 4,
+                            },
+                            'v2/user/modify-virtual-subaccount': {
+                                'cost': 4,
+                            },
+                            'v2/user/batch-create-subaccount-and-apikey': {
+                                'cost': 20,
+                            },
+                            'v2/user/create-virtual-subaccount-apikey': {
+                                'cost': 4,
+                            },
+                            'v2/user/modify-virtual-subaccount-apikey': {
+                                'cost': 4,
+                            },
+                            'v2/user/create-agent-subaccount': {
+                                'cost': 20,
+                            },
                         },
                     },
                     'p2p': {
                         'get': {
-                            'p2p/v1/merchant/merchantList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'p2p/v1/merchant/merchantInfo': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'p2p/v1/merchant/advList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'p2p/v1/merchant/orderList': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/p2p/merchantList': {'cost': 2},
-                            'v2/p2p/merchantInfo': {'cost': 2},
-                            'v2/p2p/orderList': {'cost': 2},
-                            'v2/p2p/advList': {'cost': 2},
+                            'p2p/v1/merchant/merchantList': {
+                                'cost': 2,
+                            },
+                            'p2p/v1/merchant/merchantInfo': {
+                                'cost': 2,
+                            },
+                            'p2p/v1/merchant/advList': {
+                                'cost': 2,
+                            },
+                            'p2p/v1/merchant/orderList': {
+                                'cost': 2,
+                            },
+                            'v2/p2p/merchantList': {
+                                'cost': 2,
+                            },
+                            'v2/p2p/merchantInfo': {
+                                'cost': 2,
+                            },
+                            'v2/p2p/orderList': {
+                                'cost': 2,
+                            },
+                            'v2/p2p/advList': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'broker': {
                         'get': {
-                            'broker/v1/account/info': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'broker/v1/account/sub-list': {'cost': 20},  # 1 times/1s (UID) => 20/1 = 20
-                            'broker/v1/account/sub-email': {'cost': 20},  # 1 times/1s (UID) => 20/1 = 20
-                            'broker/v1/account/sub-spot-assets': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'broker/v1/account/sub-future-assets': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'broker/v1/account/subaccount-transfer': {'cost': 1},  # unknown
-                            'broker/v1/account/subaccount-deposit': {'cost': 1},  # unknown
-                            'broker/v1/account/subaccount-withdrawal': {'cost': 1},  # unknown
-                            'broker/v1/account/sub-api-list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/broker/account/info': {'cost': 2},
-                            'v2/broker/account/subaccount-list': {'cost': 20},
-                            'v2/broker/account/subaccount-email': {'cost': 2},
-                            'v2/broker/account/subaccount-spot-assets': {'cost': 2},
-                            'v2/broker/account/subaccount-future-assets': {'cost': 2},
-                            'v2/broker/manage/subaccount-apikey-list': {'cost': 2},
-                            'v2/broker/sub-customer-list': {'cost': 2},
-                            'v2/broker/agent-commission': {'cost': 2},
-                            'v2/broker/customer-commissions': {'cost': 2},
-                            'v2/broker/customer-kyc-result': {'cost': 2},
-                            'v2/broker/order-commission': {'cost': 1},
-                            'v2/broker/rebate-info': {'cost': 1},
-                            'v2/broker/total-commission': {'cost': 1},
+                            'broker/v1/account/info': {
+                                'cost': 2,
+                            },
+                            'broker/v1/account/sub-list': {
+                                'cost': 20,
+                            },
+                            'broker/v1/account/sub-email': {
+                                'cost': 20,
+                            },
+                            'broker/v1/account/sub-spot-assets': {
+                                'cost': 2,
+                            },
+                            'broker/v1/account/sub-future-assets': {
+                                'cost': 2,
+                            },
+                            'broker/v1/account/subaccount-transfer': {
+                                'cost': 1,
+                            },
+                            'broker/v1/account/subaccount-deposit': {
+                                'cost': 1,
+                            },
+                            'broker/v1/account/subaccount-withdrawal': {
+                                'cost': 1,
+                            },
+                            'broker/v1/account/sub-api-list': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/info': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/subaccount-list': {
+                                'cost': 20,
+                            },
+                            'v2/broker/account/subaccount-email': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/subaccount-spot-assets': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/subaccount-future-assets': {
+                                'cost': 2,
+                            },
+                            'v2/broker/manage/subaccount-apikey-list': {
+                                'cost': 2,
+                            },
+                            'v2/broker/sub-customer-list': {
+                                'cost': 2,
+                            },
+                            'v2/broker/agent-commission': {
+                                'cost': 2,
+                            },
+                            'v2/broker/customer-commissions': {
+                                'cost': 2,
+                            },
+                            'v2/broker/customer-kyc-result': {
+                                'cost': 2,
+                            },
+                            'v2/broker/order-commission': {
+                                'cost': 1,
+                            },
+                            'v2/broker/rebate-info': {
+                                'cost': 1,
+                            },
+                            'v2/broker/total-commission': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'broker/v1/account/sub-create': {'cost': 20},  # 1 times/1s (UID) => 20/1 = 20
-                            'broker/v1/account/sub-modify': {'cost': 20},  # 1 times/1s (UID) => 20/1 = 20
-                            'broker/v1/account/sub-modify-email': {'cost': 20},  # 1 times/1s (UID) => 20/1 = 20
-                            'broker/v1/account/sub-address': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'broker/v1/account/sub-withdrawal': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'broker/v1/account/sub-auto-transfer': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'broker/v1/account/sub-api-create': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'broker/v1/account/sub-api-modify': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/broker/account/modify-subaccount-email': {'cost': 2},
-                            'v2/broker/account/create-subaccount': {'cost': 20},
-                            'v2/broker/account/modify-subaccount': {'cost': 20},
-                            'v2/broker/account/subaccount-address': {'cost': 2},
-                            'v2/broker/account/subaccount-withdrawal': {'cost': 2},
-                            'v2/broker/account/set-subaccount-autotransfer': {'cost': 2},
-                            'v2/broker/manage/create-subaccount-apikey': {'cost': 2},
-                            'v2/broker/manage/modify-subaccount-apikey': {'cost': 2},
-                            'v2/broker/customer-asset': {'cost': 2},
-                            'v2/broker/customer-deposit': {'cost': 2},
-                            'v2/broker/customer-list': {'cost': 2},
-                            'v2/broker/customer-trade-volume': {'cost': 2},
+                            'broker/v1/account/sub-create': {
+                                'cost': 20,
+                            },
+                            'broker/v1/account/sub-modify': {
+                                'cost': 20,
+                            },
+                            'broker/v1/account/sub-modify-email': {
+                                'cost': 20,
+                            },
+                            'broker/v1/account/sub-address': {
+                                'cost': 2,
+                            },
+                            'broker/v1/account/sub-withdrawal': {
+                                'cost': 2,
+                            },
+                            'broker/v1/account/sub-auto-transfer': {
+                                'cost': 4,
+                            },
+                            'broker/v1/account/sub-api-create': {
+                                'cost': 2,
+                            },
+                            'broker/v1/account/sub-api-modify': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/modify-subaccount-email': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/create-subaccount': {
+                                'cost': 20,
+                            },
+                            'v2/broker/account/modify-subaccount': {
+                                'cost': 20,
+                            },
+                            'v2/broker/account/subaccount-address': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/subaccount-withdrawal': {
+                                'cost': 2,
+                            },
+                            'v2/broker/account/set-subaccount-autotransfer': {
+                                'cost': 2,
+                            },
+                            'v2/broker/manage/create-subaccount-apikey': {
+                                'cost': 2,
+                            },
+                            'v2/broker/manage/modify-subaccount-apikey': {
+                                'cost': 2,
+                            },
+                            'v2/broker/customer-asset': {
+                                'cost': 2,
+                            },
+                            'v2/broker/customer-deposit': {
+                                'cost': 2,
+                            },
+                            'v2/broker/customer-list': {
+                                'cost': 2,
+                            },
+                            'v2/broker/customer-trade-volume': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'margin': {
                         'get': {
-                            'margin/v1/cross/account/riskRate': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/account/maxTransferOutAmount': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/maxTransferOutAmount': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/order/openOrders': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/order/history': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/order/fills': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/loan/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/repay/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/interest/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/liquidation/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/fin/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/openOrders': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/history': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/fills': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/loan/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/repay/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/interest/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/liquidation/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/fin/list': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/account/assets': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'margin/v1/isolated/account/assets': {'cost': 2},  # 10 times/1s (IP) => 20/10 = 2
-                            'v2/margin/crossed/borrow-history': {'cost': 2},
-                            'v2/margin/crossed/repay-history': {'cost': 2},
-                            'v2/margin/crossed/interest-history': {'cost': 2},
-                            'v2/margin/crossed/liquidation-history': {'cost': 2},
-                            'v2/margin/crossed/financial-records': {'cost': 2},
-                            'v2/margin/crossed/account/assets': {'cost': 2},
-                            'v2/margin/crossed/account/risk-rate': {'cost': 2},
-                            'v2/margin/crossed/account/max-borrowable-amount': {'cost': 2},
-                            'v2/margin/crossed/account/max-transfer-out-amount': {'cost': 2},
-                            'v2/margin/crossed/interest-rate-and-limit': {'cost': 2},
-                            'v2/margin/crossed/tier-data': {'cost': 2},
-                            'v2/margin/crossed/open-orders': {'cost': 2},
-                            'v2/margin/crossed/history-orders': {'cost': 2},
-                            'v2/margin/crossed/fills': {'cost': 2},
-                            'v2/margin/isolated/borrow-history': {'cost': 2},
-                            'v2/margin/isolated/repay-history': {'cost': 2},
-                            'v2/margin/isolated/interest-history': {'cost': 2},
-                            'v2/margin/isolated/liquidation-history': {'cost': 2},
-                            'v2/margin/isolated/financial-records': {'cost': 2},
-                            'v2/margin/isolated/account/assets': {'cost': 2},
-                            'v2/margin/isolated/account/risk-rate': {'cost': 2},
-                            'v2/margin/isolated/account/max-borrowable-amount': {'cost': 2},
-                            'v2/margin/isolated/account/max-transfer-out-amount': {'cost': 2},
-                            'v2/margin/isolated/interest-rate-and-limit': {'cost': 2},
-                            'v2/margin/isolated/tier-data': {'cost': 2},
-                            'v2/margin/isolated/open-orders': {'cost': 2},
-                            'v2/margin/isolated/history-orders': {'cost': 2},
-                            'v2/margin/isolated/fills': {'cost': 2},
+                            'margin/v1/cross/account/riskRate': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/account/maxTransferOutAmount': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/maxTransferOutAmount': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/order/openOrders': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/order/history': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/order/fills': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/loan/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/repay/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/interest/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/liquidation/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/fin/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/openOrders': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/history': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/fills': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/loan/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/repay/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/interest/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/liquidation/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/fin/list': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/account/assets': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/assets': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/borrow-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/repay-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/interest-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/liquidation-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/financial-records': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/assets': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/risk-rate': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/max-borrowable-amount': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/max-transfer-out-amount': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/interest-rate-and-limit': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/tier-data': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/open-orders': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/history-orders': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/fills': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/borrow-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/repay-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/interest-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/liquidation-history': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/financial-records': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/assets': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/risk-rate': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/max-borrowable-amount': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/max-transfer-out-amount': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/interest-rate-and-limit': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/tier-data': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/open-orders': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/history-orders': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/fills': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'margin/v1/cross/account/borrow': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/borrow': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/account/repay': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/repay': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/riskRate': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/account/maxBorrowableAmount': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/maxBorrowableAmount': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/flashRepay': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/account/queryFlashRepayStatus': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/account/flashRepay': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/account/queryFlashRepayStatus': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/order/placeOrder': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'margin/v1/isolated/order/batchPlaceOrder': {'cost': 4},  # 5 times/1s (UID) => 20/5 = 4
-                            'margin/v1/isolated/order/cancelOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/isolated/order/batchCancelOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/placeOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/batchPlaceOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/cancelOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'margin/v1/cross/order/batchCancelOrder': {'cost': 2},  # 10 times/1s (UID) => 20/10 = 2
-                            'v2/margin/crossed/account/borrow': {'cost': 2},
-                            'v2/margin/crossed/account/repay': {'cost': 2},
-                            'v2/margin/crossed/account/flash-repay': {'cost': 2},
-                            'v2/margin/crossed/account/query-flash-repay-status': {'cost': 2},
-                            'v2/margin/crossed/place-order': {'cost': 2},
-                            'v2/margin/crossed/batch-place-order': {'cost': 2},
-                            'v2/margin/crossed/cancel-order': {'cost': 2},
-                            'v2/margin/crossed/batch-cancel-order': {'cost': 2},
-                            'v2/margin/isolated/account/borrow': {'cost': 2},
-                            'v2/margin/isolated/account/repay': {'cost': 2},
-                            'v2/margin/isolated/account/flash-repay': {'cost': 2},
-                            'v2/margin/isolated/account/query-flash-repay-status': {'cost': 2},
-                            'v2/margin/isolated/place-order': {'cost': 2},
-                            'v2/margin/isolated/batch-place-order': {'cost': 2},
-                            'v2/margin/isolated/cancel-order': {'cost': 2},
-                            'v2/margin/isolated/batch-cancel-order': {'cost': 2},
+                            'margin/v1/cross/account/borrow': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/borrow': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/account/repay': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/repay': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/riskRate': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/account/maxBorrowableAmount': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/maxBorrowableAmount': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/flashRepay': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/account/queryFlashRepayStatus': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/account/flashRepay': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/account/queryFlashRepayStatus': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/order/placeOrder': {
+                                'cost': 4,
+                            },
+                            'margin/v1/isolated/order/batchPlaceOrder': {
+                                'cost': 4,
+                            },
+                            'margin/v1/isolated/order/cancelOrder': {
+                                'cost': 2,
+                            },
+                            'margin/v1/isolated/order/batchCancelOrder': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/placeOrder': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/batchPlaceOrder': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/cancelOrder': {
+                                'cost': 2,
+                            },
+                            'margin/v1/cross/order/batchCancelOrder': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/borrow': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/repay': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/flash-repay': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/account/query-flash-repay-status': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/place-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/batch-place-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/cancel-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/crossed/batch-cancel-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/borrow': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/repay': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/flash-repay': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/account/query-flash-repay-status': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/place-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/batch-place-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/cancel-order': {
+                                'cost': 2,
+                            },
+                            'v2/margin/isolated/batch-cancel-order': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'copy': {
                         'get': {
-                            'v2/copy/mix-trader/order-current-track': {'cost': 2},
-                            'v2/copy/mix-trader/order-history-track': {'cost': 2},
-                            'v2/copy/mix-trader/order-total-detail': {'cost': 2},
-                            'v2/copy/mix-trader/profit-history-summarys': {'cost': 1},
-                            'v2/copy/mix-trader/profit-history-details': {'cost': 1},
-                            'v2/copy/mix-trader/profit-details': {'cost': 1},
-                            'v2/copy/mix-trader/profits-group-coin-date': {'cost': 1},
-                            'v2/copy/mix-trader/config-query-symbols': {'cost': 1},
-                            'v2/copy/mix-trader/config-query-followers': {'cost': 2},
-                            'v2/copy/mix-follower/query-current-orders': {'cost': 2},
-                            'v2/copy/mix-follower/query-history-orders': {'cost': 1},
-                            'v2/copy/mix-follower/query-settings': {'cost': 2},
-                            'v2/copy/mix-follower/query-traders': {'cost': 2},
-                            'v2/copy/mix-follower/query-quantity-limit': {'cost': 2},
-                            'v2/copy/mix-broker/query-traders': {'cost': 2},
-                            'v2/copy/mix-broker/query-history-traces': {'cost': 2},
-                            'v2/copy/mix-broker/query-current-traces': {'cost': 2},
-                            'v2/copy/spot-trader/profit-summarys': {'cost': 2},
-                            'v2/copy/spot-trader/profit-history-details': {'cost': 2},
-                            'v2/copy/spot-trader/profit-details': {'cost': 2},
-                            'v2/copy/spot-trader/order-total-detail': {'cost': 2},
-                            'v2/copy/spot-trader/order-history-track': {'cost': 2},
-                            'v2/copy/spot-trader/order-current-track': {'cost': 2},
-                            'v2/copy/spot-trader/config-query-settings': {'cost': 2},
-                            'v2/copy/spot-trader/config-query-followers': {'cost': 2},
-                            'v2/copy/spot-follower/query-traders': {'cost': 2},
-                            'v2/copy/spot-follower/query-trader-symbols': {'cost': 2},
-                            'v2/copy/spot-follower/query-settings': {'cost': 2},
-                            'v2/copy/spot-follower/query-history-orders': {'cost': 2},
-                            'v2/copy/spot-follower/query-current-orders': {'cost': 2},
+                            'v2/copy/mix-trader/order-current-track': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/order-history-track': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/order-total-detail': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/profit-history-summarys': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-trader/profit-history-details': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-trader/profit-details': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-trader/profits-group-coin-date': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-trader/config-query-symbols': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-trader/config-query-followers': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/query-current-orders': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/query-history-orders': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-follower/query-settings': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/query-traders': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/query-quantity-limit': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-broker/query-traders': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-broker/query-history-traces': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-broker/query-current-traces': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/profit-summarys': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/profit-history-details': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/profit-details': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/order-total-detail': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/order-history-track': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/order-current-track': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/config-query-settings': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/config-query-followers': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/query-traders': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/query-trader-symbols': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/query-settings': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/query-history-orders': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/query-current-orders': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'v2/copy/mix-trader/order-modify-tpsl': {'cost': 2},
-                            'v2/copy/mix-trader/order-close-positions': {'cost': 2},
-                            'v2/copy/mix-trader/config-setting-symbols': {'cost': 2},
-                            'v2/copy/mix-trader/config-setting-base': {'cost': 2},
-                            'v2/copy/mix-trader/config-remove-follower': {'cost': 2},
-                            'v2/copy/mix-follower/setting-tpsl': {'cost': 1},
-                            'v2/copy/mix-follower/settings': {'cost': 2},
-                            'v2/copy/mix-follower/close-positions': {'cost': 2},
-                            'v2/copy/mix-follower/cancel-trader': {'cost': 4},
-                            'v2/copy/spot-trader/order-modify-tpsl': {'cost': 2},
-                            'v2/copy/spot-trader/order-close-tracking': {'cost': 2},
-                            'v2/copy/spot-trader/config-setting-symbols': {'cost': 2},
-                            'v2/copy/spot-trader/config-remove-follower': {'cost': 2},
-                            'v2/copy/spot-follower/stop-order': {'cost': 2},
-                            'v2/copy/spot-follower/settings': {'cost': 2},
-                            'v2/copy/spot-follower/setting-tpsl': {'cost': 2},
-                            'v2/copy/spot-follower/order-close-tracking': {'cost': 2},
-                            'v2/copy/spot-follower/cancel-trader': {'cost': 2},
+                            'v2/copy/mix-trader/order-modify-tpsl': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/order-close-positions': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/config-setting-symbols': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/config-setting-base': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-trader/config-remove-follower': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/setting-tpsl': {
+                                'cost': 1,
+                            },
+                            'v2/copy/mix-follower/settings': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/close-positions': {
+                                'cost': 2,
+                            },
+                            'v2/copy/mix-follower/cancel-trader': {
+                                'cost': 4,
+                            },
+                            'v2/copy/spot-trader/order-modify-tpsl': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/order-close-tracking': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/config-setting-symbols': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-trader/config-remove-follower': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/stop-order': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/settings': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/setting-tpsl': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/order-close-tracking': {
+                                'cost': 2,
+                            },
+                            'v2/copy/spot-follower/cancel-trader': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'tax': {
                         'get': {
-                            'v2/tax/spot-record': {'cost': 20},
-                            'v2/tax/future-record': {'cost': 20},
-                            'v2/tax/margin-record': {'cost': 20},
-                            'v2/tax/p2p-record': {'cost': 20},
+                            'v2/tax/spot-record': {
+                                'cost': 20,
+                            },
+                            'v2/tax/future-record': {
+                                'cost': 20,
+                            },
+                            'v2/tax/margin-record': {
+                                'cost': 20,
+                            },
+                            'v2/tax/p2p-record': {
+                                'cost': 20,
+                            },
                         },
                     },
                     'convert': {
                         'get': {
-                            'v2/convert/currencies': {'cost': 2},
-                            'v2/convert/quoted-price': {'cost': 2},
-                            'v2/convert/convert-record': {'cost': 2},
-                            'v2/convert/bgb-convert-coin-list': {'cost': 2},
-                            'v2/convert/bgb-convert-records': {'cost': 2},
+                            'v2/convert/currencies': {
+                                'cost': 2,
+                            },
+                            'v2/convert/quoted-price': {
+                                'cost': 2,
+                            },
+                            'v2/convert/convert-record': {
+                                'cost': 2,
+                            },
+                            'v2/convert/bgb-convert-coin-list': {
+                                'cost': 2,
+                            },
+                            'v2/convert/bgb-convert-records': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'v2/convert/trade': {'cost': 2},
-                            'v2/convert/bgb-convert': {'cost': 2},
+                            'v2/convert/trade': {
+                                'cost': 2,
+                            },
+                            'v2/convert/bgb-convert': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'earn': {
                         'get': {
-                            'v2/earn/savings/product': {'cost': 2},
-                            'v2/earn/savings/account': {'cost': 2},
-                            'v2/earn/savings/assets': {'cost': 2},
-                            'v2/earn/savings/records': {'cost': 2},
-                            'v2/earn/savings/subscribe-info': {'cost': 2},
-                            'v2/earn/savings/subscribe-result': {'cost': 2},
-                            'v2/earn/savings/redeem-result': {'cost': 2},
-                            'v2/earn/sharkfin/product': {'cost': 2},
-                            'v2/earn/sharkfin/account': {'cost': 2},
-                            'v2/earn/sharkfin/assets': {'cost': 2},
-                            'v2/earn/sharkfin/records': {'cost': 2},
-                            'v2/earn/sharkfin/subscribe-info': {'cost': 2},
-                            'v2/earn/sharkfin/subscribe-result': {'cost': 4},
-                            'v2/earn/loan/ongoing-orders': {'cost': 2},
-                            'v2/earn/loan/repay-history': {'cost': 2},
-                            'v2/earn/loan/revise-history': {'cost': 2},
-                            'v2/earn/loan/borrow-history': {'cost': 2},
-                            'v2/earn/loan/debts': {'cost': 2},
-                            'v2/earn/loan/reduces': {'cost': 2},
-                            'v2/earn/account/assets': {'cost': 2},
-                            'v2/earn/elite/product': {'cost': 4},
-                            'v2/earn/elite/assets': {'cost': 4},
-                            'v2/earn/elite/records': {'cost': 4},
-                            'v2/earn/elite/subscribe-info': {'cost': 4},
-                            'v2/earn/elite/subscribe-result': {'cost': 4},
-                            'v2/earn/elite/redeem-info': {'cost': 4},
+                            'v2/earn/savings/product': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/account': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/assets': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/records': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/subscribe-info': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/subscribe-result': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/redeem-result': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/product': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/account': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/assets': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/records': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/subscribe-info': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/subscribe-result': {
+                                'cost': 4,
+                            },
+                            'v2/earn/loan/ongoing-orders': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/repay-history': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/revise-history': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/borrow-history': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/debts': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/reduces': {
+                                'cost': 2,
+                            },
+                            'v2/earn/account/assets': {
+                                'cost': 2,
+                            },
+                            'v2/earn/elite/product': {
+                                'cost': 4,
+                            },
+                            'v2/earn/elite/assets': {
+                                'cost': 4,
+                            },
+                            'v2/earn/elite/records': {
+                                'cost': 4,
+                            },
+                            'v2/earn/elite/subscribe-info': {
+                                'cost': 4,
+                            },
+                            'v2/earn/elite/subscribe-result': {
+                                'cost': 4,
+                            },
+                            'v2/earn/elite/redeem-info': {
+                                'cost': 4,
+                            },
                         },
                         'post': {
-                            'v2/earn/savings/subscribe': {'cost': 2},
-                            'v2/earn/savings/redeem': {'cost': 2},
-                            'v2/earn/sharkfin/subscribe': {'cost': 2},
-                            'v2/earn/loan/borrow': {'cost': 2},
-                            'v2/earn/loan/repay': {'cost': 2},
-                            'v2/earn/loan/revise-pledge': {'cost': 2},
-                            'v2/earn/elite/subscribe': {'cost': 4},
-                            'v2/earn/elite/redeem': {'cost': 4},
+                            'v2/earn/savings/subscribe': {
+                                'cost': 2,
+                            },
+                            'v2/earn/savings/redeem': {
+                                'cost': 2,
+                            },
+                            'v2/earn/sharkfin/subscribe': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/borrow': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/repay': {
+                                'cost': 2,
+                            },
+                            'v2/earn/loan/revise-pledge': {
+                                'cost': 2,
+                            },
+                            'v2/earn/elite/subscribe': {
+                                'cost': 4,
+                            },
+                            'v2/earn/elite/redeem': {
+                                'cost': 4,
+                            },
                         },
                     },
                     'common': {
                         'get': {
-                            'v2/common/trade-rate': {'cost': 2},
+                            'v2/common/trade-rate': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'uta': {
                         'get': {
-                            'v3/account/assets': {'cost': 1},
-                            'v3/account/funding-assets': {'cost': 1},
-                            'v3/account/settings': {'cost': 1},
-                            'v3/account/financial-records': {'cost': 1},
-                            'v3/account/repayable-coins': {'cost': 2},
-                            'v3/account/payment-coins': {'cost': 2},
-                            'v3/account/convert-records': {'cost': 1},
-                            'v3/account/deduct-info': {'cost': 20},
-                            'v3/account/fee-rate': {'cost': 6.6667},
-                            'v3/account/switch-status': {'cost': 4},
-                            'v3/account/max-transferable': {'cost': 6.6667},
-                            'v3/account/open-interest-limit': {'cost': 4},
-                            'v3/account/sub-unified-assets': {'cost': 20},
-                            'v3/account/transferable-coins': {'cost': 2},
-                            'v3/account/sub-transfer-record': {'cost': 4},
-                            'v3/account/deposit-address': {'cost': 2},
-                            'v3/account/sub-deposit-address': {'cost': 2},
-                            'v3/account/deposit-records': {'cost': 2},
-                            'v3/account/sub-deposit-records': {'cost': 2},
-                            'v3/account/withdrawal-records': {'cost': 2},
-                            'v3/broker/sub-list': {'cost': 1},
-                            'v3/broker/all-sub-deposit-withdrawal': {'cost': 1},
-                            'v3/broker/commission': {'cost': 1},
-                            'v3/broker/query-sub-apikey': {'cost': 1},
-                            'v3/ins-loan/transfered': {'cost': 6.6667},
-                            'v3/ins-loan/symbols': {'cost': 6.6667},
-                            'v3/ins-loan/risk-unit': {'cost': 6.6667},
-                            'v3/ins-loan/repaid-history': {'cost': 6.6667},
-                            'v3/ins-loan/product-infos': {'cost': 6.6667},
-                            'v3/ins-loan/loan-order': {'cost': 6.6667},
-                            'v3/ins-loan/ltv-convert': {'cost': 6.6667},
-                            'v3/ins-loan/ensure-coins-convert': {'cost': 6.6667},
-                            'v3/loan/coins': {'cost': 2},
-                            'v3/loan/interest': {'cost': 2},
-                            'v3/loan/borrow-ongoing': {'cost': 2},
-                            'v3/loan/borrow-history': {'cost': 2},
-                            'v3/loan/repay-history': {'cost': 2},
-                            'v3/loan/pledge-rate-history': {'cost': 2},
-                            'v3/loan/debts': {'cost': 2},
-                            'v3/loan/reduces': {'cost': 2},
-                            'v3/position/current-position': {'cost': 1},
-                            'v3/position/history-position': {'cost': 1},
-                            'v3/position/adlRank': {'cost': 20},
-                            'v3/account/reality-orderbook': {'cost': 2},
-                            'v3/account/reality-fills': {'cost': 2},
-                            'v3/stockplus/asset/transfer-records': {'cost': 2},
-                            'v3/stockplus/asset/account': {'cost': 2},
-                            'v3/stockplus/asset/stock-position': {'cost': 2},
-                            'v3/stockplus/asset/cash-flow': {'cost': 2},
-                            'v3/stockplus/trade/today-orders': {'cost': 20},
-                            'v3/stockplus/trade/history-orders': {'cost': 20},
-                            'v3/stockplus/trade/order-detail': {'cost': 20},
-                            'v3/stockplus/trade/today-executions': {'cost': 20},
-                            'v3/stockplus/trade/history-executions': {'cost': 20},
-                            'v3/tax/records': {'cost': 20},
-                            'v3/trade/order-info': {'cost': 1},
-                            'v3/trade/unfilled-orders': {'cost': 1},
-                            'v3/trade/unfilled-strategy-orders': {'cost': 1},
-                            'v3/trade/history-orders': {'cost': 1},
-                            'v3/trade/history-strategy-orders': {'cost': 1},
-                            'v3/trade/fills': {'cost': 1},
-                            'v3/user/sub-list': {'cost': 2},
-                            'v3/user/sub-api-list': {'cost': 2},
-                            'v3/account/info': {'cost': 4},
-                            'v3/account/all-fee-rate': {'cost': 6.6667},  # 3 times/1s (UID) => 20/3 = 6.6667
-                            'v3/account/delta-info': {'cost': 1},
-                            'v3/account/withdraw-address': {'cost': 20},
-                            'v3/account/max-withdrawal': {'cost': 2},
-                            'v3/account/move-position-history': {'cost': 4},
-                            'v3/account/collateral-type': {'cost': 2},
-                            'v3/account/pre-set-leverage': {'cost': 2},
-                            'v3/account/eligible-symbols': {'cost': 2},
-                            'v3/account/eligible-margin-tier': {'cost': 2},
-                            'v3/account/eligible-loan-info': {'cost': 2},
-                            'v3/account/eligible-discount-rate': {'cost': 1},
-                            'v3/account/funding-financial-records': {'cost': 2},
-                            'v3/copy/futures/trading-pairs': {'cost': 4},
-                            'v3/copy/futures/position-summary': {'cost': 4},
-                            'v3/copy/futures/max-transferable': {'cost': 20},
-                            'v3/copy/futures/transfer-record': {'cost': 20},
-                            'v3/copy/futures/current-follower': {'cost': 20},
-                            'v3/copy/futures/history-follower': {'cost': 20},
-                            'v3/copy/futures/profit-summary': {'cost': 20},
-                            'v3/copy/futures/profit-details': {'cost': 20},
-                            'v3/convert/small-assets': {'cost': 2},
-                            'v3/convert/small-assets-history': {'cost': 2},
-                            'v3/earn/elite-product': {'cost': 4},
-                            'v3/earn/elite-assets': {'cost': 4},
-                            'v3/earn/elite-subscribe-info': {'cost': 4},
-                            'v3/earn/elite-records': {'cost': 4},
-                            'v3/earn/elite-subscribe-result': {'cost': 4},
-                            'v3/earn/elite-redeem-info': {'cost': 4},
-                            'v3/trade/loan-data': {'cost': 2},
-                            'v3/trade/strategy-sub-orders': {'cost': 2},
-                            'v3/trade/grid/bot-detail': {'cost': 2},
-                            'v3/trade/grid/list-details': {'cost': 20},
-                            'v3/trade/grid/neutral-bot-detail': {'cost': 2},
-                            'v3/trade/grid/neutral-list-details': {'cost': 20},
-                            'v3/user/rate-limit-quota': {'cost': 2},
-                            'v3/stockplus/market/option-quote': {'cost': 2},
-                            'v3/stockplus/market/option-chain-info': {'cost': 2},
-                            'v3/stockplus/market/option-expiry-date': {'cost': 2},
-                            'v3/stockplus/market/option-volume': {'cost': 2},
-                            'v3/stockplus/market/depth': {'cost': 2},
-                            'v3/stockplus/market/static': {'cost': 2},
-                            'v3/stockplus/market/quote': {'cost': 2},
-                            'v3/stockplus/market/trade': {'cost': 2},
-                            'v3/stockplus/market/intraday': {'cost': 2},
-                            'v3/stockplus/market/history-candlestick': {'cost': 2},
-                            'v3/stockplus/market/candlestick': {'cost': 2},
-                            'v3/p2p/ad-list': {'cost': 2},
-                            'v3/p2p/ad-info': {'cost': 2},
-                            'v3/p2p/ad-limit': {'cost': 2},
-                            'v3/p2p/my-ads': {'cost': 2},
-                            'v3/p2p/pending-orders': {'cost': 2},
-                            'v3/p2p/all-orders': {'cost': 2},
-                            'v3/p2p/order-info': {'cost': 2},
-                            'v3/p2p/user-info': {'cost': 2},
-                            'v3/p2p/currencies': {'cost': 2},
-                            'v3/p2p/pay-method': {'cost': 2},
-                            'v3/p2p/balance': {'cost': 2},
-                            'v3/p2p/exchange-rate': {'cost': 2},
+                            'v3/account/assets': {
+                                'cost': 1,
+                            },
+                            'v3/account/funding-assets': {
+                                'cost': 1,
+                            },
+                            'v3/account/settings': {
+                                'cost': 1,
+                            },
+                            'v3/account/financial-records': {
+                                'cost': 1,
+                            },
+                            'v3/account/repayable-coins': {
+                                'cost': 2,
+                            },
+                            'v3/account/payment-coins': {
+                                'cost': 2,
+                            },
+                            'v3/account/convert-records': {
+                                'cost': 1,
+                            },
+                            'v3/account/deduct-info': {
+                                'cost': 20,
+                            },
+                            'v3/account/fee-rate': {
+                                'cost': 6.6667,
+                            },
+                            'v3/account/switch-status': {
+                                'cost': 4,
+                            },
+                            'v3/account/max-transferable': {
+                                'cost': 6.6667,
+                            },
+                            'v3/account/open-interest-limit': {
+                                'cost': 4,
+                            },
+                            'v3/account/sub-unified-assets': {
+                                'cost': 20,
+                            },
+                            'v3/account/transferable-coins': {
+                                'cost': 2,
+                            },
+                            'v3/account/sub-transfer-record': {
+                                'cost': 4,
+                            },
+                            'v3/account/deposit-address': {
+                                'cost': 2,
+                            },
+                            'v3/account/sub-deposit-address': {
+                                'cost': 2,
+                            },
+                            'v3/account/deposit-records': {
+                                'cost': 2,
+                            },
+                            'v3/account/sub-deposit-records': {
+                                'cost': 2,
+                            },
+                            'v3/account/withdrawal-records': {
+                                'cost': 2,
+                            },
+                            'v3/broker/sub-list': {
+                                'cost': 1,
+                            },
+                            'v3/broker/all-sub-deposit-withdrawal': {
+                                'cost': 1,
+                            },
+                            'v3/broker/commission': {
+                                'cost': 1,
+                            },
+                            'v3/broker/query-sub-apikey': {
+                                'cost': 1,
+                            },
+                            'v3/ins-loan/transfered': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/symbols': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/risk-unit': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/repaid-history': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/product-infos': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/loan-order': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/ltv-convert': {
+                                'cost': 6.6667,
+                            },
+                            'v3/ins-loan/ensure-coins-convert': {
+                                'cost': 6.6667,
+                            },
+                            'v3/loan/coins': {
+                                'cost': 2,
+                            },
+                            'v3/loan/interest': {
+                                'cost': 2,
+                            },
+                            'v3/loan/borrow-ongoing': {
+                                'cost': 2,
+                            },
+                            'v3/loan/borrow-history': {
+                                'cost': 2,
+                            },
+                            'v3/loan/repay-history': {
+                                'cost': 2,
+                            },
+                            'v3/loan/pledge-rate-history': {
+                                'cost': 2,
+                            },
+                            'v3/loan/debts': {
+                                'cost': 2,
+                            },
+                            'v3/loan/reduces': {
+                                'cost': 2,
+                            },
+                            'v3/position/current-position': {
+                                'cost': 1,
+                            },
+                            'v3/position/history-position': {
+                                'cost': 1,
+                            },
+                            'v3/position/adlRank': {
+                                'cost': 20,
+                            },
+                            'v3/account/reality-orderbook': {
+                                'cost': 2,
+                            },
+                            'v3/account/reality-fills': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/asset/transfer-records': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/asset/account': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/asset/stock-position': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/asset/cash-flow': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/trade/today-orders': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/trade/history-orders': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/trade/order-detail': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/trade/today-executions': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/trade/history-executions': {
+                                'cost': 20,
+                            },
+                            'v3/tax/records': {
+                                'cost': 20,
+                            },
+                            'v3/trade/order-info': {
+                                'cost': 1,
+                            },
+                            'v3/trade/unfilled-orders': {
+                                'cost': 1,
+                            },
+                            'v3/trade/unfilled-strategy-orders': {
+                                'cost': 1,
+                            },
+                            'v3/trade/history-orders': {
+                                'cost': 1,
+                            },
+                            'v3/trade/history-strategy-orders': {
+                                'cost': 1,
+                            },
+                            'v3/trade/fills': {
+                                'cost': 1,
+                            },
+                            'v3/user/sub-list': {
+                                'cost': 2,
+                            },
+                            'v3/user/sub-api-list': {
+                                'cost': 2,
+                            },
+                            'v3/account/info': {
+                                'cost': 4,
+                            },
+                            'v3/account/all-fee-rate': {
+                                'cost': 6.6667,
+                            },
+                            'v3/account/delta-info': {
+                                'cost': 1,
+                            },
+                            'v3/account/withdraw-address': {
+                                'cost': 20,
+                            },
+                            'v3/account/max-withdrawal': {
+                                'cost': 2,
+                            },
+                            'v3/account/move-position-history': {
+                                'cost': 4,
+                            },
+                            'v3/account/collateral-type': {
+                                'cost': 2,
+                            },
+                            'v3/account/pre-set-leverage': {
+                                'cost': 2,
+                            },
+                            'v3/account/eligible-symbols': {
+                                'cost': 2,
+                            },
+                            'v3/account/eligible-margin-tier': {
+                                'cost': 2,
+                            },
+                            'v3/account/eligible-loan-info': {
+                                'cost': 2,
+                            },
+                            'v3/account/eligible-discount-rate': {
+                                'cost': 1,
+                            },
+                            'v3/account/funding-financial-records': {
+                                'cost': 2,
+                            },
+                            'v3/copy/futures/trading-pairs': {
+                                'cost': 4,
+                            },
+                            'v3/copy/futures/position-summary': {
+                                'cost': 4,
+                            },
+                            'v3/copy/futures/max-transferable': {
+                                'cost': 20,
+                            },
+                            'v3/copy/futures/transfer-record': {
+                                'cost': 20,
+                            },
+                            'v3/copy/futures/current-follower': {
+                                'cost': 20,
+                            },
+                            'v3/copy/futures/history-follower': {
+                                'cost': 20,
+                            },
+                            'v3/copy/futures/profit-summary': {
+                                'cost': 20,
+                            },
+                            'v3/copy/futures/profit-details': {
+                                'cost': 20,
+                            },
+                            'v3/convert/small-assets': {
+                                'cost': 2,
+                            },
+                            'v3/convert/small-assets-history': {
+                                'cost': 2,
+                            },
+                            'v3/earn/elite-product': {
+                                'cost': 4,
+                            },
+                            'v3/earn/elite-assets': {
+                                'cost': 4,
+                            },
+                            'v3/earn/elite-subscribe-info': {
+                                'cost': 4,
+                            },
+                            'v3/earn/elite-records': {
+                                'cost': 4,
+                            },
+                            'v3/earn/elite-subscribe-result': {
+                                'cost': 4,
+                            },
+                            'v3/earn/elite-redeem-info': {
+                                'cost': 4,
+                            },
+                            'v3/trade/loan-data': {
+                                'cost': 2,
+                            },
+                            'v3/trade/strategy-sub-orders': {
+                                'cost': 2,
+                            },
+                            'v3/trade/grid/bot-detail': {
+                                'cost': 2,
+                            },
+                            'v3/trade/grid/list-details': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/neutral-bot-detail': {
+                                'cost': 2,
+                            },
+                            'v3/trade/grid/neutral-list-details': {
+                                'cost': 20,
+                            },
+                            'v3/user/rate-limit-quota': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-quote': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-chain-info': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-expiry-date': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/option-volume': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/depth': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/static': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/quote': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/trade': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/intraday': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/history-candlestick': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/market/candlestick': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/ad-list': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/ad-info': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/ad-limit': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/my-ads': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/pending-orders': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/all-orders': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/order-info': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/user-info': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/currencies': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/pay-method': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/balance': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/exchange-rate': {
+                                'cost': 2,
+                            },
                         },
                         'post': {
-                            'v3/account/set-leverage': {'cost': 2},
-                            'v3/account/set-hold-mode': {'cost': 2},
-                            'v3/account/repay': {'cost': 4},
-                            'v3/account/switch-deduct': {'cost': 20},
-                            'v3/account/deposit-account': {'cost': 20},
-                            'v3/account/switch': {'cost': 20},
-                            'v3/account/adjust-account-mode': {'cost': 20},
-                            'v3/account/transfer': {'cost': 4},
-                            'v3/account/sub-transfer': {'cost': 4},
-                            'v3/account/sub-master-transfer': {'cost': 4},
-                            'v3/account/max-open-available': {'cost': 4},
-                            'v3/account/withdrawal': {'cost': 20},
-                            'v3/broker/create-sub': {'cost': 1},
-                            'v3/broker/modify-sub': {'cost': 1},
-                            'v3/broker/sub-withdrawal': {'cost': 1},
-                            'v3/broker/sub-deposit-address': {'cost': 1},
-                            'v3/broker/create-sub-apikey': {'cost': 1},
-                            'v3/broker/modify-sub-apikey': {'cost': 1},
-                            'v3/broker/delete-sub-apikey': {'cost': 1},
-                            'v3/ins-loan/bind-uid': {'cost': 6.6667},
-                            'v3/loan/borrow': {'cost': 2},
-                            'v3/loan/repay': {'cost': 2},
-                            'v3/loan/revise-pledge': {'cost': 2},
-                            'v3/stockplus/asset/transfer': {'cost': 4},
-                            'v3/stockplus/trade/place-order': {'cost': 20},
-                            'v3/stockplus/trade/modify-order': {'cost': 20},
-                            'v3/stockplus/trade/cancel-order': {'cost': 20},
-                            'v3/trade/place-order': {'cost': 2},
-                            'v3/trade/place-strategy-order': {'cost': 2},
-                            'v3/trade/modify-order': {'cost': 2},
-                            'v3/trade/modify-strategy-order': {'cost': 2},
-                            'v3/trade/cancel-order': {'cost': 2},
-                            'v3/trade/cancel-strategy-order': {'cost': 2},
-                            'v3/trade/place-batch': {'cost': 4},
-                            'v3/trade/batch-modify-order': {'cost': 2},
-                            'v3/trade/cancel-batch': {'cost': 4},
-                            'v3/trade/cancel-symbol-order': {'cost': 4},
-                            'v3/trade/close-positions': {'cost': 4},
-                            'v3/trade/countdown-cancel-all': {'cost': 20},
-                            'v3/user/create-sub': {'cost': 2},
-                            'v3/user/freeze-sub': {'cost': 2},
-                            'v3/user/create-sub-api': {'cost': 2},
-                            'v3/user/update-sub-api': {'cost': 2},
-                            'v3/user/delete-sub-api': {'cost': 2},
-                            'v3/account/move-positions': {'cost': 20},
-                            'v3/account/cancel-withdrawal': {'cost': 20},
-                            'v3/account/set-margin': {'cost': 2},
-                            'v3/account/set-collateral-type': {'cost': 10},
-                            'v3/copy/futures/transfer': {'cost': 20},
-                            'v3/convert/small-assets-trade': {'cost': 2},
-                            'v3/earn/elite-subscribe': {'cost': 4},
-                            'v3/earn/elite-redeem': {'cost': 4},
-                            'v3/trade/place-reality-order': {'cost': 2},
-                            'v3/trade/cancel-reality-order': {'cost': 2},
-                            'v3/trade/grid/validate': {'cost': 20},
-                            'v3/trade/grid/create-bot': {'cost': 20},
-                            'v3/trade/grid/modify-bot': {'cost': 20},
-                            'v3/trade/grid/modify-grid-interval': {'cost': 20},
-                            'v3/trade/grid/add-investment': {'cost': 20},
-                            'v3/trade/grid/close-bot': {'cost': 20},
-                            'v3/trade/grid/validate-neutral': {'cost': 20},
-                            'v3/trade/grid/create-neutral-bot': {'cost': 20},
-                            'v3/trade/grid/modify-neutral-bot': {'cost': 20},
-                            'v3/trade/grid/modify-neutral-grid-interval': {'cost': 20},
-                            'v3/user/set-rate-limit-quota': {'cost': 4},
-                            'v3/user/sub-account/agent-create': {'cost': 20},
-                            'v3/p2p/ad-create': {'cost': 2},
-                            'v3/p2p/ad-update': {'cost': 2},
-                            'v3/p2p/ad-operate': {'cost': 2},
-                            'v3/p2p/fee-simulate': {'cost': 2},
-                            'v3/p2p/order-pay': {'cost': 2},
-                            'v3/p2p/order-release': {'cost': 2},
+                            'v3/account/set-leverage': {
+                                'cost': 2,
+                            },
+                            'v3/account/set-hold-mode': {
+                                'cost': 2,
+                            },
+                            'v3/account/repay': {
+                                'cost': 4,
+                            },
+                            'v3/account/switch-deduct': {
+                                'cost': 20,
+                            },
+                            'v3/account/deposit-account': {
+                                'cost': 20,
+                            },
+                            'v3/account/switch': {
+                                'cost': 20,
+                            },
+                            'v3/account/adjust-account-mode': {
+                                'cost': 20,
+                            },
+                            'v3/account/transfer': {
+                                'cost': 4,
+                            },
+                            'v3/account/sub-transfer': {
+                                'cost': 4,
+                            },
+                            'v3/account/sub-master-transfer': {
+                                'cost': 4,
+                            },
+                            'v3/account/max-open-available': {
+                                'cost': 4,
+                            },
+                            'v3/account/withdrawal': {
+                                'cost': 20,
+                            },
+                            'v3/broker/create-sub': {
+                                'cost': 1,
+                            },
+                            'v3/broker/modify-sub': {
+                                'cost': 1,
+                            },
+                            'v3/broker/sub-withdrawal': {
+                                'cost': 1,
+                            },
+                            'v3/broker/sub-deposit-address': {
+                                'cost': 1,
+                            },
+                            'v3/broker/create-sub-apikey': {
+                                'cost': 1,
+                            },
+                            'v3/broker/modify-sub-apikey': {
+                                'cost': 1,
+                            },
+                            'v3/broker/delete-sub-apikey': {
+                                'cost': 1,
+                            },
+                            'v3/ins-loan/bind-uid': {
+                                'cost': 6.6667,
+                            },
+                            'v3/loan/borrow': {
+                                'cost': 2,
+                            },
+                            'v3/loan/repay': {
+                                'cost': 2,
+                            },
+                            'v3/loan/revise-pledge': {
+                                'cost': 2,
+                            },
+                            'v3/stockplus/asset/transfer': {
+                                'cost': 4,
+                            },
+                            'v3/stockplus/trade/place-order': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/trade/modify-order': {
+                                'cost': 20,
+                            },
+                            'v3/stockplus/trade/cancel-order': {
+                                'cost': 20,
+                            },
+                            'v3/trade/place-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/place-strategy-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/modify-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/modify-strategy-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/cancel-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/cancel-strategy-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/place-batch': {
+                                'cost': 4,
+                            },
+                            'v3/trade/batch-modify-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/cancel-batch': {
+                                'cost': 4,
+                            },
+                            'v3/trade/cancel-symbol-order': {
+                                'cost': 4,
+                            },
+                            'v3/trade/close-positions': {
+                                'cost': 4,
+                            },
+                            'v3/trade/countdown-cancel-all': {
+                                'cost': 20,
+                            },
+                            'v3/user/create-sub': {
+                                'cost': 2,
+                            },
+                            'v3/user/freeze-sub': {
+                                'cost': 2,
+                            },
+                            'v3/user/create-sub-api': {
+                                'cost': 2,
+                            },
+                            'v3/user/update-sub-api': {
+                                'cost': 2,
+                            },
+                            'v3/user/delete-sub-api': {
+                                'cost': 2,
+                            },
+                            'v3/account/move-positions': {
+                                'cost': 20,
+                            },
+                            'v3/account/cancel-withdrawal': {
+                                'cost': 20,
+                            },
+                            'v3/account/set-margin': {
+                                'cost': 2,
+                            },
+                            'v3/account/set-collateral-type': {
+                                'cost': 10,
+                            },
+                            'v3/copy/futures/transfer': {
+                                'cost': 20,
+                            },
+                            'v3/convert/small-assets-trade': {
+                                'cost': 2,
+                            },
+                            'v3/earn/elite-subscribe': {
+                                'cost': 4,
+                            },
+                            'v3/earn/elite-redeem': {
+                                'cost': 4,
+                            },
+                            'v3/trade/place-reality-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/cancel-reality-order': {
+                                'cost': 2,
+                            },
+                            'v3/trade/grid/validate': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/create-bot': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/modify-bot': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/modify-grid-interval': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/add-investment': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/close-bot': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/validate-neutral': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/create-neutral-bot': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/modify-neutral-bot': {
+                                'cost': 20,
+                            },
+                            'v3/trade/grid/modify-neutral-grid-interval': {
+                                'cost': 20,
+                            },
+                            'v3/user/set-rate-limit-quota': {
+                                'cost': 4,
+                            },
+                            'v3/user/sub-account/agent-create': {
+                                'cost': 20,
+                            },
+                            'v3/p2p/ad-create': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/ad-update': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/ad-operate': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/fee-simulate': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/order-pay': {
+                                'cost': 2,
+                            },
+                            'v3/p2p/order-release': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
@@ -1125,471 +2727,471 @@ class bitget(Exchange, ImplicitAPI):
                 # 404 Not Found
                 # 500 Internal Server Error — We had a problem with our server
                 'exact': {
-                    '00001': BadRequest,  # {"code":"00001","msg":"startTime and endTime interval cannot be greater than 30 days","requestTime":1790329756415,"data":null}
-                    '1': ExchangeError,  # { "code": 1, "message": "System error" }
+                    '00001': BadRequest,
+                    '1': ExchangeError,
                     # undocumented
-                    'failure to get a peer from the ring-balancer': ExchangeNotAvailable,  # { "message": "failure to get a peer from the ring-balancer" }
-                    '4010': PermissionDenied,  # { "code": 4010, "message": "For the security of your funds, withdrawals are not permitted within 24 hours after changing fund password  / mobile number / Google Authenticator settings " }
+                    'failure to get a peer from the ring-balancer': ExchangeNotAvailable,
+                    '4010': PermissionDenied,
                     # common
                     # '0': ExchangeError, // 200 successful,when the order placement / cancellation / operation is successful
-                    '4001': ExchangeError,  # no data received in 30s
-                    '4002': ExchangeError,  # Buffer full. cannot write data
-                    '40020': BadRequest,  # {"code":"40020","msg":"Parameter orderId error","requestTime":1754305078588,"data":null}
+                    '4001': ExchangeError,
+                    '4002': ExchangeError,
+                    '40020': BadRequest,
                     # --------------------------------------------------------
-                    '30001': AuthenticationError,  # { "code": 30001, "message": 'request header "OK_ACCESS_KEY" cannot be blank'}
-                    '30002': AuthenticationError,  # { "code": 30002, "message": 'request header "OK_ACCESS_SIGN" cannot be blank'}
-                    '30003': AuthenticationError,  # { "code": 30003, "message": 'request header "OK_ACCESS_TIMESTAMP" cannot be blank'}
-                    '30004': AuthenticationError,  # { "code": 30004, "message": 'request header "OK_ACCESS_PASSPHRASE" cannot be blank'}
-                    '30005': InvalidNonce,  # { "code": 30005, "message": "invalid OK_ACCESS_TIMESTAMP" }
-                    '30006': AuthenticationError,  # { "code": 30006, "message": "invalid OK_ACCESS_KEY" }
-                    '30007': BadRequest,  # { "code": 30007, "message": 'invalid Content_Type, please use "application/json" format'}
-                    '30008': RequestTimeout,  # { "code": 30008, "message": "timestamp request expired" }
-                    '30009': ExchangeError,  # { "code": 30009, "message": "system error" }
-                    '30010': AuthenticationError,  # { "code": 30010, "message": "API validation failed" }
-                    '30011': PermissionDenied,  # { "code": 30011, "message": "invalid IP" }
-                    '30012': AuthenticationError,  # { "code": 30012, "message": "invalid authorization" }
-                    '30013': AuthenticationError,  # { "code": 30013, "message": "invalid sign" }
-                    '30014': DDoSProtection,  # { "code": 30014, "message": "request too frequent" }
-                    '30015': AuthenticationError,  # { "code": 30015, "message": 'request header "OK_ACCESS_PASSPHRASE" incorrect'}
-                    '30016': ExchangeError,  # { "code": 30015, "message": "you are using v1 apiKey, please use v1 endpoint. If you would like to use v3 endpoint, please subscribe to v3 apiKey" }
-                    '30017': ExchangeError,  # { "code": 30017, "message": "apikey's broker id does not match" }
-                    '30018': ExchangeError,  # { "code": 30018, "message": "apikey's domain does not match" }
-                    '30019': ExchangeNotAvailable,  # { "code": 30019, "message": "Api is offline or unavailable" }
-                    '30020': BadRequest,  # { "code": 30020, "message": "body cannot be blank" }
-                    '30021': BadRequest,  # { "code": 30021, "message": "Json data format error" }, { "code": 30021, "message": "json data format error" }
-                    '30022': PermissionDenied,  # { "code": 30022, "message": "Api has been frozen" }
-                    '30023': BadRequest,  # { "code": 30023, "message": "{0} parameter cannot be blank" }
-                    '30024': BadSymbol,  # {"code":30024,"message":"\"instrument_id\" is an invalid parameter"}
-                    '30025': BadRequest,  # { "code": 30025, "message": "{0} parameter category error" }
-                    '30026': DDoSProtection,  # { "code": 30026, "message": "requested too frequent" }
-                    '30027': AuthenticationError,  # { "code": 30027, "message": "login failure" }
-                    '30028': PermissionDenied,  # { "code": 30028, "message": "unauthorized execution" }
-                    '30029': AccountSuspended,  # { "code": 30029, "message": "account suspended" }
-                    '30030': ExchangeError,  # { "code": 30030, "message": "endpoint request failed. Please try again" }
-                    '30031': BadRequest,  # { "code": 30031, "message": "token does not exist" }
-                    '30032': BadSymbol,  # { "code": 30032, "message": "pair does not exist" }
-                    '30033': BadRequest,  # { "code": 30033, "message": "exchange domain does not exist" }
-                    '30034': ExchangeError,  # { "code": 30034, "message": "exchange ID does not exist" }
-                    '30035': ExchangeError,  # { "code": 30035, "message": "trading is not supported in this website" }
-                    '30036': ExchangeError,  # { "code": 30036, "message": "no relevant data" }
-                    '30037': ExchangeNotAvailable,  # { "code": 30037, "message": "endpoint is offline or unavailable" }
+                    '30001': AuthenticationError,
+                    '30002': AuthenticationError,
+                    '30003': AuthenticationError,
+                    '30004': AuthenticationError,
+                    '30005': InvalidNonce,
+                    '30006': AuthenticationError,
+                    '30007': BadRequest,
+                    '30008': RequestTimeout,
+                    '30009': ExchangeError,
+                    '30010': AuthenticationError,
+                    '30011': PermissionDenied,
+                    '30012': AuthenticationError,
+                    '30013': AuthenticationError,
+                    '30014': DDoSProtection,
+                    '30015': AuthenticationError,
+                    '30016': ExchangeError,
+                    '30017': ExchangeError,
+                    '30018': ExchangeError,
+                    '30019': ExchangeNotAvailable,
+                    '30020': BadRequest,
+                    '30021': BadRequest,
+                    '30022': PermissionDenied,
+                    '30023': BadRequest,
+                    '30024': BadSymbol,
+                    '30025': BadRequest,
+                    '30026': DDoSProtection,
+                    '30027': AuthenticationError,
+                    '30028': PermissionDenied,
+                    '30029': AccountSuspended,
+                    '30030': ExchangeError,
+                    '30031': BadRequest,
+                    '30032': BadSymbol,
+                    '30033': BadRequest,
+                    '30034': ExchangeError,
+                    '30035': ExchangeError,
+                    '30036': ExchangeError,
+                    '30037': ExchangeNotAvailable,
                     # '30038': AuthenticationError, // { "code": 30038, "message": "user does not exist" }
-                    '30038': OnMaintenance,  # {"client_oid":"","code":"30038","error_code":"30038","error_message":"Matching engine is being upgraded. Please try in about 1 minute.","message":"Matching engine is being upgraded. Please try in about 1 minute.","order_id":"-1","result":false}
+                    '30038': OnMaintenance,
                     # futures
-                    '32001': AccountSuspended,  # { "code": 32001, "message": "futures account suspended" }
-                    '32002': PermissionDenied,  # { "code": 32002, "message": "futures account does not exist" }
-                    '32003': CancelPending,  # { "code": 32003, "message": "canceling, please wait" }
-                    '32004': ExchangeError,  # { "code": 32004, "message": "you have no unfilled orders" }
-                    '32005': InvalidOrder,  # { "code": 32005, "message": "max order quantity" }
-                    '32006': InvalidOrder,  # { "code": 32006, "message": "the order price or trigger price exceeds USD 1 million" }
-                    '32007': InvalidOrder,  # { "code": 32007, "message": "leverage level must be the same for orders on the same side of the contract" }
-                    '32008': InvalidOrder,  # { "code": 32008, "message": "Max. positions to open (cross margin)" }
-                    '32009': InvalidOrder,  # { "code": 32009, "message": "Max. positions to open (fixed margin)" }
-                    '32010': ExchangeError,  # { "code": 32010, "message": "leverage cannot be changed with open positions" }
-                    '32011': ExchangeError,  # { "code": 32011, "message": "futures status error" }
-                    '32012': ExchangeError,  # { "code": 32012, "message": "futures order update error" }
-                    '32013': ExchangeError,  # { "code": 32013, "message": "token type is blank" }
-                    '32014': ExchangeError,  # { "code": 32014, "message": "your number of contracts closing is larger than the number of contracts available" }
-                    '32015': ExchangeError,  # { "code": 32015, "message": "margin ratio is lower than 100% before opening positions" }
-                    '32016': ExchangeError,  # { "code": 32016, "message": "margin ratio is lower than 100% after opening position" }
-                    '32017': ExchangeError,  # { "code": 32017, "message": "no BBO" }
-                    '32018': ExchangeError,  # { "code": 32018, "message": "the order quantity is less than 1, please try again" }
-                    '32019': ExchangeError,  # { "code": 32019, "message": "the order price deviates from the price of the previous minute by more than 3%" }
-                    '32020': ExchangeError,  # { "code": 32020, "message": "the price is not in the range of the price limit" }
-                    '32021': ExchangeError,  # { "code": 32021, "message": "leverage error" }
-                    '32022': ExchangeError,  # { "code": 32022, "message": "this function is not supported in your country or region according to the regulations" }
-                    '32023': ExchangeError,  # { "code": 32023, "message": "this account has outstanding loan" }
-                    '32024': ExchangeError,  # { "code": 32024, "message": "order cannot be placed during delivery" }
-                    '32025': ExchangeError,  # { "code": 32025, "message": "order cannot be placed during settlement" }
-                    '32026': ExchangeError,  # { "code": 32026, "message": "your account is restricted from opening positions" }
-                    '32027': ExchangeError,  # { "code": 32027, "message": "cancelled over 20 orders" }
-                    '32028': AccountSuspended,  # { "code": 32028, "message": "account is suspended and liquidated" }
-                    '32029': ExchangeError,  # { "code": 32029, "message": "order info does not exist" }
-                    '32030': InvalidOrder,  # The order cannot be cancelled
-                    '32031': ArgumentsRequired,  # client_oid or order_id is required.
-                    '32038': AuthenticationError,  # User does not exist
-                    '32040': ExchangeError,  # User have open contract orders or position
-                    '32044': ExchangeError,  # { "code": 32044, "message": "The margin ratio after submitting this order is lower than the minimum requirement ({0}) for your tier." }
-                    '32045': ExchangeError,  # String of commission over 1 million
-                    '32046': ExchangeError,  # Each user can hold up to 10 trade plans at the same time
-                    '32047': ExchangeError,  # system error
-                    '32048': InvalidOrder,  # Order strategy track range error
-                    '32049': ExchangeError,  # Each user can hold up to 10 track plans at the same time
-                    '32050': InvalidOrder,  # Order strategy rang error
-                    '32051': InvalidOrder,  # Order strategy ice depth error
-                    '32052': ExchangeError,  # String of commission over 100 thousand
-                    '32053': ExchangeError,  # Each user can hold up to 6 ice plans at the same time
-                    '32057': ExchangeError,  # The order price is zero. Market-close-all function cannot be executed
-                    '32054': ExchangeError,  # Trade not allow
-                    '32055': InvalidOrder,  # cancel order error
-                    '32056': ExchangeError,  # iceberg per order average should between {0}-{1} contracts
-                    '32058': ExchangeError,  # Each user can hold up to 6 initiative plans at the same time
-                    '32059': InvalidOrder,  # Total amount should exceed per order amount
-                    '32060': InvalidOrder,  # Order strategy type error
-                    '32061': InvalidOrder,  # Order strategy initiative limit error
-                    '32062': InvalidOrder,  # Order strategy initiative range error
-                    '32063': InvalidOrder,  # Order strategy initiative rate error
-                    '32064': ExchangeError,  # Time Stringerval of orders should set between 5-120s
-                    '32065': ExchangeError,  # Close amount exceeds the limit of Market-close-all (999 for BTC, and 9999 for the rest tokens)
-                    '32066': ExchangeError,  # You have open orders. Please cancel all open orders before changing your leverage level.
-                    '32067': ExchangeError,  # Account equity < required margin in this setting. Please adjust your leverage level again.
-                    '32068': ExchangeError,  # The margin for this position will fall short of the required margin in this setting. Please adjust your leverage level or increase your margin to proceed.
-                    '32069': ExchangeError,  # Target leverage level too low. Your account balance is insufficient to cover the margin required. Please adjust the leverage level again.
-                    '32070': ExchangeError,  # Please check open position or unfilled order
-                    '32071': ExchangeError,  # Your current liquidation mode does not support this action.
-                    '32072': ExchangeError,  # The highest available margin for your order’s tier is {0}. Please edit your margin and place a new order.
-                    '32073': ExchangeError,  # The action does not apply to the token
-                    '32074': ExchangeError,  # The number of contracts of your position, open orders, and the current order has exceeded the maximum order limit of this asset.
-                    '32075': ExchangeError,  # Account risk rate breach
-                    '32076': ExchangeError,  # Liquidation of the holding position(s) at market price will require cancellation of all pending close orders of the contracts.
-                    '32077': ExchangeError,  # Your margin for this asset in futures account is insufficient and the position has been taken over for liquidation. (You will not be able to place orders, close positions, transfer funds, or add margin during this period of time. Your account will be restored after the liquidation is complete.)
-                    '32078': ExchangeError,  # Please cancel all open orders before switching the liquidation mode(Please cancel all open orders before switching the liquidation mode)
-                    '32079': ExchangeError,  # Your open positions are at high risk.(Please add margin or reduce positions before switching the mode)
-                    '32080': ExchangeError,  # Funds cannot be transferred out within 30 minutes after futures settlement
-                    '32083': ExchangeError,  # The number of contracts should be a positive multiple of %%. Please place your order again
+                    '32001': AccountSuspended,
+                    '32002': PermissionDenied,
+                    '32003': CancelPending,
+                    '32004': ExchangeError,
+                    '32005': InvalidOrder,
+                    '32006': InvalidOrder,
+                    '32007': InvalidOrder,
+                    '32008': InvalidOrder,
+                    '32009': InvalidOrder,
+                    '32010': ExchangeError,
+                    '32011': ExchangeError,
+                    '32012': ExchangeError,
+                    '32013': ExchangeError,
+                    '32014': ExchangeError,
+                    '32015': ExchangeError,
+                    '32016': ExchangeError,
+                    '32017': ExchangeError,
+                    '32018': ExchangeError,
+                    '32019': ExchangeError,
+                    '32020': ExchangeError,
+                    '32021': ExchangeError,
+                    '32022': ExchangeError,
+                    '32023': ExchangeError,
+                    '32024': ExchangeError,
+                    '32025': ExchangeError,
+                    '32026': ExchangeError,
+                    '32027': ExchangeError,
+                    '32028': AccountSuspended,
+                    '32029': ExchangeError,
+                    '32030': InvalidOrder,
+                    '32031': ArgumentsRequired,
+                    '32038': AuthenticationError,
+                    '32040': ExchangeError,
+                    '32044': ExchangeError,
+                    '32045': ExchangeError,
+                    '32046': ExchangeError,
+                    '32047': ExchangeError,
+                    '32048': InvalidOrder,
+                    '32049': ExchangeError,
+                    '32050': InvalidOrder,
+                    '32051': InvalidOrder,
+                    '32052': ExchangeError,
+                    '32053': ExchangeError,
+                    '32057': ExchangeError,
+                    '32054': ExchangeError,
+                    '32055': InvalidOrder,
+                    '32056': ExchangeError,
+                    '32058': ExchangeError,
+                    '32059': InvalidOrder,
+                    '32060': InvalidOrder,
+                    '32061': InvalidOrder,
+                    '32062': InvalidOrder,
+                    '32063': InvalidOrder,
+                    '32064': ExchangeError,
+                    '32065': ExchangeError,
+                    '32066': ExchangeError,
+                    '32067': ExchangeError,
+                    '32068': ExchangeError,
+                    '32069': ExchangeError,
+                    '32070': ExchangeError,
+                    '32071': ExchangeError,
+                    '32072': ExchangeError,
+                    '32073': ExchangeError,
+                    '32074': ExchangeError,
+                    '32075': ExchangeError,
+                    '32076': ExchangeError,
+                    '32077': ExchangeError,
+                    '32078': ExchangeError,
+                    '32079': ExchangeError,
+                    '32080': ExchangeError,
+                    '32083': ExchangeError,
                     # token and margin trading
-                    '33001': PermissionDenied,  # { "code": 33001, "message": "margin account for this pair is not enabled yet" }
-                    '33002': AccountSuspended,  # { "code": 33002, "message": "margin account for this pair is suspended" }
-                    '33003': InsufficientFunds,  # { "code": 33003, "message": "no loan balance" }
-                    '33004': ExchangeError,  # { "code": 33004, "message": "loan amount cannot be smaller than the minimum limit" }
-                    '33005': ExchangeError,  # { "code": 33005, "message": "repayment amount must exceed 0" }
-                    '33006': ExchangeError,  # { "code": 33006, "message": "loan order not found" }
-                    '33007': ExchangeError,  # { "code": 33007, "message": "status not found" }
-                    '33008': InsufficientFunds,  # { "code": 33008, "message": "loan amount cannot exceed the maximum limit" }
-                    '33009': ExchangeError,  # { "code": 33009, "message": "user ID is blank" }
-                    '33010': ExchangeError,  # { "code": 33010, "message": "you cannot cancel an order during session 2 of call auction" }
-                    '33011': ExchangeError,  # { "code": 33011, "message": "no new market data" }
-                    '33012': ExchangeError,  # { "code": 33012, "message": "order cancellation failed" }
-                    '33013': InvalidOrder,  # { "code": 33013, "message": "order placement failed" }
-                    '33014': OrderNotFound,  # { "code": 33014, "message": "order does not exist" }
-                    '33015': InvalidOrder,  # { "code": 33015, "message": "exceeded maximum limit" }
-                    '33016': ExchangeError,  # { "code": 33016, "message": "margin trading is not open for this token" }
-                    '33017': InsufficientFunds,  # { "code": 33017, "message": "insufficient balance" }
-                    '33018': ExchangeError,  # { "code": 33018, "message": "this parameter must be smaller than 1" }
-                    '33020': ExchangeError,  # { "code": 33020, "message": "request not supported" }
-                    '33021': BadRequest,  # { "code": 33021, "message": "token and the pair do not match" }
-                    '33022': InvalidOrder,  # { "code": 33022, "message": "pair and the order do not match" }
-                    '33023': ExchangeError,  # { "code": 33023, "message": "you can only place market orders during call auction" }
-                    '33024': InvalidOrder,  # { "code": 33024, "message": "trading amount too small" }
-                    '33025': InvalidOrder,  # { "code": 33025, "message": "base token amount is blank" }
-                    '33026': ExchangeError,  # { "code": 33026, "message": "transaction completed" }
-                    '33027': InvalidOrder,  # { "code": 33027, "message": "cancelled order or order cancelling" }
-                    '33028': InvalidOrder,  # { "code": 33028, "message": "the decimal places of the trading price exceeded the limit" }
-                    '33029': InvalidOrder,  # { "code": 33029, "message": "the decimal places of the trading size exceeded the limit" }
-                    '33034': ExchangeError,  # { "code": 33034, "message": "You can only place limit order after Call Auction has started" }
-                    '33035': ExchangeError,  # This type of order cannot be canceled(This type of order cannot be canceled)
-                    '33036': ExchangeError,  # Exceeding the limit of entrust order
-                    '33037': ExchangeError,  # The buy order price should be lower than 130% of the trigger price
-                    '33038': ExchangeError,  # The sell order price should be higher than 70% of the trigger price
-                    '33039': ExchangeError,  # The limit of callback rate is 0 < x <= 5%
-                    '33040': ExchangeError,  # The trigger price of a buy order should be lower than the latest transaction price
-                    '33041': ExchangeError,  # The trigger price of a sell order should be higher than the latest transaction price
-                    '33042': ExchangeError,  # The limit of price variance is 0 < x <= 1%
-                    '33043': ExchangeError,  # The total amount must be larger than 0
-                    '33044': ExchangeError,  # The average amount should be 1/1000 * total amount <= x <= total amount
-                    '33045': ExchangeError,  # The price should not be 0, including trigger price, order price, and price limit
-                    '33046': ExchangeError,  # Price variance should be 0 < x <= 1%
-                    '33047': ExchangeError,  # Sweep ratio should be 0 < x <= 100%
-                    '33048': ExchangeError,  # Per order limit: Total amount/1000 < x <= Total amount
-                    '33049': ExchangeError,  # Total amount should be X > 0
-                    '33050': ExchangeError,  # Time interval should be 5 <= x <= 120s
-                    '33051': ExchangeError,  # cancel order number not higher limit: plan and track entrust no more than 10, ice and time entrust no more than 6
-                    '33059': BadRequest,  # { "code": 33059, "message": "client_oid or order_id is required" }
-                    '33060': BadRequest,  # { "code": 33060, "message": "Only fill in either parameter client_oid or order_id" }
-                    '33061': ExchangeError,  # Value of a single market price order cannot exceed 100,000 USD
-                    '33062': ExchangeError,  # The leverage ratio is too high. The borrowed position has exceeded the maximum position of this leverage ratio. Please readjust the leverage ratio
-                    '33063': ExchangeError,  # Leverage multiple is too low, there is insufficient margin in the account, please readjust the leverage ratio
-                    '33064': ExchangeError,  # The setting of the leverage ratio cannot be less than 2, please readjust the leverage ratio
-                    '33065': ExchangeError,  # Leverage ratio exceeds maximum leverage ratio, please readjust leverage ratio
+                    '33001': PermissionDenied,
+                    '33002': AccountSuspended,
+                    '33003': InsufficientFunds,
+                    '33004': ExchangeError,
+                    '33005': ExchangeError,
+                    '33006': ExchangeError,
+                    '33007': ExchangeError,
+                    '33008': InsufficientFunds,
+                    '33009': ExchangeError,
+                    '33010': ExchangeError,
+                    '33011': ExchangeError,
+                    '33012': ExchangeError,
+                    '33013': InvalidOrder,
+                    '33014': OrderNotFound,
+                    '33015': InvalidOrder,
+                    '33016': ExchangeError,
+                    '33017': InsufficientFunds,
+                    '33018': ExchangeError,
+                    '33020': ExchangeError,
+                    '33021': BadRequest,
+                    '33022': InvalidOrder,
+                    '33023': ExchangeError,
+                    '33024': InvalidOrder,
+                    '33025': InvalidOrder,
+                    '33026': ExchangeError,
+                    '33027': InvalidOrder,
+                    '33028': InvalidOrder,
+                    '33029': InvalidOrder,
+                    '33034': ExchangeError,
+                    '33035': ExchangeError,
+                    '33036': ExchangeError,
+                    '33037': ExchangeError,
+                    '33038': ExchangeError,
+                    '33039': ExchangeError,
+                    '33040': ExchangeError,
+                    '33041': ExchangeError,
+                    '33042': ExchangeError,
+                    '33043': ExchangeError,
+                    '33044': ExchangeError,
+                    '33045': ExchangeError,
+                    '33046': ExchangeError,
+                    '33047': ExchangeError,
+                    '33048': ExchangeError,
+                    '33049': ExchangeError,
+                    '33050': ExchangeError,
+                    '33051': ExchangeError,
+                    '33059': BadRequest,
+                    '33060': BadRequest,
+                    '33061': ExchangeError,
+                    '33062': ExchangeError,
+                    '33063': ExchangeError,
+                    '33064': ExchangeError,
+                    '33065': ExchangeError,
                     # account
-                    '21009': ExchangeError,  # Funds cannot be transferred out within 30 minutes after swap settlement(Funds cannot be transferred out within 30 minutes after swap settlement)
-                    '34001': PermissionDenied,  # { "code": 34001, "message": "withdrawal suspended" }
-                    '34002': InvalidAddress,  # { "code": 34002, "message": "please add a withdrawal address" }
-                    '34003': ExchangeError,  # { "code": 34003, "message": "sorry, this token cannot be withdrawn to xx at the moment" }
-                    '34004': ExchangeError,  # { "code": 34004, "message": "withdrawal fee is smaller than minimum limit" }
-                    '34005': ExchangeError,  # { "code": 34005, "message": "withdrawal fee exceeds the maximum limit" }
-                    '34006': ExchangeError,  # { "code": 34006, "message": "withdrawal amount is lower than the minimum limit" }
-                    '34007': ExchangeError,  # { "code": 34007, "message": "withdrawal amount exceeds the maximum limit" }
-                    '34008': InsufficientFunds,  # { "code": 34008, "message": "insufficient balance" }
-                    '34009': ExchangeError,  # { "code": 34009, "message": "your withdrawal amount exceeds the daily limit" }
-                    '34010': ExchangeError,  # { "code": 34010, "message": "transfer amount must be larger than 0" }
-                    '34011': ExchangeError,  # { "code": 34011, "message": "conditions not met" }
-                    '34012': ExchangeError,  # { "code": 34012, "message": "the minimum withdrawal amount for NEO is 1, and the amount must be an integer" }
-                    '34013': ExchangeError,  # { "code": 34013, "message": "please transfer" }
-                    '34014': ExchangeError,  # { "code": 34014, "message": "transfer limited" }
-                    '34015': ExchangeError,  # { "code": 34015, "message": "subaccount does not exist" }
-                    '34016': PermissionDenied,  # { "code": 34016, "message": "transfer suspended" }
-                    '34017': AccountSuspended,  # { "code": 34017, "message": "account suspended" }
-                    '34018': AuthenticationError,  # { "code": 34018, "message": "incorrect trades password" }
-                    '34019': PermissionDenied,  # { "code": 34019, "message": "please bind your email before withdrawal" }
-                    '34020': PermissionDenied,  # { "code": 34020, "message": "please bind your funds password before withdrawal" }
-                    '34021': InvalidAddress,  # { "code": 34021, "message": "Not verified address" }
-                    '34022': ExchangeError,  # { "code": 34022, "message": "Withdrawals are not available for sub accounts" }
-                    '34023': PermissionDenied,  # { "code": 34023, "message": "Please enable futures trading before transferring your funds" }
-                    '34026': ExchangeError,  # transfer too frequently(transfer too frequently)
-                    '34036': ExchangeError,  # Parameter is incorrect, please refer to API documentation
-                    '34037': ExchangeError,  # Get the sub-account balance interface, account type is not supported
-                    '34038': ExchangeError,  # Since your C2C transaction is unusual, you are restricted from fund transfer. Please contact our customer support to cancel the restriction
-                    '34039': ExchangeError,  # You are now restricted from transferring out your funds due to abnormal trades on C2C Market. Please transfer your fund on our website or app instead to verify your identity
+                    '21009': ExchangeError,
+                    '34001': PermissionDenied,
+                    '34002': InvalidAddress,
+                    '34003': ExchangeError,
+                    '34004': ExchangeError,
+                    '34005': ExchangeError,
+                    '34006': ExchangeError,
+                    '34007': ExchangeError,
+                    '34008': InsufficientFunds,
+                    '34009': ExchangeError,
+                    '34010': ExchangeError,
+                    '34011': ExchangeError,
+                    '34012': ExchangeError,
+                    '34013': ExchangeError,
+                    '34014': ExchangeError,
+                    '34015': ExchangeError,
+                    '34016': PermissionDenied,
+                    '34017': AccountSuspended,
+                    '34018': AuthenticationError,
+                    '34019': PermissionDenied,
+                    '34020': PermissionDenied,
+                    '34021': InvalidAddress,
+                    '34022': ExchangeError,
+                    '34023': PermissionDenied,
+                    '34026': ExchangeError,
+                    '34036': ExchangeError,
+                    '34037': ExchangeError,
+                    '34038': ExchangeError,
+                    '34039': ExchangeError,
                     # swap
-                    '35001': ExchangeError,  # { "code": 35001, "message": "Contract does not exist" }
-                    '35002': ExchangeError,  # { "code": 35002, "message": "Contract settling" }
-                    '35003': ExchangeError,  # { "code": 35003, "message": "Contract paused" }
-                    '35004': ExchangeError,  # { "code": 35004, "message": "Contract pending settlement" }
-                    '35005': AuthenticationError,  # { "code": 35005, "message": "User does not exist" }
-                    '35008': InvalidOrder,  # { "code": 35008, "message": "Risk ratio too high" }
-                    '35010': InvalidOrder,  # { "code": 35010, "message": "Position closing too large" }
-                    '35012': InvalidOrder,  # { "code": 35012, "message": "Incorrect order size" }
-                    '35014': InvalidOrder,  # { "code": 35014, "message": "Order price is not within limit" }
-                    '35015': InvalidOrder,  # { "code": 35015, "message": "Invalid leverage level" }
-                    '35017': ExchangeError,  # { "code": 35017, "message": "Open orders exist" }
-                    '35019': InvalidOrder,  # { "code": 35019, "message": "Order size too large" }
-                    '35020': InvalidOrder,  # { "code": 35020, "message": "Order price too high" }
-                    '35021': InvalidOrder,  # { "code": 35021, "message": "Order size exceeded current tier limit" }
-                    '35022': ExchangeError,  # { "code": 35022, "message": "Contract status error" }
-                    '35024': ExchangeError,  # { "code": 35024, "message": "Contract not initialized" }
-                    '35025': InsufficientFunds,  # { "code": 35025, "message": "No account balance" }
-                    '35026': ExchangeError,  # { "code": 35026, "message": "Contract settings not initialized" }
-                    '35029': OrderNotFound,  # { "code": 35029, "message": "Order does not exist" }
-                    '35030': InvalidOrder,  # { "code": 35030, "message": "Order size too large" }
-                    '35031': InvalidOrder,  # { "code": 35031, "message": "Cancel order size too large" }
-                    '35032': ExchangeError,  # { "code": 35032, "message": "Invalid user status" }
-                    '35037': ExchangeError,  # No last traded price in cache
-                    '35039': ExchangeError,  # { "code": 35039, "message": "Open order quantity exceeds limit" }
-                    '35040': InvalidOrder,  # {"error_message":"Invalid order type","result":"true","error_code":"35040","order_id":"-1"}
-                    '35044': ExchangeError,  # { "code": 35044, "message": "Invalid order status" }
-                    '35046': InsufficientFunds,  # { "code": 35046, "message": "Negative account balance" }
-                    '35047': InsufficientFunds,  # { "code": 35047, "message": "Insufficient account balance" }
-                    '35048': ExchangeError,  # { "code": 35048, "message": "User contract is frozen and liquidating" }
-                    '35049': InvalidOrder,  # { "code": 35049, "message": "Invalid order type" }
-                    '35050': InvalidOrder,  # { "code": 35050, "message": "Position settings are blank" }
-                    '35052': InsufficientFunds,  # { "code": 35052, "message": "Insufficient cross margin" }
-                    '35053': ExchangeError,  # { "code": 35053, "message": "Account risk too high" }
-                    '35055': InsufficientFunds,  # { "code": 35055, "message": "Insufficient account balance" }
-                    '35057': ExchangeError,  # { "code": 35057, "message": "No last traded price" }
-                    '35058': ExchangeError,  # { "code": 35058, "message": "No limit" }
-                    '35059': BadRequest,  # { "code": 35059, "message": "client_oid or order_id is required" }
-                    '35060': BadRequest,  # { "code": 35060, "message": "Only fill in either parameter client_oid or order_id" }
-                    '35061': BadRequest,  # { "code": 35061, "message": "Invalid instrument_id" }
-                    '35062': InvalidOrder,  # { "code": 35062, "message": "Invalid match_price" }
-                    '35063': InvalidOrder,  # { "code": 35063, "message": "Invalid order_size" }
-                    '35064': InvalidOrder,  # { "code": 35064, "message": "Invalid client_oid" }
-                    '35066': InvalidOrder,  # Order interval error
-                    '35067': InvalidOrder,  # Time-weighted order ratio error
-                    '35068': InvalidOrder,  # Time-weighted order range error
-                    '35069': InvalidOrder,  # Time-weighted single transaction limit error
-                    '35070': InvalidOrder,  # Algo order type error
-                    '35071': InvalidOrder,  # Order total must be larger than single order limit
-                    '35072': InvalidOrder,  # Maximum 6 unfulfilled time-weighted orders can be held at the same time
-                    '35073': InvalidOrder,  # Order price is 0. Market-close-all not available
-                    '35074': InvalidOrder,  # Iceberg order single transaction average error
-                    '35075': InvalidOrder,  # Failed to cancel order
-                    '35076': InvalidOrder,  # LTC 20x leverage. Not allowed to open position
-                    '35077': InvalidOrder,  # Maximum 6 unfulfilled iceberg orders can be held at the same time
-                    '35078': InvalidOrder,  # Order amount exceeded 100,000
-                    '35079': InvalidOrder,  # Iceberg order price variance error
-                    '35080': InvalidOrder,  # Callback rate error
-                    '35081': InvalidOrder,  # Maximum 10 unfulfilled trail orders can be held at the same time
-                    '35082': InvalidOrder,  # Trail order callback rate error
-                    '35083': InvalidOrder,  # Each user can only hold a maximum of 10 unfulfilled stop-limit orders at the same time
-                    '35084': InvalidOrder,  # Order amount exceeded 1 million
-                    '35085': InvalidOrder,  # Order amount is not in the correct range
-                    '35086': InvalidOrder,  # Price exceeds 100 thousand
-                    '35087': InvalidOrder,  # Price exceeds 100 thousand
-                    '35088': InvalidOrder,  # Average amount error
-                    '35089': InvalidOrder,  # Price exceeds 100 thousand
-                    '35090': ExchangeError,  # No stop-limit orders available for cancelation
-                    '35091': ExchangeError,  # No trail orders available for cancellation
-                    '35092': ExchangeError,  # No iceberg orders available for cancellation
-                    '35093': ExchangeError,  # No trail orders available for cancellation
-                    '35094': ExchangeError,  # Stop-limit order last traded price error
-                    '35095': BadRequest,  # Instrument_id error
-                    '35096': ExchangeError,  # Algo order status error
-                    '35097': ExchangeError,  # Order status and order ID cannot exist at the same time
-                    '35098': ExchangeError,  # An order status or order ID must exist
-                    '35099': ExchangeError,  # Algo order ID error
+                    '35001': ExchangeError,
+                    '35002': ExchangeError,
+                    '35003': ExchangeError,
+                    '35004': ExchangeError,
+                    '35005': AuthenticationError,
+                    '35008': InvalidOrder,
+                    '35010': InvalidOrder,
+                    '35012': InvalidOrder,
+                    '35014': InvalidOrder,
+                    '35015': InvalidOrder,
+                    '35017': ExchangeError,
+                    '35019': InvalidOrder,
+                    '35020': InvalidOrder,
+                    '35021': InvalidOrder,
+                    '35022': ExchangeError,
+                    '35024': ExchangeError,
+                    '35025': InsufficientFunds,
+                    '35026': ExchangeError,
+                    '35029': OrderNotFound,
+                    '35030': InvalidOrder,
+                    '35031': InvalidOrder,
+                    '35032': ExchangeError,
+                    '35037': ExchangeError,
+                    '35039': ExchangeError,
+                    '35040': InvalidOrder,
+                    '35044': ExchangeError,
+                    '35046': InsufficientFunds,
+                    '35047': InsufficientFunds,
+                    '35048': ExchangeError,
+                    '35049': InvalidOrder,
+                    '35050': InvalidOrder,
+                    '35052': InsufficientFunds,
+                    '35053': ExchangeError,
+                    '35055': InsufficientFunds,
+                    '35057': ExchangeError,
+                    '35058': ExchangeError,
+                    '35059': BadRequest,
+                    '35060': BadRequest,
+                    '35061': BadRequest,
+                    '35062': InvalidOrder,
+                    '35063': InvalidOrder,
+                    '35064': InvalidOrder,
+                    '35066': InvalidOrder,
+                    '35067': InvalidOrder,
+                    '35068': InvalidOrder,
+                    '35069': InvalidOrder,
+                    '35070': InvalidOrder,
+                    '35071': InvalidOrder,
+                    '35072': InvalidOrder,
+                    '35073': InvalidOrder,
+                    '35074': InvalidOrder,
+                    '35075': InvalidOrder,
+                    '35076': InvalidOrder,
+                    '35077': InvalidOrder,
+                    '35078': InvalidOrder,
+                    '35079': InvalidOrder,
+                    '35080': InvalidOrder,
+                    '35081': InvalidOrder,
+                    '35082': InvalidOrder,
+                    '35083': InvalidOrder,
+                    '35084': InvalidOrder,
+                    '35085': InvalidOrder,
+                    '35086': InvalidOrder,
+                    '35087': InvalidOrder,
+                    '35088': InvalidOrder,
+                    '35089': InvalidOrder,
+                    '35090': ExchangeError,
+                    '35091': ExchangeError,
+                    '35092': ExchangeError,
+                    '35093': ExchangeError,
+                    '35094': ExchangeError,
+                    '35095': BadRequest,
+                    '35096': ExchangeError,
+                    '35097': ExchangeError,
+                    '35098': ExchangeError,
+                    '35099': ExchangeError,
                     # option
-                    '36001': BadRequest,  # Invalid underlying index.
-                    '36002': BadRequest,  # Instrument does not exist.
-                    '36005': ExchangeError,  # Instrument status is invalid.
-                    '36101': AuthenticationError,  # Account does not exist.
-                    '36102': PermissionDenied,  # Account status is invalid.
-                    '36103': AccountSuspended,  # Account is suspended due to ongoing liquidation.
-                    '36104': PermissionDenied,  # Account is not enabled for options trading.
-                    '36105': PermissionDenied,  # Please enable the account for option contract.
-                    '36106': AccountSuspended,  # Funds cannot be transferred in or out, as account is suspended.
-                    '36107': PermissionDenied,  # Funds cannot be transferred out within 30 minutes after option exercising or settlement.
-                    '36108': InsufficientFunds,  # Funds cannot be transferred in or out, as equity of the account is less than zero.
-                    '36109': PermissionDenied,  # Funds cannot be transferred in or out during option exercising or settlement.
-                    '36201': PermissionDenied,  # New order function is blocked.
-                    '36202': PermissionDenied,  # Account does not have permission to short option.
-                    '36203': InvalidOrder,  # Invalid format for client_oid.
-                    '36204': ExchangeError,  # Invalid format for request_id.
-                    '36205': BadRequest,  # Instrument id does not match underlying index.
-                    '36206': BadRequest,  # Order_id and client_oid can not be used at the same time.
-                    '36207': InvalidOrder,  # Either order price or fartouch price must be present.
-                    '36208': InvalidOrder,  # Either order price or size must be present.
-                    '36209': InvalidOrder,  # Either order_id or client_oid must be present.
-                    '36210': InvalidOrder,  # Either order_ids or client_oids must be present.
-                    '36211': InvalidOrder,  # Exceeding max batch size for order submission.
-                    '36212': InvalidOrder,  # Exceeding max batch size for oder cancellation.
-                    '36213': InvalidOrder,  # Exceeding max batch size for order amendment.
-                    '36214': ExchangeError,  # Instrument does not have valid bid/ask quote.
-                    '36216': OrderNotFound,  # Order does not exist.
-                    '36217': InvalidOrder,  # Order submission failed.
-                    '36218': InvalidOrder,  # Order cancellation failed.
-                    '36219': InvalidOrder,  # Order amendment failed.
-                    '36220': InvalidOrder,  # Order is pending cancel.
-                    '36221': InvalidOrder,  # Order qty is not valid multiple of lot size.
-                    '36222': InvalidOrder,  # Order price is breaching highest buy limit.
-                    '36223': InvalidOrder,  # Order price is breaching lowest sell limit.
-                    '36224': InvalidOrder,  # Exceeding max order size.
-                    '36225': InvalidOrder,  # Exceeding max open order count for instrument.
-                    '36226': InvalidOrder,  # Exceeding max open order count for underlying.
-                    '36227': InvalidOrder,  # Exceeding max open size across all orders for underlying
-                    '36228': InvalidOrder,  # Exceeding max available qty for instrument.
-                    '36229': InvalidOrder,  # Exceeding max available qty for underlying.
-                    '36230': InvalidOrder,  # Exceeding max position limit for underlying.
+                    '36001': BadRequest,
+                    '36002': BadRequest,
+                    '36005': ExchangeError,
+                    '36101': AuthenticationError,
+                    '36102': PermissionDenied,
+                    '36103': AccountSuspended,
+                    '36104': PermissionDenied,
+                    '36105': PermissionDenied,
+                    '36106': AccountSuspended,
+                    '36107': PermissionDenied,
+                    '36108': InsufficientFunds,
+                    '36109': PermissionDenied,
+                    '36201': PermissionDenied,
+                    '36202': PermissionDenied,
+                    '36203': InvalidOrder,
+                    '36204': ExchangeError,
+                    '36205': BadRequest,
+                    '36206': BadRequest,
+                    '36207': InvalidOrder,
+                    '36208': InvalidOrder,
+                    '36209': InvalidOrder,
+                    '36210': InvalidOrder,
+                    '36211': InvalidOrder,
+                    '36212': InvalidOrder,
+                    '36213': InvalidOrder,
+                    '36214': ExchangeError,
+                    '36216': OrderNotFound,
+                    '36217': InvalidOrder,
+                    '36218': InvalidOrder,
+                    '36219': InvalidOrder,
+                    '36220': InvalidOrder,
+                    '36221': InvalidOrder,
+                    '36222': InvalidOrder,
+                    '36223': InvalidOrder,
+                    '36224': InvalidOrder,
+                    '36225': InvalidOrder,
+                    '36226': InvalidOrder,
+                    '36227': InvalidOrder,
+                    '36228': InvalidOrder,
+                    '36229': InvalidOrder,
+                    '36230': InvalidOrder,
                     # --------------------------------------------------------
                     # swap
-                    '400': BadRequest,  # Bad Request
-                    '401': AuthenticationError,  # Unauthorized access
-                    '403': PermissionDenied,  # Access prohibited
-                    '404': BadRequest,  # Request address does not exist
-                    '405': BadRequest,  # The HTTP Method is not supported
-                    '415': BadRequest,  # The current media type is not supported
-                    '429': DDoSProtection,  # Too many requests
-                    '500': ExchangeNotAvailable,  # System busy
-                    '1001': RateLimitExceeded,  # The request is too frequent and has been throttled
-                    '1002': ExchangeError,  # {0} verifications within 24 hours
-                    '1003': ExchangeError,  # You failed more than {0} times today, the current operation is locked, please try again in 24 hours
+                    '400': BadRequest,
+                    '401': AuthenticationError,
+                    '403': PermissionDenied,
+                    '404': BadRequest,
+                    '405': BadRequest,
+                    '415': BadRequest,
+                    '429': DDoSProtection,
+                    '500': ExchangeNotAvailable,
+                    '1001': RateLimitExceeded,
+                    '1002': ExchangeError,
+                    '1003': ExchangeError,
                     # '00000': ExchangeError, // success
-                    '40001': AuthenticationError,  # ACCESS_KEY cannot be empty
-                    '40002': AuthenticationError,  # SECRET_KEY cannot be empty
-                    '40003': AuthenticationError,  # Signature cannot be empty
-                    '40004': InvalidNonce,  # Request timestamp expired
-                    '40005': InvalidNonce,  # Invalid ACCESS_TIMESTAMP
-                    '40006': AuthenticationError,  # Invalid ACCESS_KEY
-                    '40007': BadRequest,  # Invalid Content_Type
-                    '40008': InvalidNonce,  # Request timestamp expired
-                    '40009': AuthenticationError,  # sign signature error
-                    '40010': AuthenticationError,  # sign signature error
-                    '40011': AuthenticationError,  # ACCESS_PASSPHRASE cannot be empty
-                    '40012': AuthenticationError,  # apikey/password is incorrect
-                    '40013': ExchangeError,  # User status is abnormal
-                    '40014': PermissionDenied,  # Incorrect permissions
-                    '40015': ExchangeError,  # System is abnormal, please try again later
-                    '40016': PermissionDenied,  # The user must bind the phone or Google
-                    '40017': BadRequest,  # Parameter verification failed
-                    '400172': BadRequest,  # {"code":"400172","msg":"Parameter verification failed","requestTime":1789206270550,"data":null} - v3 uta twin of 40017
-                    '40018': PermissionDenied,  # Invalid IP
-                    '40019': BadRequest,  # {"code":"40019","msg":"Parameter QLCUSDT_SPBL cannot be empty","requestTime":1679196063659,"data":null}
-                    '40031': AccountSuspended,  # The account has been cancelled and cannot be used again
-                    '40037': AuthenticationError,  # Apikey does not exist
-                    '40102': BadRequest,  # Contract configuration does not exist, please check the parameters
-                    '40103': BadRequest,  # Request method cannot be empty
-                    '40104': ExchangeError,  # Lever adjustment failure
-                    '40105': ExchangeError,  # Abnormal access to current price limit data
-                    '40106': ExchangeError,  # Abnormal get next settlement time
-                    '40107': ExchangeError,  # Abnormal access to index price data
-                    '40108': InvalidOrder,  # Wrong order quantity
-                    '40109': OrderNotFound,  # The data of the order cannot be found, please confirm the order number
-                    '40200': OnMaintenance,  # Server upgrade, please try again later
-                    '40201': InvalidOrder,  # Order number cannot be empty
-                    '40202': ExchangeError,  # User information cannot be empty
-                    '40203': BadRequest,  # The amount of adjustment margin cannot be empty or negative
-                    '40204': BadRequest,  # Adjustment margin type cannot be empty
-                    '40205': BadRequest,  # Adjusted margin type data is wrong
-                    '40206': BadRequest,  # The direction of the adjustment margin cannot be empty
-                    '40207': BadRequest,  # The adjustment margin data is wrong
-                    '40208': BadRequest,  # The accuracy of the adjustment margin amount is incorrect
-                    '40209': BadRequest,  # The current page number is wrong, please confirm
-                    '40300': ExchangeError,  # User does not exist
-                    '40301': PermissionDenied,  # Permission has not been obtained yet. If you need to use it, please contact customer service
-                    '40302': BadRequest,  # Parameter abnormality
-                    '40303': BadRequest,  # Can only query up to 20,000 data
-                    '40304': BadRequest,  # Parameter type is abnormal
-                    '40305': BadRequest,  # Client_oid length is not greater than 50, and cannot be Martian characters
-                    '40306': ExchangeError,  # Batch processing orders can only process up to 20
-                    '40308': OnMaintenance,  # The contract is being temporarily maintained
-                    '40309': BadSymbol,  # The contract has been removed
-                    '40400': ExchangeError,  # Status check abnormal
-                    '40401': ExchangeError,  # The operation cannot be performed
-                    '40402': BadRequest,  # The opening direction cannot be empty
-                    '40403': BadRequest,  # Wrong opening direction format
-                    '40404': BadRequest,  # Whether to enable automatic margin call parameters cannot be empty
-                    '40405': BadRequest,  # Whether to enable the automatic margin call parameter type is wrong
-                    '40406': BadRequest,  # Whether to enable automatic margin call parameters is of unknown type
-                    '40407': ExchangeError,  # The query direction is not the direction entrusted by the plan
-                    '40408': ExchangeError,  # Wrong time range
-                    '40409': ExchangeError,  # Time format error
-                    '40500': InvalidOrder,  # Client_oid check error
-                    '40501': ExchangeError,  # Channel name error
-                    '40502': ExchangeError,  # If it is a copy user, you must pass the copy to whom
-                    '40503': ExchangeError,  # With the single type
-                    '40504': ExchangeError,  # Platform code must pass
-                    '40505': ExchangeError,  # Not the same as single type
-                    '40506': AuthenticationError,  # Platform signature error
-                    '40507': AuthenticationError,  # Api signature error
-                    '40508': ExchangeError,  # KOL is not authorized
-                    '40509': ExchangeError,  # Abnormal copy end
-                    '40600': ExchangeError,  # Copy function suspended
-                    '40601': ExchangeError,  # Followers cannot be KOL
-                    '40602': ExchangeError,  # The number of copies has reached the limit and cannot process the request
-                    '40603': ExchangeError,  # Abnormal copy end
-                    '40604': ExchangeNotAvailable,  # Server is busy, please try again later
-                    '40605': ExchangeError,  # Copy type, the copy number must be passed
-                    '40606': ExchangeError,  # The type of document number is wrong
-                    '40607': ExchangeError,  # Document number must be passed
-                    '40608': ExchangeError,  # No documented products currently supported
-                    '40609': ExchangeError,  # The contract product does not support copying
-                    '40700': BadRequest,  # Cursor parameters are incorrect
-                    '40701': ExchangeError,  # KOL is not authorized
-                    '40702': ExchangeError,  # Unauthorized copying user
-                    '40703': ExchangeError,  # Bill inquiry start and end time cannot be empty
-                    '40704': ExchangeError,  # Can only check the data of the last three months
-                    '40705': BadRequest,  # The start and end time cannot exceed 90 days
-                    '40706': InvalidOrder,  # Wrong order price
-                    '40707': BadRequest,  # Start time is greater than end time
-                    '40708': BadRequest,  # Parameter verification is abnormal
-                    '40709': ExchangeError,  # There is no position in this position, and no automatic margin call can be set
-                    '40710': ExchangeError,  # Abnormal account status
-                    '40711': InsufficientFunds,  # Insufficient contract account balance
-                    '40712': InsufficientFunds,  # Insufficient margin
-                    '40713': ExchangeError,  # Cannot exceed the maximum transferable margin amount
-                    '40714': ExchangeError,  # No direct margin call is allowed
-                    '40762': InsufficientFunds,  # {"code":"40762","msg":"The order amount exceeds the balance","requestTime":1716572156622,"data":null}
-                    '40768': OrderNotFound,  # Order does not exist
-                    '40808': InvalidOrder,  # {"code":"40808","msg":"Parameter verification exception size checkBDScale error value=2293.577 checkScale=2","requestTime":1725638500052,"data":null}
-                    '41103': InvalidOrder,  # {"code":"41103","msg":"param price scale error error","requestTime":1725635883561,"data":null}
-                    '41114': OnMaintenance,  # {"code":"41114","msg":"The current trading pair is under maintenance, please refer to the official announcement for the opening time","requestTime":1679196062544,"data":null}
-                    '43011': InvalidOrder,  # The parameter does not meet the specification executePrice <= 0
+                    '40001': AuthenticationError,
+                    '40002': AuthenticationError,
+                    '40003': AuthenticationError,
+                    '40004': InvalidNonce,
+                    '40005': InvalidNonce,
+                    '40006': AuthenticationError,
+                    '40007': BadRequest,
+                    '40008': InvalidNonce,
+                    '40009': AuthenticationError,
+                    '40010': AuthenticationError,
+                    '40011': AuthenticationError,
+                    '40012': AuthenticationError,
+                    '40013': ExchangeError,
+                    '40014': PermissionDenied,
+                    '40015': ExchangeError,
+                    '40016': PermissionDenied,
+                    '40017': BadRequest,
+                    '400172': BadRequest,
+                    '40018': PermissionDenied,
+                    '40019': BadRequest,
+                    '40031': AccountSuspended,
+                    '40037': AuthenticationError,
+                    '40102': BadRequest,
+                    '40103': BadRequest,
+                    '40104': ExchangeError,
+                    '40105': ExchangeError,
+                    '40106': ExchangeError,
+                    '40107': ExchangeError,
+                    '40108': InvalidOrder,
+                    '40109': OrderNotFound,
+                    '40200': OnMaintenance,
+                    '40201': InvalidOrder,
+                    '40202': ExchangeError,
+                    '40203': BadRequest,
+                    '40204': BadRequest,
+                    '40205': BadRequest,
+                    '40206': BadRequest,
+                    '40207': BadRequest,
+                    '40208': BadRequest,
+                    '40209': BadRequest,
+                    '40300': ExchangeError,
+                    '40301': PermissionDenied,
+                    '40302': BadRequest,
+                    '40303': BadRequest,
+                    '40304': BadRequest,
+                    '40305': BadRequest,
+                    '40306': ExchangeError,
+                    '40308': OnMaintenance,
+                    '40309': BadSymbol,
+                    '40400': ExchangeError,
+                    '40401': ExchangeError,
+                    '40402': BadRequest,
+                    '40403': BadRequest,
+                    '40404': BadRequest,
+                    '40405': BadRequest,
+                    '40406': BadRequest,
+                    '40407': ExchangeError,
+                    '40408': ExchangeError,
+                    '40409': ExchangeError,
+                    '40500': InvalidOrder,
+                    '40501': ExchangeError,
+                    '40502': ExchangeError,
+                    '40503': ExchangeError,
+                    '40504': ExchangeError,
+                    '40505': ExchangeError,
+                    '40506': AuthenticationError,
+                    '40507': AuthenticationError,
+                    '40508': ExchangeError,
+                    '40509': ExchangeError,
+                    '40600': ExchangeError,
+                    '40601': ExchangeError,
+                    '40602': ExchangeError,
+                    '40603': ExchangeError,
+                    '40604': ExchangeNotAvailable,
+                    '40605': ExchangeError,
+                    '40606': ExchangeError,
+                    '40607': ExchangeError,
+                    '40608': ExchangeError,
+                    '40609': ExchangeError,
+                    '40700': BadRequest,
+                    '40701': ExchangeError,
+                    '40702': ExchangeError,
+                    '40703': ExchangeError,
+                    '40704': ExchangeError,
+                    '40705': BadRequest,
+                    '40706': InvalidOrder,
+                    '40707': BadRequest,
+                    '40708': BadRequest,
+                    '40709': ExchangeError,
+                    '40710': ExchangeError,
+                    '40711': InsufficientFunds,
+                    '40712': InsufficientFunds,
+                    '40713': ExchangeError,
+                    '40714': ExchangeError,
+                    '40762': InsufficientFunds,
+                    '40768': OrderNotFound,
+                    '40808': InvalidOrder,
+                    '41103': InvalidOrder,
+                    '41114': OnMaintenance,
+                    '43011': InvalidOrder,
                     '43001': OrderNotFound,
-                    '43012': InsufficientFunds,  # {"code":"43012","msg":"Insufficient balance","requestTime":1711648951774,"data":null}
-                    '43025': InvalidOrder,  # Plan order does not exist
-                    '43115': OnMaintenance,  # {"code":"43115","msg":"The current trading pair is opening soon, please refer to the official announcement for the opening time","requestTime":1688907202434,"data":null}
-                    '45110': InvalidOrder,  # {"code":"45110","msg":"less than the minimum amount 5 USDT","requestTime":1669911118932,"data":null}
-                    '40774': InvalidOrder,  # {"code":"40774","msg":"The order type for unilateral position must also be the unilateral position type.","requestTime":1758709764409,"data":null}
-                    '40917': InvalidOrder,  # {"code":"40917","msg":"Stop price for long positions please < mark price {0}","requestTime":1776355933687,"data":null}
-                    '45122': InvalidOrder,  # {"code":"45122","msg":"Short position stop loss price please > mark price 106.86","requestTime":1758709970499,"data":null}
+                    '43012': InsufficientFunds,
+                    '43025': InvalidOrder,
+                    '43115': OnMaintenance,
+                    '45110': InvalidOrder,
+                    '40774': InvalidOrder,
+                    '40917': InvalidOrder,
+                    '45122': InvalidOrder,
                     # spot
                     'invalid sign': AuthenticationError,
-                    'invalid currency': BadSymbol,  # invalid trading pair
+                    'invalid currency': BadSymbol,
                     'invalid symbol': BadSymbol,
-                    'invalid period': BadRequest,  # invalid Kline type
+                    'invalid period': BadRequest,
                     'invalid user': ExchangeError,
                     'invalid amount': InvalidOrder,
-                    'invalid type': InvalidOrder,  # {"status":"error","ts":1595700344504,"err_code":"invalid-parameter","err_msg":"invalid type"}
+                    'invalid type': InvalidOrder,
                     'invalid orderId': InvalidOrder,
                     'invalid record': ExchangeError,
                     'invalid accountId': BadRequest,
                     'invalid address': BadRequest,
-                    'accesskey not None': AuthenticationError,  # {"status":"error","ts":1595704360508,"err_code":"invalid-parameter","err_msg":"accesskey not null"}
+                    'accesskey not null': AuthenticationError,
                     'illegal accesskey': AuthenticationError,
                     'sign not null': AuthenticationError,
                     'req_time is too much difference from server time': InvalidNonce,
-                    'permissions not right': PermissionDenied,  # {"status":"error","ts":1595704490084,"err_code":"invalid-parameter","err_msg":"permissions not right"}
-                    'illegal sign invalid': AuthenticationError,  # {"status":"error","ts":1595684716042,"err_code":"invalid-parameter","err_msg":"illegal sign invalid"}
+                    'permissions not right': PermissionDenied,
+                    'illegal sign invalid': AuthenticationError,
                     'user locked': AccountSuspended,
                     'Request Frequency Is Too High': RateLimitExceeded,
                     'more than a daily rate of cash': BadRequest,
@@ -1600,7 +3202,7 @@ class bitget(Exchange, ImplicitAPI):
                     'Cash Withdrawal Is Less Than The Minimum Value': BadRequest,
                     'Cash Withdrawal Is More Than The Maximum Value': BadRequest,
                     'the account with in 24 hours ban coin': PermissionDenied,
-                    'order cancel fail': BadRequest,  # {"status":"error","ts":1595703343035,"err_code":"bad-request","err_msg":"order cancel fail"}
+                    'order cancel fail': BadRequest,
                     'base symbol error': BadSymbol,
                     'base date error': ExchangeError,
                     'api signature not valid': AuthenticationError,
@@ -1610,35 +3212,36 @@ class bitget(Exchange, ImplicitAPI):
                     'market no need price': InvalidOrder,
                     'limit need price': InvalidOrder,
                     'userid not equal to account_id': ExchangeError,
-                    'your balance is low': InsufficientFunds,  # {"status":"error","ts":1595594160149,"err_code":"invalid-parameter","err_msg":"invalid size, valid range: [1,2000]"}
+                    'your balance is low': InsufficientFunds,
                     'address invalid cointype': ExchangeError,
-                    'system exception': ExchangeError,  # {"status":"error","ts":1595711862763,"err_code":"system exception","err_msg":"system exception"}
-                    '50003': ExchangeError,  # No record
-                    '50004': BadSymbol,  # The transaction pair is currently not supported or has been suspended
-                    '50006': PermissionDenied,  # The account is forbidden to withdraw. If you have any questions, please contact customer service.
-                    '50007': PermissionDenied,  # The account is forbidden to withdraw within 24 hours. If you have any questions, please contact customer service.
-                    '50008': RequestTimeout,  # network timeout
-                    '50009': RateLimitExceeded,  # The operation is too frequent, please try again later
-                    '50010': ExchangeError,  # The account is abnormally frozen. If you have any questions, please contact customer service.
-                    '50014': InvalidOrder,  # The transaction amount under minimum limits
-                    '50015': InvalidOrder,  # The transaction amount exceed maximum limits
-                    '50016': InvalidOrder,  # The price can't be higher than the current price
-                    '50017': InvalidOrder,  # Price under minimum limits
-                    '50018': InvalidOrder,  # The price exceed maximum limits
-                    '50019': InvalidOrder,  # The amount under minimum limits
-                    '50020': InsufficientFunds,  # Insufficient balance
-                    '50021': InvalidOrder,  # Price is under minimum limits
-                    '50026': InvalidOrder,  # Market price parameter error
-                    'invalid order query time': ExchangeError,  # start time is greater than end time; or the time interval between start time and end time is greater than 48 hours
-                    'invalid start time': BadRequest,  # start time is a date 30 days ago; or start time is a date in the future
-                    'invalid end time': BadRequest,  # end time is a date 30 days ago; or end time is a date in the future
-                    '20003': ExchangeError,  # operation failed, {"status":"error","ts":1595730308979,"err_code":"bad-request","err_msg":"20003"}
-                    '01001': ExchangeError,  # order failed, {"status":"fail","err_code":"01001","err_msg":"系统异常，请稍后重试"}
-                    '40085': PermissionDenied,  # {"code":"40085","msg":"You are in Unified Account mode, and the Classic Account API is not supported at this time","requestTime":1790329761103,"data":null}
-                    '40024': RestrictedLocation,  # {"code":"40024","msg":"The currency is a regional currency and does not meet the purchase conditions.","requestTime":1765282460733,"data":null}
-                    '41117': InvalidOrder,  # {"code":"41117","msg":"K/USDT selling price cannot be lower than 0.00085","requestTime":1773990851247,"data":null}
-                    '43111': PermissionDenied,  # {"code":"43111","msg":"参数错误 address not in address book","requestTime":1665394201164,"data":null}
-                    '45113': InvalidOrder,  # {"code":"45113","msg":"Maximum order value limit triggered","requestTime":1774884278712,"data":null}
+                    'system exception': ExchangeError,
+                    '50003': ExchangeError,
+                    '50004': BadSymbol,
+                    '50006': PermissionDenied,
+                    '50007': PermissionDenied,
+                    '50008': RequestTimeout,
+                    '50009': RateLimitExceeded,
+                    '50010': ExchangeError,
+                    '50014': InvalidOrder,
+                    '50015': InvalidOrder,
+                    '50016': InvalidOrder,
+                    '50017': InvalidOrder,
+                    '50018': InvalidOrder,
+                    '50019': InvalidOrder,
+                    '50020': InsufficientFunds,
+                    '50021': InvalidOrder,
+                    '50026': InvalidOrder,
+                    'invalid order query time': ExchangeError,
+                    'invalid start time': BadRequest,
+                    'invalid end time': BadRequest,
+                    '20003': ExchangeError,
+                    '25102': MarketClosed,
+                    '01001': ExchangeError,
+                    '40085': PermissionDenied,
+                    '40024': RestrictedLocation,
+                    '41117': InvalidOrder,
+                    '43111': PermissionDenied,
+                    '45113': InvalidOrder,
                 },
                 'broad': {
                     'invalid size, valid range': ExchangeError,
@@ -1648,23 +3251,23 @@ class bitget(Exchange, ImplicitAPI):
             'commonCurrencies': {
                 'APX': 'AstroPepeX',
                 'DEGEN': 'DegenReborn',
-                'EVA': 'Evadore',  # conflict with EverValue Coin
+                'EVA': 'Evadore',
                 'JADE': 'Jade Protocol',
-                'OMNI': 'omni',  # conflict with Omni Network
+                'OMNI': 'omni',
                 'TONCOIN': 'TON',
             },
             'options': {
                 'uta': None,
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'fetchMarkets': {
-                    'types': ['spot', 'swap'],  # there is future markets but they use the same endpoints as swap
+                    'types': ['spot', 'swap'],
                 },
-                'defaultType': 'spot',  # 'spot', 'swap', 'future'
-                'defaultSubType': 'linear',  # 'linear', 'inverse'
+                'defaultType': 'spot',
+                'defaultSubType': 'linear',
                 'createOrder': {
                     'createMarketBuyOrderRequiresPrice': True,
-                    'timeInForce': 'GTC',  # 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
+                    'timeInForce': 'GTC',
                 },
                 'broker': 'p4sve',
                 'withdraw': {
@@ -1743,7 +3346,7 @@ class bitget(Exchange, ImplicitAPI):
                             '1w': 100,
                             '1M': 100,
                         },
-                        'method': 'publicSpotGetV2SpotMarketCandles',  # publicSpotGetV2SpotMarketCandles or publicSpotGetV2SpotMarketHistoryCandles
+                        'method': 'publicSpotGetV2SpotMarketCandles',
                     },
                     'swap': {
                         'maxLimitPerTimeframe': {
@@ -1755,19 +3358,19 @@ class bitget(Exchange, ImplicitAPI):
                             '1w': 13,
                             '1M': 4,
                         },
-                        'method': 'publicMixGetV2MixMarketCandles',  # publicMixGetV2MixMarketCandles or publicMixGetV2MixMarketHistoryCandles or publicMixGetV2MixMarketHistoryIndexCandles or publicMixGetV2MixMarketHistoryMarkCandles
+                        'method': 'publicMixGetV2MixMarketCandles',
                     },
                 },
                 'fetchTrades': {
                     'spot': {
-                        'method': 'publicSpotGetV2SpotMarketFillsHistory',  # or publicSpotGetV2SpotMarketFills or privateUtaGetV3AccountRealityFills
+                        'method': 'publicSpotGetV2SpotMarketFillsHistory',
                     },
                     'swap': {
-                        'method': 'publicMixGetV2MixMarketFillsHistory',  # or publicMixGetV2MixMarketFills
+                        'method': 'publicMixGetV2MixMarketFillsHistory',
                     },
                 },
                 'fetchFundingRate': {
-                    'method': 'publicMixGetV2MixMarketCurrentFundRate',  # or publicMixGetV2MixMarketFundingTime
+                    'method': 'publicMixGetV2MixMarketCurrentFundRate',
                 },
                 'accountsByType': {
                     'funding': 'spot',
@@ -1855,7 +3458,7 @@ class bitget(Exchange, ImplicitAPI):
                     'QTUM': 'QTUM',
                     'REEF': 'REEF',
                     'SOL': 'SOL',
-                    'SYS': 'SYS',  # SyscoinNEVM is different
+                    'SYS': 'SYS',
                     'SXP': 'Solar',
                     'XYM': 'Symbol',
                     'TON': 'TON',
@@ -1884,22 +3487,40 @@ class bitget(Exchange, ImplicitAPI):
                     # 'CADUCEUS': 'CMP',
                     # 'CONFLUX': 'CFX', // CFXeSpace is different
                     # 'CERE': 'CERE',
-                    'CANTO': 'CANTO-EVM',  # live-verified raw chain id, see https://github.com/ccxt/ccxt/issues/23989
+                    'CANTO': 'CANTO-EVM',
                     'ZKSYNC': 'zkSyncEra',
                     'STARKNET': 'Starknet',
                     'VIC': 'VICTION',
                 },
-                'networksById': {
-                },
+                'networksById': {},
                 'fetchPositions': {
-                    'method': 'privateMixGetV2MixPositionAllPosition',  # or privateMixGetV2MixPositionHistoryPosition
+                    'method': 'privateMixGetV2MixPositionAllPosition',
                 },
                 'fetchCurrencies': {
                     # fiat currencies on deposit page
-                    'fiatCurrencies': ['EUR', 'VND', 'PLN', 'CZK', 'HUF', 'DKK', 'AUD', 'CAD', 'NOK', 'SEK', 'CHF', 'MXN', 'COP', 'ARS', 'GBP', 'BRL', 'UAH', 'ZAR'],
+                    'fiatCurrencies': [
+                        'EUR',
+                        'VND',
+                        'PLN',
+                        'CZK',
+                        'HUF',
+                        'DKK',
+                        'AUD',
+                        'CAD',
+                        'NOK',
+                        'SEK',
+                        'CHF',
+                        'MXN',
+                        'COP',
+                        'ARS',
+                        'GBP',
+                        'BRL',
+                        'UAH',
+                        'ZAR',
+                    ],
                 },
             },
-            'rollingWindowSize': 1000.0,
+            'rollingWindowSize': 1000,
             'features': {
                 'spot': {
                     'sandbox': True,
@@ -1909,11 +3530,11 @@ class bitget(Exchange, ImplicitAPI):
                         'triggerPriceType': {
                             'last': True,
                             'mark': True,
-                            'index': False,  # not on spot
+                            'index': False,
                         },
                         'triggerDirection': False,
-                        'stopLossPrice': True,  # todo:  not yet implemented in spot
-                        'takeProfitPrice': True,  # todo: not yet implemented in spot
+                        'stopLossPrice': True,
+                        'takeProfitPrice': True,
                         'attachedStopLossTakeProfit': {
                             'triggerPriceType': {
                                 'last': False,
@@ -1932,11 +3553,6 @@ class bitget(Exchange, ImplicitAPI):
                         'trailing': False,
                         'marketBuyRequiresPrice': True,
                         'marketBuyByCost': True,
-                        # exchange-supported features
-                        # 'selfTradePrevention': true,
-                        # 'twap': false,
-                        # 'iceberg': false,
-                        # 'oco': false,
                     },
                     'createOrders': {
                         'max': 50,
@@ -1973,7 +3589,7 @@ class bitget(Exchange, ImplicitAPI):
                         'symbolRequired': False,
                     },
                     'fetchOHLCV': {
-                        'limit': 200,  # variable timespans for recent endpoint, 200 for historical
+                        'limit': 200,
                     },
                 },
                 'forPerps': {
@@ -1983,7 +3599,7 @@ class bitget(Exchange, ImplicitAPI):
                         'triggerPriceType': {
                             'last': True,
                             'mark': True,
-                            'index': False,  # not on spot
+                            'index': False,
                         },
                         'triggerDirection': False,
                         'stopLossPrice': True,
@@ -2006,12 +3622,6 @@ class bitget(Exchange, ImplicitAPI):
                         'trailing': True,
                         'marketBuyRequiresPrice': False,
                         'marketBuyByCost': False,
-                        # exchange-supported features
-                        # 'selfTradePrevention': true,
-                        # 'trailing': true,
-                        # 'twap': false,
-                        # 'iceberg': false,
-                        # 'oco': false,
                     },
                     'fetchMyTrades': {
                         'untilDays': 7,
@@ -2042,14 +3652,14 @@ class bitget(Exchange, ImplicitAPI):
     def set_sandbox_mode(self, enabled: bool):
         """
         enables or disables demo trading mode, if enabled will send PAPTRADING=1 in headers
- @param enabled
+        @param enabled
         """
         self.options['sandboxMode'] = enabled
 
     def enable_demo_trading(self, enabled: bool):
         """
         enables or disables demo trading mode, if enabled will send PAPTRADING=1 in headers
- @param enabled
+        @param enabled
         """
         self.set_sandbox_mode(enabled)
 
@@ -2065,11 +3675,10 @@ class bitget(Exchange, ImplicitAPI):
             #     defaultProductType = (subType === 'linear') ? 'SUSDT-FUTURES' : 'SCOIN-FUTURES';
             # } else {
             defaultProductType = 'USDT-FUTURES' if (subType == 'linear') else 'COIN-FUTURES'
-            # }
         productType = self.safe_string_2(paramsSubType, 'productType', 'category', defaultProductType)
         if (productType is None) and (market is not None):
             settle = self.safe_string(market, 'settle')
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 marginMode = None
                 marginMode, paramsSubType = self.handle_margin_mode_and_params('handleProductTypeAndParams', paramsSubType)
                 if marginMode is not None:
@@ -2093,10 +3702,36 @@ class bitget(Exchange, ImplicitAPI):
         paramsSubType = self.omit(paramsSubType, ['productType', 'category'])
         return [productType, paramsSubType]
 
+    def is_coin_futures_market(self, market: Market = None) -> bool:
+        # COIN-FUTURES markets are loaded from the v3 instruments endpoint, so their info carries the category
+        # the v2 endpoints return empty data for them, public methods must use the v3 endpoints instead
+        # SCOIN-FUTURES sandbox markets come from v2 and have no category, they keep using the v2 endpoints
+        if market is None:
+            return False
+        info = self.safe_dict(market, 'info', {})
+        return (self.safe_string(info, 'category') == 'COIN-FUTURES')
+
+    def check_coin_futures_uta(self, market: Market, uta: bool, methodName: str):
+        # private endpoints for COIN-FUTURES markets only exist on the uta (v3) api,
+        # the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if (uta is not True) and self.is_coin_futures_market(market):
+            raise NotSupported(self.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account')
+
+    def check_coin_futures(self, market: Market, methodName: str):
+        # methods without a uta (v3) branch cannot serve COIN-FUTURES markets at all,
+        # the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if self.is_coin_futures_market(market):
+            raise NotSupported(self.id + ' ' + methodName + '() does not support COIN-FUTURES markets')
+
+    def check_coin_futures_product_type_uta(self, productType: Str, uta: bool, methodName: str):
+        if (uta is not True) and (productType == 'COIN-FUTURES'):
+            raise NotSupported(self.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account')
+
     def handle_uta_and_params(self, params: dict, methodName: Str, defaultValue: bool = False) -> list:
         uta, paramsUta = self.handle_option_and_params(params, methodName, 'uta')
         if uta is not None:
-            return [uta, paramsUta]
+            utaFlag = self.safe_bool([uta], 0)
+            return [(utaFlag is True), paramsUta]
         if self.check_required_credentials(False):
             # use the api to determine if the account is uta or not
             accountIsUTa = False
@@ -2142,7 +3777,7 @@ class bitget(Exchange, ImplicitAPI):
         https://www.bitget.com/api-doc/uta/public/Instruments
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param boolean [params.stock]: set to True if you would like to fetch tokenized stock markets
         :returns dict[]: an array of objects representing market data
         """
@@ -2155,9 +3790,9 @@ class bitget(Exchange, ImplicitAPI):
             return self.fetch_uta_markets(paramsUTA)
         return self.fetch_default_markets(paramsUTA)
 
-    def fetch_default_markets(self, params: object) -> list[Market]:
+    def fetch_default_markets(self, params: dict = {}) -> list[Market]:
         types = None
-        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
+        fetchMarketsOptions = self.options['fetchMarkets']
         defaultMarkets = ['spot', 'swap']
         if fetchMarketsOptions is not None:
             types = self.safe_list(fetchMarketsOptions, 'types', defaultMarkets)
@@ -2167,13 +3802,17 @@ class bitget(Exchange, ImplicitAPI):
         promises = []
         fetchMargins = False
         for i in range(0, len(types)):
-            type = self.safe_string(types, i)
+            type = self.safe_string(types, i, '')
             if (type == 'swap') or (type == 'future'):
-                subTypes = ['USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES']
+                subTypes = ['USDT-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES']
                 for j in range(0, len(subTypes)):
                     promises.append(self.publicMixGetV2MixMarketContracts(self.extend(params, {
                         'productType': subTypes[j],
                     })))
+                # the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                promises.append(self.publicUtaGetV3MarketInstruments(self.extend(params, {
+                    'category': 'COIN-FUTURES',
+                })))
             elif type == 'spot':
                 promises.append(self.publicSpotGetV2SpotPublicSymbols(params))
                 fetchMargins = True
@@ -2182,7 +3821,9 @@ class bitget(Exchange, ImplicitAPI):
                 raise NotSupported(self.id + ' does not support ' + type + ' market')
         spotInstrumentsIndex = len(promises)
         if fetchMargins:
-            promises.append(self.publicUtaGetV3MarketInstruments({'category': 'SPOT'}))
+            promises.append(self.publicUtaGetV3MarketInstruments({
+                'category': 'SPOT',
+            }))
         results = promises
         spotInstruments = {}
         if fetchMargins:
@@ -2197,8 +3838,7 @@ class bitget(Exchange, ImplicitAPI):
                 continue
             res = self.safe_dict(results, i)
             data = self.safe_list(res, 'data', [])
-            firstData = self.safe_dict(data, 0, {})
-            isBorrowable = self.safe_bool(firstData, 'isBorrowable')
+            isBorrowable = self.safe_bool(self.safe_dict(data, 0, {}), 'isBorrowable')
             if fetchMargins and isBorrowable is not None:
                 # cross and isolated availability are per-symbol - a coin can be listed by
                 # v2/margin/currencies yet have cross disabled (isCrossBorrowable false,
@@ -2220,7 +3860,7 @@ class bitget(Exchange, ImplicitAPI):
                 self.options['crossMarginPairsData'] = crossKeys
                 self.options['isolatedMarginPairsData'] = isolatedKeys
             else:
-                markets = self.array_concat(markets, data)
+                markets = (markets + data)
         #
         # spot
         #
@@ -2288,14 +3928,11 @@ class bitget(Exchange, ImplicitAPI):
             if (base is None) or (quote is None):
                 continue
             parsedMarket = self.parse_market(market)
-            if (parsedMarket is not None) and parsedMarket['spot']:
-                marketId = parsedMarket['id']
-                instrument = self.safe_dict(spotInstruments, marketId)
+            if (parsedMarket is not None) and self.safe_bool(parsedMarket, 'spot', False):
+                instrument = self.safe_dict(spotInstruments, self.safe_string(parsedMarket, 'id', ''))
                 if instrument is not None:
-                    # only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    assetType = self.safe_string_lower(instrument, 'symbolType')
-                    isReality = (self.safe_string_lower(instrument, 'isReality') == 'yes')
-                    parsedMarket['stock'] = (assetType == 'stock') or ((assetType is None) and isReality)
+                    # only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    parsedMarket['stock'] = (self.safe_string_lower(instrument, 'isReality') == 'yes')
             result.append(parsedMarket)
         return result
 
@@ -2308,8 +3945,10 @@ class bitget(Exchange, ImplicitAPI):
         assetType = self.safe_string_lower(market, 'symbolType')
         reality = self.safe_string_lower(market, 'isReality')
         isReality = (reality == 'yes')
-        stock = (assetType == 'stock') or ((assetType is None) and isReality)
         category = self.safe_string(market, 'category')
+        stock = (assetType == 'stock') or ((assetType is None) and isReality)
+        if category == 'SPOT':
+            stock = isReality
         if category is not None:
             utaMarket = self.parse_uta_market(market, stock)
             return self.safe_market_structure(self.extend({}, utaMarket))
@@ -2318,11 +3957,13 @@ class bitget(Exchange, ImplicitAPI):
         baseId = self.safe_string(market, 'baseCoin')
         quote = self.safe_currency_code(quoteId)
         base = self.safe_currency_code(baseId)
+        if (base is None) or (quote is None):
+            return None
         supportMarginCoins = self.safe_list(market, 'supportMarginCoins', [])
         settleId = None
-        if self.in_array(baseId, supportMarginCoins):
+        if (baseId in supportMarginCoins):
             settleId = baseId
-        elif self.in_array(quoteId, supportMarginCoins):
+        elif (quoteId in supportMarginCoins):
             settleId = quoteId
         else:
             settleId = self.safe_string(supportMarginCoins, 0)
@@ -2353,8 +3994,8 @@ class bitget(Exchange, ImplicitAPI):
             amountPrecision = self.parse_number(amountStep)
             crossMarginPairs = self.safe_list(self.options, 'crossMarginPairsData', [])
             isolatedMarginPairs = self.safe_list(self.options, 'isolatedMarginPairsData', [])
-            hasCrossMargin = self.in_array(marketId, crossMarginPairs)
-            hasIsolatedMargin = self.in_array(marketId, isolatedMarginPairs)
+            hasCrossMargin = (marketId in crossMarginPairs)
+            hasIsolatedMargin = (marketId in isolatedMarginPairs)
             marginModes = {
                 'cross': hasCrossMargin,
                 'isolated': hasIsolatedMargin,
@@ -2364,7 +4005,8 @@ class bitget(Exchange, ImplicitAPI):
             if symbolType == 'perpetual':
                 type = 'swap'
                 swap = True
-                symbol = base + '/' + quote + ':' + settle
+                if settle is not None:
+                    symbol = symbol + ':' + settle
             elif symbolType == 'delivery':
                 expiry = self.safe_integer(market, 'deliveryTime')
                 expiryIso = self.iso8601(expiry)
@@ -2379,21 +4021,24 @@ class bitget(Exchange, ImplicitAPI):
                 expiryString = year + monthDay
                 type = 'future'
                 future = True
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString
+                if settle is not None:
+                    symbol = symbol + ':' + settle + '-' + expiryString
             contract = True
             inverse = (base == settle)
             linear = not inverse
-            priceDecimals = self.safe_integer(market, 'pricePlace')
-            amountDecimals = self.safe_integer(market, 'volumePlace')
-            priceStep = self.safe_string(market, 'priceEndStep')
-            amountStep = self.safe_string(market, 'sizeMultiplier')
-            precise = Precise(priceStep)
-            precise.decimals = max(precise.decimals, priceDecimals)
+            pricePlaces = self.safe_integer(market, 'pricePlace')
+            volumePlaces = self.safe_integer(market, 'volumePlace')
+            priceEndStep = self.safe_string(market, 'priceEndStep')
+            sizeMultiplier = self.safe_string(market, 'sizeMultiplier')
+            precise = Precise(priceEndStep)
+            if pricePlaces is not None:
+                precise.decimals = max(precise.decimals, pricePlaces)
             precise.reduce()
             priceString = str(precise)
             pricePrecision = self.parse_number(priceString)
-            preciseAmount = Precise(amountStep)
-            preciseAmount.decimals = max(preciseAmount.decimals, amountDecimals)
+            preciseAmount = Precise(sizeMultiplier)
+            if volumePlaces is not None:
+                preciseAmount.decimals = max(preciseAmount.decimals, volumePlaces)
             preciseAmount.reduce()
             amountString = str(preciseAmount)
             amountPrecision = self.parse_number(amountString)
@@ -2463,7 +4108,7 @@ class bitget(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def fetch_uta_markets(self, params: object) -> list[Market]:
+    def fetch_uta_markets(self, params: dict) -> list[Market]:
         subTypes = ['SPOT', 'USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES']
         promises = []
         for i in range(0, len(subTypes)):
@@ -2476,7 +4121,7 @@ class bitget(Exchange, ImplicitAPI):
         for i in range(0, len(results)):
             res = self.safe_dict(results, i)
             data = self.safe_list(res, 'data', [])
-            markets = self.array_concat(markets, data)
+            markets = (markets + data)
         #
         # spot uta
         #
@@ -2586,7 +4231,7 @@ class bitget(Exchange, ImplicitAPI):
 
     def parse_uta_market(self, market: dict, stock: bool) -> dict:
         """
- @ignore
+        @ignore
         parses a uta instrument
         :param dict market: the exchange instrument
         :param boolean stock: whether the instrument has a stock underlying
@@ -2606,7 +4251,9 @@ class bitget(Exchange, ImplicitAPI):
         elif category == 'COIN-FUTURES':
             settleId = base
         settle = self.safe_currency_code(settleId)
-        symbol = base + '/' + quote
+        symbol = None
+        if (base is not None) and (quote is not None):
+            symbol = base + '/' + quote
         type = None
         swap = False
         spot = False
@@ -2640,7 +4287,8 @@ class bitget(Exchange, ImplicitAPI):
             if symbolType == 'perpetual':
                 type = 'swap'
                 swap = True
-                symbol = base + '/' + quote + ':' + settle
+                if (base is not None) and (quote is not None) and (settle is not None):
+                    symbol = base + '/' + quote + ':' + settle
             elif symbolType == 'delivery':
                 expiry = self.safe_integer(market, 'deliveryTime')
                 expiryIso = self.iso8601(expiry)
@@ -2655,7 +4303,8 @@ class bitget(Exchange, ImplicitAPI):
                 expiryString = year + monthDay
                 type = 'future'
                 future = True
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString
+                if (base is not None) and (quote is not None) and (settle is not None):
+                    symbol = base + '/' + quote + ':' + settle + '-' + expiryString
             contract = True
             inverse = (base == settle)
             linear = not inverse
@@ -2776,19 +4425,15 @@ class bitget(Exchange, ImplicitAPI):
 
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
         fiatCurrencies = self.handle_option('fetchCurrencies', 'fiatCurrencies', [])
-        entry = rawCurrency
-        id = self.safe_string(entry, 'coin')  # we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
+        id = self.safe_string(rawCurrency, 'coin')  # we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
         code = self.safe_currency_code(id)
-        chains = self.safe_list(entry, 'chains', [])
+        chains = self.safe_list(rawCurrency, 'chains', [])
         networks = {}
-        withdraw = None
-        deposit = None
+        withdraw = False
+        deposit = False
         chainsLength = len(chains)
-        if chainsLength == 0:
-            withdraw = False
-            deposit = False
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             networkId = self.safe_string(chain, 'chain')
             network = self.network_id_to_code(networkId, code)
             if network is None:
@@ -2798,8 +4443,8 @@ class bitget(Exchange, ImplicitAPI):
             rechargeableString = self.safe_string(chain, 'rechargeable')
             withdrawable = (withdrawableString == 'true')
             rechargeable = (rechargeableString == 'true')
-            withdraw = withdrawable if (withdraw is None) else (withdraw or withdrawable)
-            deposit = rechargeable if (deposit is None) else (deposit or rechargeable)
+            withdraw = withdraw or withdrawable
+            deposit = deposit or rechargeable
             withdrawMinScale = self.safe_string(chain, 'withdrawMinScale')
             precision = self.parse_precision(withdrawMinScale)
             networks[network] = {
@@ -2823,13 +4468,14 @@ class bitget(Exchange, ImplicitAPI):
                 'precision': self.parse_number(precision),
             }
         active = (withdraw is True) and (deposit is True)
-        isFiat = self.in_array(code, fiatCurrencies)
+        isFiat = (code in fiatCurrencies)
+        currencyType = 'fiat' if isFiat else 'crypto'
         return self.safe_currency_structure({
-            'info': entry,
+            'info': rawCurrency,
             'id': id,
             'code': code,
             'networks': networks,
-            'type': 'fiat' if isFiat else 'crypto',
+            'type': currencyType,
             'name': None,
             'active': active,
             'deposit': deposit,
@@ -2867,21 +4513,21 @@ class bitget(Exchange, ImplicitAPI):
         :param str [params.marginMode]: for spot margin 'cross' or 'isolated', default is 'isolated'
         :param str [params.code]: required for cross spot margin
         :param str [params.productType]: *contract and uta only* 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `leverage tiers structure <https://docs.ccxt.com/?id=leverage-tiers-structure>`
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
         request = {}
-        response = None
         marginMode = None
         productType = None
-        uta = None
+        uta = False
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMarketLeverageTiers', params, 'isolated')
         productType, paramsMarginMode = self.handle_product_type_and_params(market, paramsMarginMode)
         uta, paramsMarginMode = self.handle_uta_and_params(paramsMarginMode, 'fetchMarketLeverageTiers', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         if uta is True:
             if productType == 'SPOT':
                 if marginMode is not None:
@@ -2889,23 +4535,25 @@ class bitget(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
             request['category'] = productType
             response = self.publicUtaGetV3MarketPositionTier(self.extend(request, paramsMarginMode))
-        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
+            return self.parse_market_leverage_tiers(self.safe_list(response, 'data', []), market)
+        elif (market['swap']) or (market['future']):
             request['productType'] = productType
             request['symbol'] = market['id']
             response = self.publicMixGetV2MixMarketQueryPositionLever(self.extend(request, paramsMarginMode))
+            return self.parse_market_leverage_tiers(self.safe_list(response, 'data', []), market)
         elif marginMode == 'isolated':
             request['symbol'] = market['id']
             response = self.privateMarginGetV2MarginIsolatedTierData(self.extend(request, paramsMarginMode))
-        elif marginMode == 'cross':
-            code = self.safe_string(paramsMarginMode, 'code')
-            if code is None:
-                raise ArgumentsRequired(self.id + ' fetchMarketLeverageTiers() requires a code argument')
-            paramsMarginMode = self.omit(paramsMarginMode, 'code')
-            currency = self.currency(code)
-            request['coin'] = currency['id']
-            response = self.privateMarginGetV2MarginCrossedTierData(self.extend(request, paramsMarginMode))
-        else:
+            return self.parse_market_leverage_tiers(self.safe_list(response, 'data', []), market)
+        if marginMode != 'cross':
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() symbol does not support market ' + market['symbol'])
+        code = self.safe_string(paramsMarginMode, 'code')
+        if code is None:
+            raise ArgumentsRequired(self.id + ' fetchMarketLeverageTiers() requires a code argument')
+        paramsMarginMode = self.omit(paramsMarginMode, 'code')
+        currency = self.currency(code)
+        request['coin'] = currency['id']
+        crossed = self.privateMarginGetV2MarginCrossedTierData(self.extend(request, paramsMarginMode))
         #
         # swap and future
         #
@@ -2980,10 +4628,9 @@ class bitget(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        result = self.safe_list(response, 'data', [])
-        return self.parse_market_leverage_tiers(result, market)
+        return self.parse_market_leverage_tiers(self.safe_list(crossed, 'data', []), market)
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
         #
         # swap and future
         #
@@ -3033,7 +4680,7 @@ class bitget(Exchange, ImplicitAPI):
         tiers = []
         minNotional = 0
         for i in range(0, len(info)):
-            item = self.safe_value(info, i)
+            item = self.safe_dict(info, i, {})
             minimumNotional = self.safe_number_2(item, 'startUnit', 'minTierValue')
             if minimumNotional is not None:
                 minNotional = minimumNotional
@@ -3068,8 +4715,8 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: end time in milliseconds
         :param str [params.idLessThan]: *non-uta only* return records with id less than the provided value
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -3095,11 +4742,8 @@ class bitget(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
-        response = None
-        if uta is True:
-            response = self.privateUtaGetV3AccountDepositRecords(self.extend(requestUntil, paramsUntil))
-        else:
-            response = self.privateSpotGetV2SpotWalletDepositRecords(self.extend(requestUntil, paramsUntil))
+        payload = self.extend(requestUntil, paramsUntil)
+        response = self.privateUtaGetV3AccountDepositRecords(payload) if (uta is True) else self.privateSpotGetV2SpotWalletDepositRecords(payload)
         #
         #     {
         #         "code": "00000",
@@ -3160,7 +4804,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str id: deposit id
         :param str [code]: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         request = {
@@ -3183,7 +4827,7 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param str [params.chain]: the blockchain network the withdrawal is taking place on
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
@@ -3205,11 +4849,8 @@ class bitget(Exchange, ImplicitAPI):
         }
         if tag is not None:
             request['tag'] = tag
-        response = None
-        if uta is True:
-            response = self.privateUtaPostV3AccountWithdrawal(self.extend(request, paramsUTA))
-        else:
-            response = self.privateSpotPostV2SpotWalletWithdrawal(self.extend(request, paramsUTA))
+        payload = self.extend(request, paramsUTA)
+        response = self.privateUtaPostV3AccountWithdrawal(payload) if (uta is True) else self.privateSpotPostV2SpotWalletWithdrawal(payload)
         #
         #     {
         #          "code":"00000",
@@ -3224,7 +4865,7 @@ class bitget(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         result = self.parse_transaction(data, currency)
         result['type'] = 'withdrawal'
-        withdrawOptions = self.safe_dict(self.options, 'withdraw', {})
+        withdrawOptions = self.options['withdraw']
         fillResponseFromRequest = self.safe_bool(withdrawOptions, 'fillResponseFromRequest', True)
         if fillResponseFromRequest:
             result['currency'] = code
@@ -3248,8 +4889,8 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: end time in milliseconds
         :param str [params.idLessThan]: *non-uta only* return records with id less than the provided value
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -3276,11 +4917,8 @@ class bitget(Exchange, ImplicitAPI):
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
         if limit is not None:
             requestUntil['limit'] = limit
-        response = None
-        if uta is True:
-            response = self.privateUtaGetV3AccountWithdrawalRecords(self.extend(requestUntil, paramsUntil))
-        else:
-            response = self.privateSpotGetV2SpotWalletWithdrawalRecords(self.extend(requestUntil, paramsUntil))
+        payload = self.extend(requestUntil, paramsUntil)
+        response = self.privateUtaGetV3AccountWithdrawalRecords(payload) if (uta is True) else self.privateSpotGetV2SpotWalletWithdrawalRecords(payload)
         #
         #     {
         #         "code": "00000",
@@ -3346,7 +4984,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str id: withdrawal id
         :param str [code]: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
         request = {
@@ -3421,7 +5059,10 @@ class bitget(Exchange, ImplicitAPI):
         fee = None
         amountString = self.safe_string(transaction, 'size')
         if feeCostAbsString is not None:
-            fee = {'currency': code, 'cost': self.parse_number(feeCostAbsString)}
+            fee = {
+                'currency': code,
+                'cost': self.parse_number(feeCostAbsString),
+            }
             amountString = Precise.string_sub(amountString, feeCostAbsString)
         transactionType = self.safe_string(transaction, 'type')
         return {
@@ -3468,14 +5109,14 @@ class bitget(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.bitget.com/api-doc/spot/account/Get-Deposit-Address
         https://www.bitget.com/api-doc/uta/account/deposit/Get-Deposit-Address
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         if self.markets is None:
@@ -3488,11 +5129,8 @@ class bitget(Exchange, ImplicitAPI):
         }
         if networkCode is not None:
             request['chain'] = self.network_code_to_id(networkCode, code)
-        response = None
-        if uta is True:
-            response = self.privateUtaGetV3AccountDepositAddress(self.extend(request, paramsNetworkCode))
-        else:
-            response = self.privateSpotGetV2SpotWalletDepositAddress(self.extend(request, paramsNetworkCode))
+        payload = self.extend(request, paramsNetworkCode)
+        response = self.privateUtaGetV3AccountDepositAddress(payload) if (uta is True) else self.privateSpotGetV2SpotWalletDepositAddress(payload)
         #
         #     {
         #         "code": "00000",
@@ -3536,7 +5174,7 @@ class bitget(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.bitget.com/api-doc/spot/market/Get-Orderbook
         https://www.bitget.com/api-doc/contract/market/Get-Merge-Depth
@@ -3546,7 +5184,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -3558,26 +5196,30 @@ class bitget(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
-        response = None
         isStock = market['stock']
         paramsStock = self.omit(paramsProductType, 'stock')
         uta, paramsUTA = self.handle_uta_and_params(paramsStock, 'fetchOrderBook', False)
         isStockSpot = isStock and (market['spot'] is True)
-        isStockOrUta = (isStockSpot or (uta is True))
+        isStockOrUta = (isStockSpot or (uta is True) or self.is_coin_futures_market(market))
         if isStockSpot:
             if limit is not None:
                 raise BadRequest(self.id + ' fetchOrderBook() does not support limit for tokenized stock markets')
             if not self.check_required_credentials(False):
                 raise BadRequest(self.id + ' fetchOrderBook() requires a whitelisted API key for tokenized stock markets')
             response = self.privateUtaGetV3AccountRealityOrderbook(self.extend(request, paramsUTA))
-        elif uta is True:
+            return self.parse_order_book_response(response, market['symbol'], 'b', 'a')
+        elif isStockOrUta:
             request['category'] = productType
             response = self.publicUtaGetV3MarketOrderbook(self.extend(request, paramsUTA))
-        elif self.safe_bool(market, 'spot', False):
+            return self.parse_order_book_response(response, market['symbol'], 'b', 'a')
+        elif market['spot']:
             response = self.publicSpotGetV2SpotMarketOrderbook(self.extend(request, paramsUTA))
-        else:
-            request['productType'] = productType
-            response = self.publicMixGetV2MixMarketMergeDepth(self.extend(request, paramsUTA))
+            return self.parse_order_book_response(response, market['symbol'], 'bids', 'asks')
+        request['productType'] = productType
+        depth = self.publicMixGetV2MixMarketMergeDepth(self.extend(request, paramsUTA))
+        return self.parse_order_book_response(depth, market['symbol'], 'bids', 'asks')
+
+    def parse_order_book_response(self, response: dict, symbol: str, bidsKey: str, asksKey: str) -> OrderBook:
         #
         #     {
         #       "code": "00000",
@@ -3604,13 +5246,8 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        bidsKey = 'bids'
-        asksKey = 'asks'
-        if isStockOrUta:
-            bidsKey = 'b'
-            asksKey = 'a'
         timestamp = self.safe_integer(data, 'ts')
-        return self.parse_order_book(data, market['symbol'], timestamp, bidsKey, asksKey)
+        return self.parse_order_book(data, symbol, timestamp, bidsKey, asksKey)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -3764,7 +5401,7 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -3774,19 +5411,22 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
-        response = None
         isStock = market['stock']
         paramsStock = self.omit(paramsProductType, 'stock')
         uta, paramsUTA = self.handle_uta_and_params(paramsStock, 'fetchTicker', False)
-        isStockOrUta = ((isStock and (market['spot'] is True)) or (uta is True))
+        isStockOrUta = ((isStock and market['spot']) or (uta is True) or self.is_coin_futures_market(market))
         if isStockOrUta:
             request['category'] = productType
             response = self.publicUtaGetV3MarketTickers(self.extend(request, paramsUTA))
-        elif self.safe_bool(market, 'spot', False):
+            return self.parse_ticker_response(response, market)
+        elif market['spot']:
             response = self.publicSpotGetV2SpotMarketTickers(self.extend(request, paramsUTA))
-        else:
-            request['productType'] = productType
-            response = self.publicMixGetV2MixMarketTicker(self.extend(request, paramsUTA))
+            return self.parse_ticker_response(response, market)
+        request['productType'] = productType
+        ticker = self.publicMixGetV2MixMarketTicker(self.extend(request, paramsUTA))
+        return self.parse_ticker_response(ticker, market)
+
+    def parse_ticker_response(self, response: dict, market: Market) -> Ticker:
         #
         # spot
         #
@@ -3911,7 +5551,7 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_ticker(data[0], market)
+        return self.parse_ticker(self.safe_dict(data, 0, {}), market)
 
     def fetch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -3926,18 +5566,19 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        if self.is_coin_futures_market(market):
+            # the v2 symbol-price endpoint returns empty data for COIN-FUTURES markets,
+            # the v3 ticker carries the mark price in the same ticker structure
+            return self.fetch_ticker(symbol, params)
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             raise NotSupported(self.id + ' fetchMarkPrice() is not supported for spot markets')
-        else:
-            productType, paramsProductType = self.handle_product_type_and_params(market, params)
-            request['productType'] = productType
-            response = self.publicMixGetV2MixMarketSymbolPrice(self.extend(request, paramsProductType))
-        data = self.safe_list(response, 'data', [])
-        return self.parse_ticker(data[0], market)
+        productType, paramsProductType = self.handle_product_type_and_params(market, params)
+        request['productType'] = productType
+        response = self.publicMixGetV2MixMarketSymbolPrice(self.extend(request, paramsProductType))
+        return self.parse_ticker_response(response, market)
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -3949,7 +5590,7 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param boolean [params.stock]: set to True if you would like to fetch tokenized stock tickers
         :param str [params.subType]: *contract only* 'linear', 'inverse'
         :param str [params.productType]: *contract only* 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
@@ -3963,7 +5604,6 @@ class bitget(Exchange, ImplicitAPI):
             symbol = self.safe_string(symbols, 0)
             market = self.market(symbol)
             stockDefault = self.safe_bool(market, 'stock', False)
-        response = None
         request = {}
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         # Calls like `.fetchTickers (undefined, {subType:'inverse'})` should be supported for this exchange, so
@@ -3972,10 +5612,14 @@ class bitget(Exchange, ImplicitAPI):
         passedSubType = self.safe_string(paramsMarketType, 'subType')
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsMarketType)
         stock, paramsStock = self.handle_option_bool_and_params(paramsProductType, 'fetchTickers', 'stock', stockDefault)
-        # only if passedSubType && productType is undefined, then use spot
         uta, paramsUTA = self.handle_uta_and_params(paramsStock, 'fetchTickers', False)
         isStock = (stock is True)
-        isStockOrUta = (isStock or (uta is True))
+        # An inverse defaultSubType alone must not turn a spot request into a contract request.
+        contractSelector = self.safe_string_n(paramsMarketType, ['subType', 'defaultSubType', 'productType', 'category'])
+        requestContracts = (type != 'spot') or (contractSelector is not None)
+        isCoinFutures = self.is_coin_futures_market(market) or ((symbols is None) and requestContracts and (productType == 'COIN-FUTURES'))
+        isStockOrUta = (isStock or (uta is True) or isCoinFutures)
+        data = []
         if isStockOrUta:
             if symbols is not None:
                 symbolsLength = len(symbols)
@@ -3986,22 +5630,24 @@ class bitget(Exchange, ImplicitAPI):
             else:
                 request['category'] = productType
             response = self.publicUtaGetV3MarketTickers(self.extend(request, paramsUTA))
+            data = self.safe_list(response, 'data', [])
         elif type == 'spot' and passedSubType is None:
             response = self.publicSpotGetV2SpotMarketTickers(self.extend(request, paramsUTA))
+            data = self.safe_list(response, 'data', [])
         else:
             request['productType'] = productType
             response = self.publicMixGetV2MixMarketTickers(self.extend(request, paramsUTA))
-        symbolsResolved = symbols
+            data = self.safe_list(response, 'data', [])
+        symbolsResolved = []
         if isStock and (symbols is None):
             # for returning only tokenized stock symbols
-            symbolsResolved = []
             allSymbols = self.symbols
             for i in range(0, len(allSymbols)):
                 symbol = allSymbols[i]
                 entry = self.market(symbol)
                 isStockMarket = self.safe_bool(entry, 'stock', False)
                 if isStockMarket:
-                    marketSymbol = self.safe_string(entry, 'symbol')
+                    marketSymbol = entry['symbol']
                     if marketSymbol is not None:
                         symbolsResolved.append(marketSymbol)
         #
@@ -4120,8 +5766,9 @@ class bitget(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_list(response, 'data', [])
-        return self.parse_tickers(data, symbolsResolved)
+        if isStock and (symbols is None):
+            return self.parse_tickers(data, symbolsResolved)
+        return self.parse_tickers(data, symbols)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -4242,20 +5889,29 @@ class bitget(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(marketId, market)
         timestamp = self.safe_integer_n(trade, ['cTime', 'ts', 'createdTime'])
         fee = None
-        feeDetail = self.safe_value(trade, 'feeDetail')
         posMode = self.safe_string(trade, 'posMode')
         category = self.safe_string(trade, 'category')
         isFeeStructure = (posMode is not None) or (category is not None)
-        feeStructure = self.safe_value(feeDetail, 0) if isFeeStructure else feeDetail
+        feeStructure = None
+        if isFeeStructure:
+            feeDetails = self.safe_list(trade, 'feeDetail')
+            feeStructure = self.safe_dict(feeDetails, 0)
+        else:
+            feeStructure = self.safe_dict(trade, 'feeDetail')
         if feeStructure is not None:
             feeCoin = self.safe_string(feeStructure, 'feeCoin')
             currencyCode = self.safe_currency_code(feeCoin)
             feeCostString = self.safe_string_2(feeStructure, 'totalFee', 'fee')
+            # classic endpoints return a negative totalFee together with a deduction flag
+            # uta endpoints return a positive fee and no deduction flag, so it is used as is
             deductionString = self.safe_string(feeStructure, 'deduction')
-            deduction = (deductionString == 'yes')
+            shouldNegate = (deductionString is not None) and (deductionString != 'yes')
+            feeCostSigned = feeCostString
+            if shouldNegate:
+                feeCostSigned = Precise.string_neg(feeCostString)
             fee = {
                 'currency': currencyCode,
-                'cost': feeCostString if deduction else Precise.string_neg(feeCostString),
+                'cost': feeCostSigned,
             }
         return self.safe_trade({
             'info': trade,
@@ -4288,9 +5944,9 @@ class bitget(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param int [params.until]: *only applies to publicSpotGetV2SpotMarketFillsHistory and publicMixGetV2MixMarketFillsHistory* the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: *only applies to publicSpotGetV2SpotMarketFillsHistory and publicMixGetV2MixMarketFillsHistory* default False, when True will automatically paginate by calling self endpoint multiple times
+        :param boolean [params.paginate]: *only applies to publicSpotGetV2SpotMarketFillsHistory and publicMixGetV2MixMarketFillsHistory* default False, when True will automatically paginate by calling this endpoint multiple times
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -4309,18 +5965,19 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta = None
+        uta = False
         uta, paramsPaginate = self.handle_uta_and_params(paramsPaginate, 'fetchTrades', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         isStockOrUta = (isStockSpot or (uta is True))
         if limit is not None:
             if isStockOrUta:
                 request['limit'] = min(limit, 100)
-            elif self.safe_bool(market, 'contract', False):
+            elif market['contract']:
                 request['limit'] = min(limit, 1000)
             else:
                 request['limit'] = limit
-        options = self.safe_dict(self.options, 'fetchTrades', {})
-        response = None
+        options = self.options['fetchTrades']
+        data = []
         productType = None
         productType, paramsPaginate = self.handle_product_type_and_params(market, paramsPaginate)
         if isStockSpot:
@@ -4330,6 +5987,7 @@ class bitget(Exchange, ImplicitAPI):
                 raise BadRequest(self.id + ' fetchTrades() requires a whitelisted API key for tokenized stock markets')
             paramsPaginate = self.omit(paramsPaginate, ['until', 'idLessThan'])
             response = self.privateUtaGetV3AccountRealityFills(self.extend(request, paramsPaginate))
+            data = self.safe_list(response, 'data', [])
         elif uta is True:
             if productType == 'SPOT':
                 marginMode = None
@@ -4338,7 +5996,8 @@ class bitget(Exchange, ImplicitAPI):
                     productType = 'MARGIN'
             request['category'] = productType
             response = self.publicUtaGetV3MarketFills(self.extend(request, paramsPaginate))
-        elif self.safe_bool(market, 'spot', False):
+            data = self.safe_list(response, 'data', [])
+        elif market['spot']:
             spotOptions = self.safe_dict(options, 'spot', {})
             defaultSpotMethod = self.safe_string(spotOptions, 'method', 'publicSpotGetV2SpotMarketFillsHistory')
             spotMethod = self.safe_string(paramsPaginate, 'method', defaultSpotMethod)
@@ -4348,8 +6007,10 @@ class bitget(Exchange, ImplicitAPI):
                 if since is not None:
                     request['startTime'] = since
                 response = self.publicSpotGetV2SpotMarketFillsHistory(self.extend(request, paramsPaginate))
+                data = self.safe_list(response, 'data', [])
             elif spotMethod == 'publicSpotGetV2SpotMarketFills':
                 response = self.publicSpotGetV2SpotMarketFills(self.extend(request, paramsPaginate))
+                data = self.safe_list(response, 'data', [])
         else:
             swapOptions = self.safe_dict(options, 'swap', {})
             defaultSwapMethod = self.safe_string(swapOptions, 'method', 'publicMixGetV2MixMarketFillsHistory')
@@ -4361,8 +6022,10 @@ class bitget(Exchange, ImplicitAPI):
                 if since is not None:
                     request['startTime'] = since
                 response = self.publicMixGetV2MixMarketFillsHistory(self.extend(request, paramsPaginate))
+                data = self.safe_list(response, 'data', [])
             elif swapMethod == 'publicMixGetV2MixMarketFills':
                 response = self.publicMixGetV2MixMarketFills(self.extend(request, paramsPaginate))
+                data = self.safe_list(response, 'data', [])
         #
         # spot
         #
@@ -4417,7 +6080,6 @@ class bitget(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_list(response, 'data', [])
         return self.parse_trades(data, market, since, limit)
 
     def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
@@ -4430,7 +6092,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'isolated' or 'cross', for finding the fee rate of spot margin trading pairs
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `fee structure <https://docs.ccxt.com/?id=fee-structure>`
         """
         if self.markets is None:
@@ -4439,9 +6101,10 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = self.handle_uta_and_params(params, 'fetchTradingFee', False)
+        self.check_coin_futures_uta(market, uta, 'fetchTradingFee')
         if uta is True:
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(market, paramsUTA)
@@ -4462,7 +6125,7 @@ class bitget(Exchange, ImplicitAPI):
             return self.parse_trading_fee(utaData, market)
         marginMode = None
         marginMode, paramsUTA = self.handle_margin_mode_and_params('fetchTradingFee', paramsUTA)
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             if marginMode is not None:
                 request['businessType'] = 'margin'
             else:
@@ -4496,18 +6159,17 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.productType]: *contract only* 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
         :param boolean [params.margin]: set to True for spot margin
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
         if self.markets is None:
             self.load_markets()
-        response = None
         marginMode = None
         marketType = None
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchTradingFees', params)
         marketType, paramsMarginMode = self.handle_market_type_and_params('fetchTradingFees', None, paramsMarginMode)
-        uta = None
+        uta = False
         uta, paramsMarginMode = self.handle_uta_and_params(paramsMarginMode, 'fetchTradingFees', False)
         if uta is True:
             utaMargin = self.safe_bool(paramsMarginMode, 'margin', False)
@@ -4542,7 +6204,7 @@ class bitget(Exchange, ImplicitAPI):
             rows = self.safe_list(utaResponse, 'data', [])
             utaResult = {}
             for i in range(0, len(rows)):
-                entry = rows[i]
+                entry = self.safe_dict(rows, i, {})
                 entryMarketId = self.safe_string(entry, 'symbol')
                 if (entryMarketId is None) or (self.markets_by_id is None) or not (entryMarketId in self.markets_by_id):
                     continue  # skip ids missing from the loaded market map, a raw id must not become a unified symbol key
@@ -4552,18 +6214,27 @@ class bitget(Exchange, ImplicitAPI):
                     continue  # safeMarket found no market of this type and fell back to a raw-id structure
                 utaResult[entrySymbol] = self.parse_trading_fee(entry, entryMarket)
             return utaResult
+        data = []
         if marketType == 'spot':
             margin = self.safe_bool(paramsMarginMode, 'margin', False)
             paramsMarginMode = self.omit(paramsMarginMode, 'margin')
-            if (marginMode is not None) or (margin):
-                response = self.publicMarginGetV2MarginCurrencies(paramsMarginMode)
-            else:
-                response = self.publicSpotGetV2SpotPublicSymbols(paramsMarginMode)
+            response = self.publicMarginGetV2MarginCurrencies(paramsMarginMode) if ((marginMode is not None) or margin) else self.publicSpotGetV2SpotPublicSymbols(paramsMarginMode)
+            data = self.safe_list(response, 'data', [])
         elif (marketType == 'swap') or (marketType == 'future'):
             productType = None
             productType, paramsMarginMode = self.handle_product_type_and_params(None, paramsMarginMode)
-            paramsMarginMode['productType'] = productType
-            response = self.publicMixGetV2MixMarketContracts(paramsMarginMode)
+            if productType == 'COIN-FUTURES':
+                # the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                response = self.publicUtaGetV3MarketInstruments(self.extend(paramsMarginMode, {
+                    'category': productType,
+                }))
+                data = self.safe_list(response, 'data', [])
+            else:
+                paramsMarginMode = self.extend(paramsMarginMode, {
+                    'productType': productType,
+                })
+                response = self.publicMixGetV2MixMarketContracts(paramsMarginMode)
+                data = self.safe_list(response, 'data', [])
         else:
             raise NotSupported(self.id + ' does not support ' + marketType + ' market')
         #
@@ -4637,10 +6308,9 @@ class bitget(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_list(response, 'data', [])
         result = {}
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.safe_dict(data, i, {})
             marketId = self.safe_string(entry, 'symbol')
             symbol = self.safe_symbol(marketId, None, None, marketType)
             market = self.market(symbol)
@@ -4659,7 +6329,7 @@ class bitget(Exchange, ImplicitAPI):
             'tierBased': None,
         }
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "1645911960000",
@@ -4700,12 +6370,12 @@ class bitget(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.useHistoryEndpoint]: whether to force to use historical endpoint(it has max limit of 200, 100 for uta)
-        :param boolean [params.useHistoryEndpointForPagination]: whether to force to use historical endpoint for pagination(default True)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.price]: *swap only* "mark"(to fetch mark price candles) or "index"(to fetch index price candles)
+        :param boolean [params.useHistoryEndpoint]: whether to force to use historical endpoint (it has max limit of 200, 100 for uta)
+        :param boolean [params.useHistoryEndpointForPagination]: whether to force to use historical endpoint for pagination (default True)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.price]: *swap only* "mark" (to fetch mark price candles) or "index" (to fetch index price candles)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -4716,14 +6386,17 @@ class bitget(Exchange, ImplicitAPI):
         useHistoryEndpoint = self.safe_bool(params, 'useHistoryEndpoint', False)
         useHistoryEndpointForPagination = self.safe_bool(params, 'useHistoryEndpointForPagination', True)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
-        uta, paramsUTA = self.handle_uta_and_params(paramsPaginate, 'fetchOHLCV', False)
+        market = self.market(symbol)
+        utaOption, paramsUTA = self.handle_uta_and_params(paramsPaginate, 'fetchOHLCV', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             maxLimitForHistoryEndpoint = 100  # the uta history endpoint rejects a limit above 100
         if paginate:
             limitForPagination = maxLimitForHistoryEndpoint if (useHistoryEndpointForPagination) else maxLimitForRecentEndpoint
-            paramsWithUta = self.extend(paramsUTA, {'uta': uta})
+            paramsWithUta = self.extend(paramsUTA, {
+                'uta': uta,
+            })
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsWithUta, limitForPagination)
-        market = self.market(symbol)
         request = {
             'symbol': market['id'],
         }
@@ -4738,7 +6411,7 @@ class bitget(Exchange, ImplicitAPI):
             timeframes = self.safe_dict(timeframesOption, 'uta')
             request['interval'] = self.safe_string(timeframes, timeframe, timeframe)
         else:
-            marketType = 'spot' if (self.safe_bool(market, 'spot', False)) else 'swap'
+            marketType = 'spot' if (market['spot']) else 'swap'
             timeframes = self.safe_dict(timeframesOption, marketType)
             request['granularity'] = self.safe_string(timeframes, timeframe, timeframe)
         msInDay = 86400000
@@ -4752,7 +6425,7 @@ class bitget(Exchange, ImplicitAPI):
         # - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         # - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
         key = 'swap'
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             key = 'spot'
         ohlcOptions = self.safe_dict(self.options['fetchOHLCV'], key, {})
         maxLimitPerTimeframe = self.safe_dict(ohlcOptions, 'maxLimitPerTimeframe', {})
@@ -4770,13 +6443,14 @@ class bitget(Exchange, ImplicitAPI):
         historicalEndpointNeeded = (useHistoryEndpoint is True)
         # exchange aligns from endTime, so it's important, not startTime
         # startTime is supported only on "recent" endpoint, not on "historical" endpoint
-        calculatedStartTime = None
-        calculatedEndTime = None
+        # the end time stays at now when neither since nor until is given, hasEndTime tells both cases apart
+        hasEndTime = (since is not None) or (until is not None)
+        calculatedEndTime = now
         if since is not None:
-            calculatedStartTime = since
             request['startTime'] = since
             if until is None:
-                calculatedEndTime = self.sum(since, recentDuration)
+                sinceEndTime = (since + recentDuration)
+                calculatedEndTime = sinceEndTime
                 if since > now - recentDuration:
                     calculatedEndTime = now
                 request['endTime'] = calculatedEndTime
@@ -4788,7 +6462,6 @@ class bitget(Exchange, ImplicitAPI):
             request['endTime'] = untilEndTime
             if since is None:
                 untilStartTime = untilEndTime - recentDuration
-                calculatedStartTime = untilStartTime
                 # we do not need to set "startTime" here
                 if (recentEndpointAvailableDays is not None) and (untilStartTime <= now - (recentEndpointAvailableDays - 1) * msInDay):
                     historicalEndpointNeeded = True
@@ -4797,23 +6470,23 @@ class bitget(Exchange, ImplicitAPI):
             historicalLimit = maxLimitForHistoryEndpoint if (recentLimit > maxLimitForHistoryEndpoint) else recentLimit
             limitResolved = historicalLimit
             historicalDuration = historicalLimit * duration
-            calculatedStartTime = calculatedEndTime - historicalDuration
-            request['startTime'] = calculatedStartTime
-            # for contract, maximum 90 days allowed between start-end times
-            if not self.safe_bool(market, 'spot', False):
-                maxDistanceForContracts = 90 * msInDay
-                # endTime - startTime is historicalDuration here; an undefined endTime never passed this check
-                if (calculatedEndTime is not None) and (historicalDuration > maxDistanceForContracts):
-                    calculatedEndTime = self.sum(calculatedStartTime, maxDistanceForContracts)
-                    request['endTime'] = calculatedEndTime
+            if hasEndTime:
+                historicalStartTime = calculatedEndTime - historicalDuration
+                request['startTime'] = historicalStartTime
+                # for contract, maximum 90 days allowed between start-end times
+                if not market['spot']:
+                    maxDistanceForContracts = 90 * msInDay
+                    # endTime - startTime is historicalDuration here
+                    if historicalDuration > maxDistanceForContracts:
+                        request['endTime'] = (historicalStartTime + maxDistanceForContracts)
         # we need to set limit to safely cover the period
         request['limit'] = limitResolved
         # make request
-        response = None
         priceType, paramsPrice = self.handle_param_string(paramsOmitted, 'price')
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsPrice)
         if isStockSpot and (priceType is not None):
             raise BadRequest(self.id + ' fetchOHLCV() for stock markets supports only market-price candles')
+        candles = []
         if isStockOrUta:
             if priceType is not None:
                 if priceType == 'mark':
@@ -4822,18 +6495,18 @@ class bitget(Exchange, ImplicitAPI):
                     request['type'] = 'INDEX'
             request['category'] = productType
             if historicalEndpointNeeded:
-                response = self.publicUtaGetV3MarketHistoryCandles(self.extend(request, paramsProductType))
+                candles = self.parse_candle_response(self.publicUtaGetV3MarketHistoryCandles(self.extend(request, paramsProductType)))
             else:
-                response = self.publicUtaGetV3MarketCandles(self.extend(request, paramsProductType))
-        elif self.safe_bool(market, 'spot', False):
+                candles = self.parse_candle_response(self.publicUtaGetV3MarketCandles(self.extend(request, paramsProductType)))
+        elif market['spot']:
             # checks if we need history endpoint
             if historicalEndpointNeeded:
-                response = self.publicSpotGetV2SpotMarketHistoryCandles(self.extend(request, paramsProductType))
+                candles = self.parse_candle_response(self.publicSpotGetV2SpotMarketHistoryCandles(self.extend(request, paramsProductType)))
             else:
                 if not limitDefined:
                     request['limit'] = 1000
                     limitResolved = 1000
-                response = self.publicSpotGetV2SpotMarketCandles(self.extend(request, paramsProductType))
+                candles = self.parse_candle_response(self.publicSpotGetV2SpotMarketCandles(self.extend(request, paramsProductType)))
         else:
             request['productType'] = productType
             extended = self.extend(request, paramsProductType)
@@ -4843,28 +6516,31 @@ class bitget(Exchange, ImplicitAPI):
                     limitResolved = 1000
                 # Recent endpoint for mark/index prices
                 # https://www.bitget.com/api-doc/contract/market/Get-Candle-Data
-                response = self.publicMixGetV2MixMarketCandles(self.extend({'kLineType': priceType}, extended))
+                candles = self.parse_candle_response(self.publicMixGetV2MixMarketCandles(self.extend({
+                    'kLineType': priceType,
+                }, extended)))
             elif priceType == 'mark':
-                response = self.publicMixGetV2MixMarketHistoryMarkCandles(extended)
+                candles = self.parse_candle_response(self.publicMixGetV2MixMarketHistoryMarkCandles(extended))
             elif priceType == 'index':
-                response = self.publicMixGetV2MixMarketHistoryIndexCandles(extended)
+                candles = self.parse_candle_response(self.publicMixGetV2MixMarketHistoryIndexCandles(extended))
+            elif historicalEndpointNeeded:
+                candles = self.parse_candle_response(self.publicMixGetV2MixMarketHistoryCandles(extended))
             else:
-                if historicalEndpointNeeded:
-                    response = self.publicMixGetV2MixMarketHistoryCandles(extended)
-                else:
-                    if not limitDefined:
-                        extended['limit'] = 1000
-                        limitResolved = 1000
-                    response = self.publicMixGetV2MixMarketCandles(extended)
-        if response == '':
-            return []  # happens when a new token is listed
+                if not limitDefined:
+                    extended['limit'] = 1000
+                    limitResolved = 1000
+                candles = self.parse_candle_response(self.publicMixGetV2MixMarketCandles(extended))
+        return self.parse_ohlcvs(candles, market, timeframe, since, limitResolved)
+
+    def parse_candle_response(self, response: dict | list | str) -> list:
         #  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        # an empty-string response (a newly listed token) reads as no candles below
         candles = []
         if isinstance(response, list):
             candles = response
         else:
             candles = self.safe_list(response, 'data', [])
-        return self.parse_ohlcvs(candles, market, timeframe, since, limitResolved)
+        return candles
 
     def fetch_balance(self, params: dict = {}) -> Balances:
         """
@@ -4879,8 +6555,8 @@ class bitget(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.productType]: *contract only* 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-        :param str [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param str [params.type]: 'funding' to fetch the uta funding-account assets(uta only, classic accounts route funding through 'spot')
+        :param str [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param str [params.type]: 'funding' to fetch the uta funding-account assets (uta only, classic accounts route funding through 'spot')
         :param boolean [params.stock]: set to True if you would like to fetch tokenized stock account balances
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
@@ -4889,9 +6565,8 @@ class bitget(Exchange, ImplicitAPI):
         request = {}
         marketType = None
         marginMode = None
-        response = None
         stock, paramsStock = self.handle_option_bool_and_params(params, 'fetchBalance', 'stock', False)
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = self.handle_uta_and_params(paramsStock, 'fetchBalance', False)
         isStock = (stock is True)
@@ -4899,69 +6574,29 @@ class bitget(Exchange, ImplicitAPI):
         marketType, paramsUTA = self.handle_market_type_and_params('fetchBalance', None, paramsUTA)
         marginMode, paramsUTA = self.handle_margin_mode_and_params('fetchBalance', paramsUTA)
         if isStockOrUta:
-            assets = None
             if marketType == 'funding':
-                response = self.privateUtaGetV3AccountFundingAssets(self.extend(request, paramsUTA))
-                assets = self.safe_list(response, 'data', [])
-            else:
-                response = self.privateUtaGetV3AccountAssets(self.extend(request, paramsUTA))
-                results = self.safe_dict(response, 'data', {})
-                assets = self.safe_list(results, 'assets', [])
-            return self.parse_uta_balance(assets, response)
-        elif (marketType == 'swap') or (marketType == 'future'):
+                funding = self.privateUtaGetV3AccountFundingAssets(self.extend(request, paramsUTA))
+                return self.parse_uta_balance(self.safe_list(funding, 'data', []), funding)
+            response = self.privateUtaGetV3AccountAssets(self.extend(request, paramsUTA))
+            results = self.safe_dict(response, 'data', {})
+            return self.parse_uta_balance(self.safe_list(results, 'assets', []), response)
+        data = []
+        if (marketType == 'swap') or (marketType == 'future'):
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(None, paramsUTA)
+            self.check_coin_futures_product_type_uta(productType, uta, 'fetchBalance')
             request['productType'] = productType
             response = self.privateMixGetV2MixAccountAccounts(self.extend(request, paramsUTA))
+            data = self.safe_list(response, 'data', [])
         elif marginMode == 'isolated':
             response = self.privateMarginGetV2MarginIsolatedAccountAssets(self.extend(request, paramsUTA))
-            #
-            #    {
-            #        "code": "00000",
-            #        "msg": "success",
-            #        "requestTime": "1759829170717",
-            #        "data": [
-            #            {
-            #                "symbol": "BTCUSDT",
-            #                "coin": "USDT",
-            #                "totalAmount": "0.000001",
-            #                "available": "0.000001",
-            #                "frozen": "0",
-            #                "borrow": "0",
-            #                "interest": "0",
-            #                "net": "0.000001",
-            #                "coupon": "0",
-            #                "cTime": "1759826434145",
-            #                "uTime": "1759826434146"
-            #            },
-            #        ]
-            #    }
-            #
+            data = self.safe_list(response, 'data', [])
         elif marginMode == 'cross':
             response = self.privateMarginGetV2MarginCrossedAccountAssets(self.extend(request, paramsUTA))
-            #
-            #    {
-            #        "code": "00000",
-            #        "msg": "success",
-            #        "requestTime": "1759828519501",
-            #        "data": [
-            #            {
-            #                "coin": "USDT",
-            #                "totalAmount": "0.01",
-            #                "available": "0.01",
-            #                "frozen": "0",
-            #                "borrow": "0",
-            #                "interest": "0",
-            #                "net": "0.01",
-            #                "coupon": "0",
-            #                "cTime": "1759828511592",
-            #                "uTime": "1759828511592"
-            #            }
-            #        ]
-            #    }
-            #
+            data = self.safe_list(response, 'data', [])
         elif marketType == 'spot':
             response = self.privateSpotGetV2SpotAccountAssets(self.extend(request, paramsUTA))
+            data = self.safe_list(response, 'data', [])
         else:
             raise NotSupported(self.id + ' fetchBalance() does not support ' + marketType + ' accounts')
         # spot
@@ -5056,12 +6691,13 @@ class bitget(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_list(response, 'data', [])
         return self.parse_balance_list(data)
 
     def parse_uta_balance(self, balance: list[dict], response: dict | None = None) -> Balances:
         info = response if (response is not None) else balance
-        result = {'info': info}
+        result = {
+            'info': info,
+        }
         #
         # uta
         #
@@ -5099,7 +6735,9 @@ class bitget(Exchange, ImplicitAPI):
         return self.safe_balance(result)
 
     def parse_balance_list(self, balance: list[dict]) -> Balances:
-        result = {'info': balance}
+        result = {
+            'info': balance,
+        }
         #
         # spot
         #
@@ -5423,8 +7061,7 @@ class bitget(Exchange, ImplicitAPI):
             marketType = 'contract'
         if market is not None:
             marketType = self.safe_string(market, 'type')
-        marketId = self.safe_string(order, 'symbol')
-        marketResolved = self.safe_market(marketId, market, None, marketType)
+        marketResolved = self.safe_market(self.safe_string(order, 'symbol'), market, None, marketType)
         timestamp = self.safe_integer_n(order, ['cTime', 'ctime', 'createdTime'])
         updateTimestamp = self.safe_integer_2(order, 'uTime', 'updatedTime')
         rawStatus = self.safe_string_n(order, ['status', 'state', 'orderStatus', 'planStatus'])
@@ -5436,29 +7073,28 @@ class bitget(Exchange, ImplicitAPI):
                 'cost': self.parse_number(Precise.string_neg(feeCostString)),
                 'currency': marketResolved['settle'],
             }
-        feeDetail = self.safe_value(order, 'feeDetail')
         category = self.safe_string(order, 'category')
         uta = (category is not None)
         if uta:
-            feeResult = self.safe_dict(feeDetail, 0, {})
-            utaFee = self.safe_string(feeResult, 'fee')
+            feeDetail = self.safe_list(order, 'feeDetail')
+            utaFee = self.safe_string(self.safe_dict(feeDetail, 0, {}), 'fee')
             fee = {
-                'cost': self.parse_number(Precise.string_neg(utaFee)),
+                'cost': self.parse_number(utaFee),
                 'currency': marketResolved['settle'],
             }
         else:
-            if feeDetail is not None:
-                parsedFeeDetail = json.loads(feeDetail)
+            feeDetailStr = self.safe_string(order, 'feeDetail')
+            if feeDetailStr is not None:
+                parsedFeeDetail = json.loads(feeDetailStr)
                 feeValues = list(parsedFeeDetail.values())
                 feeObject = None
                 for i in range(0, len(feeValues)):
-                    feeValue = feeValues[i]
+                    feeValue = self.safe_dict(feeValues, i)
                     feeValueCoinCode = self.safe_string(feeValue, 'feeCoinCode')
                     if feeValueCoinCode is not None:
                         feeObject = feeValue
                         break
-                totalFee = self.safe_string(feeObject, 'totalFee')
-                feeCost = Precise.string_neg(totalFee)
+                feeCost = Precise.string_neg(self.safe_string(feeObject, 'totalFee'))
                 feeCoinCode = self.safe_string(feeObject, 'feeCoinCode')
                 fee = {
                     'cost': self.parse_number(feeCost),
@@ -5497,11 +7133,9 @@ class bitget(Exchange, ImplicitAPI):
         posMode = self.safe_string(order, 'posMode')
         if posMode == 'hedge_mode' and (reduceOnly is True):
             side = 'sell' if (side == 'buy') else 'buy'
-            # on bitget hedge mode if the position is long the side is always buy, and if the position is short the side is always sell
-            # so the side of the reduceOnly order is inversed
         orderType = self.safe_string(order, 'orderType')
         isBuyMarket = (side == 'buy') and (orderType == 'market')
-        if (self.safe_bool(marketResolved, 'spot', False)) and isBuyMarket:
+        if (marketResolved['spot']) and isBuyMarket:
             # as noted in top comment, for 'buy market' the 'size' field is COST, not AMOUNT
             size = self.safe_string(order, 'baseVolume')
         return self.safe_order({
@@ -5548,7 +7182,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         req = {
             'createMarketBuyOrderRequiresPrice': False,
@@ -5580,9 +7214,9 @@ class bitget(Exchange, ImplicitAPI):
         :param float [params.triggerPrice]: *swap only* The price at which a trigger order is triggered at
         :param float [params.stopLossPrice]: *swap only* The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: *swap only* The price at which a take profit order is triggered at
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: *swap only* take profit trigger price
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: *swap only* stop loss trigger price
         :param str [params.timeInForce]: "GTC", "IOC", "FOK", or "PO"
         :param str [params.marginMode]: 'isolated' or 'cross' for spot margin trading
@@ -5595,10 +7229,10 @@ class bitget(Exchange, ImplicitAPI):
         :param str [params.trailingPercent]: *swap and future only* the percent to trail away from the current market price, rate can not be greater than 10
         :param str [params.trailingTriggerPrice]: *swap and future only* the price to trigger a trailing stop order, default uses the price argument
         :param str [params.triggerType]: *swap and future only* 'fill_price', 'mark_price' or 'index_price'
-        :param boolean [params.oneWayMode]: *swap and future only* required to set self to True in one_way_mode and you can leave self as None in hedge_mode, can adjust the mode using the setPositionMode() method
+        :param boolean [params.oneWayMode]: *swap and future only* required to set this to True in one_way_mode and you can leave this as None in hedge_mode, can adjust the mode using the setPositionMode() method
         :param bool [params.hedged]: *swap and future only* True for hedged mode, False for one way mode, default is False
         :param bool [params.reduceOnly]: True or False whether the order is reduce-only
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param str [params.posSide]: *uta only* hedged two-way position side, long or short
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -5623,8 +7257,8 @@ class bitget(Exchange, ImplicitAPI):
         isStopLossOrTakeProfitTrigger = isStopLossTriggerOrder or isTakeProfitTriggerOrder
         hasStopLoss = stopLoss is not None
         hasTakeProfit = takeProfit is not None
-        response = None
         uta, paramsUTA = self.handle_uta_and_params(paramsStock, 'createOrder', False)
+        self.check_coin_futures_uta(market, uta, 'createOrder')
         isStockOrUta = (isStockSpot or (uta is True))
         if isStockSpot:
             if isTriggerOrder or isStopLossOrTakeProfitTrigger or hasStopLoss or hasTakeProfit or isTrailingPercentOrder:
@@ -5632,29 +7266,26 @@ class bitget(Exchange, ImplicitAPI):
         if isStockOrUta:
             request = self.create_uta_order_request(symbol, type, side, amount, price, paramsUTA)
             if isStockSpot:
-                response = self.privateUtaPostV3TradePlaceRealityOrder(request)
+                return self.parse_order_response(self.privateUtaPostV3TradePlaceRealityOrder(request), market)
             elif isStopLossOrTakeProfitTrigger:
-                response = self.privateUtaPostV3TradePlaceStrategyOrder(request)
-            else:
-                response = self.privateUtaPostV3TradePlaceOrder(request)
-        else:
-            request = self.create_order_request(symbol, type, side, amount, price, paramsUTA)
-            if self.safe_bool(market, 'spot', False):
-                if isTriggerOrder:
-                    response = self.privateSpotPostV2SpotTradePlacePlanOrder(request)
-                elif marginMode == 'isolated':
-                    response = self.privateMarginPostV2MarginIsolatedPlaceOrder(request)
-                elif marginMode == 'cross':
-                    response = self.privateMarginPostV2MarginCrossedPlaceOrder(request)
-                else:
-                    response = self.privateSpotPostV2SpotTradePlaceOrder(request)
-            else:
-                if isTriggerOrder or isTrailingPercentOrder:
-                    response = self.privateMixPostV2MixOrderPlacePlanOrder(request)
-                elif isStopLossOrTakeProfitTrigger:
-                    response = self.privateMixPostV2MixOrderPlaceTpslOrder(request)
-                else:
-                    response = self.privateMixPostV2MixOrderPlaceOrder(request)
+                return self.parse_order_response(self.privateUtaPostV3TradePlaceStrategyOrder(request), market)
+            return self.parse_order_response(self.privateUtaPostV3TradePlaceOrder(request), market)
+        orderRequest = self.create_order_request(symbol, type, side, amount, price, paramsUTA)
+        if market['spot']:
+            if isTriggerOrder:
+                return self.parse_order_response(self.privateSpotPostV2SpotTradePlacePlanOrder(orderRequest), market)
+            elif marginMode == 'isolated':
+                return self.parse_order_response(self.privateMarginPostV2MarginIsolatedPlaceOrder(orderRequest), market)
+            elif marginMode == 'cross':
+                return self.parse_order_response(self.privateMarginPostV2MarginCrossedPlaceOrder(orderRequest), market)
+            return self.parse_order_response(self.privateSpotPostV2SpotTradePlaceOrder(orderRequest), market)
+        if isTriggerOrder or isTrailingPercentOrder:
+            return self.parse_order_response(self.privateMixPostV2MixOrderPlacePlanOrder(orderRequest), market)
+        elif isStopLossOrTakeProfitTrigger:
+            return self.parse_order_response(self.privateMixPostV2MixOrderPlaceTpslOrder(orderRequest), market)
+        return self.parse_order_response(self.privateMixPostV2MixOrderPlaceOrder(orderRequest), market)
+
+    def parse_order_response(self, response: dict, market: Market) -> Order:
         #
         #     {
         #         "code": "00000",
@@ -5667,7 +7298,7 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def create_uta_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -5771,12 +7402,11 @@ class bitget(Exchange, ImplicitAPI):
                 request['posSide'] = reduceOnlyPosSide
             elif not isStopLossOrTakeProfitTrigger:
                 request['reduceOnly'] = 'yes'
-        else:
-            if hedged is True:
-                posSide = 'short'
-                if side == 'buy':
-                    posSide = 'long'
-                request['posSide'] = posSide
+        elif hedged is True:
+            posSide = 'short'
+            if side == 'buy':
+                posSide = 'long'
+            request['posSide'] = posSide
         paramsProductType = self.omit(paramsProductType, ['stopLoss', 'takeProfit', 'postOnly', 'reduceOnly', 'hedged'])
         return self.extend(request, paramsProductType)
 
@@ -5847,7 +7477,19 @@ class bitget(Exchange, ImplicitAPI):
             request['force'] = 'FOK'
         elif timeInForce == 'IOC':
             request['force'] = 'IOC'
-        paramsMarketType = self.omit(paramsMarketType, ['stopPrice', 'triggerType', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'postOnly', 'reduceOnly', 'clientOrderId', 'trailingPercent', 'trailingTriggerPrice'])
+        paramsMarketType = self.omit(paramsMarketType, [
+            'stopPrice',
+            'triggerType',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+            'postOnly',
+            'reduceOnly',
+            'clientOrderId',
+            'trailingPercent',
+            'trailingTriggerPrice',
+        ])
         if (marketType == 'swap') or (marketType == 'future'):
             request['marginCoin'] = market['settleId']
             request['size'] = self.amount_to_precision(symbol, amount)
@@ -5889,7 +7531,7 @@ class bitget(Exchange, ImplicitAPI):
                 if price is not None:
                     request['executePrice'] = self.price_to_precision(symbol, price)
                     if 'price' in request:
-                        del request['price']
+                        request = self.omit(request, 'price')
                 if hedged is True:
                     request['holdSide'] = 'long' if (side == 'sell') else 'short'
                 else:
@@ -5932,9 +7574,8 @@ class bitget(Exchange, ImplicitAPI):
                         # on bitget hedge mode if the position is long the side is always buy, and if the position is short the side is always sell
                         requestSide = 'sell' if (side == 'buy') else 'buy'
                         request['tradeSide'] = 'Close'
-                else:
-                    if hedged is True:
-                        request['tradeSide'] = 'Open'
+                elif hedged is True:
+                    request['tradeSide'] = 'Open'
                 request['side'] = requestSide
         elif marketType == 'spot':
             if isStopLossOrTakeProfitTrigger or isStopLossOrTakeProfit:
@@ -5952,7 +7593,7 @@ class bitget(Exchange, ImplicitAPI):
                     quantity = self.cost_to_precision(symbol, cost)
                 elif createMarketBuyOrderRequiresPrice:
                     if price is None:
-                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice in options["createOrder"] or params to False and pass the cost to spend in the amount argument')
+                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice in options["createOrder"] or params to false and pass the cost to spend in the amount argument')
                     else:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
@@ -5988,17 +7629,15 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         ordersRequests = []
-        firstOrder = self.safe_dict(orders, 0)
-        symbol = self.safe_string(firstOrder, 'symbol')
+        symbol = None
         marginMode = None
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 symbol = marketId
-            else:
-                if symbol != marketId:
-                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
+            elif symbol != marketId:
+                raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
             amount = self.safe_number(rawOrder, 'amount')
@@ -6009,9 +7648,8 @@ class bitget(Exchange, ImplicitAPI):
             if currentMarginMode is not None:
                 if marginMode is None:
                     marginMode = currentMarginMode
-                else:
-                    if marginMode != currentMarginMode:
-                        raise BadRequest(self.id + ' createOrders() requires all orders to have the same margin mode (isolated or cross)')
+                elif marginMode != currentMarginMode:
+                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same margin mode (isolated or cross)')
             orderRequest = self.create_uta_order_request(marketId, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
         market = self.market(symbol)
@@ -6034,7 +7672,7 @@ class bitget(Exchange, ImplicitAPI):
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
-        create a list of trade orders(all orders should be of the same symbol)
+        create a list of trade orders (all orders should be of the same symbol)
 
         https://www.bitget.com/api-doc/spot/trade/Batch-Place-Orders
         https://www.bitget.com/api-doc/contract/trade/Batch-Order
@@ -6044,28 +7682,31 @@ class bitget(Exchange, ImplicitAPI):
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the api endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = self.handle_uta_and_params(params, 'createOrders', False)
+        if uta is not True:
+            for i in range(0, len(orders)):
+                orderSymbol = self.safe_string(orders[i], 'symbol')
+                if orderSymbol is not None:
+                    self.check_coin_futures_uta(self.market(orderSymbol), uta, 'createOrders')
         if uta is True:
             return self.create_uta_orders(orders, paramsUTA)
         ordersRequests = []
-        firstOrder = self.safe_dict(orders, 0)
-        symbol = self.safe_string(firstOrder, 'symbol')
+        symbol = None
         marginMode = None
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 symbol = marketId
-            else:
-                if symbol != marketId:
-                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
+            elif symbol != marketId:
+                raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
             amount = self.safe_number(rawOrder, 'amount')
@@ -6076,9 +7717,8 @@ class bitget(Exchange, ImplicitAPI):
             if currentMarginMode is not None:
                 if marginMode is None:
                     marginMode = currentMarginMode
-                else:
-                    if marginMode != currentMarginMode:
-                        raise BadRequest(self.id + ' createOrders() requires all orders to have the same margin mode (isolated or cross)')
+                elif marginMode != currentMarginMode:
+                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same margin mode (isolated or cross)')
             orderRequest = self.create_order_request(marketId, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
         market = self.market(symbol)
@@ -6086,8 +7726,7 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'orderList': ordersRequests,
         }
-        response = None
-        if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
+        if (market['swap']) or (market['future']):
             marginModeRequest = 'isolated'
             if (marginMode is None) or (marginMode == 'cross'):
                 marginModeRequest = 'crossed'
@@ -6096,13 +7735,14 @@ class bitget(Exchange, ImplicitAPI):
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(market, paramsUTA)
             request['productType'] = productType
-            response = self.privateMixPostV2MixOrderBatchPlaceOrder(request)
+            return self.parse_batch_order_response(self.privateMixPostV2MixOrderBatchPlaceOrder(request), market)
         elif marginMode == 'isolated':
-            response = self.privateMarginPostV2MarginIsolatedBatchPlaceOrder(request)
+            return self.parse_batch_order_response(self.privateMarginPostV2MarginIsolatedBatchPlaceOrder(request), market)
         elif marginMode == 'cross':
-            response = self.privateMarginPostV2MarginCrossedBatchPlaceOrder(request)
-        else:
-            response = self.privateSpotPostV2SpotTradeBatchOrders(request)
+            return self.parse_batch_order_response(self.privateMarginPostV2MarginCrossedBatchPlaceOrder(request), market)
+        return self.parse_batch_order_response(self.privateSpotPostV2SpotTradeBatchOrders(request), market)
+
+    def parse_batch_order_response(self, response: dict, market: Market) -> list[Order]:
         #
         #     {
         #         "code": "00000",
@@ -6129,7 +7769,7 @@ class bitget(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         failure = self.safe_list(data, 'failureList', [])
         orderInfo = self.safe_list(data, 'successList', [])
-        both = self.array_concat(orderInfo, failure)
+        both = (orderInfo + failure)
         return self.parse_orders(both, market)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -6154,9 +7794,9 @@ class bitget(Exchange, ImplicitAPI):
         :param float [params.triggerPrice]: the price that a trigger order is triggered at
         :param float [params.stopLossPrice]: *swap only* The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: *swap only* The price at which a take profit order is triggered at
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: *swap only* take profit trigger price
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: *swap only* stop loss trigger price
         :param float [params.stopLoss.price]: *swap only* the execution price for a stop loss attached to a trigger order
         :param float [params.takeProfit.price]: *swap only* the execution price for a take profit attached to a trigger order
@@ -6165,15 +7805,13 @@ class bitget(Exchange, ImplicitAPI):
         :param str [params.trailingPercent]: *swap and future only* the percent to trail away from the current market price, rate can not be greater than 10
         :param str [params.trailingTriggerPrice]: *swap and future only* the price to trigger a trailing stop order, default uses the price argument
         :param str [params.newTriggerType]: *swap and future only* 'fill_price', 'mark_price' or 'index_price'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        request = {
-            # 'orderId': id,
-        }
+        request = {}
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clientOid')
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
@@ -6201,12 +7839,22 @@ class bitget(Exchange, ImplicitAPI):
         # }
         if (isTriggerOrder and (isStopLossOrder or isTakeProfitOrder or isTrailingPercentOrder)) or (isStopLossOrder and (isTakeProfitOrder or isTrailingPercentOrder)) or (isTakeProfitOrder and isTrailingPercentOrder):
             raise ExchangeError(self.id + ' editOrder() params can only contain one of triggerPrice, stopLossPrice, takeProfitPrice, trailingPercent')
-        paramsOmitted = self.omit(params, ['stopPrice', 'triggerType', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'clientOrderId', 'trailingTriggerPrice', 'trailingPercent'])
-        response = None
+        paramsOmitted = self.omit(params, [
+            'stopPrice',
+            'triggerType',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+            'clientOrderId',
+            'trailingTriggerPrice',
+            'trailingPercent',
+        ])
         productType = None
-        uta = None
+        uta = False
         productType, paramsOmitted = self.handle_product_type_and_params(market, paramsOmitted)
         uta, paramsOmitted = self.handle_uta_and_params(paramsOmitted, 'editOrder', False)
+        self.check_coin_futures_uta(market, uta, 'editOrder')
         if uta is True:
             if amount is not None:
                 request['qty'] = self.amount_to_precision(symbol, amount)
@@ -6231,11 +7879,13 @@ class bitget(Exchange, ImplicitAPI):
                         request['tpOrderType'] = self.safe_string(paramsOmitted, 'tpOrderType', 'market')
                 paramsOmitted = self.omit(paramsOmitted, ['stopLossPrice', 'takeProfitPrice'])
                 response = self.privateUtaPostV3TradeModifyStrategyOrder(self.extend(request, paramsOmitted))
+                return self.parse_order_response(response, market)
             else:
                 if price is not None:
                     request['price'] = self.price_to_precision(symbol, price)
                 response = self.privateUtaPostV3TradeModifyOrder(self.extend(request, paramsOmitted))
-        elif self.safe_bool(market, 'spot', False):
+                return self.parse_order_response(response, market)
+        elif market['spot']:
             cost = self.safe_string(paramsOmitted, 'cost')
             paramsOmitted = self.omit(paramsOmitted, 'cost')
             editMarketBuyOrderRequiresPrice = self.safe_bool(self.options, 'editMarketBuyOrderRequiresPrice', True)
@@ -6258,16 +7908,16 @@ class bitget(Exchange, ImplicitAPI):
                 # https://github.com/ccxt/ccxt/issues/25427
                 if price is not None:
                     request['executePrice'] = self.price_to_precision(symbol, price)
+                response = self.privateSpotPostV2SpotTradeModifyPlanOrder(self.extend(request, paramsOmitted))
+                return self.parse_order_response(response, market)
             else:
                 request['price'] = self.price_to_precision(symbol, price)
-            if triggerPrice is not None:
-                response = self.privateSpotPostV2SpotTradeModifyPlanOrder(self.extend(request, paramsOmitted))
-            else:
                 request['symbol'] = market['id']
                 response = self.privateSpotPostV2SpotTradeCancelReplaceOrder(self.extend(request, paramsOmitted))
+                return self.parse_order_response(response, market)
         else:
-            if (not self.safe_bool(market, 'swap', False)) and (not self.safe_bool(market, 'future', False)):
-                raise NotSupported(self.id + ' editOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders')
+            if (not market['swap']) and (not market['future']):
+                raise NotSupported(self.id + ' editOrder() does not support ' + market['type'] + ' orders')
             request['symbol'] = market['id']
             request['productType'] = productType
             if not isTakeProfitOrder and not isStopLossOrder:
@@ -6282,6 +7932,7 @@ class bitget(Exchange, ImplicitAPI):
                     request['newTriggerPrice'] = self.price_to_precision(symbol, trailingTriggerPrice)
                 request['newCallbackRatio'] = trailingPercent
                 response = self.privateMixPostV2MixOrderModifyPlanOrder(self.extend(request, paramsOmitted))
+                return self.parse_order_response(response, market)
             elif isTakeProfitOrder or isStopLossOrder:
                 request['marginCoin'] = market['settleId']
                 request['size'] = self.amount_to_precision(symbol, amount)
@@ -6292,6 +7943,7 @@ class bitget(Exchange, ImplicitAPI):
                 elif isTakeProfitOrder:
                     request['triggerPrice'] = self.price_to_precision(symbol, takeProfitPrice)
                 response = self.privateMixPostV2MixOrderModifyTpslOrder(self.extend(request, paramsOmitted))
+                return self.parse_order_response(response, market)
             elif isTriggerOrder:
                 request['newTriggerPrice'] = self.price_to_precision(symbol, triggerPrice)
                 if hasStopLoss:
@@ -6309,6 +7961,7 @@ class bitget(Exchange, ImplicitAPI):
                     tpType = self.safe_string(takeProfit, 'type', 'mark_price')
                     request['newStopSurplusTriggerType'] = tpType
                 response = self.privateMixPostV2MixOrderModifyPlanOrder(self.extend(request, paramsOmitted))
+                return self.parse_order_response(response, market)
             else:
                 defaultNewClientOrderId = self.uuid()
                 newClientOrderId = self.safe_string_2(paramsOmitted, 'newClientOid', 'newClientOrderId', defaultNewClientOrderId)
@@ -6320,7 +7973,7 @@ class bitget(Exchange, ImplicitAPI):
                 if hasTakeProfit:
                     tpTriggerPrice = self.safe_number_2(takeProfit, 'triggerPrice', 'stopPrice')
                     request['newPresetStopSurplusPrice'] = self.price_to_precision(symbol, tpTriggerPrice)
-                response = self.privateMixPostV2MixOrderModifyOrder(self.extend(request, paramsOmitted))
+        modified = self.privateMixPostV2MixOrderModifyOrder(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "00000",
@@ -6332,8 +7985,7 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order_response(modified, market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -6356,7 +8008,7 @@ class bitget(Exchange, ImplicitAPI):
         :param boolean [params.trigger]: set to True for canceling trigger orders
         :param str [params.planType]: *swap only* either profit_plan, loss_plan, normal_plan, pos_profit, pos_loss, moving_plan or track_plan
         :param boolean [params.trailing]: set to True if you want to cancel a trailing order
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param str [params.clientOrderId]: the clientOrderId of the order, id does not need to be provided if clientOrderId is provided
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -6366,7 +8018,6 @@ class bitget(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         marginMode = None
-        response = {}
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelOrder', params)
         isStock = market['stock']
@@ -6376,10 +8027,11 @@ class bitget(Exchange, ImplicitAPI):
         trailing = self.safe_bool(paramsMarginMode, 'trailing', False)
         trigger = self.safe_bool_2(paramsMarginMode, 'stop', 'trigger')
         paramsMarginMode = self.omit(paramsMarginMode, ['stop', 'trigger', 'trailing'])
-        if not ((self.safe_bool(market, 'spot', False)) and (trigger is True)):
+        if not ((market['spot']) and (trigger is True)):
             request['symbol'] = market['id']
-        uta = None
+        uta = False
         uta, paramsMarginMode = self.handle_uta_and_params(paramsMarginMode, 'cancelOrder', False)
+        self.check_coin_futures_uta(market, uta, 'cancelOrder')
         isStockOrUta = (isStockSpot or (uta is True))
         isPlanOrder = (trigger is True) or trailing
         isContract = (market['swap'] is True) or (market['future'] is True)
@@ -6397,44 +8049,51 @@ class bitget(Exchange, ImplicitAPI):
                 orderId['orderId'] = id
             orderIdList.append(orderId)
             request['orderIdList'] = orderIdList
+        elif clientOrderId is not None:
+            paramsMarginMode = self.omit(paramsMarginMode, 'clientOrderId')
+            request['clientOid'] = clientOrderId
         else:
-            if clientOrderId is not None:
-                paramsMarginMode = self.omit(paramsMarginMode, 'clientOrderId')
-                request['clientOid'] = clientOrderId
-            else:
-                request['orderId'] = id
+            request['orderId'] = id
+        order = {}
         if isStockSpot:
             response = self.privateUtaPostV3TradeCancelRealityOrder(self.extend(request, paramsMarginMode))
+            order = self.safe_dict(response, 'data', {})
         elif isStockOrUta:
             if trigger is True:
                 response = self.privateUtaPostV3TradeCancelStrategyOrder(self.extend(request, paramsMarginMode))
+                order = self.extend({}, response)
             else:
                 response = self.privateUtaPostV3TradeCancelOrder(self.extend(request, paramsMarginMode))
-        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
+                order = self.safe_dict(response, 'data', {})
+        elif (market['swap']) or (market['future']):
             productType = None
             productType, paramsMarginMode = self.handle_product_type_and_params(market, paramsMarginMode)
             request['productType'] = productType
             if trailing:
                 planType = self.safe_string(paramsMarginMode, 'planType', 'track_plan')
                 request['planType'] = planType
-                response = self.privateMixPostV2MixOrderCancelPlanOrder(self.extend(request, paramsMarginMode))
-            elif trigger is True:
-                response = self.privateMixPostV2MixOrderCancelPlanOrder(self.extend(request, paramsMarginMode))
+            payload = self.extend(request, paramsMarginMode)
+            response = self.privateMixPostV2MixOrderCancelPlanOrder(payload) if (isPlanOrder) else self.privateMixPostV2MixOrderCancelOrder(payload)
+            data = self.safe_dict(response, 'data', {})
+            if isContractTriggerEndpoint:
+                orderInfo = self.safe_list(data, 'successList', [])
+                order = self.safe_dict(orderInfo, 0, {})
             else:
-                response = self.privateMixPostV2MixOrderCancelOrder(self.extend(request, paramsMarginMode))
-        elif self.safe_bool(market, 'spot', False):
+                order = data
+        elif market['spot']:
             if marginMode is not None:
                 if marginMode == 'isolated':
                     response = self.privateMarginPostV2MarginIsolatedCancelOrder(self.extend(request, paramsMarginMode))
+                    order = self.safe_dict(response, 'data', {})
                 elif marginMode == 'cross':
                     response = self.privateMarginPostV2MarginCrossedCancelOrder(self.extend(request, paramsMarginMode))
+                    order = self.safe_dict(response, 'data', {})
             else:
-                if trigger is True:
-                    response = self.privateSpotPostV2SpotTradeCancelPlanOrder(self.extend(request, paramsMarginMode))
-                else:
-                    response = self.privateSpotPostV2SpotTradeCancelOrder(self.extend(request, paramsMarginMode))
+                payload = self.extend(request, paramsMarginMode)
+                response = self.privateSpotPostV2SpotTradeCancelPlanOrder(payload) if (trigger is True) else self.privateSpotPostV2SpotTradeCancelOrder(payload)
+                order = self.safe_dict(response, 'data', {})
         else:
-            raise NotSupported(self.id + ' cancelOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders')
+            raise NotSupported(self.id + ' cancelOrder() does not support ' + market['type'] + ' orders')
         #
         # spot, swap, future, spot margin and tokenized stock
         #
@@ -6485,17 +8144,7 @@ class bitget(Exchange, ImplicitAPI):
         #         "data": null
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
-        order = {}
-        if isContractTriggerEndpoint:
-            orderInfo = self.safe_list(data, 'successList', [])
-            order = self.safe_dict(orderInfo, 0, {})
-        else:
-            if isStockOrUta and (trigger is True):
-                order = response
-            else:
-                order = data
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     def cancel_uta_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         if symbol is None:
@@ -6546,7 +8195,7 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'isolated' or 'cross' for spot margin trading
         :param boolean [params.trigger]: *contract only* set to True for canceling trigger orders
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an array of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
@@ -6554,9 +8203,10 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = self.handle_uta_and_params(params, 'cancelOrders', False)
+        self.check_coin_futures_uta(market, uta, 'cancelOrders')
         if uta is True:
             return self.cancel_uta_orders(ids, symbol, paramsUTA)
         marginMode = None
@@ -6573,27 +8223,26 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        if (self.safe_bool(market, 'spot', False)) and (marginMode is None):
+        if (market['spot']) and (marginMode is None):
             request['orderList'] = orderIdList
         else:
             request['orderIdList'] = orderIdList
-        response = None
-        if self.safe_bool(market, 'spot', False):
+        data = {}
+        if market['spot']:
+            payload = self.extend(request, paramsUTA)
             if marginMode is not None:
-                if marginMode == 'cross':
-                    response = self.privateMarginPostV2MarginCrossedBatchCancelOrder(self.extend(request, paramsUTA))
-                else:
-                    response = self.privateMarginPostV2MarginIsolatedBatchCancelOrder(self.extend(request, paramsUTA))
+                response = self.privateMarginPostV2MarginCrossedBatchCancelOrder(payload) if (marginMode == 'cross') else self.privateMarginPostV2MarginIsolatedBatchCancelOrder(payload)
+                data = self.safe_dict(response, 'data', {})
             else:
-                response = self.privateSpotPostV2SpotTradeBatchCancelOrder(self.extend(request, paramsUTA))
+                response = self.privateSpotPostV2SpotTradeBatchCancelOrder(payload)
+                data = self.safe_dict(response, 'data', {})
         else:
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(market, paramsUTA)
             request['productType'] = productType
-            if trigger is True:
-                response = self.privateMixPostV2MixOrderCancelPlanOrder(self.extend(request, paramsUTA))
-            else:
-                response = self.privateMixPostV2MixOrderBatchCancelOrders(self.extend(request, paramsUTA))
+            payload = self.extend(request, paramsUTA)
+            response = self.privateMixPostV2MixOrderCancelPlanOrder(payload) if (trigger is True) else self.privateMixPostV2MixOrderBatchCancelOrders(payload)
+            data = self.safe_dict(response, 'data', {})
         #
         #     {
         #         "code": "00000",
@@ -6610,7 +8259,6 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'successList', [])
         return self.parse_orders(orders, market)
 
@@ -6628,7 +8276,7 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'isolated' or 'cross' for spot margin trading
         :param boolean [params.trigger]: *contract only* set to True for canceling trigger orders
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
@@ -6646,41 +8294,26 @@ class bitget(Exchange, ImplicitAPI):
         }
         trigger = self.safe_bool_2(paramsMarginMode, 'stop', 'trigger')
         paramsMarginMode = self.omit(paramsMarginMode, ['stop', 'trigger'])
-        response = None
-        uta = None
+        uta = False
         uta, paramsMarginMode = self.handle_uta_and_params(paramsMarginMode, 'cancelAllOrders', False)
+        self.check_coin_futures_uta(market, uta, 'cancelAllOrders')
+        data = None
         if uta is True:
             if productType == 'SPOT':
                 if marginMode is not None:
                     productType = 'MARGIN'
             request['category'] = productType
             response = self.privateUtaPostV3TradeCancelSymbolOrder(self.extend(request, paramsMarginMode))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1750751578138,
-            #         "data": {
-            #             "list": [
-            #                 {
-            #                     "orderId": "1321313242969427968",
-            #                     "clientOid": "1321313242969427969"
-            #                 }
-            #             ]
-            #         }
-            #     }
-            #
-        elif self.safe_bool(market, 'spot', False):
+            data = self.safe_dict(response, 'data')
+        elif market['spot']:
             if marginMode is not None:
                 raise NotSupported(self.id + ' cancelAllOrders() does not support margin markets, you can use cancelOrders() instead')
             else:
-                if trigger is True:
-                    stopRequest = {
-                        'symbolList': [market['id']],
-                    }
-                    response = self.privateSpotPostV2SpotTradeBatchCancelPlanOrder(self.extend(stopRequest, paramsMarginMode))
-                else:
-                    response = self.privateSpotPostV2SpotTradeCancelSymbolOrder(self.extend(request, paramsMarginMode))
+                spotRequest = {
+                    'symbolList': [market['id']],
+                } if (trigger is True) else request
+                payload = self.extend(spotRequest, paramsMarginMode)
+                response = self.privateSpotPostV2SpotTradeBatchCancelPlanOrder(payload) if (trigger is True) else self.privateSpotPostV2SpotTradeCancelSymbolOrder(payload)
                 #
                 #     {
                 #         "code": "00000",
@@ -6703,30 +8336,14 @@ class bitget(Exchange, ImplicitAPI):
                 return [parsedOrder]
         else:
             request['productType'] = productType
-            if trigger is True:
-                response = self.privateMixPostV2MixOrderCancelPlanOrder(self.extend(request, paramsMarginMode))
-            else:
-                response = self.privateMixPostV2MixOrderBatchCancelOrders(self.extend(request, paramsMarginMode))
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": "1680008815966",
-            #         "data": {
-            #             "successList": [
-            #                 {
-            #                     "orderId": "1024598257429823488",
-            #                     "clientOid": "876493ce-c287-4bfc-9f4a-8b1905881313"
-            #                 },
-            #             ],
-            #             "failureList": []
-            #         }
-            #     }
-        data = self.safe_dict(response, 'data')
+            payload = self.extend(request, paramsMarginMode)
+            response = self.privateMixPostV2MixOrderCancelPlanOrder(payload) if (trigger is True) else self.privateMixPostV2MixOrderBatchCancelOrders(payload)
+            data = self.safe_dict(response, 'data')
         resultList = self.safe_list_n(data, ['resultList', 'successList', 'list'])
         failureList = self.safe_list_2(data, 'failure', 'failureList')
         responseList = None
         if (resultList is not None) and (failureList is not None):
-            responseList = self.array_concat(resultList, failureList)
+            responseList = (resultList + failureList)
         else:
             responseList = resultList
         return self.parse_orders(responseList)
@@ -6742,7 +8359,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str id: the order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param str [params.clientOrderId]: the clientOrderId of the order, id does not need to be provided if clientOrderId is provided
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -6751,28 +8368,35 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        request = {
-            # 'orderId': id,
-        }
+        request = {}
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clientOid')
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
         else:
             request['orderId'] = id
         paramsOmitted = self.omit(params, ['clientOrderId']) if (clientOrderId is not None) else params
-        response = None
         uta, paramsUTA = self.handle_uta_and_params(paramsOmitted, 'fetchOrder', False)
+        self.check_coin_futures_uta(market, uta, 'fetchOrder')
         if uta is True:
             response = self.privateUtaGetV3TradeOrderInfo(self.extend(request, paramsUTA))
-        elif self.safe_bool(market, 'spot', False):
-            response = self.privateSpotGetV2SpotTradeOrderInfo(self.extend(request, paramsUTA))
-        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
+            return self.parse_fetched_order(response, market, id)
+        elif market['spot']:
+            response = self.decode_order_response(self.privateSpotGetV2SpotTradeOrderInfo(self.extend(request, paramsUTA)))
+            return self.parse_fetched_order(response, market, id)
+        elif (market['swap']) or (market['future']):
             request['symbol'] = market['id']
             productType, paramsProductType = self.handle_product_type_and_params(market, paramsUTA)
             request['productType'] = productType
-            response = self.privateMixGetV2MixOrderDetail(self.extend(request, paramsProductType))
-        else:
-            raise NotSupported(self.id + ' fetchOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders')
+            response = self.decode_order_response(self.privateMixGetV2MixOrderDetail(self.extend(request, paramsProductType)))
+            return self.parse_fetched_order(response, market, id)
+        raise NotSupported(self.id + ' fetchOrder() does not support ' + market['type'] + ' orders')
+
+    def decode_order_response(self, response: dict | str) -> dict:
+        if isinstance(response, str):
+            return json.loads(response)
+        return response
+
+    def parse_fetched_order(self, response: dict, market: Market, id: str) -> Order:
         #
         # spot
         #
@@ -6884,20 +8508,17 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        if (uta is not True) and (isinstance(response, str)):
-            response = json.loads(response)
-        data = self.safe_dict(response, 'data')
-        if (data is not None):
-            if not isinstance(data, list):
-                return self.parse_order(data, market)
-        dataList = self.safe_list(response, 'data', [])
-        dataListLength = len(dataList)
-        if dataListLength == 0:
-            raise OrderNotFound(self.id + ' fetchOrder() could not find order id ' + id + ' in ' + self.json(response))
-        first = self.safe_dict(dataList, 0, {})
-        return self.parse_order(first, market)
-        # const first = this.safeDict (data, 0, data);
-        # return this.parseOrder (first, market);
+        dataList = self.safe_list(response, 'data')
+        if dataList is None:
+            data = self.safe_dict(response, 'data')
+            if data is not None:
+                return self.parse_order(self.extend({}, data), market)
+        else:
+            dataListLength = len(dataList)
+            if dataListLength > 0:
+                first = self.safe_dict(dataList, 0, {})
+                return self.parse_order(self.extend({}, first), market)
+        raise OrderNotFound(self.id + ' fetchOrder() could not find order id ' + id + ' in ' + self.json(response))
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -6918,10 +8539,10 @@ class bitget(Exchange, ImplicitAPI):
         :param int [params.until]: the latest time in ms to fetch orders for
         :param str [params.planType]: *contract stop only* 'normal_plan': average trigger order, 'profit_loss': opened tp/sl orders, 'track_plan': trailing stop order, default is 'normal_plan'
         :param boolean [params.trigger]: set to True for fetching trigger orders
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.isPlan]: *swap only* 'plan' for stop orders and 'profit_loss' for tp/sl orders, default is 'plan'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -6932,14 +8553,15 @@ class bitget(Exchange, ImplicitAPI):
         marginMode = None
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOpenOrders', params)
-        uta = None
+        uta = False
         uta, paramsMarginMode = self.handle_uta_and_params(paramsMarginMode, 'fetchOpenOrders', False)
         if symbol is not None:
             market = self.market(symbol)
+            self.check_coin_futures_uta(market, uta, 'fetchOpenOrders')
             request['symbol'] = market['id']
             defaultType = self.safe_string_2(self.options, 'fetchOpenOrders', 'defaultType', 'spot')
             marketType = defaultType
-            marketTypeValue = self.safe_string(market, 'type')
+            marketTypeValue = market['type']
             if marketTypeValue is not None:
                 marketType = marketTypeValue
             type = self.safe_string(paramsMarginMode, 'type', marketType)
@@ -6962,7 +8584,6 @@ class bitget(Exchange, ImplicitAPI):
                 cursorReceived = 'endId'
                 cursorSent = 'idLessThan'
             return self.fetch_paginated_call_cursor('fetchOpenOrders', symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent)
-        response = None
         trailing = self.safe_bool(paramsMarginMode, 'trailing', False)
         trigger = self.safe_bool_2(paramsMarginMode, 'stop', 'trigger')
         planTypeValue = self.safe_string(paramsMarginMode, 'planType')
@@ -6982,6 +8603,7 @@ class bitget(Exchange, ImplicitAPI):
         productType = None
         productType, paramsMarginMode = self.handle_product_type_and_params(market, paramsMarginMode)
         paramsMarginMode = self.omit(paramsMarginMode, ['type', 'stop', 'trigger', 'trailing'])
+        orders = []
         if uta is True:
             if type == 'spot':
                 if marginMode is not None:
@@ -6991,34 +8613,42 @@ class bitget(Exchange, ImplicitAPI):
             request['category'] = productType
             if trigger is True:
                 response = self.privateUtaGetV3TradeUnfilledStrategyOrders(self.extend(request, paramsMarginMode))
+                orders = self.safe_list(response, 'data', [])
             else:
                 response = self.privateUtaGetV3TradeUnfilledOrders(self.extend(request, paramsMarginMode))
+                data = self.safe_dict(response, 'data', {})
+                orders = self.safe_list(data, 'list', [])
         elif type == 'spot':
             if marginMode is not None:
                 if since is None:
                     sinceDefault = self.milliseconds() - 7776000000
                     request['startTime'] = sinceDefault
-                if marginMode == 'isolated':
-                    response = self.privateMarginGetV2MarginIsolatedOpenOrders(self.extend(request, paramsMarginMode))
-                elif marginMode == 'cross':
-                    response = self.privateMarginGetV2MarginCrossedOpenOrders(self.extend(request, paramsMarginMode))
+                if (marginMode == 'isolated') or (marginMode == 'cross'):
+                    payload = self.extend(request, paramsMarginMode)
+                    response = self.privateMarginGetV2MarginIsolatedOpenOrders(payload) if (marginMode == 'isolated') else self.privateMarginGetV2MarginCrossedOpenOrders(payload)
+                    data = self.safe_dict(response, 'data', {})
+                    orders = self.safe_list(data, 'orderList', [])
+            elif trigger is True:
+                response = self.privateSpotGetV2SpotTradeCurrentPlanOrder(self.extend(request, paramsMarginMode))
+                data = self.safe_dict(response, 'data', {})
+                orders = self.safe_list(data, 'orderList', [])
             else:
-                if trigger is True:
-                    response = self.privateSpotGetV2SpotTradeCurrentPlanOrder(self.extend(request, paramsMarginMode))
+                response = self.privateSpotGetV2SpotTradeUnfilledOrders(self.extend(request, paramsMarginMode))
+                ordersById = self.safe_dict(response, 'data')
+                if ordersById is not None:
+                    orders = self.add_key_in_array_items(ordersById, 'id')
                 else:
-                    response = self.privateSpotGetV2SpotTradeUnfilledOrders(self.extend(request, paramsMarginMode))
+                    orders = self.safe_list(response, 'data', [])
         else:
             request['productType'] = productType
-            if trailing:
-                planType = self.safe_string(paramsMarginMode, 'planType', 'track_plan')
-                request['planType'] = planType
-                response = self.privateMixGetV2MixOrderOrdersPlanPending(self.extend(request, paramsMarginMode))
-            elif isTrigger:
-                planType = self.safe_string(paramsMarginMode, 'planType', 'normal_plan')
-                request['planType'] = planType
-                response = self.privateMixGetV2MixOrderOrdersPlanPending(self.extend(request, paramsMarginMode))
-            else:
-                response = self.privateMixGetV2MixOrderOrdersPending(self.extend(request, paramsMarginMode))
+            isPlanOrder = trailing or isTrigger
+            if isPlanOrder:
+                defaultPlanType = 'track_plan' if (trailing) else 'normal_plan'
+                request['planType'] = self.safe_string(paramsMarginMode, 'planType', defaultPlanType)
+            payload = self.extend(request, paramsMarginMode)
+            response = self.privateMixGetV2MixOrderOrdersPlanPending(payload) if (isPlanOrder) else self.privateMixGetV2MixOrderOrdersPending(payload)
+            data = self.safe_dict(response, 'data', {})
+            orders = self.safe_list(data, 'entrustedList', [])
         sinceResolved = since if (sinceDefault is None) else sinceDefault
         #
         # spot
@@ -7272,22 +8902,7 @@ class bitget(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_value(response, 'data')
-        if uta is True:
-            result = None
-            if trigger is True:
-                result = self.safe_list(response, 'data', [])
-            else:
-                result = self.safe_list(data, 'list', [])
-            return self.parse_orders(result, market, sinceResolved, limit)
-        elif type == 'spot':
-            if (marginMode is not None) or (trigger is True):
-                resultList = self.safe_list(data, 'orderList', [])
-                return self.parse_orders(resultList, market, sinceResolved, limit)
-        else:
-            result = self.safe_list(data, 'entrustedList', [])
-            return self.parse_orders(result, market, sinceResolved, limit)
-        return self.parse_orders(data, market, sinceResolved, limit)
+        return self.parse_orders(orders, market, sinceResolved, limit)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -7308,7 +8923,7 @@ class bitget(Exchange, ImplicitAPI):
         :param int [params.until]: the latest time in ms to fetch orders for
         :param str [params.planType]: *contract stop only* 'normal_plan': average trigger order, 'profit_loss': opened tp/sl orders, 'track_plan': trailing stop order, default is 'normal_plan'
         :param boolean [params.trigger]: set to True for fetching trigger orders
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.isPlan]: *swap only* 'plan' for stop orders and 'profit_loss' for tp/sl orders, default is 'plan'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -7337,7 +8952,7 @@ class bitget(Exchange, ImplicitAPI):
         :param int [params.until]: the latest time in ms to fetch orders for
         :param str [params.planType]: *contract stop only* 'normal_plan': average trigger order, 'profit_loss': opened tp/sl orders, 'track_plan': trailing stop order, default is 'normal_plan'
         :param boolean [params.trigger]: set to True for fetching trigger orders
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.isPlan]: *swap only* 'plan' for stop orders and 'profit_loss' for tp/sl orders, default is 'plan'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :returns dict: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -7349,7 +8964,6 @@ class bitget(Exchange, ImplicitAPI):
 
     def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.bitget.com/api-doc/spot/trade/Get-History-Orders
         https://www.bitget.com/api-doc/spot/plan/Get-History-Plan-Order
         https://www.bitget.com/api-doc/contract/trade/Get-Orders-History
@@ -7367,13 +8981,13 @@ class bitget(Exchange, ImplicitAPI):
         :param int [params.until]: the latest time in ms to fetch orders for
         :param str [params.planType]: *contract stop only* 'normal_plan': average trigger order, 'profit_loss': opened tp/sl orders, 'track_plan': trailing stop order, default is 'normal_plan'
         :param boolean [params.trigger]: set to True for fetching trigger orders
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.isPlan]: *swap only* 'plan' for stop orders and 'profit_loss' for tp/sl orders, default is 'plan'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = self.handle_uta_and_params(params, 'fetchCanceledAndClosedOrders', False)
         if uta is True:
@@ -7384,6 +8998,7 @@ class bitget(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             market = self.market(symbol)
+            self.check_coin_futures_uta(market, uta, 'fetchCanceledAndClosedOrders')
             request['symbol'] = market['id']
         marketType = None
         marketType, paramsUTA = self.handle_market_type_and_params('fetchCanceledAndClosedOrders', market, paramsUTA)
@@ -7399,7 +9014,7 @@ class bitget(Exchange, ImplicitAPI):
             else:
                 cursorReceived = 'endId'
             return self.fetch_paginated_call_cursor('fetchCanceledAndClosedOrders', symbol, since, limit, paramsUTA, cursorReceived, 'idLessThan')
-        response = None
+        orders = None
         trailing = self.safe_bool(paramsUTA, 'trailing', False)
         trigger = self.safe_bool_2(paramsUTA, 'stop', 'trigger')
         paramsUTA = self.omit(paramsUTA, ['stop', 'trigger', 'trailing'])
@@ -7420,10 +9035,11 @@ class bitget(Exchange, ImplicitAPI):
                 if since is None:
                     sinceDefault = now - 7776000000
                     request['startTime'] = sinceDefault
-                if marginMode == 'isolated':
-                    response = self.privateMarginGetV2MarginIsolatedHistoryOrders(self.extend(request, paramsUTA))
-                elif marginMode == 'cross':
-                    response = self.privateMarginGetV2MarginCrossedHistoryOrders(self.extend(request, paramsUTA))
+                if (marginMode == 'isolated') or (marginMode == 'cross'):
+                    payload = self.extend(request, paramsUTA)
+                    response = self.privateMarginGetV2MarginIsolatedHistoryOrders(payload) if (marginMode == 'isolated') else self.privateMarginGetV2MarginCrossedHistoryOrders(payload)
+                    data = self.safe_dict(response, 'data', {})
+                    orders = self.safe_list(data, 'orderList')
             elif trigger is True:
                 if symbol is None:
                     raise ArgumentsRequired(self.id + ' fetchCanceledAndClosedOrders() requires a symbol argument')
@@ -7435,24 +9051,24 @@ class bitget(Exchange, ImplicitAPI):
                 if endTime is None:
                     request['endTime'] = now
                 response = self.privateSpotGetV2SpotTradeHistoryPlanOrder(self.extend(request, paramsUTA))
+                data = self.safe_dict(response, 'data', {})
+                orders = self.safe_list(data, 'orderList')
             else:
-                response = self.privateSpotGetV2SpotTradeHistoryOrders(self.extend(request, paramsUTA))
+                response = self.decode_order_response(self.privateSpotGetV2SpotTradeHistoryOrders(self.extend(request, paramsUTA)))
+                orders = self.safe_list(response, 'data', [])
         else:
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(market, paramsUTA)
             request['productType'] = productType
             planTypeValue = self.safe_string(paramsUTA, 'planType')
-            planTypeDefined = (planTypeValue is not None)
-            if trailing:
-                planType = self.safe_string(paramsUTA, 'planType', 'track_plan')
-                request['planType'] = planType
-                response = self.privateMixGetV2MixOrderOrdersPlanHistory(self.extend(request, paramsUTA))
-            elif (trigger is True) or planTypeDefined:
-                planType = self.safe_string(paramsUTA, 'planType', 'normal_plan')
-                request['planType'] = planType
-                response = self.privateMixGetV2MixOrderOrdersPlanHistory(self.extend(request, paramsUTA))
-            else:
-                response = self.privateMixGetV2MixOrderOrdersHistory(self.extend(request, paramsUTA))
+            isPlanOrder = trailing or (trigger is True) or (planTypeValue is not None)
+            if isPlanOrder:
+                defaultPlanType = 'track_plan' if (trailing) else 'normal_plan'
+                request['planType'] = self.safe_string(paramsUTA, 'planType', defaultPlanType)
+            payload = self.extend(request, paramsUTA)
+            response = self.privateMixGetV2MixOrderOrdersPlanHistory(payload) if (isPlanOrder) else self.privateMixGetV2MixOrderOrdersHistory(payload)
+            data = self.safe_dict(response, 'data', {})
+            orders = self.safe_list(data, 'entrustedList')
         sinceResolved = since if (sinceDefault is None) else sinceDefault
         #
         # spot
@@ -7632,17 +9248,6 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
-        if marketType == 'spot':
-            if (marginMode is not None) or (trigger is True):
-                orderList = self.safe_list(data, 'orderList')
-                return self.parse_orders(orderList, market, sinceResolved, limit)
-        else:
-            entrustedList = self.safe_list(data, 'entrustedList')
-            return self.parse_orders(entrustedList, market, sinceResolved, limit)
-        if isinstance(response, str):
-            response = json.loads(response)
-        orders = self.safe_list(response, 'data', [])
         return self.parse_orders(orders, market, sinceResolved, limit)
 
     def fetch_uta_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -7671,13 +9276,10 @@ class bitget(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        response = None
         trigger = self.safe_bool_2(paramsProductType, 'stop', 'trigger')
         paramsProductType = self.omit(paramsProductType, ['stop', 'trigger'])
-        if trigger is True:
-            response = self.privateUtaGetV3TradeHistoryStrategyOrders(self.extend(request, paramsProductType))
-        else:
-            response = self.privateUtaGetV3TradeHistoryOrders(self.extend(request, paramsProductType))
+        payload = self.extend(request, paramsProductType)
+        response = self.privateUtaGetV3TradeHistoryStrategyOrders(payload) if (trigger is True) else self.privateUtaGetV3TradeHistoryOrders(payload)
         #
         # uta
         #
@@ -7782,36 +9384,46 @@ class bitget(Exchange, ImplicitAPI):
         :param str [params.symbol]: *contract only* unified market symbol
         :param str [params.productType]: *contract and uta only* 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
         :param str [params.type]: set to 'funding' with uta to fetch the funding account ledger instead of the trading account ledger
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
             self.load_markets()
         symbol = self.safe_string(params, 'symbol')
-        paramsOmitted = self.omit(params, 'symbol')
+        paramsNoSymbol = self.omit(params, 'symbol')
         market = None
         if symbol is not None:
             market = self.market(symbol)
         marketType = None
-        marketType, paramsOmitted = self.handle_market_type_and_params('fetchLedger', market, paramsOmitted)
-        uta = None
+        paramsOmitted = None
+        marketType, paramsOmitted = self.handle_market_type_and_params('fetchLedger', market, paramsNoSymbol)
+        uta = False
         uta, paramsOmitted = self.handle_uta_and_params(paramsOmitted, 'fetchLedger', False)
         paginate = False
         paginate, paramsOmitted = self.handle_option_bool_and_params(paramsOmitted, 'fetchLedger', 'paginate', False)
         if paginate:
             if uta is True:
                 # re-inject the resolved modes, the handle* helpers stripped them from params and the recursive paginated calls would silently fall back to the defaults
-                paramsOmitted = self.extend(paramsOmitted, {'uta': True, 'type': marketType})
+                paramsOmitted = self.extend(paramsOmitted, {
+                    'uta': True,
+                    'type': marketType,
+                })
                 if symbol is not None:
-                    paramsOmitted = self.extend(paramsOmitted, {'symbol': symbol})
+                    paramsOmitted = self.extend(paramsOmitted, {
+                        'symbol': symbol,
+                    })
                 return self.fetch_paginated_call_cursor('fetchLedger', code, since, limit, paramsOmitted, 'id', 'cursor', None, 100)
             cursorReceived = None
             if marketType != 'spot':
                 cursorReceived = 'endId'
-            paramsOmitted = self.extend(paramsOmitted, {'type': marketType})
+            paramsOmitted = self.extend(paramsOmitted, {
+                'type': marketType,
+            })
             if symbol is not None:
-                paramsOmitted = self.extend(paramsOmitted, {'symbol': symbol})
+                paramsOmitted = self.extend(paramsOmitted, {
+                    'symbol': symbol,
+                })
             return self.fetch_paginated_call_cursor('fetchLedger', code, since, limit, paramsOmitted, cursorReceived, 'idLessThan')
         currency = None
         request = {}
@@ -7823,10 +9435,9 @@ class bitget(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        response = None
         if uta is True:
             if marketType == 'funding':
-                response = self.privateUtaGetV3AccountFundingFinancialRecords(self.extend(request, paramsOmitted))
+                funding = self.privateUtaGetV3AccountFundingFinancialRecords(self.extend(request, paramsOmitted))
                 #
                 #     {
                 #         "code": "00000",
@@ -7848,6 +9459,8 @@ class bitget(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                fundingData = self.safe_dict(funding, 'data', {})
+                return self.parse_ledger(self.safe_list(fundingData, 'list', []), currency, since, limit)
             else:
                 marginMode = None
                 marginMode, paramsOmitted = self.handle_margin_mode_and_params('fetchLedger', paramsOmitted)
@@ -7889,18 +9502,18 @@ class bitget(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
-            utaData = self.safe_dict(response, 'data', {})
-            list = self.safe_list(utaData, 'list', [])
-            return self.parse_ledger(list, currency, since, limit)
-        if marketType == 'spot':
-            response = self.privateSpotGetV2SpotAccountBills(self.extend(request, paramsOmitted))
-        else:
+                utaData = self.safe_dict(response, 'data', {})
+                return self.parse_ledger(self.safe_list(utaData, 'list', []), currency, since, limit)
+        if marketType != 'spot':
+            self.check_coin_futures_uta(market, uta, 'fetchLedger')
             if symbol is not None:
                 request['symbol'] = self.safe_string(market, 'id')
             productType = None
             productType, paramsOmitted = self.handle_product_type_and_params(market, paramsOmitted)
+            self.check_coin_futures_product_type_uta(productType, uta, 'fetchLedger')
             request['productType'] = productType
-            response = self.privateMixGetV2MixAccountBill(self.extend(request, paramsOmitted))
+        payload = self.extend(request, paramsOmitted)
+        accountBills = self.privateSpotGetV2SpotAccountBills(payload) if (marketType == 'spot') else self.privateMixGetV2MixAccountBill(payload)
         #
         # spot
         #
@@ -7945,11 +9558,12 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data')
         if (marketType == 'swap') or (marketType == 'future'):
+            data = self.safe_dict(accountBills, 'data', {})
             bills = self.safe_list(data, 'bills', [])
             return self.parse_ledger(bills, currency, since, limit)
-        return self.parse_ledger(data, currency, since, limit)
+        rows = self.safe_list(accountBills, 'data', [])
+        return self.parse_ledger(rows, currency, since, limit)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -8236,7 +9850,7 @@ class bitget(Exchange, ImplicitAPI):
             'TRACE_SHARE_BENEFIT_SYSTEM_OUT': 'referral',
             'TRACE_SHARE_BENEFIT_USER_IN': 'referral',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -8253,11 +9867,11 @@ class bitget(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = self.handle_uta_and_params(params, 'fetchMyTrades', False)
         if (uta is not True) and (symbol is None):
@@ -8265,6 +9879,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures_uta(market, uta, 'fetchMyTrades')
         request = {}
         request, paramsUTA = self.handle_until_option('endTime', request, paramsUTA)
         if since is not None:
@@ -8281,7 +9896,7 @@ class bitget(Exchange, ImplicitAPI):
             if uta is True:
                 cursorReceived = 'cursor'
                 cursorSent = 'cursor'
-            elif self.safe_bool(market, 'spot', False):
+            elif market['spot']:
                 if marginMode is not None:
                     cursorReceived = 'minId'
                     cursorSent = 'idLessThan'
@@ -8289,26 +9904,37 @@ class bitget(Exchange, ImplicitAPI):
                 cursorReceived = 'endId'
                 cursorSent = 'idLessThan'
             return self.fetch_paginated_call_cursor('fetchMyTrades', symbol, since, limit, paramsUTA, cursorReceived, cursorSent)
-        response = None
+        fills = []
         if uta is True:
             response = self.privateUtaGetV3TradeFills(self.extend(request, paramsUTA))
+            data = self.safe_dict(response, 'data', {})
+            fills = self.safe_list(data, 'list', [])
         else:
             request['symbol'] = market['id']
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 if marginMode is not None:
                     if since is None:
                         request['startTime'] = self.milliseconds() - 7776000000
-                    if marginMode == 'isolated':
-                        response = self.privateMarginGetV2MarginIsolatedFills(self.extend(request, paramsUTA))
-                    elif marginMode == 'cross':
-                        response = self.privateMarginGetV2MarginCrossedFills(self.extend(request, paramsUTA))
+                    if (marginMode == 'isolated') or (marginMode == 'cross'):
+                        payload = self.extend(request, paramsUTA)
+                        response = self.privateMarginGetV2MarginIsolatedFills(payload) if (marginMode == 'isolated') else self.privateMarginGetV2MarginCrossedFills(payload)
+                        data = self.safe_dict(response, 'data', {})
+                        fills = self.safe_list(data, 'fills', [])
                 else:
                     response = self.privateSpotGetV2SpotTradeFills(self.extend(request, paramsUTA))
+                    fills = self.safe_list(response, 'data', [])
             else:
                 productType = None
                 productType, paramsUTA = self.handle_product_type_and_params(market, paramsUTA)
                 request['productType'] = productType
                 response = self.privateMixGetV2MixOrderFills(self.extend(request, paramsUTA))
+                data = self.safe_dict(response, 'data', {})
+                if market['swap'] or market['future']:
+                    fills = self.safe_list(data, 'fillList', [])
+                elif marginMode is not None:
+                    fills = self.safe_list(data, 'fills', [])
+                else:
+                    fills = self.safe_list(response, 'data', [])
         #
         # spot
         #
@@ -8440,17 +10066,7 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data')
-        if uta is True:
-            fills = self.safe_list(data, 'list', [])
-            return self.parse_trades(fills, market, since, limit)
-        elif ((self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False))):
-            fills = self.safe_list(data, 'fillList', [])
-            return self.parse_trades(fills, market, since, limit)
-        elif marginMode is not None:
-            fills = self.safe_list(data, 'fills', [])
-            return self.parse_trades(fills, market, since, limit)
-        return self.parse_trades(data, market, since, limit)
+        return self.parse_trades(fills, market, since, limit)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -8461,7 +10077,7 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol of the market the position is held in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -8471,9 +10087,8 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        result = None
         uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchPosition', False)
+        self.check_coin_futures_uta(market, uta, 'fetchPosition')
         if uta is True:
             request['category'] = productType
             response = self.privateUtaGetV3PositionCurrentPosition(self.extend(request, paramsUTA))
@@ -8516,7 +10131,8 @@ class bitget(Exchange, ImplicitAPI):
             #     }
             #
             data = self.safe_dict(response, 'data', {})
-            result = self.safe_list(data, 'list', [])
+            utaPositionRows = self.safe_list(data, 'list', [])
+            return self.parse_position(self.safe_dict(utaPositionRows, 0, {}), market)
         else:
             request['marginCoin'] = market['settleId']
             request['productType'] = productType
@@ -8551,9 +10167,8 @@ class bitget(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            result = self.safe_list(response, 'data', [])
-        first = self.safe_dict(result, 0, {})
-        return self.parse_position(first, market)
+            singlePositionRows = self.safe_list(response, 'data', [])
+            return self.parse_position(self.safe_dict(singlePositionRows, 0, {}), market)
 
     def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -8567,10 +10182,10 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginCoin]: the settle currency of the positions, needs to match the productType
         :param str [params.productType]: 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param boolean [params.useHistoryEndpoint]: default False, when True  will use the historic endpoint to fetch positions
-        :param str [params.method]: either(default) 'privateMixGetV2MixPositionAllPosition', 'privateMixGetV2MixPositionHistoryPosition', or 'privateUtaGetV3PositionCurrentPosition'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param str [params.method]: either (default) 'privateMixGetV2MixPositionAllPosition', 'privateMixGetV2MixPositionHistoryPosition', or 'privateUtaGetV3PositionCurrentPosition'
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -8595,13 +10210,18 @@ class bitget(Exchange, ImplicitAPI):
         productType = None
         productType, paramsPaginate = self.handle_product_type_and_params(market, paramsPaginate)
         request = {}
-        response = None
-        isHistory = False
-        uta = None
+        position = []
+        uta = False
         uta, paramsPaginate = self.handle_uta_and_params(paramsPaginate, 'fetchPositions', False)
+        self.check_coin_futures_product_type_uta(productType, uta, 'fetchPositions')
+        if (uta is not True) and (symbols is not None):
+            for i in range(0, len(symbols)):
+                self.check_coin_futures_uta(self.market(symbols[i]), uta, 'fetchPositions')
         if uta is True:
             request['category'] = productType
             response = self.privateUtaGetV3PositionCurrentPosition(self.extend(request, paramsPaginate))
+            data = self.safe_dict(response, 'data', {})
+            position = self.safe_list(data, 'list', [])
         elif method == 'privateMixGetV2MixPositionAllPosition':
             marginCoin = self.safe_string(paramsPaginate, 'marginCoin', 'USDT')
             if market is not None:
@@ -8620,12 +10240,14 @@ class bitget(Exchange, ImplicitAPI):
             request['marginCoin'] = marginCoin
             request['productType'] = productType
             response = self.privateMixGetV2MixPositionAllPosition(self.extend(request, paramsPaginate))
+            position = self.safe_list(response, 'data', [])
         else:
-            isHistory = True
             if market is not None:
                 request['symbol'] = market['id']
             request['productType'] = productType
             response = self.privateMixGetV2MixPositionHistoryPosition(self.extend(request, paramsPaginate))
+            data = self.safe_dict(response, 'data', {})
+            position = self.safe_list(data, 'list', [])
         #
         # privateMixGetV2MixPositionAllPosition
         #
@@ -8727,15 +10349,9 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        position = []
-        if (uta is True) or isHistory:
-            data = self.safe_dict(response, 'data', {})
-            position = self.safe_list(data, 'list', [])
-        else:
-            position = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(position)):
-            parsedPosition = self.parse_position(position[i], market)
+            parsedPosition = self.parse_position(self.safe_dict(position, i, {}), market)
             result.append(parsedPosition)
         symbolsNormalized = self.market_symbols(symbols)
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
@@ -8872,7 +10488,7 @@ class bitget(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market, None, 'contract')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_n(position, ['cTime', 'ctime', 'createdTime'])
         marginMode = self.safe_string(position, 'marginMode')
         collateral = None
@@ -8978,8 +10594,8 @@ class bitget(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of funding rate structures to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -8991,12 +10607,12 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         productType = None
-        uta = None
-        response = None
-        result = None
+        uta = False
+        result = []
         paramsProductType = None
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsProductType = self.handle_uta_and_params(paramsProductType, 'fetchFundingRateHistory', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         if uta is True:
             if limit is not None:
                 request['limit'] = limit
@@ -9058,7 +10674,7 @@ class bitget(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        marketSymbol = self.safe_string(market, 'symbol')
+        marketSymbol = market['symbol']
         return self.filter_by_symbol_since_limit(sorted, marketSymbol, since, limit)
 
     def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
@@ -9071,14 +10687,14 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param str [params.method]: either(default) 'publicMixGetV2MixMarketCurrentFundRate' or 'publicMixGetV2MixMarketFundingTime'
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param str [params.method]: either (default) 'publicMixGetV2MixMarketCurrentFundRate' or 'publicMixGetV2MixMarketFundingTime'
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         productType = None
         paramsProductType = None
@@ -9086,69 +10702,24 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta = None
-        response = None
+        uta = False
+        data = []
         uta, paramsProductType = self.handle_uta_and_params(paramsProductType, 'fetchFundingRate', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         if uta is True:
             response = self.publicUtaGetV3MarketCurrentFundRate(self.extend(request, paramsProductType))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1750897372153,
-            #         "data": [
-            #             {
-            #                 "symbol": "BTCUSDT",
-            #                 "fundingRate": "0.00001",
-            #                 "fundingRateInterval": "8",
-            #                 "nextUpdate": "1750924800000",
-            #                 "minFundingRate": "-0.003",
-            #                 "maxFundingRate": "0.003"
-            #             }
-            #         ]
-            #     }
-            #
+            data = self.safe_list(response, 'data', [])
         else:
             request['productType'] = productType
             method = None
             method, paramsProductType = self.handle_option_string_and_params(paramsProductType, 'fetchFundingRate', 'method', 'publicMixGetV2MixMarketCurrentFundRate')
             if method == 'publicMixGetV2MixMarketCurrentFundRate':
                 response = self.publicMixGetV2MixMarketCurrentFundRate(self.extend(request, paramsProductType))
-                #
-                #     {
-                #         "code": "00000",
-                #         "msg": "success",
-                #         "requestTime": 1745500709429,
-                #         "data": [
-                #             {
-                #                 "symbol": "BTCUSDT",
-                #                 "fundingRate": "-0.000013",
-                #                 "fundingRateInterval": "8",
-                #                 "nextUpdate": "1745510400000",
-                #                 "minFundingRate": "-0.003",
-                #                 "maxFundingRate": "0.003"
-                #             }
-                #         ]
-                #     }
-                #
+                data = self.safe_list(response, 'data', [])
             elif method == 'publicMixGetV2MixMarketFundingTime':
                 response = self.publicMixGetV2MixMarketFundingTime(self.extend(request, paramsProductType))
-                #
-                #     {
-                #         "code": "00000",
-                #         "msg": "success",
-                #         "requestTime": 1745402092428,
-                #         "data": [
-                #             {
-                #                 "symbol": "BTCUSDT",
-                #                 "nextFundingTime": "1745424000000",
-                #                 "ratePeriod": "8"
-                #             }
-                #         ]
-                #     }
-                #
-        data = self.safe_list(response, 'data', [])
-        return self.parse_funding_rate(data[0], market)
+                data = self.safe_list(response, 'data', [])
+        return self.parse_funding_rate(self.safe_dict(data, 0, {}), market)
 
     def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -9159,10 +10730,10 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param str [params.subType]: *contract only* 'linear', 'inverse'
         :param str [params.productType]: *contract only* 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-        :param str [params.method]: either(default) 'publicMixGetV2MixMarketTickers' or 'publicMixGetV2MixMarketCurrentFundRate'
+        :param str [params.method]: either (default) 'publicMixGetV2MixMarketTickers' or 'publicMixGetV2MixMarketCurrentFundRate'
         :returns dict: a dictionary of `funding rate structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexed by market symbols
         """
         if self.markets is None:
@@ -9173,16 +10744,19 @@ class bitget(Exchange, ImplicitAPI):
             market = self.market(symbol)
         request = {}
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
-        uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchFundingRates', False)
+        utaOption, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchFundingRates', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market) or ((symbols is None) and (productType == 'COIN-FUTURES'))
         method = 'publicMixGetV2MixMarketTickers'
         methodOption, paramsMethod = self.handle_option_string_and_params(paramsUTA, 'fetchFundingRates', 'method', method)
-        response = None
+        data = []
         if uta is True:
             request['category'] = productType
             if methodOption == 'publicMixGetV2MixMarketTickers':
                 response = self.publicUtaGetV3MarketTickers(self.extend(request, paramsMethod))
+                data = self.safe_list(response, 'data', [])
             elif methodOption == 'publicMixGetV2MixMarketCurrentFundRate':
                 response = self.publicUtaGetV3MarketCurrentFundRate(self.extend(request, paramsMethod))
+                data = self.safe_list(response, 'data', [])
         elif methodOption == 'publicMixGetV2MixMarketTickers':
             request['productType'] = productType
             # {
@@ -9218,6 +10792,7 @@ class bitget(Exchange, ImplicitAPI):
             #     ]
             # }
             response = self.publicMixGetV2MixMarketTickers(self.extend(request, paramsMethod))
+            data = self.safe_list(response, 'data', [])
         elif methodOption == 'publicMixGetV2MixMarketCurrentFundRate':
             request['productType'] = productType
             #
@@ -9238,8 +10813,8 @@ class bitget(Exchange, ImplicitAPI):
             #     }
             #
             response = self.publicMixGetV2MixMarketCurrentFundRate(self.extend(request, paramsMethod))
+            data = self.safe_list(response, 'data', [])
         symbolsNormalized = self.market_symbols(symbols)
-        data = self.safe_list(response, 'data', [])
         return self.parse_funding_rates(data, symbolsNormalized)
 
     def fetch_funding_intervals(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
@@ -9251,16 +10826,18 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param str [params.productType]: 'USDT-FUTURES'(default), 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param str [params.productType]: 'USDT-FUTURES' (default), 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         if self.markets is None:
             self.load_markets()
-        paramsExtended = self.extend({'method': 'publicMixGetV2MixMarketCurrentFundRate'}, params)
+        paramsExtended = self.extend({
+            'method': 'publicMixGetV2MixMarketCurrentFundRate',
+        }, params)
         return self.fetch_funding_rates(symbols, paramsExtended)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # fetchFundingRate: publicMixGetV2MixMarketCurrentFundRate, publicUtaGetV3MarketCurrentFundRate
         #
@@ -9359,7 +10936,7 @@ class bitget(Exchange, ImplicitAPI):
         :param int [limit]: the number of entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch funding history for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -9367,13 +10944,14 @@ class bitget(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingHistory() requires a symbol argument')
         uta, paramsUTA = self.handle_uta_and_params(params, 'fetchFundingHistory', False)
+        self.check_coin_futures_uta(self.market(symbol), uta, 'fetchFundingHistory')
         paginate, paramsPaginate = self.handle_option_bool_and_params(paramsUTA, 'fetchFundingHistory', 'paginate', False)
         if paginate:
             if uta is True:
                 return self.fetch_paginated_call_cursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'cursor', 'cursor')
             return self.fetch_paginated_call_cursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'endId', 'idLessThan')
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingHistory() supports swap contracts only')
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsPaginate)
         request = {}
@@ -9382,66 +10960,24 @@ class bitget(Exchange, ImplicitAPI):
             requestUntil['startTime'] = since
         if limit is not None:
             requestUntil['limit'] = limit
-        response = None
         if uta is True:
             requestUntil['coin'] = market['settleId']
             requestUntil['category'] = productType
-            response = self.privateUtaGetV3AccountFinancialRecords(self.extend(requestUntil, paramsUntil))
-            #
-            # {
-            #     "code": "00000",
-            #     "msg": "success",
-            #     "requestTime": 1750135478641,
-            #     "data": {
-            #         "list": [
-            #             {
-            #                 "category": "Margin",
-            #                 "id": "13111111111111111",
-            #                 "symbol": "BTCUSDT",
-            #                 "coin": "BTC",
-            #                 "type": "ORDER_DEALT_IN",
-            #                 "amount": "0.00531168",
-            #                 "fee": "-0.00000531",
-            #                 "balance": "55.10017801",
-            #                 "ts": "1745853486185"
-            #             }
-            #         ],
-            #         "cursor": "122222222222222222"
-            #     }
-            # }
-            #
         else:
             requestUntil['symbol'] = market['id']
             requestUntil['marginCoin'] = market['settleId']
             requestUntil['businessType'] = 'contract_settle_fee'
             requestUntil['productType'] = productType
-            response = self.privateMixGetV2MixAccountBill(self.extend(requestUntil, paramsUntil))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1700795977890,
-            #         "data": {
-            #             "bills": [
-            #                 {
-            #                     "billId": "1111499428100472833",
-            #                     "symbol": "BTCUSDT",
-            #                     "amount": "-0.004992",
-            #                     "fee": "0",
-            #                     "feeByCoupon": "",
-            #                     "businessType": "contract_settle_fee",
-            #                     "coin": "USDT",
-            #                     "cTime": "1700728034996"
-            #                 },
-            #             ],
-            #             "endId": "1098396773329305606"
-            #         }
-            #     }
-            #
+        payload = self.extend(requestUntil, paramsUntil)
+        response = self.privateUtaGetV3AccountFinancialRecords(payload) if (uta is True) else self.privateMixGetV2MixAccountBill(payload)
         data = self.safe_dict(response, 'data', {})
-        bills = self.safe_list_2(data, 'bills', 'list', [])
-        if uta is True:
-            bills = self.filter_by_array(bills, 'type', ['CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'], False)
+        rawBills = self.safe_list_2(data, 'bills', 'list', [])
+        bills = []
+        for i in range(0, len(rawBills)):
+            bill = self.safe_dict(rawBills, i, {})
+            billType = self.safe_string(bill, 'type', '')
+            if (uta is not True) or (billType == 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') or (billType == 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'):
+                bills.append(bill)
         return self.parse_funding_histories(bills, market, since, limit)
 
     def parse_funding_history(self, contract: dict, market: Market = None) -> dict:
@@ -9504,12 +11040,16 @@ class bitget(Exchange, ImplicitAPI):
             self.load_markets()
         holdSide = self.safe_string(params, 'holdSide')
         market = self.market(symbol)
+        marginMethod = 'reduceMargin'
+        if type == 'add':
+            marginMethod = 'addMargin'
+        self.check_coin_futures(market, marginMethod)
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
             'marginCoin': market['settleId'],
-            'amount': self.amount_to_precision(symbol, amount),  # positive value for adding margin, negative for reducing
-            'holdSide': holdSide,  # long or short
+            'amount': self.amount_to_precision(symbol, amount),
+            'holdSide': holdSide,
             'productType': productType,
         }
         paramsOmitted = self.omit(paramsProductType, 'holdSide')
@@ -9567,7 +11107,8 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
-        if amount > 0:
+        amountString = self.number_to_string(amount)
+        if Precise.string_gt(amountString, '0'):
             raise BadRequest(self.id + ' reduceMargin() amount parameter must be a negative value')
         holdSide = self.safe_string(params, 'holdSide')
         if holdSide is None:
@@ -9603,6 +11144,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchLeverage')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -9650,15 +11192,16 @@ class bitget(Exchange, ImplicitAPI):
         shortLevKey = 'isolatedShortLever'
         if isCrossMarginMode:
             shortLevKey = 'crossedMarginLeverage'
+        marginModeValue = 'cross' if isCrossMarginMode else 'isolated'
         return {
             'info': leverage,
             'symbol': self.safe_string(market, 'symbol'),
-            'marginMode': 'cross' if isCrossMarginMode else 'isolated',
+            'marginMode': marginModeValue,
             'longLeverage': self.safe_integer(leverage, longLevKey),
             'shortLeverage': self.safe_integer(leverage, shortLevKey),
         }
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -9669,7 +11212,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.holdSide]: *isolated only* position direction, 'long' or 'short'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param boolean [params.posSide]: required for uta isolated margin, long or short
         :returns dict: response from the exchange
         """
@@ -9685,9 +11228,9 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'leverage': self.number_to_string(leverage),
         }
-        uta = None
-        response = {}
+        uta = False
         uta, paramsProductType = self.handle_uta_and_params(paramsProductType, 'setLeverage', False)
+        self.check_coin_futures_uta(market, uta, 'setLeverage')
         if uta is True:
             if productType == 'SPOT':
                 marginMode = None
@@ -9696,37 +11239,13 @@ class bitget(Exchange, ImplicitAPI):
                     productType = 'MARGIN'
             request['coin'] = market['settleId']
             request['category'] = productType
-            response = self.privateUtaPostV3AccountSetLeverage(self.extend(request, paramsProductType))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1752815940833,
-            #         "data": "success"
-            #     }
-            #
+            return self.privateUtaPostV3AccountSetLeverage(self.extend(request, paramsProductType))
         else:
             request['marginCoin'] = market['settleId']
             request['productType'] = productType
-            response = self.privateMixPostV2MixAccountSetLeverage(self.extend(request, paramsProductType))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1700864711517,
-            #         "data": {
-            #             "symbol": "BTCUSDT",
-            #             "marginCoin": "USDT",
-            #             "longLeverage": "25",
-            #             "shortLeverage": "25",
-            #             "crossMarginLeverage": "25",
-            #             "marginMode": "crossed"
-            #         }
-            #     }
-            #
-        return response
+            return self.privateMixPostV2MixAccountSetLeverage(self.extend(request, paramsProductType))
 
-    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -9747,6 +11266,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'setMarginMode')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -9771,7 +11291,7 @@ class bitget(Exchange, ImplicitAPI):
         #
         return response
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -9779,10 +11299,10 @@ class bitget(Exchange, ImplicitAPI):
         https://www.bitget.com/api-doc/uta/account/Change-Position-Mode
 
         :param bool hedged: set to True to use dualSidePosition
-        :param str symbol: not used by setPositionMode()
+        :param str symbol: not used by setPositionMode ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.productType]: required if not uta and symbol is None: 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: response from the exchange
         """
         if self.markets is None:
@@ -9794,35 +11314,17 @@ class bitget(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        response = {}
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'setPositionMode', False)
+        self.check_coin_futures_uta(market, uta, 'setPositionMode')
+        self.check_coin_futures_product_type_uta(productType, uta, 'setPositionMode')
         if uta is True:
             request['holdMode'] = posMode
-            response = self.privateUtaPostV3AccountSetHoldMode(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1752816734592,
-            #         "data": "success"
-            #     }
-            #
+            return self.privateUtaPostV3AccountSetHoldMode(self.extend(request, paramsUTA))
         else:
             request['posMode'] = posMode
             request['productType'] = productType
-            response = self.privateMixPostV2MixAccountSetPositionMode(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1700865608009,
-            #         "data": {
-            #             "posMode": "hedge_mode"
-            #         }
-            #     }
-            #
-        return response
+            return self.privateMixPostV2MixAccountSetPositionMode(self.extend(request, paramsUTA))
 
     def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -9833,58 +11335,26 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
         }
-        response = None
-        uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchOpenInterest', False)
+        utaOption, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchOpenInterest', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             request['category'] = productType
-            response = self.publicUtaGetV3MarketOpenInterest(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1751101221545,
-            #         "data": {
-            #             "list": [
-            #                 {
-            #                     "symbol": "BTCUSDT",
-            #                     "openInterest": "18166.3583"
-            #                 }
-            #             ],
-            #             "ts": "1751101220993"
-            #         }
-            #     }
-            #
         else:
             request['productType'] = productType
-            response = self.publicMixGetV2MixMarketOpenInterest(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1700866041022,
-            #         "data": {
-            #             "openInterestList": [
-            #                 {
-            #                     "symbol": "BTCUSDT",
-            #                     "size": "52234.134"
-            #                 }
-            #             ],
-            #             "ts": "1700866041023"
-            #         }
-            #     }
-            #
+        payload = self.extend(request, paramsUTA)
+        response = self.publicUtaGetV3MarketOpenInterest(payload) if (uta is True) else self.publicMixGetV2MixMarketOpenInterest(payload)
         data = self.safe_dict(response, 'data', {})
         return self.parse_open_interest(data, market)
 
@@ -9948,7 +11418,7 @@ class bitget(Exchange, ImplicitAPI):
         type, paramsMarketType = self.handle_market_type_and_params('fetchTransfers', None, params)
         fromAccount = self.safe_string(paramsMarketType, 'fromAccount', type)
         paramsMarketType = self.omit(paramsMarketType, 'fromAccount')
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         type = self.safe_string(accountsByType, fromAccount)
         currency = self.currency(code)
         request = {
@@ -10006,7 +11476,7 @@ class bitget(Exchange, ImplicitAPI):
             self.load_markets()
         uta, paramsUTA = self.handle_uta_and_params(params, 'transfer', False)
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromType = self.safe_string(accountsByType, fromAccount)
         toType = self.safe_string(accountsByType, toAccount)
         request = {
@@ -10021,11 +11491,8 @@ class bitget(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        response = None
-        if uta is True:
-            response = self.privateUtaPostV3AccountTransfer(self.extend(request, paramsOmitted))
-        else:
-            response = self.privateSpotPostV2SpotWalletTransfer(self.extend(request, paramsOmitted))
+        payload = self.extend(request, paramsOmitted)
+        response = self.privateUtaPostV3AccountTransfer(payload) if (uta is True) else self.privateSpotPostV2SpotWalletTransfer(payload)
         #
         #     {
         #         "code": "00000",
@@ -10070,7 +11537,7 @@ class bitget(Exchange, ImplicitAPI):
         status = self.safe_string_lower(transfer, 'status')
         currencyId = self.safe_string(transfer, 'coin')
         fromAccountRaw = self.safe_string(transfer, 'fromType')
-        accountsById = self.safe_dict(self.options, 'accountsById', {})
+        accountsById = self.options['accountsById']
         fromAccount = self.safe_string(accountsById, fromAccountRaw, fromAccountRaw)
         toAccountRaw = self.safe_string(transfer, 'toType')
         toAccount = self.safe_string(accountsById, toAccountRaw, toAccountRaw)
@@ -10092,7 +11559,7 @@ class bitget(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> DepositWithdrawFee:
         #
         #     {
         #         "chains": [
@@ -10138,8 +11605,14 @@ class bitget(Exchange, ImplicitAPI):
             networkCode = self.network_id_to_code(networkId, currencyCode)
             if networkCode is not None:
                 networks[networkCode] = {
-                    'deposit': {'fee': None, 'percentage': None},
-                    'withdraw': {'fee': self.safe_number(chain, 'withdrawFee'), 'percentage': False},
+                    'deposit': {
+                        'fee': None,
+                        'percentage': None,
+                    },
+                    'withdraw': {
+                        'fee': self.safe_number(chain, 'withdrawFee'),
+                        'percentage': False,
+                    },
                 }
             if chainsLength == 1:
                 withdraw['fee'] = self.safe_number(chain, 'withdrawFee')
@@ -10241,6 +11714,7 @@ class bitget(Exchange, ImplicitAPI):
             self.load_markets()
         currency = self.currency(code)
         market = self.market(symbol)
+        self.check_coin_futures(market, 'borrowIsolatedMargin')
         request = {
             'coin': currency['id'],
             'borrowAmount': self.currency_to_precision(code, amount),
@@ -10279,6 +11753,7 @@ class bitget(Exchange, ImplicitAPI):
             self.load_markets()
         currency = self.currency(code)
         market = self.market(symbol)
+        self.check_coin_futures(market, 'repayIsolatedMargin')
         request = {
             'coin': currency['id'],
             'repayAmount': self.currency_to_precision(code, amount),
@@ -10403,7 +11878,7 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: exchange specific parameters for the bitget api endpoint
         :param int [params.until]: timestamp in ms of the latest liquidation
         :param str [params.marginMode]: 'cross' or 'isolated' default value is 'cross'
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
         """
         if self.markets is None:
@@ -10422,18 +11897,23 @@ class bitget(Exchange, ImplicitAPI):
         if since is not None:
             requestUntil['startTime'] = since
         else:
-            requestUntil['startTime'] = self.milliseconds() - 7776000000
+            defaultStart = self.milliseconds() - 7776000000
+            requestUntil['startTime'] = defaultStart
         if limit is not None:
             requestUntil['limit'] = limit
-        response = None
+        liquidations = []
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMyLiquidations', paramsUntil, 'cross')
         if marginMode == 'isolated':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchMyLiquidations() requires a symbol argument')
             requestUntil['symbol'] = self.safe_string(market, 'id')
             response = self.privateMarginGetV2MarginIsolatedLiquidationHistory(self.extend(requestUntil, paramsMarginMode))
+            data = self.safe_dict(response, 'data', {})
+            liquidations = self.safe_list(data, 'resultList', [])
         elif marginMode == 'cross':
             response = self.privateMarginGetV2MarginCrossedLiquidationHistory(self.extend(requestUntil, paramsMarginMode))
+            data = self.safe_dict(response, 'data', {})
+            liquidations = self.safe_list(data, 'resultList', [])
         #
         # isolated
         #
@@ -10486,11 +11966,9 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
-        liquidations = self.safe_list(data, 'resultList', [])
         return self.parse_liquidations(liquidations, market, since, limit)
 
-    def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
+    def parse_liquidation(self, liquidation: dict | list, market: Market = None) -> Liquidation:
         #
         # isolated
         #
@@ -10551,6 +12029,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchIsolatedBorrowRate')
         request = {
             'symbol': market['id'],
         }
@@ -10648,7 +12127,7 @@ class bitget(Exchange, ImplicitAPI):
             'baseRate': self.safe_number(info, 'baseDailyInterestRate'),
             'quote': self.safe_currency_code(quoteId),
             'quoteRate': self.safe_number(info, 'quoteDailyInterestRate'),
-            'period': 86400000,  # 1-Day
+            'period': 86400000,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': info,
@@ -10663,7 +12142,7 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `borrow rate structure <https://github.com/ccxt/ccxt/wiki/Manual#borrow-rate-structure>`
         """
         if self.markets is None:
@@ -10672,11 +12151,11 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'coin': currency['id'],
         }
-        response = None
         result = {}
         uta, paramsUTA = self.handle_uta_and_params(params, 'fetchCrossBorrowRate', False)
+        payload = self.extend(request, paramsUTA)
+        response = self.publicUtaGetV3MarketMarginLoans(payload) if (uta is True) else self.privateMarginGetV2MarginCrossedInterestRateAndLimit(payload)
         if uta is True:
-            response = self.publicUtaGetV3MarketMarginLoans(self.extend(request, paramsUTA))
             #
             #     {
             #         "code": "00000",
@@ -10691,7 +12170,6 @@ class bitget(Exchange, ImplicitAPI):
             #
             result = self.safe_dict(response, 'data', {})
         else:
-            response = self.privateMarginGetV2MarginCrossedInterestRateAndLimit(self.extend(request, paramsUTA))
             #
             #     {
             #         "code": "00000",
@@ -10724,7 +12202,7 @@ class bitget(Exchange, ImplicitAPI):
         result['timestamp'] = timestamp
         return self.parse_borrow_rate(result, currency)
 
-    def parse_borrow_rate(self, info: object, currency: Currency = None):
+    def parse_borrow_rate(self, info: dict | list, currency: Currency = None) -> CrossBorrowRate:
         #
         # default
         #
@@ -10759,7 +12237,7 @@ class bitget(Exchange, ImplicitAPI):
         return {
             'currency': self.safe_currency_code(currencyId, currency),
             'rate': self.safe_number_2(info, 'dailyInterestRate', 'dailyInterest'),
-            'period': 86400000,  # 1-Day
+            'period': 86400000,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': info,
@@ -10777,7 +12255,7 @@ class bitget(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch borrow interest for
         :param int [limit]: the maximum number of structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/?id=borrow-interest-structure>`
         """
         if self.markets is None:
@@ -10788,6 +12266,7 @@ class bitget(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+            self.check_coin_futures(market, 'fetchBorrowInterest')
         request = {}
         currency = None
         if code is not None:
@@ -10799,15 +12278,19 @@ class bitget(Exchange, ImplicitAPI):
             request['startTime'] = self.milliseconds() - 7776000000
         if limit is not None:
             request['limit'] = limit
-        response = None
+        rows = []
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBorrowInterest', paramsPaginate, 'cross')
         if marginMode == 'isolated':
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchBorrowInterest() requires a symbol argument')
             request['symbol'] = self.safe_string(market, 'id')
             response = self.privateMarginGetV2MarginIsolatedInterestHistory(self.extend(request, paramsMarginMode))
+            data = self.safe_dict(response, 'data', {})
+            rows = self.safe_list(data, 'resultList', [])
         elif marginMode == 'cross':
             response = self.privateMarginGetV2MarginCrossedInterestHistory(self.extend(request, paramsMarginMode))
+            data = self.safe_dict(response, 'data', {})
+            rows = self.safe_list(data, 'resultList', [])
         #
         # isolated
         #
@@ -10858,8 +12341,6 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
-        rows = self.safe_list(data, 'resultList', [])
         interest = self.parse_borrow_interests(rows, market)
         return self.filter_by_currency_since_limit(interest, code, since, limit)
 
@@ -10921,7 +12402,7 @@ class bitget(Exchange, ImplicitAPI):
         :param str symbol: unified CCXT market symbol
         :param str [side]: one-way mode: 'buy' or 'sell', hedge-mode: 'long' or 'short'
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -10930,54 +12411,24 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'closePosition', False)
+        self.check_coin_futures_uta(market, uta, 'closePosition')
         if uta is True:
             if side is not None:
                 request['posSide'] = side
             request['category'] = productType
-            response = self.privateUtaPostV3TradeClosePositions(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1751020218384,
-            #         "data": {
-            #             "list": [
-            #                 {
-            #                     "orderId": "1322440134099320832",
-            #                     "clientOid": "1322440134099320833"
-            #                 }
-            #             ]
-            #         }
-            #     }
-            #
         else:
             if side is not None:
                 request['holdSide'] = side
             request['productType'] = productType
-            response = self.privateMixPostV2MixOrderClosePositions(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1702975017017,
-            #         "data": {
-            #             "successList": [
-            #                 {
-            #                     "orderId": "1120923953904893955",
-            #                     "clientOid": "1120923953904893956"
-            #                 }
-            #             ],
-            #             "failureList": [],
-            #             "result": false
-            #         }
-            #     }
-            #
+        order = self.close_positions_request(uta, self.extend(request, paramsUTA))
+        return self.parse_order(self.extend({}, self.safe_dict(order, 0, {})), market)
+
+    def close_positions_request(self, uta: bool, request: dict) -> list:
+        response = self.privateUtaPostV3TradeClosePositions(request) if (uta is True) else self.privateMixPostV2MixOrderClosePositions(request)
         data = self.safe_dict(response, 'data', {})
-        order = self.safe_list_2(data, 'successList', 'list', [])
-        return self.parse_order(order[0], market)
+        return self.safe_list_2(data, 'successList', 'list', [])
 
     def close_all_positions(self, params: dict = {}) -> list[Position]:
         """
@@ -10988,55 +12439,20 @@ class bitget(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.productType]: 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: A list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
             self.load_markets()
         request = {}
-        response = None
         productType, paramsProductType = self.handle_product_type_and_params(None, params)
         uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'closeAllPositions', False)
+        self.check_coin_futures_product_type_uta(productType, uta, 'closeAllPositions')
         if uta is True:
             request['category'] = productType
-            response = self.privateUtaPostV3TradeClosePositions(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1751020218384,
-            #         "data": {
-            #             "list": [
-            #                 {
-            #                     "orderId": "1322440134099320832",
-            #                     "clientOid": "1322440134099320833"
-            #                 }
-            #             ]
-            #         }
-            #     }
-            #
         else:
             request['productType'] = productType
-            response = self.privateMixPostV2MixOrderClosePositions(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1702975017017,
-            #         "data": {
-            #             "successList": [
-            #                 {
-            #                     "orderId": "1120923953904893955",
-            #                     "clientOid": "1120923953904893956"
-            #                 }
-            #             ],
-            #             "failureList": [],
-            #             "result": false
-            #         }
-            #     }
-            #
-        data = self.safe_dict(response, 'data', {})
-        orderInfo = self.safe_list_2(data, 'successList', 'list', [])
+        orderInfo = self.close_positions_request(uta, self.extend(request, paramsUTA))
         return self.parse_positions(orderInfo, None, paramsUTA)
 
     def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
@@ -11052,6 +12468,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchMarginMode')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -11112,15 +12529,14 @@ class bitget(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of records to fetch, default=20, max=100
         :param dict params: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest position to fetch, max range for params["until"] - since is 3 months
-        :param str [params.productType]: USDT-FUTURES(default), COIN-FUTURES, USDC-FUTURES, SUSDT-FUTURES, SCOIN-FUTURES, or SUSDC-FUTURES
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param str [params.productType]: USDT-FUTURES (default), COIN-FUTURES, USDC-FUTURES, SUSDT-FUTURES, SCOIN-FUTURES, or SUSDC-FUTURES
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
             self.load_markets()
         request = {}
         market = None
-        response = None
         if symbols is not None:
             symbolsLength = len(symbols)
             if symbolsLength > 0:
@@ -11133,74 +12549,20 @@ class bitget(Exchange, ImplicitAPI):
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsUntil)
         uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchPositionsHistory', False)
+        self.check_coin_futures_product_type_uta(productType, uta, 'fetchPositionsHistory')
+        if (uta is not True) and (symbols is not None):
+            for i in range(0, len(symbols)):
+                self.check_coin_futures_uta(self.market(symbols[i]), uta, 'fetchPositionsHistory')
+        responseList = []
         if uta is True:
             requestUntil['category'] = productType
             response = self.privateUtaGetV3PositionHistoryPosition(self.extend(requestUntil, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1751020950427,
-            #         "data": {
-            #             "list": [
-            #                 {
-            #                     "positionId": "1322441328637100049",
-            #                     "category": "USDT-FUTURES",
-            #                     "symbol": "BTCUSDT",
-            #                     "marginCoin": "USDT",
-            #                     "holdMode": "hedge_mode",
-            #                     "posSide": "long",
-            #                     "marginMode": "crossed",
-            #                     "openPriceAvg": "107003.7",
-            #                     "closePriceAvg": "107005.4",
-            #                     "openTotalPos": "0.0001",
-            #                     "closeTotalPos": "0.0001",
-            #                     "cumRealisedPnl": "0.00017",
-            #                     "netProfit": "-0.01267055",
-            #                     "totalFunding": "0",
-            #                     "openFeeTotal": "-0.00642022",
-            #                     "closeFeeTotal": "-0.00642032",
-            #                     "createdTime": "1751020503195",
-            #                     "updatedTime": "1751020520458"
-            #                 },
-            #             ],
-            #             "cursor": "1322440134158041089"
-            #         }
-            #     }
-            #
+            data = self.safe_dict(response, 'data', {})
+            responseList = self.safe_list(data, 'list', [])
         else:
             response = self.privateMixGetV2MixPositionHistoryPosition(self.extend(requestUntil, paramsUTA))
-            #
-            #    {
-            #        code: '00000',
-            #        msg: 'success',
-            #        requestTime: '1712794148791',
-            #        data: {
-            #            list: [
-            #                {
-            #                    symbol: 'XRPUSDT',
-            #                    marginCoin: 'USDT',
-            #                    holdSide: 'long',
-            #                    openAvgPrice: '0.64967',
-            #                    closeAvgPrice: '0.58799',
-            #                    marginMode: 'isolated',
-            #                    openTotalPos: '10',
-            #                    closeTotalPos: '10',
-            #                    pnl: '-0.62976205',
-            #                    netProfit: '-0.65356802',
-            #                    totalFunding: '-0.01638',
-            #                    openFee: '-0.00389802',
-            #                    closeFee: '-0.00352794',
-            #                    ctime: '1709590322199',
-            #                    utime: '1709667583395'
-            #                },
-            #                ...
-            #            ]
-            #        }
-            #    }
-            #
-        data = self.safe_dict(response, 'data', {})
-        responseList = self.safe_list(data, 'list', [])
+            data = self.safe_dict(response, 'data', {})
+            responseList = self.safe_list(data, 'list', [])
         positions = self.parse_positions(responseList, symbols, paramsUTA)
         return self.filter_by_since_limit(positions, since, limit)
 
@@ -11481,7 +12843,7 @@ class bitget(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         if self.markets is None:
@@ -11491,45 +12853,16 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        uta, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchFundingInterval', False)
+        data = []
+        utaOption, paramsUTA = self.handle_uta_and_params(paramsProductType, 'fetchFundingInterval', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             response = self.publicUtaGetV3MarketCurrentFundRate(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1752880157959,
-            #         "data": [
-            #             {
-            #                 "symbol": "BTCUSDT",
-            #                 "fundingRate": "0.0001",
-            #                 "fundingRateInterval": "8",
-            #                 "nextUpdate": "1752883200000",
-            #                 "minFundingRate": "-0.003",
-            #                 "maxFundingRate": "0.003"
-            #             }
-            #         ]
-            #     }
-            #
+            data = self.safe_list(response, 'data', [])
         else:
             request['productType'] = productType
             response = self.publicMixGetV2MixMarketFundingTime(self.extend(request, paramsUTA))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1727930153888,
-            #         "data": [
-            #             {
-            #                 "symbol": "BTCUSDT",
-            #                 "nextFundingTime": "1727942400000",
-            #                 "ratePeriod": "8"
-            #             }
-            #         ]
-            #     }
-            #
-        data = self.safe_list(response, 'data', [])
+            data = self.safe_list(response, 'data', [])
         first = self.safe_dict(data, 0, {})
         return self.parse_funding_rate(first, market)
 
@@ -11550,45 +12883,19 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchLongShortRatioHistory')
         request = {
             'symbol': market['id'],
         }
         if timeframe is not None:
             request['period'] = timeframe
-        response = None
-        if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
+        data = []
+        if (market['swap']) or (market['future']):
             response = self.publicMixGetV2MixMarketAccountLongShort(self.extend(request, params))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1729321233281,
-            #         "data": [
-            #             {
-            #                 "longAccountRatio": "0.58",
-            #                 "shortAccountRatio": "0.42",
-            #                 "longShortAccountRatio": "0.0138",
-            #                 "ts": "1729312200000"
-            #             },
-            #         ]
-            #     }
-            #
+            data = self.safe_list(response, 'data', [])
         else:
             response = self.publicMarginGetV2MarginMarketLongShortRatio(self.extend(request, params))
-            #
-            #     {
-            #         "code": "00000",
-            #         "msg": "success",
-            #         "requestTime": 1729306974712,
-            #         "data": [
-            #             {
-            #                 "longShortRatio": "40.66",
-            #                 "ts": "1729306800000"
-            #             },
-            #         ]
-            #     }
-            #
-        data = self.safe_list(response, 'data', [])
+            data = self.safe_list(response, 'data', [])
         return self.parse_long_short_ratio_history(data, market)
 
     def parse_long_short_ratio(self, info: dict, market: Market = None) -> LongShortRatio:
@@ -11603,7 +12910,7 @@ class bitget(Exchange, ImplicitAPI):
             'longShortRatio': self.safe_number_2(info, 'longShortRatio', 'longShortAccountRatio'),
         }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #
@@ -11660,7 +12967,7 @@ class bitget(Exchange, ImplicitAPI):
         payload = pathPart + request
         apiUrl = self.safe_string(self.urls['api'], endpoint)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_hostname(apiUrl) + payload
         query = self.omit(params, self.extract_params(path))
         if not signed and (method == 'GET'):
@@ -11675,19 +12982,18 @@ class bitget(Exchange, ImplicitAPI):
             if method == 'POST':
                 requestBody = self.json(params)
                 auth += requestBody
-            else:
-                if len(params) > 0:
-                    sortedParams = self.keysort(params)
-                    queryInner = '?' + self.urlencode(sortedParams, True)
-                    # check #21169 pr
-                    if queryInner.find('%24') > -1:
-                        queryInner = queryInner.replace('%24', '$')
-                    url += queryInner
-                    # bitget signs the raw (non-percent-encoded) query string, so the
-                    # signature must use the decoded values (e.g. non-ascii market ids).
-                    # sort explicitly (true) so the signed order matches the url order in Go,
-                    # where map iteration is not ordered (keysort's order is otherwise lost)
-                    auth += '?' + self.rawencode(sortedParams, True)
+            elif len(params) > 0:
+                sortedParams = self.keysort(params)
+                queryInner = '?' + self.urlencode(sortedParams, True)
+                # check #21169 pr
+                if queryInner.find('%24') > -1:
+                    queryInner = queryInner.replace('%24', '$')
+                url += queryInner
+                # bitget signs the raw (non-percent-encoded) query string, so the
+                # signature must use the decoded values (e.g. non-ascii market ids).
+                # sort explicitly (true) so the signed order matches the url order in Go,
+                # where map iteration is not ordered (keysort's order is otherwise lost)
+                auth += '?' + self.rawencode(sortedParams, True)
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256, 'base64')
             broker = self.safe_string(self.options, 'broker')
             requestHeaders = {
@@ -11709,4 +13015,9 @@ class bitget(Exchange, ImplicitAPI):
             if (productType != 'SCOIN-FUTURES') and (productType != 'SUSDT-FUTURES') and (productType != 'SUSDC-FUTURES'):
                 headersResult['PAPTRADING'] = '1'
         bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }

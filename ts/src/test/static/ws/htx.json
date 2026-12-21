@@ -244,6 +244,71 @@
                     ]
                 ]
             }
+        ],
+        "watchBalance": [
+            {
+                "description": "spot balance update",
+                "input": [],
+                "url": "wss://api.huobi.pro/ws/v2",
+                "messages": [
+                    {
+                        "action": "req",
+                        "code": 200,
+                        "ch": "auth",
+                        "data": {}
+                    },
+                    {
+                        "action": "sub",
+                        "code": 200,
+                        "ch": "accounts.update#2",
+                        "data": {}
+                    },
+                    {
+                        "action": "push",
+                        "ch": "accounts.update#2",
+                        "data": {
+                            "currency": "usdt",
+                            "accountId": 123456,
+                            "balance": "23.111",
+                            "available": "20.5",
+                            "changeType": "transfer",
+                            "accountType": "trade",
+                            "seqNum": "86872993928",
+                            "changeTime": 1786563060051
+                        }
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "timestamp": 1786563060051,
+                        "datetime": "2026-08-12T19:31:00.051Z",
+                        "info": {
+                            "currency": "usdt",
+                            "accountId": 123456,
+                            "balance": "23.111",
+                            "available": "20.5",
+                            "changeType": "transfer",
+                            "accountType": "trade",
+                            "seqNum": "86872993928",
+                            "changeTime": 1786563060051
+                        },
+                        "USDT": {
+                            "free": 20.5,
+                            "used": 2.611,
+                            "total": 23.111
+                        },
+                        "free": {
+                            "USDT": 20.5
+                        },
+                        "used": {
+                            "USDT": 2.611
+                        },
+                        "total": {
+                            "USDT": 23.111
+                        }
+                    }
+                ]
+            }
         ]
     }
 }

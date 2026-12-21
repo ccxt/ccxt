@@ -47,6 +47,8 @@
 * [fetchDeposits](#fetchdeposits)
 * [fetchWithdrawals](#fetchwithdrawals)
 * [setMarginMode](#setmarginmode)
+* [addMargin](#addmargin)
+* [reduceMargin](#reducemargin)
 * [setMargin](#setmargin)
 * [fetchLeverage](#fetchleverage)
 * [setLeverage](#setleverage)
@@ -1192,6 +1194,60 @@ bingx.setMarginMode (marginMode, symbol, params?)
 ```
 
 
+<a name="addMargin" id="addmargin"></a>
+
+### addMargin{docsify-ignore}
+add margin
+
+**Kind**: instance method of [<code>bingx</code>](#bingx)  
+**Returns**: <code>object</code> - a [margin structure](https://docs.ccxt.com/?id=margin-structure)
+
+**See**
+
+- https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
+- https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| amount | <code>float</code> | Yes | amount of margin to add |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.positionSide | <code>string</code> | No | "LONG" or "SHORT", required for Coin-M |
+
+
+```javascript
+bingx.addMargin (symbol, amount, params?)
+```
+
+
+<a name="reduceMargin" id="reducemargin"></a>
+
+### reduceMargin{docsify-ignore}
+remove margin from a position
+
+**Kind**: instance method of [<code>bingx</code>](#bingx)  
+**Returns**: <code>object</code> - a [margin structure](https://docs.ccxt.com/?id=margin-structure)
+
+**See**
+
+- https://bingx-api.github.io/docs-v3/#/en/Swap/Trades%20Endpoints/Modify%20Isolated%20Position%20Margin
+- https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Trades%20Endpoints/Adjust%20Position%20Margin
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| amount | <code>float</code> | Yes | the amount of margin to remove |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.positionSide | <code>string</code> | No | "LONG" or "SHORT", required for Coin-M |
+
+
+```javascript
+bingx.reduceMargin (symbol, amount, params?)
+```
+
+
 <a name="setMargin" id="setmargin"></a>
 
 ### setMargin{docsify-ignore}
@@ -1509,7 +1565,7 @@ cancels an order and places a new order
 | params.positionSide | <code>string</code> | No | *contract only* position direction, required for single position as BOTH, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty |
 | params.reduceOnly | <code>string</code> | No | *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode |
 | params.priceRate | <code>float</code> | No | *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1 |
-| params.workingType | <code>string</code> | No | *contract only* StopPrice trigger price types, MARK_PRICE (default), CONTRACT_PRICE, or INDEX_PRICE |
+| params.workingType | <code>string</code> | No | *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE |
 
 
 ```javascript

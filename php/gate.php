@@ -13,8 +13,8 @@ class gate extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'gate',
             'name' => 'Gate',
-            'countries' => array( 'KR' ),
-            'rateLimit' => 50, // 200 requests per 10 second or 50ms
+            'countries' => array('KR'),
+            'rateLimit' => 50,
             'version' => 'v4',
             'certified' => true,
             'pro' => true,
@@ -24,6 +24,8 @@ class gate extends Exchange {
                 'www' => 'https://gate.com',
                 'api' => array(
                     'public' => array(
+                        'stock' => 'https://api.gateio.ws/api/v4',
+                        'crossex' => 'https://api.gateio.ws/api/v4',
                         'wallet' => 'https://api.gateio.ws/api/v4',
                         'futures' => 'https://api.gateio.ws/api/v4',
                         'margin' => 'https://api.gateio.ws/api/v4',
@@ -35,6 +37,8 @@ class gate extends Exchange {
                     ),
                     'private' => array(
                         'withdrawals' => 'https://api.gateio.ws/api/v4',
+                        'stock' => 'https://api.gateio.ws/api/v4',
+                        'crossex' => 'https://api.gateio.ws/api/v4',
                         'wallet' => 'https://api.gateio.ws/api/v4',
                         'futures' => 'https://api.gateio.ws/api/v4',
                         'margin' => 'https://api.gateio.ws/api/v4',
@@ -107,10 +111,13 @@ class gate extends Exchange {
                 'createTakeProfitOrder' => true,
                 'createTriggerOrder' => true,
                 'editOrder' => true,
+                'editOrders' => true,
                 'fetchBalance' => true,
                 'fetchBorrowInterest' => true,
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
+                'fetchCanceledAndClosedOrders' => true,
+                'fetchCanceledOrders' => true,
                 'fetchClosedOrders' => true,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
@@ -184,563 +191,1594 @@ class gate extends Exchange {
             'api' => array(
                 'public' => array(
                     // all public endpoints 200r/10s per endpoint
+                    'stock' => array(
+                        'get' => array(
+                            'symbols' => array(
+                                'cost' => 4,
+                            ),
+                            'symbols/detail' => array(
+                                'cost' => 4,
+                            ),
+                            'market/{symbol}/orderbook' => array(
+                                'cost' => 4,
+                            ),
+                            'exchanges' => array(
+                                'cost' => 4,
+                            ),
+                            'fee-rate' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                    ),
+                    'crossex' => array(
+                        'get' => array(
+                            'rule/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'rule/open_capacity' => array(
+                                'cost' => 1,
+                            ),
+                            'rule/risk_limits' => array(
+                                'cost' => 1,
+                            ),
+                            'transfers/coin' => array(
+                                'cost' => 1,
+                            ),
+                        ),
+                    ),
                     'wallet' => array(
                         'get' => array(
-                            'currency_chains' => array( 'cost' => 1 ),
+                            'currency_chains' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'unified' => array(
                         'get' => array(
-                            'currencies' => array( 'cost' => 1 ),
-                            'history_loan_rate' => array( 'cost' => 1 ),
+                            'currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'history_loan_rate' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'spot' => array(
                         'get' => array(
-                            'currencies' => array( 'cost' => 1 ),
-                            'currencies/{currency}' => array( 'cost' => 1 ),
-                            'currency_pairs' => array( 'cost' => 1 ),
-                            'currency_pairs/{currency_pair}' => array( 'cost' => 1 ),
-                            'tickers' => array( 'cost' => 1 ),
-                            'order_book' => array( 'cost' => 1 ),
-                            'trades' => array( 'cost' => 1 ),
-                            'candlesticks' => array( 'cost' => 1 ),
-                            'time' => array( 'cost' => 1 ),
-                            'insurance_history' => array( 'cost' => 1 ),
+                            'currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'currencies/{currency}' => array(
+                                'cost' => 1,
+                            ),
+                            'currency_pairs' => array(
+                                'cost' => 1,
+                            ),
+                            'currency_pairs/{currency_pair}' => array(
+                                'cost' => 1,
+                            ),
+                            'tickers' => array(
+                                'cost' => 1,
+                            ),
+                            'order_book' => array(
+                                'cost' => 1,
+                            ),
+                            'trades' => array(
+                                'cost' => 1,
+                            ),
+                            'candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'time' => array(
+                                'cost' => 1,
+                            ),
+                            'insurance_history' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'margin' => array(
                         'get' => array(
-                            'uni/currency_pairs' => array( 'cost' => 1 ),
-                            'uni/currency_pairs/{currency_pair}' => array( 'cost' => 1 ),
-                            'loan_margin_tiers' => array( 'cost' => 1 ),
-                            'currency_pairs' => array( 'cost' => 1 ), // deprecated
-                            'currency_pairs/{currency_pair}' => array( 'cost' => 1 ), // deprecated
-                            'funding_book' => array( 'cost' => 1 ), // deprecated
-                            'cross/currencies' => array( 'cost' => 1 ), // deprecated
-                            'cross/currencies/{currency}' => array( 'cost' => 1 ), // deprecated
+                            'uni/currency_pairs' => array(
+                                'cost' => 1,
+                            ),
+                            'uni/currency_pairs/{currency_pair}' => array(
+                                'cost' => 1,
+                            ),
+                            'loan_margin_tiers' => array(
+                                'cost' => 1,
+                            ),
+                            'currency_pairs' => array(
+                                'cost' => 1,
+                            ),
+                            'currency_pairs/{currency_pair}' => array(
+                                'cost' => 1,
+                            ),
+                            'funding_book' => array(
+                                'cost' => 1,
+                            ),
+                            'cross/currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'cross/currencies/{currency}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'flash_swap' => array(
                         'get' => array(
-                            'currency_pairs' => array( 'cost' => 1 ),
-                            'currencies' => array( 'cost' => 1 ), // deprecated
+                            'currency_pairs' => array(
+                                'cost' => 1,
+                            ),
+                            'currencies' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'futures' => array(
                         'get' => array(
-                            '{settle}/contracts' => array( 'cost' => 1 ),
-                            '{settle}/contracts/{contract}' => array( 'cost' => 1 ),
-                            '{settle}/order_book' => array( 'cost' => 1 ),
-                            '{settle}/trades' => array( 'cost' => 1 ),
-                            '{settle}/candlesticks' => array( 'cost' => 1 ),
-                            '{settle}/premium_index' => array( 'cost' => 1 ),
-                            '{settle}/tickers' => array( 'cost' => 1 ),
-                            '{settle}/funding_rate' => array( 'cost' => 1 ),
-                            '{settle}/insurance' => array( 'cost' => 1 ),
-                            '{settle}/contract_stats' => array( 'cost' => 1 ),
-                            '{settle}/index_constituents/{index}' => array( 'cost' => 1 ),
-                            '{settle}/liq_orders' => array( 'cost' => 1 ),
-                            '{settle}/risk_limit_tiers' => array( 'cost' => 1 ),
-                            '{settle}/adl_risk_states' => array( 'cost' => 1 ),
+                            '{settle}/contracts' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/contracts/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/order_book' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/trades' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/premium_index' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/tickers' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/funding_rate' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/insurance' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/contract_stats' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/index_constituents/{index}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/liq_orders' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/risk_limit_tiers' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/adl_risk_states' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            '{settle}/funding_rates' => array( 'cost' => 1 ),
+                            '{settle}/funding_rates' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'delivery' => array(
                         'get' => array(
-                            '{settle}/contracts' => array( 'cost' => 1 ),
-                            '{settle}/contracts/{contract}' => array( 'cost' => 1 ),
-                            '{settle}/order_book' => array( 'cost' => 1 ),
-                            '{settle}/trades' => array( 'cost' => 1 ),
-                            '{settle}/candlesticks' => array( 'cost' => 1 ),
-                            '{settle}/tickers' => array( 'cost' => 1 ),
-                            '{settle}/insurance' => array( 'cost' => 1 ),
-                            '{settle}/risk_limit_tiers' => array( 'cost' => 1 ),
+                            '{settle}/contracts' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/contracts/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/order_book' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/trades' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/tickers' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/insurance' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/risk_limit_tiers' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'options' => array(
                         'get' => array(
-                            'underlyings' => array( 'cost' => 1 ),
-                            'expirations' => array( 'cost' => 1 ),
-                            'contracts' => array( 'cost' => 1 ),
-                            'contracts/{contract}' => array( 'cost' => 1 ),
-                            'settlements' => array( 'cost' => 1 ),
-                            'settlements/{contract}' => array( 'cost' => 1 ),
-                            'order_book' => array( 'cost' => 1 ),
-                            'tickers' => array( 'cost' => 1 ),
-                            'underlying/tickers/{underlying}' => array( 'cost' => 1 ),
-                            'candlesticks' => array( 'cost' => 1 ),
-                            'underlying/candlesticks' => array( 'cost' => 1 ),
-                            'trades' => array( 'cost' => 1 ),
+                            'underlyings' => array(
+                                'cost' => 1,
+                            ),
+                            'expirations' => array(
+                                'cost' => 1,
+                            ),
+                            'contracts' => array(
+                                'cost' => 1,
+                            ),
+                            'contracts/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            'settlements' => array(
+                                'cost' => 1,
+                            ),
+                            'settlements/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            'order_book' => array(
+                                'cost' => 1,
+                            ),
+                            'tickers' => array(
+                                'cost' => 1,
+                            ),
+                            'underlying/tickers/{underlying}' => array(
+                                'cost' => 1,
+                            ),
+                            'candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'underlying/candlesticks' => array(
+                                'cost' => 1,
+                            ),
+                            'trades' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'earn' => array(
                         'get' => array(
-                            'uni/currencies' => array( 'cost' => 1 ),
-                            'uni/currencies/{currency}' => array( 'cost' => 1 ),
-                            'dual/investment_plan' => array( 'cost' => 1 ),
-                            'structured/products' => array( 'cost' => 1 ),
-                            'dual/project-recommend' => array( 'cost' => 1 ),
-                            'fixed-term/product' => array( 'cost' => 1 ),
-                            'fixed-term/product/{asset}/list' => array( 'cost' => 1 ),
+                            'uni/currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'uni/currencies/{currency}' => array(
+                                'cost' => 1,
+                            ),
+                            'dual/investment_plan' => array(
+                                'cost' => 1,
+                            ),
+                            'structured/products' => array(
+                                'cost' => 1,
+                            ),
+                            'dual/project-recommend' => array(
+                                'cost' => 1,
+                            ),
+                            'fixed-term/product' => array(
+                                'cost' => 1,
+                            ),
+                            'fixed-term/product/{asset}/list' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'loan' => array(
                         'get' => array(
-                            'collateral/currencies' => array( 'cost' => 1 ),
-                            'multi_collateral/currencies' => array( 'cost' => 1 ),
-                            'multi_collateral/ltv' => array( 'cost' => 1 ),
-                            'multi_collateral/fixed_rate' => array( 'cost' => 1 ),
-                            'multi_collateral/current_rate' => array( 'cost' => 1 ),
+                            'collateral/currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'multi_collateral/currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'multi_collateral/ltv' => array(
+                                'cost' => 1,
+                            ),
+                            'multi_collateral/fixed_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'multi_collateral/current_rate' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'private' => array(
                     // private endpoints default is 150r/10s per endpoint
-                    'withdrawals' => array(
+                    'stock' => array(
+                        'get' => array(
+                            'users/assets' => array(
+                                'cost' => 4,
+                            ),
+                            'orders' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/history' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/deals' => array(
+                                'cost' => 4,
+                            ),
+                            'positions' => array(
+                                'cost' => 4,
+                            ),
+                            'transactions' => array(
+                                'cost' => 4,
+                            ),
+                            'users/balance-records' => array(
+                                'cost' => 4,
+                            ),
+                        ),
                         'post' => array(
-                            'withdrawals' => array( 'cost' => 20 ), // 1r/s cost = 20 / 1 = 20
-                            'push' => array( 'cost' => 1 ),
+                            'orders' => array(
+                                'cost' => 4,
+                            ),
+                            'positions/close' => array(
+                                'cost' => 4,
+                            ),
+                            'transactions' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                        'put' => array(
+                            'users/margin-feature' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 4,
+                            ),
                         ),
                         'delete' => array(
-                            'withdrawals/{withdrawal_id}' => array( 'cost' => 1 ),
+                            'orders' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                    ),
+                    'crossex' => array(
+                        'get' => array(
+                            'transfers' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'positions/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            'margin_positions/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            'positions/margin_mode' => array(
+                                'cost' => 1,
+                            ),
+                            'interest_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'fee' => array(
+                                'cost' => 1,
+                            ),
+                            'positions' => array(
+                                'cost' => 1,
+                            ),
+                            'security_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'margin_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'adl_rank' => array(
+                                'cost' => 1,
+                            ),
+                            'open_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'history_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'history_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'history_margin_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'history_margin_interests' => array(
+                                'cost' => 1,
+                            ),
+                            'history_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'account_book' => array(
+                                'cost' => 1,
+                            ),
+                            'coin_discount_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'market/tickers' => array(
+                                'cost' => 20,
+                            ),
+                            'market/funding_info' => array(
+                                'cost' => 20,
+                            ),
+                            'prediction/rule/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'fund_accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'fund_account_book' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/open_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/history_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/history_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/history_positions' => array(
+                                'cost' => 1,
+                            ),
+                        ),
+                        'post' => array(
+                            'transfers' => array(
+                                'cost' => 20,
+                            ),
+                            'orders' => array(
+                                'cost' => 2,
+                            ),
+                            'batch_cancel_orders' => array(
+                                'cost' => 2,
+                            ),
+                            'convert/quote' => array(
+                                'cost' => 20,
+                            ),
+                            'convert/orders' => array(
+                                'cost' => 20,
+                            ),
+                            'positions/leverage' => array(
+                                'cost' => 2,
+                            ),
+                            'margin_positions/leverage' => array(
+                                'cost' => 2,
+                            ),
+                            'position' => array(
+                                'cost' => 20,
+                            ),
+                            'positions/margin_mode' => array(
+                                'cost' => 2,
+                            ),
+                            'positions/margin' => array(
+                                'cost' => 2,
+                            ),
+                            'prediction/orders' => array(
+                                'cost' => 2,
+                            ),
+                        ),
+                        'put' => array(
+                            'orders/{order_id}' => array(
+                                'cost' => 2,
+                            ),
+                            'accounts' => array(
+                                'cost' => 12,
+                            ),
+                        ),
+                        'delete' => array(
+                            'orders/{order_id}' => array(
+                                'cost' => 2,
+                            ),
+                            'prediction/orders/{order_id}' => array(
+                                'cost' => 2,
+                            ),
+                        ),
+                    ),
+                    'withdrawals' => array(
+                        'post' => array(
+                            'withdrawals' => array(
+                                'cost' => 20,
+                            ),
+                            'push' => array(
+                                'cost' => 1,
+                            ),
+                        ),
+                        'delete' => array(
+                            'withdrawals/{withdrawal_id}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'wallet' => array(
                         'get' => array(
-                            'deposit_address' => array( 'cost' => 1 ),
-                            'withdrawals' => array( 'cost' => 1 ),
-                            'deposits' => array( 'cost' => 1 ),
-                            'sub_account_transfers' => array( 'cost' => 1 ),
-                            'order_status' => array( 'cost' => 1 ),
-                            'withdraw_status' => array( 'cost' => 1 ),
-                            'sub_account_balances' => array( 'cost' => 2.5 ),
-                            'sub_account_margin_balances' => array( 'cost' => 2.5 ),
-                            'sub_account_futures_balances' => array( 'cost' => 2.5 ),
-                            'sub_account_cross_margin_balances' => array( 'cost' => 2.5 ),
-                            'saved_address' => array( 'cost' => 1 ),
-                            'fee' => array( 'cost' => 1 ),
-                            'total_balance' => array( 'cost' => 2.5 ),
-                            'small_balance' => array( 'cost' => 1 ),
-                            'small_balance_history' => array( 'cost' => 1 ),
-                            'push' => array( 'cost' => 1 ),
-                            'getLowCapExchangeList' => array( 'cost' => 1 ),
-                            'transfers' => array( 'cost' => 1 ),
+                            'deposit_address' => array(
+                                'cost' => 1,
+                            ),
+                            'withdrawals' => array(
+                                'cost' => 1,
+                            ),
+                            'deposits' => array(
+                                'cost' => 1,
+                            ),
+                            'sub_account_transfers' => array(
+                                'cost' => 1,
+                            ),
+                            'order_status' => array(
+                                'cost' => 1,
+                            ),
+                            'withdraw_status' => array(
+                                'cost' => 1,
+                            ),
+                            'sub_account_balances' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_account_margin_balances' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_account_futures_balances' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_account_cross_margin_balances' => array(
+                                'cost' => 2.5,
+                            ),
+                            'saved_address' => array(
+                                'cost' => 1,
+                            ),
+                            'fee' => array(
+                                'cost' => 1,
+                            ),
+                            'total_balance' => array(
+                                'cost' => 2.5,
+                            ),
+                            'small_balance' => array(
+                                'cost' => 1,
+                            ),
+                            'small_balance_history' => array(
+                                'cost' => 1,
+                            ),
+                            'push' => array(
+                                'cost' => 1,
+                            ),
+                            'getLowCapExchangeList' => array(
+                                'cost' => 1,
+                            ),
+                            'transfers' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'transfers' => array( 'cost' => 2.5 ), // 8r/s cost = 20 / 8 = 2.5
-                            'sub_account_transfers' => array( 'cost' => 2.5 ),
-                            'sub_account_to_sub_account' => array( 'cost' => 2.5 ),
-                            'small_balance' => array( 'cost' => 1 ),
+                            'transfers' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_account_transfers' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_account_to_sub_account' => array(
+                                'cost' => 2.5,
+                            ),
+                            'small_balance' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'subAccounts' => array(
                         'get' => array(
-                            'sub_accounts' => array( 'cost' => 2.5 ),
-                            'sub_accounts/{user_id}' => array( 'cost' => 2.5 ),
-                            'sub_accounts/{user_id}/keys' => array( 'cost' => 2.5 ),
-                            'sub_accounts/{user_id}/keys/{key}' => array( 'cost' => 2.5 ),
+                            'sub_accounts' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_accounts/{user_id}' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_accounts/{user_id}/keys' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_accounts/{user_id}/keys/{key}' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                         'post' => array(
-                            'sub_accounts' => array( 'cost' => 2.5 ),
-                            'sub_accounts/{user_id}/keys' => array( 'cost' => 2.5 ),
-                            'sub_accounts/{user_id}/lock' => array( 'cost' => 2.5 ),
-                            'sub_accounts/{user_id}/unlock' => array( 'cost' => 2.5 ),
+                            'sub_accounts' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_accounts/{user_id}/keys' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_accounts/{user_id}/lock' => array(
+                                'cost' => 2.5,
+                            ),
+                            'sub_accounts/{user_id}/unlock' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                         'put' => array(
-                            'sub_accounts/{user_id}/keys/{key}' => array( 'cost' => 2.5 ),
+                            'sub_accounts/{user_id}/keys/{key}' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                         'delete' => array(
-                            'sub_accounts/{user_id}/keys/{key}' => array( 'cost' => 2.5 ),
+                            'sub_accounts/{user_id}/keys/{key}' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                     ),
                     'unified' => array(
                         'get' => array(
-                            'accounts' => array( 'cost' => 20 / 15 ),
-                            'borrowable' => array( 'cost' => 20 / 15 ),
-                            'transferable' => array( 'cost' => 20 / 15 ),
-                            'transferables' => array( 'cost' => 20 / 15 ),
-                            'batch_borrowable' => array( 'cost' => 20 / 15 ),
-                            'loans' => array( 'cost' => 20 / 15 ),
-                            'loan_records' => array( 'cost' => 20 / 15 ),
-                            'interest_records' => array( 'cost' => 20 / 15 ),
-                            'risk_units' => array( 'cost' => 20 / 15 ),
-                            'unified_mode' => array( 'cost' => 20 / 15 ),
-                            'estimate_rate' => array( 'cost' => 20 / 15 ),
-                            'currency_discount_tiers' => array( 'cost' => 20 / 15 ),
-                            'loan_margin_tiers' => array( 'cost' => 20 / 15 ),
-                            'leverage/user_currency_config' => array( 'cost' => 20 / 15 ),
-                            'leverage/user_currency_setting' => array( 'cost' => 20 / 15 ),
-                            'delta_neutral' => array( 'cost' => 20 / 15 ),
-                            'estimated_quick_repayment' => array( 'cost' => 20 / 15 ),
-                            'account_mode' => array( 'cost' => 20 / 15 ), // deprecated
+                            'accounts' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'borrowable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'transferable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'transferables' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'batch_borrowable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loan_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'interest_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'risk_units' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'unified_mode' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'estimate_rate' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'currency_discount_tiers' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loan_margin_tiers' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'leverage/user_currency_config' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'leverage/user_currency_setting' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'delta_neutral' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'estimated_quick_repayment' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'account_mode' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            'loans' => array( 'cost' => 200 / 15 ), // 15r/10s cost = 20 / 1.5 = 13.33
-                            'portfolio_calculator' => array( 'cost' => 20 / 15 ),
-                            'leverage/user_currency_setting' => array( 'cost' => 20 / 15 ),
-                            'collateral_currencies' => array( 'cost' => 20 / 15 ),
-                            'delta_neutral' => array( 'cost' => 20 / 15 ),
-                            'leverage/user_setting' => array( 'cost' => 20 / 15 ),
-                            'quick_repayment' => array( 'cost' => 20 / 15 ),
-                            'account_mode' => array( 'cost' => 20 / 15 ), // deprecated
+                            'loans' => array(
+                                'cost' => 200 / 15,
+                            ),
+                            'portfolio_calculator' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'leverage/user_currency_setting' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral_currencies' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'delta_neutral' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'leverage/user_setting' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'quick_repayment' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'account_mode' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'put' => array(
-                            'unified_mode' => array( 'cost' => 20 / 15 ),
+                            'unified_mode' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'spot' => array(
                         // default is 200r/10s
                         'get' => array(
-                            'fee' => array( 'cost' => 1 ),
-                            'batch_fee' => array( 'cost' => 1 ),
-                            'accounts' => array( 'cost' => 1 ),
-                            'account_book' => array( 'cost' => 1 ),
-                            'open_orders' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'orders/{order_id}' => array( 'cost' => 1 ),
-                            'my_trades' => array( 'cost' => 1 ),
-                            'price_orders' => array( 'cost' => 1 ),
-                            'price_orders/{order_id}' => array( 'cost' => 1 ),
-                            'pov_orders' => array( 'cost' => 1 ),
-                            'pov_orders/{order_id}' => array( 'cost' => 1 ),
+                            'fee' => array(
+                                'cost' => 1,
+                            ),
+                            'batch_fee' => array(
+                                'cost' => 1,
+                            ),
+                            'accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'account_book' => array(
+                                'cost' => 1,
+                            ),
+                            'open_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'my_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'price_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'price_orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'pov_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'pov_orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'batch_orders' => array( 'cost' => 0.4 ),
-                            'cross_liquidate_orders' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 0.4 ),
-                            'cancel_batch_orders' => array( 'cost' => 20 / 75 ),
-                            'countdown_cancel_all' => array( 'cost' => 20 / 75 ),
-                            'amend_batch_orders' => array( 'cost' => 0.4 ),
-                            'price_orders' => array( 'cost' => 0.4 ),
-                            'pov_orders' => array( 'cost' => 0.4 ),
+                            'batch_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            'cross_liquidate_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            'cancel_batch_orders' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'countdown_cancel_all' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'amend_batch_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            'price_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            'pov_orders' => array(
+                                'cost' => 0.4,
+                            ),
                         ),
                         'delete' => array(
-                            'orders' => array( 'cost' => 20 / 75 ),
-                            'orders/{order_id}' => array( 'cost' => 20 / 75 ),
-                            'price_orders' => array( 'cost' => 20 / 75 ),
-                            'price_orders/{order_id}' => array( 'cost' => 20 / 75 ),
-                            'pov_orders' => array( 'cost' => 20 / 75 ),
-                            'pov_orders/{order_id}' => array( 'cost' => 20 / 75 ),
+                            'orders' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'price_orders' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'price_orders/{order_id}' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'pov_orders' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            'pov_orders/{order_id}' => array(
+                                'cost' => 20 / 75,
+                            ),
                         ),
                         'patch' => array(
-                            'orders/{order_id}' => array( 'cost' => 0.4 ),
+                            'orders/{order_id}' => array(
+                                'cost' => 0.4,
+                            ),
                         ),
                     ),
                     'margin' => array(
                         'get' => array(
-                            'accounts' => array( 'cost' => 20 / 15 ),
-                            'account_book' => array( 'cost' => 20 / 15 ),
-                            'funding_accounts' => array( 'cost' => 20 / 15 ),
-                            'auto_repay' => array( 'cost' => 20 / 15 ),
-                            'transferable' => array( 'cost' => 20 / 15 ),
-                            'uni/estimate_rate' => array( 'cost' => 20 / 15 ),
-                            'uni/loans' => array( 'cost' => 20 / 15 ),
-                            'uni/loan_records' => array( 'cost' => 20 / 15 ),
-                            'uni/interest_records' => array( 'cost' => 20 / 15 ),
-                            'uni/borrowable' => array( 'cost' => 20 / 15 ),
-                            'user/loan_margin_tiers' => array( 'cost' => 20 / 15 ),
-                            'user/account' => array( 'cost' => 20 / 15 ),
-                            'loans' => array( 'cost' => 20 / 15 ), // deprecated
-                            'loans/{loan_id}' => array( 'cost' => 20 / 15 ), // deprecated
-                            'loans/{loan_id}/repayment' => array( 'cost' => 20 / 15 ), // deprecated
-                            'loan_records' => array( 'cost' => 20 / 15 ), // deprecated
-                            'loan_records/{loan_record_id}' => array( 'cost' => 20 / 15 ), // deprecated
-                            'borrowable' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/accounts' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/account_book' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/loans' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/loans/{loan_id}' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/repayments' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/interest_records' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/transferable' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/estimate_rate' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/borrowable' => array( 'cost' => 20 / 15 ), // deprecated
+                            'accounts' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'account_book' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'funding_accounts' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'auto_repay' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'transferable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/estimate_rate' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/loan_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/interest_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/borrowable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'user/loan_margin_tiers' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'user/account' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loans/{loan_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loans/{loan_id}/repayment' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loan_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loan_records/{loan_record_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'borrowable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/accounts' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/account_book' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/loans/{loan_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/repayments' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/interest_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/transferable' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/estimate_rate' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/borrowable' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            'auto_repay' => array( 'cost' => 20 / 15 ),
-                            'uni/loans' => array( 'cost' => 20 / 15 ),
-                            'leverage/user_market_setting' => array( 'cost' => 20 / 15 ),
-                            'loans' => array( 'cost' => 20 / 15 ), // deprecated
-                            'merged_loans' => array( 'cost' => 20 / 15 ), // deprecated
-                            'loans/{loan_id}/repayment' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/loans' => array( 'cost' => 20 / 15 ), // deprecated
-                            'cross/repayments' => array( 'cost' => 20 / 15 ), // deprecated
+                            'auto_repay' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'leverage/user_market_setting' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'merged_loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loans/{loan_id}/repayment' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/loans' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'cross/repayments' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'patch' => array(
-                            'loans/{loan_id}' => array( 'cost' => 20 / 15 ), // deprecated
-                            'loan_records/{loan_record_id}' => array( 'cost' => 20 / 15 ), // deprecated
+                            'loans/{loan_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'loan_records/{loan_record_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'delete' => array(
-                            'loans/{loan_id}' => array( 'cost' => 20 / 15 ), // deprecated
+                            'loans/{loan_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'flash_swap' => array(
                         'get' => array(
-                            'orders' => array( 'cost' => 1 ),
-                            'orders/{order_id}' => array( 'cost' => 1 ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'orders' => array( 'cost' => 1 ),
-                            'orders/preview' => array( 'cost' => 1 ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/preview' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'futures' => array(
                         'get' => array(
-                            '{settle}/accounts' => array( 'cost' => 1 ),
-                            '{settle}/account_book' => array( 'cost' => 1 ),
-                            '{settle}/positions' => array( 'cost' => 1 ),
-                            '{settle}/positions/{contract}' => array( 'cost' => 1 ),
-                            '{settle}/get_leverage/{contract}' => array( 'cost' => 1 ),
-                            '{settle}/dual_comp/positions/{contract}' => array( 'cost' => 1 ),
-                            '{settle}/orders' => array( 'cost' => 1 ),
-                            '{settle}/orders_timerange' => array( 'cost' => 1 ),
-                            '{settle}/orders/{order_id}' => array( 'cost' => 1 ),
-                            '{settle}/my_trades' => array( 'cost' => 1 ),
-                            '{settle}/my_trades_timerange' => array( 'cost' => 1 ),
-                            '{settle}/position_close' => array( 'cost' => 1 ),
-                            '{settle}/liquidates' => array( 'cost' => 1 ),
-                            '{settle}/auto_deleverages' => array( 'cost' => 1 ),
-                            '{settle}/fee' => array( 'cost' => 1 ),
-                            '{settle}/risk_limit_table' => array( 'cost' => 1 ),
-                            '{settle}/price_orders' => array( 'cost' => 1 ),
-                            '{settle}/price_orders/{order_id}' => array( 'cost' => 1 ),
-                            '{settle}/autoorder/v1/trail/list' => array( 'cost' => 1 ),
-                            '{settle}/autoorder/v1/trail/detail' => array( 'cost' => 1 ),
-                            '{settle}/autoorder/v1/trail/change_log' => array( 'cost' => 1 ),
-                            '{settle}/autoorder/v1/chase/list' => array( 'cost' => 1 ),
-                            '{settle}/autoorder/v1/chase/detail' => array( 'cost' => 1 ),
+                            '{settle}/accounts' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/account_book' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/positions' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/positions/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/get_leverage/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/dual_comp/positions/{contract}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/orders' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/orders_timerange' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/my_trades' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/my_trades_timerange' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/position_close' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/liquidates' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/auto_deleverages' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/fee' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/risk_limit_table' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/price_orders' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/price_orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/autoorder/v1/trail/list' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/autoorder/v1/trail/detail' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/autoorder/v1/trail/change_log' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/autoorder/v1/chase/list' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/autoorder/v1/chase/detail' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            '{settle}/positions/{contract}/margin' => array( 'cost' => 1 ),
-                            '{settle}/positions/{contract}/leverage' => array( 'cost' => 1 ),
-                            '{settle}/positions/{contract}/set_leverage' => array( 'cost' => 1 ),
-                            '{settle}/positions/{contract}/risk_limit' => array( 'cost' => 1 ),
-                            '{settle}/positions/cross_mode' => array( 'cost' => 1 ),
-                            '{settle}/dual_comp/positions/cross_mode' => array( 'cost' => 1 ),
-                            '{settle}/dual_mode' => array( 'cost' => 1 ),
-                            '{settle}/set_position_mode' => array( 'cost' => 1 ),
-                            '{settle}/dual_comp/positions/{contract}/margin' => array( 'cost' => 1 ),
-                            '{settle}/dual_comp/positions/{contract}/leverage' => array( 'cost' => 1 ),
-                            '{settle}/dual_comp/positions/{contract}/risk_limit' => array( 'cost' => 1 ),
-                            '{settle}/orders' => array( 'cost' => 0.4 ),
-                            '{settle}/batch_orders' => array( 'cost' => 0.4 ),
-                            '{settle}/countdown_cancel_all' => array( 'cost' => 0.4 ),
-                            '{settle}/batch_cancel_orders' => array( 'cost' => 0.4 ),
-                            '{settle}/batch_amend_orders' => array( 'cost' => 0.4 ),
-                            '{settle}/bbo_orders' => array( 'cost' => 0.4 ),
-                            '{settle}/price_orders' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/trail/create' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/trail/stop' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/trail/stop_all' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/trail/update' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/chase/create' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/chase/stop' => array( 'cost' => 0.4 ),
-                            '{settle}/autoorder/v1/chase/stop_all' => array( 'cost' => 0.4 ),
+                            '{settle}/positions/{contract}/margin' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/positions/{contract}/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/positions/{contract}/set_leverage' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/positions/{contract}/risk_limit' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/positions/cross_mode' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/dual_comp/positions/cross_mode' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/dual_mode' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/set_position_mode' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/dual_comp/positions/{contract}/margin' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/dual_comp/positions/{contract}/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/dual_comp/positions/{contract}/risk_limit' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/batch_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/countdown_cancel_all' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/batch_cancel_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/batch_amend_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/bbo_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/price_orders' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/trail/create' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/trail/stop' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/trail/stop_all' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/trail/update' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/chase/create' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/chase/stop' => array(
+                                'cost' => 0.4,
+                            ),
+                            '{settle}/autoorder/v1/chase/stop_all' => array(
+                                'cost' => 0.4,
+                            ),
                         ),
                         'put' => array(
-                            '{settle}/orders/{order_id}' => array( 'cost' => 1 ),
-                            '{settle}/price_orders/{order_id}' => array( 'cost' => 1 ),
+                            '{settle}/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/price_orders/amend/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            '{settle}/price_orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'delete' => array(
-                            '{settle}/orders' => array( 'cost' => 20 / 75 ),
-                            '{settle}/orders/{order_id}' => array( 'cost' => 20 / 75 ),
-                            '{settle}/price_orders' => array( 'cost' => 20 / 75 ),
-                            '{settle}/price_orders/{order_id}' => array( 'cost' => 20 / 75 ),
+                            '{settle}/orders' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            '{settle}/orders/{order_id}' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            '{settle}/price_orders' => array(
+                                'cost' => 20 / 75,
+                            ),
+                            '{settle}/price_orders/{order_id}' => array(
+                                'cost' => 20 / 75,
+                            ),
                         ),
                     ),
                     'delivery' => array(
                         'get' => array(
-                            '{settle}/accounts' => array( 'cost' => 20 / 15 ),
-                            '{settle}/account_book' => array( 'cost' => 20 / 15 ),
-                            '{settle}/positions' => array( 'cost' => 20 / 15 ),
-                            '{settle}/positions/{contract}' => array( 'cost' => 20 / 15 ),
-                            '{settle}/orders' => array( 'cost' => 20 / 15 ),
-                            '{settle}/orders/{order_id}' => array( 'cost' => 20 / 15 ),
-                            '{settle}/my_trades' => array( 'cost' => 20 / 15 ),
-                            '{settle}/position_close' => array( 'cost' => 20 / 15 ),
-                            '{settle}/liquidates' => array( 'cost' => 20 / 15 ),
-                            '{settle}/settlements' => array( 'cost' => 20 / 15 ),
-                            '{settle}/price_orders' => array( 'cost' => 20 / 15 ),
-                            '{settle}/price_orders/{order_id}' => array( 'cost' => 20 / 15 ),
+                            '{settle}/accounts' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/account_book' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/positions' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/positions/{contract}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/my_trades' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/position_close' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/liquidates' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/settlements' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/price_orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/price_orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            '{settle}/positions/{contract}/margin' => array( 'cost' => 20 / 15 ),
-                            '{settle}/positions/{contract}/leverage' => array( 'cost' => 20 / 15 ),
-                            '{settle}/positions/{contract}/risk_limit' => array( 'cost' => 20 / 15 ),
-                            '{settle}/orders' => array( 'cost' => 20 / 15 ),
-                            '{settle}/price_orders' => array( 'cost' => 20 / 15 ),
+                            '{settle}/positions/{contract}/margin' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/positions/{contract}/leverage' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/positions/{contract}/risk_limit' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/price_orders' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'delete' => array(
-                            '{settle}/orders' => array( 'cost' => 20 / 15 ),
-                            '{settle}/orders/{order_id}' => array( 'cost' => 20 / 15 ),
-                            '{settle}/price_orders' => array( 'cost' => 20 / 15 ),
-                            '{settle}/price_orders/{order_id}' => array( 'cost' => 20 / 15 ),
+                            '{settle}/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/price_orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            '{settle}/price_orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'options' => array(
                         'get' => array(
-                            'my_settlements' => array( 'cost' => 20 / 15 ),
-                            'accounts' => array( 'cost' => 20 / 15 ),
-                            'account_book' => array( 'cost' => 20 / 15 ),
-                            'positions' => array( 'cost' => 20 / 15 ),
-                            'positions/{contract}' => array( 'cost' => 20 / 15 ),
-                            'position_close' => array( 'cost' => 20 / 15 ),
-                            'orders' => array( 'cost' => 20 / 15 ),
-                            'orders/{order_id}' => array( 'cost' => 20 / 15 ),
-                            'my_trades' => array( 'cost' => 20 / 15 ),
-                            'mmp' => array( 'cost' => 20 / 15 ),
+                            'my_settlements' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'accounts' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'account_book' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'positions' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'positions/{contract}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'position_close' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'my_trades' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'mmp' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            'orders' => array( 'cost' => 20 / 15 ),
-                            'countdown_cancel_all' => array( 'cost' => 20 / 15 ),
-                            'mmp' => array( 'cost' => 20 / 15 ),
-                            'mmp/reset' => array( 'cost' => 20 / 15 ),
+                            'orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'countdown_cancel_all' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'mmp' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'mmp/reset' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'put' => array(
-                            'orders/{order_id}' => array( 'cost' => 20 / 15 ),
+                            'orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'delete' => array(
-                            'orders' => array( 'cost' => 20 / 15 ),
-                            'orders/{order_id}' => array( 'cost' => 20 / 15 ),
+                            'orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'earn' => array(
                         'get' => array(
-                            'uni/lends' => array( 'cost' => 20 / 15 ),
-                            'uni/lend_records' => array( 'cost' => 20 / 15 ),
-                            'uni/interests/{currency}' => array( 'cost' => 20 / 15 ),
-                            'uni/interest_records' => array( 'cost' => 20 / 15 ),
-                            'uni/interest_status/{currency}' => array( 'cost' => 20 / 15 ),
-                            'uni/chart' => array( 'cost' => 20 / 15 ),
-                            'uni/rate' => array( 'cost' => 20 / 15 ),
-                            'staking/eth2/rate_records' => array( 'cost' => 20 / 15 ),
-                            'dual/orders' => array( 'cost' => 20 / 15 ),
-                            'dual/balance' => array( 'cost' => 20 / 15 ),
-                            'structured/orders' => array( 'cost' => 20 / 15 ),
-                            'staking/coins' => array( 'cost' => 20 / 15 ),
-                            'staking/order_list' => array( 'cost' => 20 / 15 ),
-                            'staking/award_list' => array( 'cost' => 20 / 15 ),
-                            'staking/assets' => array( 'cost' => 20 / 15 ),
-                            'dual/order-refund-preview' => array( 'cost' => 20 / 15 ),
-                            'fixed-term/user/lend' => array( 'cost' => 20 / 15 ),
-                            'fixed-term/user/history' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/coins' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/config' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/orders' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/detail' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/list_info' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/records' => array( 'cost' => 20 / 15 ),
-                            'uni/currencies' => array( 'cost' => 20 / 15 ), // deprecated
-                            'uni/currencies/{currency}' => array( 'cost' => 20 / 15 ), // deprecated
+                            'uni/lends' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/lend_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/interests/{currency}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/interest_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/interest_status/{currency}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/chart' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/rate' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/eth2/rate_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'dual/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'dual/balance' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'structured/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/coins' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/order_list' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/award_list' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/assets' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'dual/order-refund-preview' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'fixed-term/user/lend' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'fixed-term/user/history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/coins' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/config' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/detail' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/list_info' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/currencies' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'uni/currencies/{currency}' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            'uni/lends' => array( 'cost' => 20 / 15 ),
-                            'staking/eth2/swap' => array( 'cost' => 20 / 15 ),
-                            'dual/orders' => array( 'cost' => 20 / 15 ),
-                            'structured/orders' => array( 'cost' => 20 / 15 ),
-                            'staking/swap' => array( 'cost' => 20 / 15 ),
-                            'dual/order-refund' => array( 'cost' => 20 / 15 ),
-                            'dual/modify-order-reinvest' => array( 'cost' => 20 / 15 ),
-                            'fixed-term/user/lend' => array( 'cost' => 20 / 15 ),
-                            'fixed-term/user/pre-redeem' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/min_invest_amount' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/add_position' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/create' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/stop' => array( 'cost' => 20 / 15 ),
-                            'autoinvest/plans/update' => array( 'cost' => 20 / 15 ),
+                            'uni/lends' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/eth2/swap' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'dual/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'structured/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'staking/swap' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'dual/order-refund' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'dual/modify-order-reinvest' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'fixed-term/user/lend' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'fixed-term/user/pre-redeem' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/min_invest_amount' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/add_position' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/create' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/stop' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'autoinvest/plans/update' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'put' => array(
-                            'uni/interest_reinvest' => array( 'cost' => 20 / 15 ), // deprecated
+                            'uni/interest_reinvest' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'patch' => array(
-                            'uni/lends' => array( 'cost' => 20 / 15 ),
+                            'uni/lends' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'loan' => array(
                         'get' => array(
-                            'collateral/orders' => array( 'cost' => 20 / 15 ),
-                            'collateral/orders/{order_id}' => array( 'cost' => 20 / 15 ),
-                            'collateral/repay_records' => array( 'cost' => 20 / 15 ),
-                            'collateral/collaterals' => array( 'cost' => 20 / 15 ),
-                            'collateral/total_amount' => array( 'cost' => 20 / 15 ),
-                            'collateral/ltv' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/orders' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/orders/{order_id}' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/repay' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/mortgage' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/currency_quota' => array( 'cost' => 20 / 15 ),
-                            'collateral/currencies' => array( 'cost' => 20 / 15 ), // deprecated
-                            'multi_collateral/currencies' => array( 'cost' => 20 / 15 ), // deprecated
-                            'multi_collateral/ltv' => array( 'cost' => 20 / 15 ), // deprecated
-                            'multi_collateral/fixed_rate' => array( 'cost' => 20 / 15 ), // deprecated
-                            'multi_collateral/current_rate' => array( 'cost' => 20 / 15 ), // deprecated
+                            'collateral/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/repay_records' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/collaterals' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/total_amount' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/ltv' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/orders/{order_id}' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/repay' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/mortgage' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/currency_quota' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/currencies' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/currencies' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/ltv' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/fixed_rate' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/current_rate' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            'collateral/orders' => array( 'cost' => 20 / 15 ),
-                            'collateral/repay' => array( 'cost' => 20 / 15 ),
-                            'collateral/collaterals' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/orders' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/repay' => array( 'cost' => 20 / 15 ),
-                            'multi_collateral/mortgage' => array( 'cost' => 20 / 15 ),
+                            'collateral/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/repay' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'collateral/collaterals' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/orders' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/repay' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'multi_collateral/mortgage' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'account' => array(
                         'get' => array(
-                            'detail' => array( 'cost' => 20 / 15 ),
-                            'main_keys' => array( 'cost' => 20 / 15 ),
-                            'rate_limit' => array( 'cost' => 20 / 15 ),
-                            'stp_groups' => array( 'cost' => 20 / 15 ),
-                            'stp_groups/{stp_id}/users' => array( 'cost' => 20 / 15 ),
-                            'stp_groups/debit_fee' => array( 'cost' => 20 / 15 ),
-                            'debit_fee' => array( 'cost' => 20 / 15 ),
+                            'detail' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'main_keys' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'rate_limit' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'stp_groups' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'stp_groups/{stp_id}/users' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'stp_groups/debit_fee' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'debit_fee' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'post' => array(
-                            'stp_groups' => array( 'cost' => 20 / 15 ),
-                            'stp_groups/{stp_id}/users' => array( 'cost' => 20 / 15 ),
-                            'debit_fee' => array( 'cost' => 20 / 15 ),
+                            'stp_groups' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'stp_groups/{stp_id}/users' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'debit_fee' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                         'delete' => array(
-                            'stp_groups/{stp_id}/users' => array( 'cost' => 20 / 15 ),
+                            'stp_groups/{stp_id}/users' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'rebate' => array(
                         'get' => array(
-                            'agency/transaction_history' => array( 'cost' => 20 / 15 ),
-                            'agency/commission_history' => array( 'cost' => 20 / 15 ),
-                            'partner/transaction_history' => array( 'cost' => 20 / 15 ),
-                            'partner/commission_history' => array( 'cost' => 20 / 15 ),
-                            'partner/sub_list' => array( 'cost' => 20 / 15 ),
-                            'broker/commission_history' => array( 'cost' => 20 / 15 ),
-                            'broker/transaction_history' => array( 'cost' => 20 / 15 ),
-                            'user/info' => array( 'cost' => 20 / 15 ),
-                            'user/sub_relation' => array( 'cost' => 20 / 15 ),
-                            'partner/data/aggregated' => array( 'cost' => 20 / 15 ),
+                            'agency/transaction_history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'agency/commission_history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'partner/transaction_history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'partner/commission_history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'partner/sub_list' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'broker/commission_history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'broker/transaction_history' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'user/info' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'user/sub_relation' => array(
+                                'cost' => 20 / 15,
+                            ),
+                            'partner/data/aggregated' => array(
+                                'cost' => 20 / 15,
+                            ),
                         ),
                     ),
                     'otc' => array(
                         'get' => array(
-                            'get_user_def_bank' => array( 'cost' => 1 ),
-                            'order/list' => array( 'cost' => 1 ),
-                            'stable_coin/order/list' => array( 'cost' => 1 ),
-                            'order/detail' => array( 'cost' => 1 ),
-                            'bank/list' => array( 'cost' => 1 ),
-                            'bank/bank_supplement_checklist' => array( 'cost' => 1 ),
+                            'get_user_def_bank' => array(
+                                'cost' => 1,
+                            ),
+                            'order/list' => array(
+                                'cost' => 1,
+                            ),
+                            'stable_coin/order/detail' => array(
+                                'cost' => 1,
+                            ),
+                            'stable_coin/order/list' => array(
+                                'cost' => 1,
+                            ),
+                            'order/detail' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/list' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/bank_supplement_checklist' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'quote' => array( 'cost' => 1 ),
-                            'order/create' => array( 'cost' => 1 ),
-                            'stable_coin/order/create' => array( 'cost' => 1 ),
-                            'order/paid' => array( 'cost' => 1 ),
-                            'order/cancel' => array( 'cost' => 1 ),
-                            'bank/create' => array( 'cost' => 1 ),
-                            'bank/delete' => array( 'cost' => 1 ),
-                            'bank/set_default' => array( 'cost' => 1 ),
-                            'bank/personal/bank_supplement' => array( 'cost' => 1 ),
-                            'bank/enterprise/bank_supplement' => array( 'cost' => 1 ),
-                            'upload/pre_upload' => array( 'cost' => 1 ),
+                            'quote' => array(
+                                'cost' => 1,
+                            ),
+                            'order/create' => array(
+                                'cost' => 1,
+                            ),
+                            'stable_coin/order/create' => array(
+                                'cost' => 1,
+                            ),
+                            'order/paid' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/create' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/delete' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/set_default' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/personal/bank_supplement' => array(
+                                'cost' => 1,
+                            ),
+                            'bank/enterprise/bank_supplement' => array(
+                                'cost' => 1,
+                            ),
+                            'upload/pre_upload' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -769,18 +1807,18 @@ class gate extends Exchange {
                 'BOX' => 'DEFIBOX',
                 'BYN' => 'BEYONDFI',
                 'EGG' => 'GOOSEFINANCE',
-                'GTC' => 'GAMECOM', // conflict with Gitcoin and Gastrocoin
+                'GTC' => 'GAMECOM',
                 'GTC_HT' => 'GAMECOM_HT',
                 'GTC_BSC' => 'GAMECOM_BSC',
                 'HIT' => 'HITCHAIN',
-                'MM' => 'MILLION', // conflict with MilliMeter
-                'MPH' => 'MORPHER', // conflict with 88MPH
+                'MM' => 'MILLION',
+                'MPH' => 'MORPHER',
                 'POINT' => 'GATEPOINT',
-                'RAI' => 'RAIREFLEXINDEX', // conflict with RAI Finance
+                'RAI' => 'RAIREFLEXINDEX',
                 'SBTC' => 'SUPERBITCOIN',
                 'TNC' => 'TRINITYNETWORKCREDIT',
                 'VAI' => 'VAIOT',
-                'TRAC' => 'TRACO', // conflict with OriginTrail (TRAC)
+                'TRAC' => 'TRACO',
             ),
             'requiredCredentials' => array(
                 'apiKey' => true,
@@ -790,20 +1828,20 @@ class gate extends Exchange {
                 'X-Gate-Channel-Id' => 'ccxt',
             ),
             'options' => array(
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'sandboxMode' => false,
                 'unifiedAccount' => null,
                 'createOrder' => array(
-                    'expiration' => 86400, // for conditional orders
+                    'expiration' => 86400,
                 ),
                 'fetchOrderBook' => array(
-                    'maxSpotLimit' => 1000, // the spot depth cap accepted by the venue, overriden in gateeu
+                    'maxSpotLimit' => 1000,
                 ),
                 'createMarketBuyOrderRequiresPrice' => true,
                 'networks' => array(
                     'BTC' => 'BTC',
-                    'BRC20' => 'BTCBRC', // for eg: ORDI, RATS, ...
+                    'BRC20' => 'BTCBRC',
                     'ERC20' => 'ETH',
                     'TRC20' => 'TRX',
                     'HECO' => 'HT',
@@ -812,7 +1850,7 @@ class gate extends Exchange {
                     'SOL' => 'SOL',
                     'MATIC' => 'MATIC',
                     'OPTIMISM' => 'OPETH',
-                    'ADA' => 'ADA', // CARDANO
+                    'ADA' => 'ADA',
                     'AVAXC' => 'AVAX_C',
                     'NEAR' => 'NEAR',
                     'ARBITRUM' => 'ARBEVM',
@@ -838,7 +1876,7 @@ class gate extends Exchange {
                     'CELO' => 'CELO',
                     'HBAR' => 'HBAR',
                     // 'FTM': SONIC REBRAND, todo
-                    'ZKSYNC' => 'ZKSERA', // unified code is ZKSYNC, raw chain id is ZKSERA, see https://github.com/ccxt/ccxt/issues/23989
+                    'ZKSYNC' => 'ZKSERA',
                     'KLAY' => 'KLAY',
                     'EOS' => 'EOS',
                     'ACA' => 'ACA',
@@ -854,12 +1892,12 @@ class gate extends Exchange {
                     'GATECHAIN' => 'GTEVM',
                     'KUSAMA' => 'KSMSM',
                     'OKC' => 'OKT',
-                    'POLKADOT' => 'DOTSM', // todo: DOT for main DOT
+                    'POLKADOT' => 'DOTSM',
                     'LUNA' => 'LUNC',
                 ),
                 'networksById' => array(
                     'OPETH' => 'OP',
-                    'ETH' => 'ERC20', // for GOlang
+                    'ETH' => 'ERC20',
                     'ERC20' => 'ERC20',
                     'TRX' => 'TRC20',
                     'TRC20' => 'TRC20',
@@ -892,16 +1930,16 @@ class gate extends Exchange {
                     'options' => 'options',
                 ),
                 'fetchMarkets' => array(
-                    'types' => array( 'spot', 'swap', 'future', 'option' ),
+                    'types' => array('spot', 'swap', 'future', 'option'),
                 ),
                 'swap' => array(
                     'fetchMarkets' => array(
-                        'settlementCurrencies' => array( 'usdt', 'btc' ),
+                        'settlementCurrencies' => array('usdt', 'btc'),
                     ),
                 ),
                 'future' => array(
                     'fetchMarkets' => array(
-                        'settlementCurrencies' => array( 'usdt' ),
+                        'settlementCurrencies' => array('usdt'),
                     ),
                 ),
             ),
@@ -911,7 +1949,7 @@ class gate extends Exchange {
                     'createOrder' => array(
                         'marginMode' => true,
                         'triggerPrice' => true,
-                        'triggerDirection' => true, // todo: implementation edit needed
+                        'triggerDirection' => true,
                         'triggerPriceType' => null,
                         'stopLossPrice' => true,
                         'takeProfitPrice' => true,
@@ -924,14 +1962,14 @@ class gate extends Exchange {
                         ),
                         'hedged' => false,
                         'trailing' => false,
-                        'iceberg' => true, // todo implement
-                        'selfTradePrevention' => true, // todo implement
+                        'iceberg' => true,
+                        'selfTradePrevention' => true,
                         'leverage' => false,
                         'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => true,
                     ),
                     'createOrders' => array(
-                        'max' => 40, // NOTE! max 10 per symbol
+                        'max' => 40,
                     ),
                     'fetchMyTrades' => array(
                         'marginMode' => true,
@@ -1028,42 +2066,42 @@ class gate extends Exchange {
                     'tiers' => array(
                         // volume is in BTC
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('1.5'), $this->parse_number('0.00185') ),
-                            array( $this->parse_number('3'), $this->parse_number('0.00175') ),
-                            array( $this->parse_number('6'), $this->parse_number('0.00165') ),
-                            array( $this->parse_number('12.5'), $this->parse_number('0.00155') ),
-                            array( $this->parse_number('25'), $this->parse_number('0.00145') ),
-                            array( $this->parse_number('75'), $this->parse_number('0.00135') ),
-                            array( $this->parse_number('200'), $this->parse_number('0.00125') ),
-                            array( $this->parse_number('500'), $this->parse_number('0.00115') ),
-                            array( $this->parse_number('1250'), $this->parse_number('0.00105') ),
-                            array( $this->parse_number('2500'), $this->parse_number('0.00095') ),
-                            array( $this->parse_number('3000'), $this->parse_number('0.00085') ),
-                            array( $this->parse_number('6000'), $this->parse_number('0.00075') ),
-                            array( $this->parse_number('11000'), $this->parse_number('0.00065') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.00055') ),
-                            array( $this->parse_number('40000'), $this->parse_number('0.00055') ),
-                            array( $this->parse_number('75000'), $this->parse_number('0.00055') ),
+                            array($this->parse_number('0'), $this->parse_number('0.002')),
+                            array($this->parse_number('1.5'), $this->parse_number('0.00185')),
+                            array($this->parse_number('3'), $this->parse_number('0.00175')),
+                            array($this->parse_number('6'), $this->parse_number('0.00165')),
+                            array($this->parse_number('12.5'), $this->parse_number('0.00155')),
+                            array($this->parse_number('25'), $this->parse_number('0.00145')),
+                            array($this->parse_number('75'), $this->parse_number('0.00135')),
+                            array($this->parse_number('200'), $this->parse_number('0.00125')),
+                            array($this->parse_number('500'), $this->parse_number('0.00115')),
+                            array($this->parse_number('1250'), $this->parse_number('0.00105')),
+                            array($this->parse_number('2500'), $this->parse_number('0.00095')),
+                            array($this->parse_number('3000'), $this->parse_number('0.00085')),
+                            array($this->parse_number('6000'), $this->parse_number('0.00075')),
+                            array($this->parse_number('11000'), $this->parse_number('0.00065')),
+                            array($this->parse_number('20000'), $this->parse_number('0.00055')),
+                            array($this->parse_number('40000'), $this->parse_number('0.00055')),
+                            array($this->parse_number('75000'), $this->parse_number('0.00055')),
                         ),
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('1.5'), $this->parse_number('0.00195') ),
-                            array( $this->parse_number('3'), $this->parse_number('0.00185') ),
-                            array( $this->parse_number('6'), $this->parse_number('0.00175') ),
-                            array( $this->parse_number('12.5'), $this->parse_number('0.00165') ),
-                            array( $this->parse_number('25'), $this->parse_number('0.00155') ),
-                            array( $this->parse_number('75'), $this->parse_number('0.00145') ),
-                            array( $this->parse_number('200'), $this->parse_number('0.00135') ),
-                            array( $this->parse_number('500'), $this->parse_number('0.00125') ),
-                            array( $this->parse_number('1250'), $this->parse_number('0.00115') ),
-                            array( $this->parse_number('2500'), $this->parse_number('0.00105') ),
-                            array( $this->parse_number('3000'), $this->parse_number('0.00095') ),
-                            array( $this->parse_number('6000'), $this->parse_number('0.00085') ),
-                            array( $this->parse_number('11000'), $this->parse_number('0.00075') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.00065') ),
-                            array( $this->parse_number('40000'), $this->parse_number('0.00065') ),
-                            array( $this->parse_number('75000'), $this->parse_number('0.00065') ),
+                            array($this->parse_number('0'), $this->parse_number('0.002')),
+                            array($this->parse_number('1.5'), $this->parse_number('0.00195')),
+                            array($this->parse_number('3'), $this->parse_number('0.00185')),
+                            array($this->parse_number('6'), $this->parse_number('0.00175')),
+                            array($this->parse_number('12.5'), $this->parse_number('0.00165')),
+                            array($this->parse_number('25'), $this->parse_number('0.00155')),
+                            array($this->parse_number('75'), $this->parse_number('0.00145')),
+                            array($this->parse_number('200'), $this->parse_number('0.00135')),
+                            array($this->parse_number('500'), $this->parse_number('0.00125')),
+                            array($this->parse_number('1250'), $this->parse_number('0.00115')),
+                            array($this->parse_number('2500'), $this->parse_number('0.00105')),
+                            array($this->parse_number('3000'), $this->parse_number('0.00095')),
+                            array($this->parse_number('6000'), $this->parse_number('0.00085')),
+                            array($this->parse_number('11000'), $this->parse_number('0.00075')),
+                            array($this->parse_number('20000'), $this->parse_number('0.00065')),
+                            array($this->parse_number('40000'), $this->parse_number('0.00065')),
+                            array($this->parse_number('75000'), $this->parse_number('0.00065')),
                         ),
                     ),
                 ),
@@ -1075,42 +2113,42 @@ class gate extends Exchange {
                     'taker' => $this->parse_number('0.0005'),
                     'tiers' => array(
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0000') ),
-                            array( $this->parse_number('1.5'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('3'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('6'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('12.5'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('25'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('75'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('200'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('500'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('1250'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('2500'), $this->parse_number('-0.00005') ),
-                            array( $this->parse_number('3000'), $this->parse_number('-0.00008') ),
-                            array( $this->parse_number('6000'), $this->parse_number('-0.01000') ),
-                            array( $this->parse_number('11000'), $this->parse_number('-0.01002') ),
-                            array( $this->parse_number('20000'), $this->parse_number('-0.01005') ),
-                            array( $this->parse_number('40000'), $this->parse_number('-0.02000') ),
-                            array( $this->parse_number('75000'), $this->parse_number('-0.02005') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0000')),
+                            array($this->parse_number('1.5'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('3'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('6'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('12.5'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('25'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('75'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('200'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('500'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('1250'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('2500'), $this->parse_number('-0.00005')),
+                            array($this->parse_number('3000'), $this->parse_number('-0.00008')),
+                            array($this->parse_number('6000'), $this->parse_number('-0.01000')),
+                            array($this->parse_number('11000'), $this->parse_number('-0.01002')),
+                            array($this->parse_number('20000'), $this->parse_number('-0.01005')),
+                            array($this->parse_number('40000'), $this->parse_number('-0.02000')),
+                            array($this->parse_number('75000'), $this->parse_number('-0.02005')),
                         ),
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.00050') ),
-                            array( $this->parse_number('1.5'), $this->parse_number('0.00048') ),
-                            array( $this->parse_number('3'), $this->parse_number('0.00046') ),
-                            array( $this->parse_number('6'), $this->parse_number('0.00044') ),
-                            array( $this->parse_number('12.5'), $this->parse_number('0.00042') ),
-                            array( $this->parse_number('25'), $this->parse_number('0.00040') ),
-                            array( $this->parse_number('75'), $this->parse_number('0.00038') ),
-                            array( $this->parse_number('200'), $this->parse_number('0.00036') ),
-                            array( $this->parse_number('500'), $this->parse_number('0.00034') ),
-                            array( $this->parse_number('1250'), $this->parse_number('0.00032') ),
-                            array( $this->parse_number('2500'), $this->parse_number('0.00030') ),
-                            array( $this->parse_number('3000'), $this->parse_number('0.00030') ),
-                            array( $this->parse_number('6000'), $this->parse_number('0.00030') ),
-                            array( $this->parse_number('11000'), $this->parse_number('0.00030') ),
-                            array( $this->parse_number('20000'), $this->parse_number('0.00030') ),
-                            array( $this->parse_number('40000'), $this->parse_number('0.00030') ),
-                            array( $this->parse_number('75000'), $this->parse_number('0.00030') ),
+                            array($this->parse_number('0'), $this->parse_number('0.00050')),
+                            array($this->parse_number('1.5'), $this->parse_number('0.00048')),
+                            array($this->parse_number('3'), $this->parse_number('0.00046')),
+                            array($this->parse_number('6'), $this->parse_number('0.00044')),
+                            array($this->parse_number('12.5'), $this->parse_number('0.00042')),
+                            array($this->parse_number('25'), $this->parse_number('0.00040')),
+                            array($this->parse_number('75'), $this->parse_number('0.00038')),
+                            array($this->parse_number('200'), $this->parse_number('0.00036')),
+                            array($this->parse_number('500'), $this->parse_number('0.00034')),
+                            array($this->parse_number('1250'), $this->parse_number('0.00032')),
+                            array($this->parse_number('2500'), $this->parse_number('0.00030')),
+                            array($this->parse_number('3000'), $this->parse_number('0.00030')),
+                            array($this->parse_number('6000'), $this->parse_number('0.00030')),
+                            array($this->parse_number('11000'), $this->parse_number('0.00030')),
+                            array($this->parse_number('20000'), $this->parse_number('0.00030')),
+                            array($this->parse_number('40000'), $this->parse_number('0.00030')),
+                            array($this->parse_number('75000'), $this->parse_number('0.00030')),
                         ),
                     ),
                 ),
@@ -1118,7 +2156,7 @@ class gate extends Exchange {
             // https://www.gate.com/docs/developers/apiv4/en/#label-list
             'exceptions' => array(
                 'exact' => array(
-                    'INVALID_PARAM_VALUE' => '\\ccxt\\BadRequest', // {"label":"INVALID_PARAM_VALUE","message":"Your order size 0.003749448 USDT is too small. The minimum is 3 USDT"} or {"label":"INVALID_PARAM_VALUE","message":"Candlestick too long ago. Maximum 10000 points ago are allowed"}
+                    'INVALID_PARAM_VALUE' => '\\ccxt\\BadRequest',
                     'INVALID_PROTOCOL' => '\\ccxt\\BadRequest',
                     'INVALID_ARGUMENT' => '\\ccxt\\BadRequest',
                     'INVALID_REQUEST_BODY' => '\\ccxt\\BadRequest',
@@ -1155,7 +2193,7 @@ class gate extends Exchange {
                     'INVALID_PRECISION' => '\\ccxt\\InvalidOrder',
                     'INVALID_CURRENCY' => '\\ccxt\\BadSymbol',
                     'INVALID_CURRENCY_PAIR' => '\\ccxt\\BadSymbol',
-                    'POC_FILL_IMMEDIATELY' => '\\ccxt\\OrderImmediatelyFillable', // {"label":"POC_FILL_IMMEDIATELY","message":"Order would match and take immediately so its cancelled"}
+                    'POC_FILL_IMMEDIATELY' => '\\ccxt\\OrderImmediatelyFillable',
                     'ORDER_NOT_FOUND' => '\\ccxt\\OrderNotFound',
                     'CLIENT_ID_NOT_FOUND' => '\\ccxt\\OrderNotFound',
                     'ORDER_CLOSED' => '\\ccxt\\InvalidOrder',
@@ -1201,30 +2239,31 @@ class gate extends Exchange {
                     'SIZE_TOO_SMALL' => '\\ccxt\\InvalidOrder',
                     'PRICE_OVER_LIQUIDATION' => '\\ccxt\\InvalidOrder',
                     'PRICE_OVER_BANKRUPT' => '\\ccxt\\InvalidOrder',
-                    'ORDER_POC_IMMEDIATE' => '\\ccxt\\OrderImmediatelyFillable', // {"label":"ORDER_POC_IMMEDIATE","detail":"order price 1700 while counter price 1793.55"}
+                    'ORDER_POC_IMMEDIATE' => '\\ccxt\\OrderImmediatelyFillable',
                     'INCREASE_POSITION' => '\\ccxt\\InvalidOrder',
                     'CONTRACT_IN_DELISTING' => '\\ccxt\\ExchangeError',
                     'INTERNAL' => '\\ccxt\\ExchangeNotAvailable',
                     'SERVER_ERROR' => '\\ccxt\\ExchangeNotAvailable',
                     'TOO_BUSY' => '\\ccxt\\ExchangeNotAvailable',
                     'CROSS_ACCOUNT_NOT_FOUND' => '\\ccxt\\ExchangeError',
-                    'RISK_LIMIT_TOO_LOW' => '\\ccxt\\BadRequest', // {"label":"RISK_LIMIT_TOO_LOW","detail":"limit 1000000"}
-                    'AUTO_TRIGGER_PRICE_LESS_LAST' => '\\ccxt\\InvalidOrder',  // {"label":"AUTO_TRIGGER_PRICE_LESS_LAST","message":"invalid argument: Trigger.Price must < last_price"}
-                    'AUTO_TRIGGER_PRICE_GREATE_LAST' => '\\ccxt\\InvalidOrder', // {"label":"AUTO_TRIGGER_PRICE_GREATE_LAST","message":"invalid argument: Trigger.Price must > last_price"}
+                    'RISK_LIMIT_TOO_LOW' => '\\ccxt\\BadRequest',
+                    'APIOrderNotSupportUpdateTouchOrder' => '\\ccxt\\NotSupported',
+                    'AUTO_TRIGGER_PRICE_LESS_LAST' => '\\ccxt\\InvalidOrder',
+                    'AUTO_TRIGGER_PRICE_GREATE_LAST' => '\\ccxt\\InvalidOrder',
                     'POSITION_HOLDING' => '\\ccxt\\BadRequest',
-                    'USER_LOAN_EXCEEDED' => '\\ccxt\\BadRequest', // {"label":"USER_LOAN_EXCEEDED","message":"Max loan amount per user would be exceeded"}
-                    'NO_CHANGE' => '\\ccxt\\InvalidOrder', // {"label":"NO_CHANGE","message":"No change is made"}
-                    'PRICE_THRESHOLD_EXCEEDED' => '\\ccxt\\InvalidOrder', // {"label":"PRICE_THRESHOLD_EXCEEDED","message":": 0.45288"}
+                    'USER_LOAN_EXCEEDED' => '\\ccxt\\BadRequest',
+                    'NO_CHANGE' => '\\ccxt\\InvalidOrder',
+                    'PRICE_THRESHOLD_EXCEEDED' => '\\ccxt\\InvalidOrder',
                 ),
                 'broad' => array(
-                    'Your order size' => '\\ccxt\\InvalidOrder', // {"label":"INVALID_PARAM_VALUE","message":"Your order size 0.003749448 USDT is too small. The minimum is 3 USDT"}
+                    'Your order size' => '\\ccxt\\InvalidOrder',
                 ),
             ),
-            'rollingWindowSize' => 5000.0,
+            'rollingWindowSize' => 5000,
         ));
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         parent::set_sandbox_mode($enable);
         $this->options['sandboxMode'] = $enable;
     }
@@ -1232,11 +2271,11 @@ class gate extends Exchange {
     public function load_unified_status($params = array()): bool {
         /**
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * returns $unifiedAccount so the user can check if the $unified account is enabled
+         * returns unifiedAccount so the user can check if the unified account is enabled
          *
          * @see https://www.gate.com/docs/developers/apiv4/#retrieve-user-account-information
          *
-         * @return {boolean} true or false if the enabled $unified account is enabled or not and sets the $unifiedAccount option if it is null
+         * @return {boolean} true or false if the enabled unified account is enabled or not and sets the unifiedAccount option if it is undefined
          */
         $unifiedAccount = $this->safe_bool($this->options, 'unifiedAccount');
         if ($unifiedAccount === null) {
@@ -1297,14 +2336,15 @@ class gate extends Exchange {
         $marketIdBase = explode('_', $symbol);
         $base = $this->safe_string($symbolBase, 0, '');
         $expiry = $this->safe_string($optionParts, 1, '');
-        if (mb_strpos($symbol, '/') === -1) {
+        if (mb_strpos($symbol, '/') === false) {
             $base = $this->safe_string($marketIdBase, 0, '');
-            $expiry = mb_substr($expiry, 2, 8 - 2); // convert 20230728 to 230728
+            $expiry = mb_substr(($expiry), 2, 8 - 2); // convert 20230728 to 230728
         }
         $strike = $this->safe_string($optionParts, 2, '');
         $optionType = $this->safe_string($optionParts, 3, '');
         $datetime = $this->convert_expire_date($expiry);
         $timestamp = $this->parse8601($datetime);
+        $optionTypeValue = ($optionType === 'C') ? 'call' : 'put';
         return array(
             'id' => $base . '_' . $quote . '-' . '20' . $expiry . '-' . $strike . '-' . $optionType,
             'symbol' => $base . '/' . $quote . ':' . $settle . '-' . $expiry . '-' . $strike . '-' . $optionType,
@@ -1327,7 +2367,7 @@ class gate extends Exchange {
             'contractSize' => $this->parse_number('1'),
             'expiry' => $timestamp,
             'expiryDatetime' => $datetime,
-            'optionType' => ($optionType === 'C') ? 'call' : 'put',
+            'optionType' => $optionTypeValue,
             'strike' => $this->parse_number($strike),
             'precision' => array(
                 'amount' => $this->parse_number('1'),
@@ -1352,8 +2392,8 @@ class gate extends Exchange {
     }
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
-        $isOption = ($marketId !== null) && ((mb_strpos($marketId, '-C') > -1) || (mb_strpos($marketId, '-P') > -1));
-        if ($isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
+        $isOption = ($marketId !== null) && ((mb_strpos($marketId, '-C') !== false) || (mb_strpos($marketId, '-P') !== false));
+        if (($marketId !== null) && $isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
             // handle expired option contracts
             return $this->create_expired_option_market($marketId);
         }
@@ -1362,8 +2402,9 @@ class gate extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all markets for gate
+         * retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
          *
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
@@ -1371,63 +2412,183 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params.stock] load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+         * @param {string} [$params.exchange] stock exchange code us, hk, jp or kr
+         * @param {string} [$params.symbols] comma-separated stock symbols
+         * @param {int} [$params.page] fetch a single stock page instead of all pages
+         * @param {int} [$params.page_size] stock page size, maximum 500
          * @return {array[]} an array of objects representing market data
          */
         if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             $this->load_time_difference();
         }
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchMarkets', 'stock', false);
+        if ($stock) {
+            return $this->fetch_stock_markets($query);
+        }
         if ($this->check_required_credentials(false)) {
             $this->load_unified_status();
         }
         $rawPromises = array();
-        $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets');
-        $types = $this->safe_list($fetchMarketsOptions, 'types', array( 'spot', 'swap', 'future', 'option' ));
+        $fetchMarketsOptions = $this->options['fetchMarkets'];
+        $types = $this->safe_list($fetchMarketsOptions, 'types', array('spot', 'swap', 'future', 'option'));
         for ($i = 0; $i < count($types); $i++) {
             $marketType = $this->safe_string($types, $i);
             if ($marketType === 'spot') {
-                // if (!sandboxMode) {
-                // gate doesn't have a sandbox for spot markets
-                $rawPromises[] = $this->fetch_spot_markets($params);
-                // }
+                $rawPromises[] = $this->fetch_spot_markets($query);
             } elseif ($marketType === 'swap') {
-                $rawPromises[] = $this->fetch_swap_markets($params);
+                $rawPromises[] = $this->fetch_swap_markets($query);
             } elseif ($marketType === 'future') {
-                $rawPromises[] = $this->fetch_future_markets($params);
+                $rawPromises[] = $this->fetch_future_markets($query);
             } elseif ($marketType === 'option') {
-                $rawPromises[] = $this->fetch_option_markets($params);
+                $rawPromises[] = $this->fetch_option_markets($query);
             }
         }
         $results = $rawPromises;
-        return $this->arrays_concat($results);
+        $markets = $this->arrays_concat($results);
+        if (in_array('stock', $types, true)) {
+            $stockMarkets = $this->fetch_stock_markets($query);
+            return array_merge($markets, $stockMarkets);
+        }
+        return $markets;
+    }
+
+    public function fetch_stock_markets($params = array()): array {
+        /**
+         * @ignore
+         * load stock and ETF listings with share increments and order limits
+         */
+        $requestedPage = $this->safe_integer($params, 'page');
+        $page = $this->safe_integer($params, 'page', 1);
+        $result = array();
+        while (true) {
+            $request = array(
+                'page_size' => 500,
+                'page' => $page,
+            );
+            $response = $this->publicStockGetSymbolsDetail($this->extend($request, $params));
+            $data = $this->safe_dict($response, 'data', array());
+            $rows = $this->safe_list($data, 'list', array());
+            for ($i = 0; $i < count($rows); $i++) {
+                $item = $this->safe_dict($rows, $i, array());
+                $marketId = $this->safe_string($item, 'symbol');
+                $base = $this->gate_stock_base($item);
+                $quote = $this->safe_string($item, 'quote_currency');
+                if (($base === null) || ($quote === null)) {
+                    continue;
+                }
+                $mode = $this->safe_integer($item, 'trade_mode');
+                $active = ($mode === 1) || ($mode === 2) || ($mode === 4);
+                $step = $this->safe_string($item, 'step_order_volume', $this->parse_precision($this->safe_string($item, 'volume_precision')));
+                $marginMode = $this->safe_integer($item, 'margin_mode', 0);
+                $result[] = $this->safe_market_structure(array(
+                    'id' => $marketId,
+                    'symbol' => $base . '/' . $quote,
+                    'base' => $base,
+                    'baseId' => $base,
+                    'quote' => $quote,
+                    'quoteId' => $quote,
+                    'type' => 'spot',
+                    'spot' => true,
+                    'stock' => true,
+                    'tokenized' => false,
+                    'product' => $this->safe_string_lower($item, 'asset_type', 'stock'),
+                    'margin' => !in_array($marginMode, array(0, 0.0), true),
+                    'active' => $active,
+                    'precision' => array(
+                        'price' => $this->parse_number($this->parse_precision($this->safe_string($item, 'price_precision'))),
+                        'amount' => $this->parse_number($step),
+                    ),
+                    'limits' => array(
+                        'amount' => array(
+                            'min' => $this->safe_number($item, 'min_order_volume'),
+                            'max' => $this->safe_number($item, 'max_order_volume'),
+                        ),
+                        'cost' => array(
+                            'min' => $this->safe_number($item, 'min_order_amount'),
+                            'max' => null,
+                        ),
+                        'price' => array(
+                            'min' => null,
+                            'max' => null,
+                        ),
+                        'leverage' => array(
+                            'min' => null,
+                            'max' => null,
+                        ),
+                    ),
+                    'info' => $item,
+                ));
+            }
+            $totalPages = $this->safe_integer($data, 'total_page', 1);
+            $count = count($rows);
+            if (($requestedPage !== null) || ($page >= $totalPages) || ($count === 0)) {
+                break;
+            }
+            $page++;
+        }
+        return $result;
+    }
+
+    public function gate_stock_base(array $item): ?string {
+        /**
+         * @ignore
+         * qualify stock tickers by exchange to keep BTC.US/USD distinct from BTC/USD
+         */
+        $ticker = $this->safe_string($item, 'symbol');
+        $exchangeCode = $this->safe_string_upper($item, 'exchange');
+        if (($ticker === null) || ($exchangeCode === null)) {
+            return null;
+        }
+        return $ticker . '.' . $exchangeCode;
+    }
+
+    public function is_gate_stock(?array $market): bool {
+        /**
+         * @ignore
+         * only native shares use the stock API, tokens and perpetuals keep their own endpoints
+         */
+        return $this->safe_bool($market, 'stock', false) && $this->safe_bool($market, 'spot', false) && !$this->safe_bool($market, 'tokenized', false);
     }
 
     public function fetch_spot_markets($params = array()): array {
         $marginPromise = $this->publicMarginGetCurrencyPairs($params);
         $spotMarketsPromise = $this->publicSpotGetCurrencyPairs($params);
-        list($marginResponse, $spotMarketsResponse) = array( $marginPromise, $spotMarketsPromise );
+        $responses = array($marginPromise, $spotMarketsPromise);
+        $marginResponse = $this->safe_list($responses, 0, array());
+        $spotMarkets = $this->safe_list($responses, 1, array());
         $marginMarkets = $this->index_by($marginResponse, 'id');
         //
         //  Spot
         //
         //     [
         //         {
-        //             "id": "QTUM_ETH",
-        //             "base": "QTUM",
-        //             "base_name": "Quantum",
-        //             "quote": "ETH",
-        //             "quote_name": "Ethereum",
+        //             "id": "ETH_USDT",
+        //             "base": "ETH",
+        //             "base_name": "Ethereum",
+        //             "quote": "USDT",
+        //             "quote_name": "Tether",
+        //             "trade_quotes": [],
         //             "fee": "0.2",
-        //             "min_base_amount": "0.01",
-        //             "min_quote_amount": "0.001",
-        //             "max_quote_amount": "50000",
-        //             "amount_precision": 3,
-        //             "precision": 6,
+        //             "min_base_amount": "0.001",
+        //             "min_quote_amount": "3",
+        //             "max_base_amount": "1000",
+        //             "max_quote_amount": "5000000",
+        //             "amount_precision": 4,
+        //             "precision": 2,
         //             "trade_status": "tradable",
-        //             "sell_start": 1607313600,
-        //             "buy_start": 1700492400,
+        //             "sell_start": 0,
+        //             "buy_start": 0,
         //             "type": "normal",
-        //             "trade_url": "https://www.gate.com/trade/QTUM_ETH",
-        //         }
+        //             "trade_url": "https://www.gate.com/trade/ETH_USDT",
+        //             "st_tag": false,
+        //             "up_rate": "0.08",
+        //             "down_rate": "0.08",
+        //             "slippage": "0.03",
+        //             "market_order_max_stock": "2059",
+        //             "market_order_max_money": "5000000"
+        //         },
+        //     ]
         //
         //  Margin
         //
@@ -1444,13 +2605,14 @@ class gate extends Exchange {
         //         }
         //     ]
         //
+        $currencies = $this->safe_dict($this->options, 'cachedCurrencies', array());
         $result = array();
-        for ($i = 0; $i < count($spotMarketsResponse); $i++) {
-            $spotMarket = $this->safe_dict($spotMarketsResponse, $i, array());
+        for ($i = 0; $i < count($spotMarkets); $i++) {
+            $spotMarket = $this->safe_dict($spotMarkets, $i, array());
             $id = $this->safe_string($spotMarket, 'id');
             $marginMarket = $this->safe_dict($marginMarkets, $id);
             $market = $this->deep_extend($marginMarket, $spotMarket);
-            $idParts = explode('_', $id);
+            $idParts = explode('_', ($id));
             $baseId = $this->safe_string($idParts, 0);
             $quoteId = $this->safe_string($idParts, 1);
             $base = $this->safe_currency_code($baseId);
@@ -1458,6 +2620,9 @@ class gate extends Exchange {
             if (($base === null) || ($quote === null)) {
                 continue;
             }
+            $currency = $this->safe_dict($currencies, $base, array());
+            $currencyInfo = $this->safe_dict($currency, 'info', array());
+            $tokenized = $this->safe_dict($currencyInfo, 'tokenized_security_info') !== null;
             $takerPercent = $this->safe_string($market, 'fee');
             $makerPercent = $this->safe_string($market, 'maker_fee_rate', $takerPercent);
             $amountPrecision = $this->parse_number($this->parse_precision($this->safe_string($market, 'amount_precision')));
@@ -1467,7 +2632,7 @@ class gate extends Exchange {
             $margin = $leverage !== null;
             $buyStart = $this->safe_integer_product($spotMarket, 'buy_start', 1000); // buy_start is the trading start time, while sell_start is offline orders start time
             $createdTs = ($buyStart !== 0) ? $buyStart : null;
-            $active = ($tradeStatus === 'tradable') || ($margin && ($marginStatus === 1));
+            $active = ($tradeStatus === 'tradable') || ($margin && (in_array($marginStatus, array(1, 1.0), true)));
             $result[] = array(
                 'id' => $id,
                 'symbol' => $base . '/' . $quote,
@@ -1478,6 +2643,8 @@ class gate extends Exchange {
                 'quoteId' => $quoteId,
                 'settleId' => null,
                 'type' => 'spot',
+                'stock' => $tokenized,
+                'tokenized' => $tokenized,
                 'spot' => true,
                 'margin' => $margin,
                 'swap' => false,
@@ -1506,7 +2673,7 @@ class gate extends Exchange {
                     ),
                     'amount' => array(
                         'min' => $this->safe_number($spotMarket, 'min_base_amount', $amountPrecision),
-                        'max' => null,
+                        'max' => $this->safe_number($market, 'max_base_amount'),
                     ),
                     'price' => array(
                         'min' => null,
@@ -1514,7 +2681,7 @@ class gate extends Exchange {
                     ),
                     'cost' => array(
                         'min' => $this->safe_number($market, 'min_quote_amount'),
-                        'max' => $margin ? $this->safe_number($market, 'max_quote_amount') : null,
+                        'max' => $this->safe_number($market, 'max_quote_amount'),
                     ),
                 ),
                 'created' => $createdTs,
@@ -1528,7 +2695,7 @@ class gate extends Exchange {
         $result = array();
         $swapSettlementCurrencies = $this->get_settlement_currencies('swap', 'fetchMarkets');
         if ($this->safe_bool($this->options, 'sandboxMode', false)) {
-            $swapSettlementCurrencies = array( 'usdt' ); // gate sandbox only has usdt-margined swaps
+            $swapSettlementCurrencies = array('usdt'); // gate sandbox only has usdt-margined swaps
         }
         for ($c = 0; $c < count($swapSettlementCurrencies); $c++) {
             $settleId = $this->safe_string($swapSettlementCurrencies, $c);
@@ -1570,7 +2737,7 @@ class gate extends Exchange {
         return $result;
     }
 
-    public function parse_contract_market(array $market, ?string $settleId): array {
+    public function parse_contract_market(array $market, ?string $settleId): ?array {
         //
         //  Perpetual swap
         //
@@ -1675,16 +2842,16 @@ class gate extends Exchange {
         //    }
         //
         $id = $this->safe_string($market, 'name');
-        $parts = explode('_', $id);
+        $parts = explode('_', ($id));
         $baseId = $this->safe_string($parts, 0);
         $quoteId = $this->safe_string($parts, 1);
         $date = $this->safe_string($parts, 2);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
-        if (($base === null) || ($quote === null)) {
+        $settle = $this->safe_currency_code($settleId);
+        if (($base === null) || ($quote === null) || ($settle === null)) {
             return null;
         }
-        $settle = $this->safe_currency_code($settleId);
         $expiry = $this->safe_timestamp($market, 'expire_time');
         $symbol = '';
         $marketType = 'swap';
@@ -1726,6 +2893,7 @@ class gate extends Exchange {
             'quoteId' => $quoteId,
             'settleId' => $settleId,
             'type' => $marketType,
+            'stock' => $this->safe_string($market, 'contract_type') === 'stocks',
             'spot' => false,
             'margin' => false,
             'swap' => $swap,
@@ -1735,8 +2903,8 @@ class gate extends Exchange {
             'contract' => true,
             'linear' => $isLinear,
             'inverse' => !$isLinear,
-            'taker' => $this->parse_number('0.0005'), // 0.05% vip0
-            'maker' => $this->parse_number('0.0002'), // 0.02% vip0
+            'taker' => $this->parse_number('0.0005'),
+            'maker' => $this->parse_number('0.0002'),
             'contractSize' => $this->parse_number($contractSize),
             'expiry' => $expiry,
             'expiryDatetime' => $this->iso8601($expiry),
@@ -1773,7 +2941,7 @@ class gate extends Exchange {
         $result = array();
         $underlyings = $this->fetch_option_underlyings();
         for ($i = 0; $i < count($underlyings); $i++) {
-            $underlying = $underlyings[$i];
+            $underlying = $this->safe_string($underlyings, $i, '');
             $query = $this->extend(array(), $params);
             $query['underlying'] = $underlying;
             $response = $this->publicOptionsGetContracts($query);
@@ -1818,7 +2986,7 @@ class gate extends Exchange {
             for ($j = 0; $j < count($response); $j++) {
                 $market = $this->safe_dict($response, $j, array());
                 $id = $this->safe_string($market, 'name');
-                $parts = explode('_', $underlying);
+                $parts = explode('_', ($underlying));
                 $baseId = $this->safe_string($parts, 0);
                 $quoteId = $this->safe_string($parts, 1);
                 $base = $this->safe_currency_code($baseId);
@@ -1867,7 +3035,7 @@ class gate extends Exchange {
                     'contract' => true,
                     'linear' => true,
                     'inverse' => false,
-                    'taker' => $this->parse_number('0.0003'), // assume 0.03% for maker/taker vip0 btc/eth options
+                    'taker' => $this->parse_number('0.0003'),
                     'maker' => $this->parse_number('0.0003'),
                     'contractSize' => $this->parse_number('1'),
                     'expiry' => $expiry,
@@ -1875,7 +3043,7 @@ class gate extends Exchange {
                     'strike' => $this->parse_number($strike),
                     'optionType' => $optionType,
                     'precision' => array(
-                        'amount' => $this->parse_number('1'), // all options have this step size
+                        'amount' => $this->parse_number('1'),
                         'price' => $this->safe_number($market, 'order_price_round'),
                     ),
                     'limits' => array(
@@ -1917,8 +3085,7 @@ class gate extends Exchange {
         //
         $underlyings = array();
         for ($i = 0; $i < count($underlyingsResponse); $i++) {
-            $underlying = $this->safe_dict($underlyingsResponse, $i, array());
-            $name = $this->safe_string($underlying, 'name');
+            $name = $this->safe_string($this->safe_dict($underlyingsResponse, $i, array()), 'name');
             if ($name !== null) {
                 $underlyings[] = $name;
             }
@@ -1929,18 +3096,20 @@ class gate extends Exchange {
     public function prepare_request(?array $market = null, ?string $type = null, $params = array()): array {
         /**
          * @ignore
-         * Fills $request $params contract, $settle, currency_pair, $market and account where applicable
-         * @param {array} $market CCXT $market, required when $type is null
-         * @param {string} $type 'spot', 'swap', or 'future', required when $market is null
-         * @param {array} [$params] $request parameters
-         * @return the api $request object, and the new $params object with non-needed parameters removed
+         * @method
+         * @name gate#prepareRequest
+         * @description Fills request params contract, settle, currency_pair, market and account where applicable
+         * @param {object} market CCXT market, required when type is undefined
+         * @param {string} type 'spot', 'swap', or 'future', required when market is undefined
+         * @param {object} [params] request parameters
+         * @returns the api request object, and the new params object with non-needed parameters removed
          */
         // * Do not call for multi spot order methods like cancelAllOrders and fetchOpenOrders. Use multiOrderSpotPrepareRequest instead
         $request = array();
         if ($market !== null) {
-            if ($this->safe_bool($market, 'contract', false)) {
+            if ($market['contract']) {
                 $request['contract'] = $market['id'];
-                if (!$this->safe_bool($market, 'option', false)) {
+                if (!$market['option']) {
                     $request['settle'] = $market['settleId'];
                 }
             } else {
@@ -1956,20 +3125,22 @@ class gate extends Exchange {
                 }
                 $settle = $this->safe_string_lower($params, 'settle', $defaultSettle);
                 $request['settle'] = $settle;
-                return array( $request, $this->omit($params, 'settle') );
+                return array($request, $this->omit($params, 'settle'));
             }
         }
-        return array( $request, $params );
+        return array($request, $params);
     }
 
     public function spot_order_prepare_request(?array $market = null, ?bool $trigger = false, $params = array()): array {
         /**
          * @ignore
-         * Fills $request $params currency_pair, $market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
-         * @param {array} $market CCXT $market
-         * @param {bool} $trigger true if for a $trigger order
-         * @param {array} [$params] $request parameters
-         * @return the api $request object, and the new $params object with non-needed parameters removed
+         * @method
+         * @name gate#multiOrderSpotPrepareRequest
+         * @description Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
+         * @param {object} market CCXT market
+         * @param {bool} trigger true if for a trigger order
+         * @param {object} [params] request parameters
+         * @returns the api request object, and the new params object with non-needed parameters removed
          */
         list($marginMode, $query) = $this->get_margin_mode($trigger, $params);
         $request = array();
@@ -1980,17 +3151,19 @@ class gate extends Exchange {
             $request['account'] = $marginMode;
             $request['currency_pair'] = $market['id']; // Should always be set for non-trigger
         }
-        return array( $request, $query );
+        return array($request, $query);
     }
 
     public function multi_order_spot_prepare_request(?array $market = null, ?bool $trigger = false, $params = array()): array {
         /**
          * @ignore
-         * Fills $request $params currency_pair, $market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
-         * @param {array} $market CCXT $market
-         * @param {bool} $trigger true if for a $trigger order
-         * @param {array} [$params] $request parameters
-         * @return the api $request object, and the new $params object with non-needed parameters removed
+         * @method
+         * @name gate#multiOrderSpotPrepareRequest
+         * @description Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
+         * @param {object} market CCXT market
+         * @param {bool} trigger true if for a trigger order
+         * @param {object} [params] request parameters
+         * @returns the api request object, and the new params object with non-needed parameters removed
          */
         list($marginMode, $query) = $this->get_margin_mode($trigger, $params);
         $request = array(
@@ -2004,20 +3177,22 @@ class gate extends Exchange {
                 $request['currency_pair'] = $market['id'];
             }
         }
-        return array( $request, $query );
+        return array($request, $query);
     }
 
     public function get_margin_mode(?bool $trigger, array $params): array {
         /**
          * @ignore
-         * Gets the margin type for this api call
-         * @param {bool} $trigger True if for a $trigger order
-         * @param {array} [$params] Request $params
-         * @return The $marginMode and the updated request $params with $marginMode removed, $marginMode value is the value that can be read by the "account" property specified in gates api docs
+         * @method
+         * @name gate#getMarginMode
+         * @description Gets the margin type for this api call
+         * @param {bool} trigger True if for a trigger order
+         * @param {object} [params] Request params
+         * @returns The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
          */
         $defaultMarginMode = $this->safe_string_lower_2($this->options, 'defaultMarginMode', 'marginMode', 'spot'); // 'margin' is isolated margin on gate's api
         $marginMode = $this->safe_string_lower_2($params, 'marginMode', 'account', $defaultMarginMode);
-        $paramsOmitted = $this->omit($params, array( 'marginMode', 'account' ));
+        $paramsOmitted = $this->omit($params, array('marginMode', 'account'));
         if ($marginMode === 'cross') {
             $marginMode = 'cross_margin';
         } elseif ($marginMode === 'isolated') {
@@ -2038,13 +3213,13 @@ class gate extends Exchange {
         if ($isUnifiedAccount) {
             $marginMode = 'unified';
         }
-        return array( $marginMode, $paramsUnifiedAccount );
+        return array($marginMode, $paramsUnifiedAccount);
     }
 
     public function get_settlement_currencies(?string $type, ?string $method): array {
         $options = $this->safe_dict($this->options, $type, array()); // [ 'BTC', 'USDT' ] unified codes
         $fetchMarketsContractOptions = $this->safe_dict($options, $method, array());
-        $defaultSettle = ($type === 'swap') ? array( 'usdt' ) : array( 'btc' );
+        $defaultSettle = ($type === 'swap') ? array('usdt') : array('btc');
         return $this->safe_list($fetchMarketsContractOptions, 'settlementCurrencies', $defaultSettle);
     }
 
@@ -2109,7 +3284,8 @@ class gate extends Exchange {
         $code = $this->safe_currency_code($currencyId);
         // check leveraged tokens (e.g. BTC3S, ETH5L)
         $type = 'crypto';
-        if ($this->is_leveraged_currency($currencyId)) {
+        $leveragedId = $this->safe_string($rawCurrency, 'currency', '');
+        if ($this->is_leveraged_currency($leveragedId)) {
             $type = 'leveraged';
         }
         $chains = $this->safe_list($rawCurrency, 'chains', array());
@@ -2127,7 +3303,7 @@ class gate extends Exchange {
                     'deposit' => !$this->safe_bool($chain, 'deposit_disabled', false),
                     'withdraw' => !$this->safe_bool($chain, 'withdraw_disabled', false),
                     'fee' => null,
-                    'precision' => $this->parse_number('0.0001'), // temporary safe default, because no value provided from API,
+                    'precision' => $this->parse_number('0.0001'),
                     'limits' => array(
                         'deposit' => array(
                             'min' => null,
@@ -2160,17 +3336,17 @@ class gate extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-single-contract-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-contract-information
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         list($request, $query) = $this->prepare_request($market, null, $params);
@@ -2226,11 +3402,11 @@ class gate extends Exchange {
         /**
          * fetch the funding rate for multiple markets
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-all-futures-contracts
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures~, indexed by $market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2290,7 +3466,7 @@ class gate extends Exchange {
         return $this->parse_funding_rates($response, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //    {
         //        "name": "BTC_USDT",
@@ -2367,6 +3543,7 @@ class gate extends Exchange {
     public function parse_funding_interval(?string $interval): ?string {
         $intervals = array(
             '3600000' => '1h',
+            '7200000' => '2h',
             '14400000' => '4h',
             '28800000' => '8h',
             '57600000' => '16h',
@@ -2381,7 +3558,7 @@ class gate extends Exchange {
         }
         $currency = $this->currency($code);
         $request = array(
-            'currency' => $currency['id'], // todo: currencies have network-junctions
+            'currency' => $currency['id'],
         );
         $response = $this->privateWalletGetDepositAddress($this->extend($request, $params));
         $addresses = $this->safe_list($response, 'multichain_addresses', array());
@@ -2408,7 +3585,7 @@ class gate extends Exchange {
             $tag = $this->safe_string($entry, 'payment_id');
             $result[$network] = array(
                 'info' => $entry,
-                'code' => $codeValue, // kept here for backward-compatibility, but will be removed soon
+                'code' => $codeValue,
                 'currency' => $codeValue,
                 'address' => $address,
                 'tag' => $tag,
@@ -2419,13 +3596,13 @@ class gate extends Exchange {
 
     public function fetch_deposit_addresses_by_network(string $code, $params = array()): array {
         /**
-         * fetch a dictionary of addresses for a $currency, indexed by network
+         * fetch a dictionary of addresses for a currency, indexed by network
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#generate-$currency-deposit-address
+         * @see https://www.gate.com/docs/developers/apiv4/en/#generate-currency-deposit-address
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the api endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=address-structure address structures~ indexed by the network
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=address-structure address structures} indexed by the network
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2448,19 +3625,18 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#generate-currency-deposit-address
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] unified network $code (not used directly by gate.com but used by ccxt to filter the response)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] unified network code (not used directly by gate.com but used by ccxt to filter the response)
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         $chainsIndexedByIdRaw = $this->fetch_deposit_addresses_by_network($code, $paramsNetworkCode);
-        $chainsIndexedById = $chainsIndexedByIdRaw;
-        $selectedNetworkIdOrCode = $this->select_network_key_from_networks($code, $networkCode, $chainsIndexedById, true);
-        return $this->safe_dict($chainsIndexedById, $selectedNetworkIdOrCode);
+        $selectedNetworkIdOrCode = $this->select_network_key_from_networks($code, $networkCode, $chainsIndexedByIdRaw, true);
+        return $this->safe_dict($chainsIndexedByIdRaw, $selectedNetworkIdOrCode);
     }
 
     public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
@@ -2487,13 +3663,13 @@ class gate extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-fees
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2527,7 +3703,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-fees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2604,16 +3780,16 @@ class gate extends Exchange {
         );
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): array {
         /**
          * @deprecated
          * please use fetchDepositWithdrawFees instead
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-withdrawal-status
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2641,23 +3817,24 @@ class gate extends Exchange {
         for ($i = 0; $i < count($response); $i++) {
             $withdrawFees = array();
             $entry = $this->safe_dict($response, $i, array());
-            $currencyId = $this->safe_string($entry, 'currency');
-            $code = $this->safe_currency_code($currencyId);
-            if (($codes !== null) && !$this->in_array($code, $codes)) {
+            $code = $this->safe_currency_code($this->safe_string($entry, 'currency'));
+            if (($codes !== null) && !in_array($code, $codes, true)) {
                 continue;
             }
             $withdrawFixOnChains = $this->safe_dict($entry, 'withdraw_fix_on_chains');
             if ($withdrawFixOnChains === null) {
                 $withdrawFees = $this->safe_number($entry, 'withdraw_fix');
             } else {
-                $networkIds = is_array($withdrawFixOnChains) ? array_keys($withdrawFixOnChains) : array();
+                $networkFees = array();
+                $networkIds = (is_array($withdrawFixOnChains) ? array_keys($withdrawFixOnChains) : array());
                 for ($j = 0; $j < count($networkIds); $j++) {
                     $networkId = $networkIds[$j];
                     $networkCode = $this->network_id_to_code($networkId, $code);
                     if ($networkCode !== null) {
-                        $withdrawFees[$networkCode] = $this->parse_number($withdrawFixOnChains[$networkId]);
+                        $networkFees[$networkCode] = $this->safe_number($withdrawFixOnChains, $networkId);
                     }
                 }
+                $withdrawFees = $networkFees;
             }
             $result[$code] = array(
                 'withdraw' => $withdrawFees,
@@ -2674,9 +3851,9 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-withdrawal-status
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2704,7 +3881,7 @@ class gate extends Exchange {
         return $this->parse_deposit_withdraw_fees($response, $codes, 'currency');
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         //    {
         //        "currency": "MTN",
@@ -2735,15 +3912,16 @@ class gate extends Exchange {
             ),
             'networks' => array(),
         );
+        $networkFees = array();
         if ($withdrawFixOnChains !== null) {
-            $chainKeys = is_array($withdrawFixOnChains) ? array_keys($withdrawFixOnChains) : array();
+            $chainKeys = (is_array($withdrawFixOnChains) ? array_keys($withdrawFixOnChains) : array());
             for ($i = 0; $i < count($chainKeys); $i++) {
                 $chainKey = $chainKeys[$i];
                 $currencyId = $this->safe_string($fee, 'currency');
                 $code = $this->safe_currency_code($currencyId, $currency);
                 $networkCode = $this->network_id_to_code($chainKey, $code);
                 if ($networkCode !== null) {
-                    $result['networks'][$networkCode] = array(
+                    $networkFees[$networkCode] = array(
                         'withdraw' => array(
                             'fee' => $this->parse_number($withdrawFixOnChains[$chainKey]),
                             'percentage' => false,
@@ -2756,6 +3934,7 @@ class gate extends Exchange {
                 }
             }
         }
+        $result['networks'] = $networkFees;
         return $result;
     }
 
@@ -2763,14 +3942,14 @@ class gate extends Exchange {
         /**
          * fetch the history of funding payments paid and received on this account
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-futures-account-change-history
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-futures-account-change-history-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history-2
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2783,20 +3962,13 @@ class gate extends Exchange {
         $symbolResolved = ($market !== null) ? $market['symbol'] : null;
         list($type, $query) = $this->handle_market_type_and_params('fetchFundingHistory', $market, $params);
         list($request, $requestParams) = $this->prepare_request($market, $type, $query);
-        $request['type'] = 'fund';  // 'dnw' 'pnl' 'fee' 'refr' 'fund' 'point_dnw' 'point_fee' 'point_refr'
+        $request['type'] = 'fund'; // 'dnw' 'pnl' 'fee' 'refr' 'fund' 'point_dnw' 'point_fee' 'point_refr'
         if ($since !== null) {
             // from should be integer
             $request['from'] = $this->parse_to_int($since / 1000);
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
-        }
-        if ($type === 'swap') {
-            $response = $this->privateFuturesGetSettleAccountBook($this->extend($request, $requestParams));
-        } elseif ($type === 'future') {
-            $response = $this->privateDeliveryGetSettleAccountBook($this->extend($request, $requestParams));
-        } else {
-            throw new NotSupported($this->id . ' fetchFundingHistory() only support swap & future market type');
         }
         //
         //    [
@@ -2810,7 +3982,14 @@ class gate extends Exchange {
         //        ...
         //    ]
         //
-        return $this->parse_funding_histories($response, $symbolResolved, $since, $limit);
+        if ($type === 'swap') {
+            $swapHistory = $this->privateFuturesGetSettleAccountBook($this->extend($request, $requestParams));
+            return $this->parse_funding_histories($swapHistory, $symbolResolved, $since, $limit);
+        } elseif ($type === 'future') {
+            $futureHistory = $this->privateDeliveryGetSettleAccountBook($this->extend($request, $requestParams));
+            return $this->parse_funding_histories($futureHistory, $symbolResolved, $since, $limit);
+        }
+        throw new NotSupported($this->id . ' fetchFundingHistory() only support swap & future market type');
     }
 
     public function parse_funding_histories(array $response, ?string $symbol, ?int $since, ?int $limit): array {
@@ -2824,7 +4003,7 @@ class gate extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
     }
 
-    public function parse_funding_history(?array $info, ?array $market = null): FundingHistory {
+    public function parse_funding_history(?array $info, ?array $market = null): array {
         //
         //    {
         //        "time": 1646899200,
@@ -2852,15 +4031,16 @@ class gate extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#get-$market-depth-information
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-futures-$market-depth-information
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-futures-$market-depth-information-2
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-options-contract-order-book
+         * @see https://www.gate.com/docs/developers/apiv4/en/#get-market-depth-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2874,25 +4054,18 @@ class gate extends Exchange {
         //         'with_id': true, // return order book ID
         //     };
         //
-        list($request, $query) = $this->prepare_request($market, $this->safe_string($market, 'type'), $params);
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' stock quotes have no sizes, use fetchTicker() for bid and ask prices');
+        }
+        list($request, $query) = $this->prepare_request($market, $market['type'], $params);
         if ($limit !== null) {
             // gateeu returns an empty book for a spot limit above 100
             $maxSpotLimit = $this->parse_to_int($this->handle_option('fetchOrderBook', 'maxSpotLimit', 1000));
-            $maxLimit = ($this->safe_bool($market, 'spot', false)) ? $maxSpotLimit : 300;
+            $maxLimit = ($market['spot']) ? $maxSpotLimit : 300;
             $request['limit'] = min($limit, $maxLimit);
         }
         $request['with_id'] = true;
-        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'margin', false))) {
-            $response = $this->publicSpotGetOrderBook($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->publicFuturesGetSettleOrderBook($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->publicDeliveryGetSettleOrderBook($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'option', false)) {
-            $response = $this->publicOptionsGetOrderBook($this->extend($request, $query));
-        } else {
-            throw new NotSupported($this->id . ' fetchOrderBook() not support this market type');
-        }
+        $response = $this->request_order_book($market, $this->extend($request, $query));
         //
         // spot
         //
@@ -2962,54 +4135,72 @@ class gate extends Exchange {
             throw new ExchangeError($this->id . ' method() missing timestamp');
         }
         $timestamp = $current;
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             $timestamp = $current * 1000;
         }
-        $priceKey = ($this->safe_bool($market, 'spot', false)) ? 0 : 'p';
-        $amountKey = ($this->safe_bool($market, 'spot', false)) ? 1 : 's';
+        $priceKey = ($market['spot']) ? 0 : 'p';
+        $amountKey = ($market['spot']) ? 1 : 's';
         $nonce = $this->safe_integer($response, 'id');
         $result = $this->parse_order_book($response, $symbol, $timestamp, 'bids', 'asks', $priceKey, $amountKey);
         $result['nonce'] = $nonce;
         return $result;
     }
 
+    public function request_order_book(?array $market, array $request): array {
+        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'margin', false))) {
+            return $this->publicSpotGetOrderBook($request);
+        } elseif ($this->safe_bool($market, 'swap', false)) {
+            return $this->publicFuturesGetSettleOrderBook($request);
+        } elseif ($this->safe_bool($market, 'future', false)) {
+            return $this->publicDeliveryGetSettleOrderBook($request);
+        } elseif ($this->safe_bool($market, 'option', false)) {
+            return $this->publicOptionsGetOrderBook($request);
+        }
+        throw new NotSupported($this->id . ' fetchOrderBook() not support this market type');
+    }
+
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-$ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-ticker-information
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-options-$market-$ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        list($request, $query) = $this->prepare_request($market, null, $params);
-        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'margin', false))) {
-            $response = $this->publicSpotGetTickers($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->publicFuturesGetSettleTickers($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->publicDeliveryGetSettleTickers($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'option', false)) {
-            $marketId = $market['id'];
-            $optionParts = explode('-', $marketId);
-            $request['underlying'] = $this->safe_string($optionParts, 0);
-            $response = $this->publicOptionsGetTickers($this->extend($request, $query));
-        } else {
-            throw new NotSupported($this->id . ' fetchTicker() not support this market type');
+        if ($this->is_gate_stock($market)) {
+            $stockResponse = $this->publicStockGetMarketSymbolOrderbook($this->extend($this->omit($params, 'stock'), array(
+                'symbol' => $market['id'],
+            )));
+            $data = $this->safe_dict($stockResponse, 'data', array());
+            $bid = $this->safe_dict($this->safe_list($data, 'bids', array()), 0);
+            $ask = $this->safe_dict($this->safe_list($data, 'asks', array()), 0);
+            $timestamp = $this->safe_integer($stockResponse, 'timestamp');
+            return $this->safe_ticker(array(
+                'symbol' => $symbol,
+                'timestamp' => $timestamp,
+                'datetime' => $this->iso8601($timestamp),
+                'bid' => $this->safe_number($bid, 'p'),
+                'ask' => $this->safe_number($ask, 'p'),
+                'info' => $data,
+            ), $market);
         }
+        list($request, $query) = $this->prepare_request($market, null, $params);
+        $response = $this->request_tickers($market, $request, $query);
         $ticker = null;
-        if ($this->safe_bool($market, 'option', false)) {
-            $optionMarketId = $this->safe_string($market, 'id');
+        if ($market['option']) {
+            $optionMarketId = $market['id'];
             for ($i = 0; $i < count($response); $i++) {
-                $entry = $response[$i];
+                $entry = $this->safe_dict($response, $i);
                 $entryName = $this->safe_string($entry, 'name');
                 if ($entryName === $optionMarketId) {
                     $ticker = $entry;
@@ -3022,7 +4213,23 @@ class gate extends Exchange {
         if ($ticker === null) {
             throw new NullResponse($this->id . ' fetchTicker() returned empty response');
         }
-        return $this->parse_ticker($ticker, $market);
+        return $this->parse_ticker($this->extend(array(), $ticker), $market);
+    }
+
+    public function request_tickers(?array $market, array $request, array $query): array {
+        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'margin', false))) {
+            return $this->publicSpotGetTickers($this->extend($request, $query));
+        } elseif ($this->safe_bool($market, 'swap', false)) {
+            return $this->publicFuturesGetSettleTickers($this->extend($request, $query));
+        } elseif ($this->safe_bool($market, 'future', false)) {
+            return $this->publicDeliveryGetSettleTickers($this->extend($request, $query));
+        } elseif ($this->safe_bool($market, 'option', false)) {
+            $marketId = $this->safe_string($market, 'id', '');
+            $optionParts = explode('-', $marketId);
+            $request['underlying'] = $this->safe_string($optionParts, 0);
+            return $this->publicOptionsGetTickers($this->extend($request, $query));
+        }
+        throw new NotSupported($this->id . ' fetchTicker() not support this market type');
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -3094,15 +4301,15 @@ class gate extends Exchange {
         //         "gamma": "0"
         //     }
         //
-        $marketId = $this->safe_string_n($ticker, array( 'currency_pair', 'contract', 'name' ));
+        $marketId = $this->safe_string_n($ticker, array('currency_pair', 'contract', 'name'));
         $marketType = 'spot';
-        if (is_array($ticker) && array_key_exists('mark_price' ?? '', $ticker)) {
+        if ($this->safe_string($ticker, 'mark_price') !== null) {
             $marketType = 'contract';
         }
         $symbol = $this->safe_symbol($marketId, $market, '_', $marketType);
         $last = $this->safe_string_2($ticker, 'last', 'last_price');
-        $ask = $this->safe_string_n($ticker, array( 'lowest_ask', 'a', 'ask1_price' ));
-        $bid = $this->safe_string_n($ticker, array( 'highest_bid', 'b', 'bid1_price' ));
+        $ask = $this->safe_string_n($ticker, array('lowest_ask', 'a', 'ask1_price'));
+        $bid = $this->safe_string_n($ticker, array('highest_bid', 'b', 'bid1_price'));
         $high = $this->safe_string($ticker, 'high_24h');
         $low = $this->safe_string($ticker, 'low_24h');
         $bidVolume = $this->safe_string_2($ticker, 'B', 'bid1_size');
@@ -3145,16 +4352,18 @@ class gate extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-ticker-information
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-options-$market-ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {boolean} [$params.stock] fetch stock quotes for the specified symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3165,25 +4374,36 @@ class gate extends Exchange {
         if ($first !== null) {
             $market = $this->market($first);
         }
+        if ($this->is_gate_stock($market) || $this->safe_bool($params, 'stock', false)) {
+            if ($symbolsNormalized === null) {
+                throw new ArgumentsRequired($this->id . ' fetchTickers() requires symbols for stock markets');
+            }
+            $tickers = array();
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $stockSymbol = $this->safe_string($symbolsNormalized, $i);
+                $tickers[$stockSymbol] = $this->fetch_ticker($stockSymbol, $this->omit($params, 'stock'));
+            }
+            return $tickers;
+        }
         list($type, $query) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
         list($request, $requestParams) = $this->prepare_request(null, $type, $query);
         $request['timezone'] = 'utc0'; // default to utc
         if ($type === 'spot' || $type === 'margin') {
-            $response = $this->publicSpotGetTickers($this->extend($request, $requestParams));
+            return $this->parse_tickers($this->publicSpotGetTickers($this->extend($request, $requestParams)), $symbolsNormalized);
         } elseif ($type === 'swap') {
-            $response = $this->publicFuturesGetSettleTickers($this->extend($request, $requestParams));
+            return $this->parse_tickers($this->publicFuturesGetSettleTickers($this->extend($request, $requestParams)), $symbolsNormalized);
         } elseif ($type === 'future') {
-            $response = $this->publicDeliveryGetSettleTickers($this->extend($request, $requestParams));
+            return $this->parse_tickers($this->publicDeliveryGetSettleTickers($this->extend($request, $requestParams)), $symbolsNormalized);
         } elseif ($type === 'option') {
-            $this->check_required_argument('fetchTickers', $symbolsNormalized, 'symbols');
+            if ($symbolsNormalized === null) {
+                throw new ArgumentsRequired($this->id . ' fetchTickers() requires a symbols argument');
+            }
             $marketId = $this->safe_string($market, 'id');
-            $optionParts = explode('-', $marketId);
+            $optionParts = explode('-', ($marketId));
             $request['underlying'] = $this->safe_string($optionParts, 0);
-            $response = $this->publicOptionsGetTickers($this->extend($request, $requestParams));
-        } else {
-            throw new NotSupported($this->id . ' fetchTickers() not support this market type, provide symbols or set params["defaultType"] to one from spot/margin/swap/future/option');
+            return $this->parse_tickers($this->publicOptionsGetTickers($this->extend($request, $requestParams)), $symbolsNormalized);
         }
-        return $this->parse_tickers($response, $symbolsNormalized);
+        throw new NotSupported($this->id . ' fetchTickers() not support this market type, provide symbols or set params["defaultType"] to one from spot/margin/swap/future/option');
     }
 
     public function parse_balance_helper(array $entry): array {
@@ -3191,33 +4411,50 @@ class gate extends Exchange {
         $account['used'] = $this->safe_string_2($entry, 'freeze', 'locked');
         $account['free'] = $this->safe_string($entry, 'available');
         $account['total'] = $this->safe_string($entry, 'total');
-        if (is_array($entry) && array_key_exists('borrowed' ?? '', $entry)) {
-            $account['debt'] = $this->safe_string($entry, 'borrowed');
+        $borrowed = $this->safe_string($entry, 'borrowed');
+        if ($borrowed !== null) {
+            $account['debt'] = $borrowed;
         }
         return $account;
     }
 
     public function fetch_balance($params = array()): array {
         /**
-         *
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-unified-account-information
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-spot-trading-accounts
          * @see https://www.gate.com/docs/developers/apiv4/en/#margin-account-list
          * @see https://www.gate.com/docs/developers/apiv4/en/#funding-account-list
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-account-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {array} [$params] exchange specific parameters
-         * @param {string} [$params->type] spot, margin, swap or future, if not provided $this->options['defaultType'] is used
-         * @param {string} [$params->settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - $marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {string} [$params->symbol] margin only - unified ccxt $symbol
-         * @param {boolean} [$params->unifiedAccount] default false, set to true for fetching the unified account balance
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
+         * @param {string} [$params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {string} [$params.symbol] margin only - unified ccxt symbol
+         * @param {boolean} [$params.unifiedAccount] default false, set to true for fetching the unified account balance
+         * @param {boolean} [$params.stock] query the stock account
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
+        }
+        list($stock, $stockParams) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'stock', false);
+        if ($stock) {
+            $assets = $this->privateStockGetUsersAssets($stockParams);
+            $stockData = $this->safe_dict($assets, 'data', array());
+            $stockBalance = array(
+                'info' => $assets,
+                'timestamp' => $this->safe_integer($assets, 'timestamp'),
+                'USDT' => array(
+                    'total' => $this->safe_string($stockData, 'balance'),
+                    'free' => $this->safe_string($stockData, 'available'),
+                    'debt' => $this->safe_string($stockData, 'loan_amount'),
+                ),
+            );
+            return $this->safe_balance($stockBalance);
         }
         $this->load_unified_status();
         $symbol = $this->safe_string($params, 'symbol');
@@ -3230,32 +4467,37 @@ class gate extends Exchange {
             $market = $this->market($symbol);
             $request['currency_pair'] = $market['id'];
         }
+        $isolated = $marginMode === 'margin' && $type === 'spot';
+        $infoBox = array();
+        $data = array();
         if ($isUnifiedAccount) {
-            $response = $this->privateUnifiedGetAccounts($this->extend($request, $paramsUnifiedAccount));
+            $infoBox['dict'] = $this->privateUnifiedGetAccounts($this->extend($request, $paramsUnifiedAccount));
         } elseif ($type === 'spot') {
             if ($marginMode === 'spot') {
-                $response = $this->privateSpotGetAccounts($this->extend($request, $requestQuery));
+                $accounts = $this->privateSpotGetAccounts($this->extend($request, $requestQuery));
+                $data = $accounts;
             } elseif ($marginMode === 'margin') {
-                $response = $this->privateMarginGetAccounts($this->extend($request, $requestQuery));
+                $marginAccounts = $this->privateMarginGetAccounts($this->extend($request, $requestQuery));
+                $data = $marginAccounts;
             } elseif ($marginMode === 'cross_margin') {
-                $response = $this->privateMarginGetCrossAccounts($this->extend($request, $requestQuery));
+                $infoBox['dict'] = $this->privateMarginGetCrossAccounts($this->extend($request, $requestQuery));
             } else {
                 throw new NotSupported($this->id . ' fetchBalance() not support this marginMode');
             }
         } elseif ($type === 'funding') {
-            $response = $this->privateMarginGetFundingAccounts($this->extend($request, $requestQuery));
+            $fundingAccounts = $this->privateMarginGetFundingAccounts($this->extend($request, $requestQuery));
+            $data = $fundingAccounts;
         } elseif ($type === 'swap') {
-            $response = $this->privateFuturesGetSettleAccounts($this->extend($request, $requestQuery));
+            $swapAccount = $this->privateFuturesGetSettleAccounts($this->extend($request, $requestQuery));
+            $data = array($swapAccount);
         } elseif ($type === 'future') {
-            $response = $this->privateDeliveryGetSettleAccounts($this->extend($request, $requestQuery));
+            $futureAccount = $this->privateDeliveryGetSettleAccounts($this->extend($request, $requestQuery));
+            $data = array($futureAccount);
         } elseif ($type === 'option') {
-            $response = $this->privateOptionsGetAccounts($this->extend($request, $requestQuery));
+            $optionAccount = $this->privateOptionsGetAccounts($this->extend($request, $requestQuery));
+            $data = array($optionAccount);
         } else {
             throw new NotSupported($this->id . ' fetchBalance() not support this market type');
-        }
-        $contract = (($type === 'swap') || ($type === 'future') || ($type === 'option'));
-        if ($contract) {
-            $response = array( $response );
         }
         //
         // Spot / margin funding
@@ -3449,27 +4691,31 @@ class gate extends Exchange {
         //         "leverage": "2"
         //     }
         //
-        $result = array(
-            'info' => $response,
-        );
-        $isolated = $marginMode === 'margin' && $type === 'spot';
-        $data = $response;
-        if (is_array($data) && array_key_exists('balances' ?? '', $data)) { // True for cross_margin and unified
+        $dictInfo = $this->safe_dict($infoBox, 'dict');
+        if ($dictInfo !== null) {
+            $balances = $this->safe_dict($dictInfo, 'balances');
             $flatBalances = array();
-            $balances = $this->safe_dict($data, 'balances', array());
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            $keys = is_array($balances) ? array_keys($balances) : array();
-            for ($i = 0; $i < count($keys); $i++) {
-                $currencyId = $keys[$i];
-                $content = $balances[$currencyId];
-                $content['currency'] = $currencyId;
-                $flatBalances[] = $content;
+            if ($balances !== null) {
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                $keys = (is_array($balances) ? array_keys($balances) : array());
+                for ($i = 0; $i < count($keys); $i++) {
+                    $currencyId = $keys[$i];
+                    $content = $this->extend(array(), $this->safe_dict($balances, $currencyId, array()));
+                    $content['currency'] = $currencyId;
+                    $flatBalances[] = $content;
+                }
             }
             $data = $flatBalances;
         }
+        $result = array(
+            'info' => $data,
+        );
+        if ($dictInfo !== null) {
+            $result['info'] = $dictInfo;
+        }
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
+            $entry = $this->extend(array(), $this->safe_dict($data, $i));
             if ($isolated) {
                 $base = $this->safe_dict($entry, 'base', array());
                 $quote = $this->safe_dict($entry, 'quote', array());
@@ -3487,84 +4733,91 @@ class gate extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close $price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$market-k-line-chart                       // spot
-         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-$market-k-line-chart               // swap
-         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-$market-k-line-chart-2             // future
-         * @see https://www.gate.com/docs/developers/apiv4/en/#options-contract-$market-candlestick-chart // option
+         * @see https://www.gate.com/docs/developers/apiv4/en/#market-k-line-chart                       // spot
+         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-k-line-chart               // swap
+         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-k-line-chart-2             // future
+         * @see https://www.gate.com/docs/developers/apiv4/en/#options-contract-market-candlestick-chart // option
          *
-         * @param {string} $symbol unified $symbol of the $market $to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle $to fetch
-         * @param {int} [$limit] the maximum amount of candles $to fetch, $limit is conflicted with $since and $params["until"], If either $since and $params["until"] is specified, $request will be rejected
-         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
-         * @param {string} [$params->price] "mark" or "index" for mark $price and index $price candles
-         * @param {int} [$params->until] timestamp in ms of the latest candle $to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume (is_array(quote currency) && array_key_exists(units ?? '', quote currency))
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch, limit is conflicted with since and params["until"], If either since and params["until"] is specified, request will be rejected
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.price] "mark" or "index" for mark price and index price candles
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume (units in quote currency)
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' fetchOHLCV() is not supported for stock markets');
+        }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
             return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 1000);
         }
-        if ($this->safe_bool($market, 'option', false)) {
+        if ($market['option']) {
             return $this->fetch_option_ohlcv($symbol, $timeframe, $since, $limit, $paramsPaginate);
         }
-        $price = $this->safe_string($paramsPaginate, 'price');
+        $price = $this->safe_string($paramsPaginate, 'price', '');
         list($request, $paramsRequest) = $this->prepare_request($market, null, $paramsPaginate);
         $request['interval'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $maxLimit = ($this->safe_bool($market, 'contract', false)) ? 1999 : 1000;
+        $maxLimit = ($market['contract']) ? 1999 : 1000;
         $limitValue = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
         $untilMs = $this->safe_integer($paramsRequest, 'until');
-        $until = null;
-        if ($untilMs !== null) {
-            $until = $this->parse_to_int($untilMs / 1000);
-        }
         $paramsOmitted = $this->omit($paramsRequest, 'until');
         if ($since !== null) {
             $duration = $this->parse_timeframe($timeframe);
             $fromTimestamp = $this->parse_to_int($since / 1000);
             $request['from'] = $fromTimestamp;
             $distance = ($limitValue - 1) * $duration;
-            $toTimestamp = $this->sum($fromTimestamp, $distance);
+            $toTimestamp = ($fromTimestamp + $distance);
             $currentTimestamp = $this->seconds();
             $to = min($toTimestamp, $currentTimestamp);
-            if ($until !== null) {
-                $request['to'] = min($to, $until);
+            if ($untilMs !== null) {
+                $untilSeconds = $this->parse_to_int($untilMs / 1000);
+                $toValue = $to;
+                if ($untilSeconds < $to) {
+                    $toValue = $untilSeconds;
+                }
+                $request['to'] = $toValue;
             } else {
                 $request['to'] = $to;
             }
         } else {
-            if ($until !== null) {
-                $request['to'] = $until;
+            if ($untilMs !== null) {
+                $request['to'] = $this->parse_to_int($untilMs / 1000);
             }
             $request['limit'] = $limitValue;
         }
-        $response = array();
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $isMark = ($price === 'mark');
             $isIndex = ($price === 'index');
             if ($isMark || $isIndex) {
-                $request['contract'] = $price . '_' . $market['id'];
+                $marketId = $this->safe_string($market, 'id', '');
+                $contractId = $price . '_' . $marketId;
+                $request['contract'] = $contractId;
             }
             $paramsContract = $paramsOmitted;
             if ($isMark || $isIndex) {
                 $paramsContract = $this->omit($paramsOmitted, 'price');
             }
-            if ($this->safe_bool($market, 'future', false)) {
-                $response = $this->publicDeliveryGetSettleCandlesticks($this->extend($request, $paramsContract));
-            } elseif ($this->safe_bool($market, 'swap', false)) {
-                $response = $this->publicFuturesGetSettleCandlesticks($this->extend($request, $paramsContract));
+            if ($market['future']) {
+                $futureCandles = $this->publicDeliveryGetSettleCandlesticks($this->extend($request, $paramsContract));
+                return $this->parse_ohlcvs($this->to_array($futureCandles), $market, $timeframe, $since, $limitValue);
+            } elseif ($market['swap']) {
+                $swapCandles = $this->publicFuturesGetSettleCandlesticks($this->extend($request, $paramsContract));
+                return $this->parse_ohlcvs($this->to_array($swapCandles), $market, $timeframe, $since, $limitValue);
             }
-        } else {
-            $response = $this->publicSpotGetCandlesticks($this->extend($request, $paramsOmitted));
+            return $this->parse_ohlcvs(array(), $market, $timeframe, $since, $limitValue);
         }
-        return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limitValue);
+        $spotCandles = $this->publicSpotGetCandlesticks($this->extend($request, $paramsOmitted));
+        return $this->parse_ohlcvs($this->to_array($spotCandles), $market, $timeframe, $since, $limitValue);
     }
 
     public function fetch_option_ohlcv(string $symbol, ?string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3585,13 +4838,13 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3601,10 +4854,10 @@ class gate extends Exchange {
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $paramsPaginate);
+            return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 1000);
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         list($request, $paramsRequest) = $this->prepare_request($market, null, $paramsPaginate);
@@ -3638,7 +4891,7 @@ class gate extends Exchange {
             );
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -3666,44 +4919,45 @@ class gate extends Exchange {
         //          "l": "40783.94"         // Lowest price
         //     }
         //
-        if ((gettype($ohlcv) === 'array' && array_keys($ohlcv) === array_keys(array_keys($ohlcv)))) {
+        if (gettype($ohlcv) === 'array' && array_is_list($ohlcv)) {
             return array(
-                $this->safe_timestamp($ohlcv, 0),   // unix timestamp in seconds
-                $this->safe_number($ohlcv, 5),      // open price
-                $this->safe_number($ohlcv, 3),      // highest price
-                $this->safe_number($ohlcv, 4),      // lowest price
-                $this->safe_number($ohlcv, 2),      // close price
-                $this->safe_number($ohlcv, 6),      // trading volume
+                $this->safe_timestamp($ohlcv, 0),
+                $this->safe_number($ohlcv, 5),
+                $this->safe_number($ohlcv, 3),
+                $this->safe_number($ohlcv, 4),
+                $this->safe_number($ohlcv, 2),
+                $this->safe_number($ohlcv, 6),
             );
         } else {
             // Swap, Future, Option, Mark and Index price candles
             return array(
-                $this->safe_timestamp($ohlcv, 't'), // unix timestamp in seconds
-                $this->safe_number($ohlcv, 'o'),    // open price
-                $this->safe_number($ohlcv, 'h'),    // highest price
-                $this->safe_number($ohlcv, 'l'),    // lowest price
-                $this->safe_number($ohlcv, 'c'),    // close price
-                $this->safe_number($ohlcv, 'v'),    // trading volume, undefined for mark or index price
+                $this->safe_timestamp($ohlcv, 't'),
+                $this->safe_number($ohlcv, 'o'),
+                $this->safe_number($ohlcv, 'h'),
+                $this->safe_number($ohlcv, 'l'),
+                $this->safe_number($ohlcv, 'c'),
+                $this->safe_number($ohlcv, 'v'),
             );
         }
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-$market-transaction-records
-         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-$market-transaction-records
-         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-$market-transaction-records-2
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$market-trade-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-market-transaction-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-transaction-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#futures-market-transaction-records-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#market-trade-records
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest trade to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3713,6 +4967,9 @@ class gate extends Exchange {
             return $this->fetch_paginated_call_dynamic('fetchTrades', $symbol, $since, $limit, $paramsPaginate);
         }
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' fetchTrades() is not supported for stock markets');
+        }
         //
         // spot
         //
@@ -3742,19 +4999,8 @@ class gate extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000); // default 100, max 1000
         }
-        if ($since !== null && ($this->safe_bool($market, 'contract', false))) {
+        if ($since !== null && ($market['contract'])) {
             $request['from'] = $this->parse_to_int($since / 1000);
-        }
-        if ($market['type'] === 'spot' || $market['type'] === 'margin') {
-            $response = $this->publicSpotGetTrades($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->publicFuturesGetSettleTrades($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->publicDeliveryGetSettleTrades($this->extend($request, $query));
-        } elseif ($market['type'] === 'option') {
-            $response = $this->publicOptionsGetTrades($this->extend($request, $query));
-        } else {
-            throw new NotSupported($this->id . ' fetchTrades() not support this market type.');
         }
         //
         // spot
@@ -3796,7 +5042,16 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_trades($response, $market, $since, $limit);
+        if ($market['type'] === 'spot' || $market['type'] === 'margin') {
+            return $this->parse_trades($this->publicSpotGetTrades($this->extend($request, $query)), $market, $since, $limit);
+        } elseif ($market['swap']) {
+            return $this->parse_trades($this->publicFuturesGetSettleTrades($this->extend($request, $query)), $market, $since, $limit);
+        } elseif ($market['future']) {
+            return $this->parse_trades($this->publicDeliveryGetSettleTrades($this->extend($request, $query)), $market, $since, $limit);
+        } elseif ($market['type'] === 'option') {
+            return $this->parse_trades($this->publicOptionsGetTrades($this->extend($request, $query)), $market, $since, $limit);
+        }
+        throw new NotSupported($this->id . ' fetchTrades() not support this market type.');
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3807,13 +5062,14 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrderTrades() requires a symbol argument');
@@ -3840,54 +5096,108 @@ class gate extends Exchange {
         //          }
         //      ]
         //
-        return $this->fetch_my_trades($symbol, $since, $limit, array( 'order_id' => $id ));
+        $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            if ($since !== null) {
+                throw new NotSupported($this->id . ' stock fills have no timestamps, use params.page instead of since');
+            }
+            $request = array(
+                'order_id' => $id,
+            );
+            if ($limit !== null) {
+                $request['page_size'] = min($limit, 100);
+            }
+            $response = $this->privateStockGetOrdersDeals($this->extend($this->omit($params, 'stock'), $request));
+            $data = $this->safe_dict($response, 'data', array());
+            $rows = $this->safe_list($data, 'list', array());
+            $result = array();
+            for ($i = 0; $i < count($rows); $i++) {
+                $deal = $this->safe_dict($rows, $i, array());
+                $side = $this->safe_integer($deal, 'side');
+                $tradeSide = ($side === 2) ? 'buy' : 'sell';
+                $trade = $this->safe_trade(array(
+                    'id' => $this->safe_string_2($deal, 'deal_id', 'id'),
+                    'order' => $this->safe_string($deal, 'order_id', $id),
+                    'symbol' => $symbol,
+                    'side' => $tradeSide,
+                    'takerOrMaker' => $this->safe_string($deal, 'role'),
+                    'price' => $this->safe_string($deal, 'price'),
+                    'amount' => $this->safe_string($deal, 'quantity'),
+                    'cost' => $this->safe_string($deal, 'value'),
+                    'fee' => array(
+                        'currency' => $market['quote'],
+                        'cost' => $this->safe_number($deal, 'fee'),
+                    ),
+                    'info' => $deal,
+                ), $market);
+                $result[] = $trade;
+            }
+            return $result;
+        }
+        return $this->fetch_my_trades($symbol, $since, $limit, array(
+            'order_id' => $id,
+        ));
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * Fetch personal trading history
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-personal-trading-records
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-personal-trading-records-by-time-range
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-personal-trading-records-3
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-personal-trading-records-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - $marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {string} [$params->type] 'spot', 'swap', or 'future', if not provided $this->options['defaultMarginMode'] is used
-         * @param {int} [$params->until] The latest timestamp, in ms, that fetched trades were made
-         * @param {int} [$params->page] *spot only* Page number
-         * @param {string} [$params->order_id] *spot only* Filter trades with specified order ID. $symbol is also required if this field is present
-         * @param {string} [$params->order] *$contract only* Futures order ID, return related data only if specified
-         * @param {int} [$params->offset] *$contract only* list offset, starting from 0
-         * @param {string} [$params->last_id] *$contract only* specify list staring point using the id of last record in previous list-$query results
-         * @param {int} [$params->count_total] *$contract only* whether to return total number matched, default to 0(no return)
-         * @param {bool} [$params->unifiedAccount] set to true for fetching trades in a unified account
-         * @param {bool} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {string} [$params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
+         * @param {int} [$params.until] The latest timestamp, in ms, that fetched trades were made
+         * @param {int} [$params.page] *spot only* Page number
+         * @param {string} [$params.order_id] *spot only* Filter trades with specified order ID. symbol is also required if this field is present
+         * @param {string} [$params.order] *contract only* Futures order ID, return related data only if specified
+         * @param {int} [$params.offset] *contract only* list offset, starting from 0
+         * @param {string} [$params.last_id] *contract only* specify list staring point using the id of last record in previous list-query results
+         * @param {int} [$params.count_total] *contract only* whether to return total number matched, default to 0(no return)
+         * @param {bool} [$params.unifiedAccount] set to true for fetching trades in a unified account
+         * @param {bool} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
+        if (($symbol === null) && $this->safe_bool($params, 'stock', false)) {
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol and order_id for stocks');
+        }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate);
         }
         $marginMode = null;
         $request = array();
+        $query = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
+        if ($this->is_gate_stock($market)) {
+            $orderId = $this->safe_string_2($paramsPaginate, 'order_id', 'order');
+            if ($orderId === null) {
+                throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires params.order_id for stocks');
+            }
+            return $this->fetch_order_trades($orderId, $symbol, $since, $limit, $this->omit($paramsPaginate, array('order_id', 'order')));
+        }
         $until = $this->safe_integer($paramsPaginate, 'until');
-        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
+        $paramsOmitted = $this->omit($paramsPaginate, array('until'));
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $paramsOmitted);
         $contract = ($type === 'swap') || ($type === 'future') || ($type === 'option');
         if ($contract) {
+            $contractQuery = null;
             list($request, $contractQuery) = $this->prepare_request($market, $type, $paramsMarketType);
             $query = ($type === 'option') ? $this->omit($contractQuery, 'order_id') : $contractQuery;
         } else {
@@ -3905,17 +5215,6 @@ class gate extends Exchange {
         }
         if ($until !== null) {
             $request['to'] = $this->parse_to_int($until / 1000);
-        }
-        if ($type === 'spot' || $type === 'margin') {
-            $response = $this->privateSpotGetMyTrades($this->extend($request, $query));
-        } elseif ($type === 'swap') {
-            $response = $this->privateFuturesGetSettleMyTradesTimerange($this->extend($request, $query));
-        } elseif ($type === 'future') {
-            $response = $this->privateDeliveryGetSettleMyTrades($this->extend($request, $query));
-        } elseif ($type === 'option') {
-            $response = $this->privateOptionsGetMyTrades($this->extend($request, $query));
-        } else {
-            throw new NotSupported($this->id . ' fetchMyTrades() not support this market type.');
         }
         //
         // spot
@@ -3981,7 +5280,16 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_trades($response, $market, $since, $limit);
+        if ($type === 'spot' || $type === 'margin') {
+            return $this->parse_trades($this->privateSpotGetMyTrades($this->extend($request, $query)), $market, $since, $limit);
+        } elseif ($type === 'swap') {
+            return $this->parse_trades($this->privateFuturesGetSettleMyTradesTimerange($this->extend($request, $query)), $market, $since, $limit);
+        } elseif ($type === 'future') {
+            return $this->parse_trades($this->privateDeliveryGetSettleMyTrades($this->extend($request, $query)), $market, $since, $limit);
+        } elseif ($type === 'option') {
+            return $this->parse_trades($this->privateOptionsGetMyTrades($this->extend($request, $query)), $market, $since, $limit);
+        }
+        throw new NotSupported($this->id . ' fetchMyTrades() not support this market type.');
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -4091,14 +5399,14 @@ class gate extends Exchange {
         $msString = $this->safe_string($trade, 'create_time_ms');
         if ($msString !== null) {
             $msString = Precise::string_mul($msString, '1000');
-            $msString = mb_substr($msString, 0, 13 - 0);
+            $msString = mb_substr(($msString), 0, 13);
             $timestamp = $this->parse_to_int($msString);
         } else {
             $timestamp = $this->safe_timestamp_2($trade, 'time', 'create_time');
         }
         $marketId = $this->safe_string_2($trade, 'currency_pair', 'contract');
         $marketType = 'spot';
-        if (is_array($trade) && array_key_exists('contract' ?? '', $trade)) {
+        if ($this->safe_string($trade, 'contract') !== null) {
             $marketType = 'contract';
         }
         $marketResolved = $this->safe_market($marketId, $market, '_', $marketType);
@@ -4163,13 +5471,13 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-deposit-records
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] end time in ms
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] end time in ms
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4190,7 +5498,7 @@ class gate extends Exchange {
         if ($since !== null) {
             $start = $this->parse_to_int($since / 1000);
             $request['from'] = $start;
-            $request['to'] = $this->sum($start, 30 * 24 * 60 * 60);
+            $request['to'] = ($start + (30 * 24 * 60 * 60));
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('to', $request, $paramsPaginate, 0.001);
         $response = $this->privateWalletGetDeposits($this->extend($requestUntil, $paramsUntil));
@@ -4203,13 +5511,13 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-withdrawal-records
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] end time in ms
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] end time in ms
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4230,7 +5538,7 @@ class gate extends Exchange {
         if ($since !== null) {
             $start = $this->parse_to_int($since / 1000);
             $request['from'] = $start;
-            $request['to'] = $this->sum($start, 30 * 24 * 60 * 60);
+            $request['to'] = ($start + (30 * 24 * 60 * 60));
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('to', $request, $paramsPaginate, 0.001);
         $response = $this->privateWalletGetWithdrawals($this->extend($requestUntil, $paramsUntil));
@@ -4243,12 +5551,12 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -4257,7 +5565,7 @@ class gate extends Exchange {
         }
         $currency = $this->currency($code);
         $request = array(
-            'currency' => $currency['id'], // todo: currencies have network-junctions
+            'currency' => $currency['id'],
             'address' => $address,
             'amount' => $this->currency_to_precision($code, $amount),
         );
@@ -4295,7 +5603,7 @@ class gate extends Exchange {
             'FAIL' => 'failed',
             'INVALID' => 'failed',
             'DONE' => 'ok',
-            'BCODE' => 'ok', // GateCode withdrawal
+            'BCODE' => 'ok',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -4305,7 +5613,7 @@ class gate extends Exchange {
             'd' => 'deposit',
             'w' => 'withdrawal',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -4378,7 +5686,8 @@ class gate extends Exchange {
                 $type = Precise::string_gt($amountString, '0') ? 'deposit' : 'withdrawal';
                 $amountString = Precise::string_abs($amountString);
             } else {
-                $type = $this->parse_transaction_type($id[0]);
+                $idPrefix = mb_substr($id, 0, 1);
+                $type = $this->parse_transaction_type($idPrefix);
             }
         }
         $feeCostString = $this->safe_string_2($transaction, 'fee', 'fee_amount');
@@ -4426,73 +5735,53 @@ class gate extends Exchange {
          * Create an order on the exchange
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-order
-         * @see https://www.gate.com/docs/developers/apiv4/en/#create-$price-triggered-order
+         * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order
          * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order
-         * @see https://www.gate.com/docs/developers/apiv4/en/#create-$price-triggered-order-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
-         * @see https://www.gate.com/docs/developers/apiv4/en/#create-$price-triggered-order-3
+         * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $type 'limit' or 'market' *"market" is contract only*
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount the $amount of currency to trade
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $amount the amount of currency to trade, specified in shares for stock orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params]  extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price at which a $trigger order is triggered at
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO"
-         * @param {float} [$params->stopLossPrice] The $price at which a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price at which a take profit order is triggered at
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {int} [$params->iceberg] Amount to display for the iceberg order, Null or 0 for normal orders, Set to -1 to hide the order completely
-         * @param {string} [$params->text] User defined information
-         * @param {string} [$params->account] *spot and margin only* "spot", "margin" or "cross_margin"
-         * @param {bool} [$params->auto_borrow] *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient $amount if balance is not enough
-         * @param {string} [$params->settle] *contract only* Unified Currency Code for settle currency
-         * @param {bool} [$params->reduceOnly] *contract only* Indicates if this order is to reduce the size of a position
-         * @param {bool} [$params->close] *contract only* Set as true to close the position, with size set to 0
-         * @param {bool} [$params->auto_size] *contract only* Set $side to close dual-mode position, close_long closes the long $side, while close_short the short one, size also needs to be set to 0
-         * @param {int} [$params->price_type] *contract only* 0 latest deal $price, 1 mark $price, 2 index $price
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {bool} [$params->unifiedAccount] set to true for creating an order in the unified account
-         * @param {string} [$params->clientOrderId] the clientOrderId of the order
-         * @return {array|null} ~@link https://docs.ccxt.com/?id=order-structure An order structure~
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [$params.timeInForce] "GTC", "IOC", or "PO"
+         * @param {float} [$params.stopLossPrice] The price at which a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price at which a take profit order is triggered at
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {int} [$params.iceberg] Amount to display for the iceberg order, Null or 0 for normal orders, Set to -1 to hide the order completely
+         * @param {string} [$params.text] User defined information
+         * @param {string} [$params.account] *spot and margin only* "spot", "margin" or "cross_margin"
+         * @param {bool} [$params.auto_borrow] *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
+         * @param {string} [$params.settle] *contract only* Unified Currency Code for settle currency
+         * @param {bool} [$params.reduceOnly] *contract only* Indicates if this order is to reduce the size of a position
+         * @param {bool} [$params.close] *contract only* Set as true to close the position, with size set to 0
+         * @param {bool} [$params.auto_size] *contract only* Set side to close dual-mode position, close_long closes the long side, while close_short the short one, size also needs to be set to 0
+         * @param {int} [$params.price_type] *contract only* 0 latest deal price, 1 mark price, 2 index price
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {bool} [$params.unifiedAccount] set to true for creating an order in the unified account
+         * @param {string} [$params.clientOrderId] the clientOrderId of the order
+         * @param {bool} [$params.trigger] require a trigger price for this order
+         * @return {array|undefined} {@link https://docs.ccxt.com/?id=order-structure An order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
         $market = $this->market($symbol);
-        $trigger = $this->safe_bool($params, 'trigger');
-        $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
-        $stopLossPrice = $this->safe_number($params, 'stopLossPrice', $triggerPrice);
-        $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
-        $isStopLossOrder = $stopLossPrice !== null;
-        $isTakeProfitOrder = $takeProfitPrice !== null;
-        $isTpsl = $isStopLossOrder || $isTakeProfitOrder;
-        $nonTriggerOrder = !$isTpsl && ($trigger === null);
-        $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        if (($this->safe_bool($market, 'spot', false)) || ($this->safe_bool($market, 'margin', false))) {
-            if ($nonTriggerOrder) {
-                $response = $this->privateSpotPostOrders($orderRequest);
-            } else {
-                $response = $this->privateSpotPostPriceOrders($orderRequest);
-            }
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            if ($nonTriggerOrder) {
-                $response = $this->privateFuturesPostSettleOrders($orderRequest);
-            } else {
-                $response = $this->privateFuturesPostSettlePriceOrders($orderRequest);
-            }
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            if ($nonTriggerOrder) {
-                $response = $this->privateDeliveryPostSettleOrders($orderRequest);
-            } else {
-                $response = $this->privateDeliveryPostSettlePriceOrders($orderRequest);
-            }
-        } else {
-            $response = $this->privateOptionsPostOrders($orderRequest);
+        if ($this->is_gate_stock($market)) {
+            $request = $this->stock_order_request($symbol, $type, $side, $amount, $price, $params);
+            $response = $this->privateStockPostOrders($request);
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_stock_order($this->extend($request, $data), $market);
         }
+        $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+        $nonTriggerOrder = !(is_array($orderRequest) && array_key_exists('trigger', $orderRequest));
         // const response = await this[method] (this.deepExtend (request, params));
         //
         // spot
@@ -4557,7 +5846,171 @@ class gate extends Exchange {
         //
         //     {"id": 7615567}
         //
-        return $this->parse_order($response, $market);
+        if (($market['spot']) || ($market['margin'])) {
+            if ($nonTriggerOrder) {
+                $spotOrder = $this->privateSpotPostOrders($orderRequest);
+                return $this->parse_order($spotOrder, $market);
+            }
+            $spotTrigger = $this->privateSpotPostPriceOrders($orderRequest);
+            return $this->parse_order($spotTrigger, $market);
+        } elseif ($market['swap']) {
+            if ($nonTriggerOrder) {
+                $swapOrder = $this->privateFuturesPostSettleOrders($orderRequest);
+                return $this->parse_order($swapOrder, $market);
+            }
+            $swapTrigger = $this->privateFuturesPostSettlePriceOrders($orderRequest);
+            return $this->parse_order($swapTrigger, $market);
+        } elseif ($market['future']) {
+            if ($nonTriggerOrder) {
+                $futureOrder = $this->privateDeliveryPostSettleOrders($orderRequest);
+                return $this->parse_order($futureOrder, $market);
+            }
+            $futureTrigger = $this->privateDeliveryPostSettlePriceOrders($orderRequest);
+            return $this->parse_order($futureTrigger, $market);
+        }
+        $optionOrder = $this->privateOptionsPostOrders($orderRequest);
+        return $this->parse_order($optionOrder, $market);
+    }
+
+    public function stock_order_request(string $symbol, string $type, string $side, float $amount, ?float $price, array $orderParams): array {
+        /**
+         * @ignore
+         * build a day order in shares for the Gate stock account
+         */
+        if ((is_array($orderParams) && array_key_exists('cost', $orderParams)) || (is_array($orderParams) && array_key_exists('quoteOrderQty', $orderParams))) {
+            throw new NotSupported($this->id . ' stock orders require a share quantity');
+        }
+        if ((is_array($orderParams) && array_key_exists('stopLoss', $orderParams)) || (is_array($orderParams) && array_key_exists('takeProfit', $orderParams)) || (is_array($orderParams) && array_key_exists('trailing', $orderParams))) {
+            throw new NotSupported($this->id . ' stock orders do not support attached or trailing orders');
+        }
+        $trigger = $this->safe_bool_2($orderParams, 'trigger', 'stop', false);
+        $triggerPrice = $this->safe_string_n($orderParams, array(
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingPercent',
+            'trailingAmount',
+        ));
+        if ($trigger || ($triggerPrice !== null) || $this->safe_bool($orderParams, 'postOnly', false) || $this->safe_bool($orderParams, 'reduceOnly', false)) {
+            throw new NotSupported($this->id . ' stock orders do not support trigger, post-only or reduce-only instructions');
+        }
+        $tif = $this->safe_string_lower_2($orderParams, 'timeInForce', 'time_in_force', 'day');
+        if (($tif !== 'day') || (($type !== 'market') && ($type !== 'limit'))) {
+            throw new InvalidOrder($this->id . ' stocks support only day market or limit orders');
+        }
+        if (($side !== 'buy') && ($side !== 'sell')) {
+            throw new InvalidOrder($this->id . ' stock orders require a buy or sell side');
+        }
+        $orderSide = ($side === 'buy') ? 2 : 1;
+        $session = ($type === 'limit') ? 'all' : 'regular';
+        $request = array(
+            'symbol' => $this->market_id($symbol),
+            'volume' => $this->amount_to_precision($symbol, $amount),
+            'side' => $orderSide,
+            'price_type' => $type,
+            'trading_session' => $session,
+            'time_in_force' => 'day',
+        );
+        if ($type === 'limit') {
+            if ($price === null) {
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a price for stock limit orders');
+            }
+            $request['price'] = $this->price_to_precision($symbol, $price);
+        }
+        $clientOrderId = $this->safe_string_2($orderParams, 'clientOrderId', 'client_order_id');
+        if ($clientOrderId !== null) {
+            $request['client_order_id'] = $clientOrderId;
+        }
+        return $request;
+    }
+
+    public function parse_stock_order(array $order, ?array $market): array {
+        /**
+         * @ignore
+         * normalize Gate stock acknowledgements and orders
+         */
+        $statuses = array(
+            '1' => 'open',
+            '2' => 'open',
+            '3' => 'closed',
+            '4' => 'canceled',
+            '5' => 'rejected',
+            '6' => 'open',
+            '7' => 'open',
+            '8' => 'open',
+        );
+        $sides = array(
+            '1' => 'sell',
+            '2' => 'buy',
+        );
+        $timestamp = $this->safe_timestamp($order, 'time_setup');
+        $base = $this->gate_stock_base($order);
+        $quote = $this->safe_string($order, 'quote_currency');
+        $symbol = $this->safe_string($market, 'symbol');
+        if (($base !== null) && ($quote !== null)) {
+            $symbol = $base . '/' . $quote;
+        }
+        $commission = $this->safe_number($order, 'commission');
+        $fee = null;
+        if ($commission !== null) {
+            $fee = array(
+                'cost' => $commission,
+                'currency' => $quote,
+            );
+        }
+        return $this->safe_order(array(
+            'id' => $this->safe_string_2($order, 'order_id', 'id'),
+            'clientOrderId' => $this->safe_string($order, 'client_order_id'),
+            'symbol' => $symbol,
+            'side' => $this->safe_string($sides, $this->safe_string($order, 'side')),
+            'status' => $this->safe_string($statuses, $this->safe_string($order, 'status')),
+            'type' => $this->safe_string($order, 'price_type'),
+            'timeInForce' => $this->safe_string_upper($order, 'time_in_force'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'lastUpdateTimestamp' => $this->safe_timestamp_2($order, 'time_update', 'time_done'),
+            'price' => $this->safe_string($order, 'price'),
+            'average' => $this->safe_string($order, 'avg_fill_price'),
+            'amount' => $this->safe_string($order, 'volume'),
+            'filled' => $this->safe_string($order, 'fill_volume'),
+            'fee' => $fee,
+            'info' => $order,
+        ), $market);
+    }
+
+    public function fetch_stock_orders(?array $market, bool $openOnly, ?int $since, ?int $limit, array $orderParams): array {
+        /**
+         * @ignore
+         * fetch open or historical orders for the stock account
+         */
+        $request = array();
+        $symbol = $this->safe_string($market, 'symbol');
+        if ($market !== null) {
+            $request['symbol'] = $market['id'];
+        }
+        if (!$openOnly) {
+            if ($since !== null) {
+                $request['begin_time'] = $this->parse_to_int($since / 1000);
+            }
+            $until = $this->safe_integer($orderParams, 'until');
+            if ($until !== null) {
+                $request['end_time'] = $this->parse_to_int($until / 1000);
+            }
+            if ($limit !== null) {
+                $request['page_size'] = min($limit, 500);
+            }
+        }
+        $query = $this->omit($orderParams, array('stock', 'until', 'type'));
+        $extendedRequest = $this->extend($request, $query);
+        $response = $openOnly ? $this->privateStockGetOrders($extendedRequest) : $this->privateStockGetOrdersHistory($extendedRequest);
+        $data = $this->safe_dict($response, 'data', array());
+        $rows = $this->safe_list($data, 'list', array());
+        $orders = array();
+        for ($i = 0; $i < count($rows); $i++) {
+            $orders[] = $this->parse_stock_order($this->safe_dict($rows, $i, array()), $market);
+        }
+        return $this->filter_by_symbol_since_limit($this->sort_by($orders, 'timestamp'), $symbol, $since, $limit);
     }
 
     public function create_orders_request(array $orders, $params = array()): array {
@@ -4573,15 +6026,18 @@ class gate extends Exchange {
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
+            if ($this->is_gate_stock($this->market($marketId))) {
+                throw new NotSupported($this->id . ' createOrders() is not supported for stock markets');
+            }
             $orderSymbols[] = $marketId;
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $extendedParams = $this->extend($orderParams, $params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
-            $triggerValue = $this->safe_value_n($orderParams, array( 'triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice' ));
-            if ($triggerValue !== null) {
+            $triggerValue = $this->safe_string_n($extendedParams, array('triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'));
+            if (($triggerValue !== null) || $this->safe_bool($extendedParams, 'trigger', false)) {
                 throw new NotSupported($this->id . ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)');
             }
             $extendedParams['textIsRequired'] = true; // the exchange requires a text parameter for each order here
@@ -4590,7 +6046,7 @@ class gate extends Exchange {
         }
         $symbols = $this->market_symbols($orderSymbols, null, false, true, true);
         $market = $this->market($symbols[0]);
-        if (($this->safe_bool($market, 'future', false)) || ($this->safe_bool($market, 'option', false))) {
+        if (($market['future']) || ($market['option'])) {
             throw new NotSupported($this->id . ' createOrders() does not support futures or options markets');
         }
         return $ordersRequests;
@@ -4598,32 +6054,36 @@ class gate extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#batch-place-$orders
-         * @see https://www.gate.com/docs/developers/apiv4/en/#place-batch-futures-$orders
+         * @see https://www.gate.com/docs/developers/apiv4/en/#batch-place-orders
+         * @see https://www.gate.com/docs/developers/apiv4/en/#place-batch-futures-orders
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
         $ordersRequests = $this->create_orders_request($orders, $params);
-        $firstOrder = $orders[0];
-        $market = $this->market($firstOrder['symbol']);
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = $this->privateSpotPostBatchOrders($ordersRequests);
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->privateFuturesPostSettleBatchOrders($ordersRequests);
+        $symbol = null;
+        for ($i = 0; $i < count($orders); $i++) {
+            if ($i === 0) {
+                $symbol = $this->safe_string($orders[$i], 'symbol');
+            }
         }
-        return $this->parse_orders($response);
+        $market = $this->market($symbol);
+        if ($market['spot']) {
+            return $this->parse_orders($this->privateSpotPostBatchOrders($ordersRequests));
+        } elseif ($market['swap']) {
+            return $this->parse_orders($this->privateFuturesPostSettleBatchOrders($ordersRequests));
+        }
+        return array();
     }
 
-    public function is_gate_futures_contract_with_decimal_size(array $market): bool {
+    public function is_gate_futures_contract_with_decimal_size(?array $market): bool {
         $info = $this->safe_dict($market, 'info', array());
         $isSwap = $this->safe_bool($market, 'swap', false);
         $enableDecimal = $this->safe_bool($info, 'enable_decimal', false);
@@ -4647,7 +6107,7 @@ class gate extends Exchange {
         }
         $market = $this->market($symbol);
         $contract = $market['contract'];
-        $trigger = $this->safe_bool($params, 'trigger');
+        $trigger = $this->safe_bool($params, 'trigger', false);
         $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
         $stopLossPrice = $this->safe_number($params, 'stopLossPrice', $triggerPrice);
         $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
@@ -4658,7 +6118,7 @@ class gate extends Exchange {
             throw new ExchangeError($this->id . ' createOrder() stopLossPrice and takeProfitPrice cannot both be defined');
         }
         $reduceOnly = $this->safe_bool($params, 'reduceOnly');
-        $exchangeSpecificTimeInForce = $this->safe_string_lower_n($params, array( 'timeInForce', 'tif', 'time_in_force' ));
+        $exchangeSpecificTimeInForce = $this->safe_string_lower_n($params, array('timeInForce', 'tif', 'time_in_force'));
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($type === 'market', $exchangeSpecificTimeInForce === 'poc', $params);
         $timeInForce = $this->handle_time_in_force($paramsPostOnly);
         if ($postOnly) {
@@ -4668,7 +6128,25 @@ class gate extends Exchange {
         // this is because the other params will get extended into the request
         $clientOrderIdRaw = $this->safe_string_2($paramsPostOnly, 'text', 'clientOrderId');
         $clientOrderId = $clientOrderIdRaw;
-        $query = $this->omit($paramsPostOnly, array( 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'timeInForce', 'postOnly', 'clientOrderId' ));
+        if ($clientOrderIdRaw !== null) {
+            $clientOrderId = $this->gate_client_order_id($clientOrderIdRaw);
+        }
+        $query = $this->omit($paramsPostOnly, array(
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'reduceOnly',
+            'timeInForce',
+            'postOnly',
+            'clientOrderId',
+            'text',
+            'trigger',
+            'textIsRequired',
+        ));
+        if ($trigger && !$isTpsl) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires triggerPrice, stopLossPrice or takeProfitPrice for trigger orders');
+        }
         $isLimitOrder = ($type === 'limit');
         $isMarketOrder = ($type === 'market');
         if ($isLimitOrder && $price === null) {
@@ -4677,16 +6155,16 @@ class gate extends Exchange {
         if ($isMarketOrder) {
             if (($timeInForce === 'poc') || ($timeInForce === 'gtc')) {
                 throw new ExchangeError($this->id . ' createOrder () timeInForce for market order can only be "FOK" or "IOC"');
-            } else {
-                if ($timeInForce === null) {
-                    $defaultTif = $this->safe_string($this->options, 'defaultTimeInForce', 'IOC');
-                    $exchangeSpecificTif = $this->safe_string($this->options['timeInForce'], $defaultTif, 'ioc');
-                    $timeInForce = $exchangeSpecificTif;
-                }
+            } elseif ($timeInForce === null) {
+                $defaultTif = $this->safe_string($this->options, 'defaultTimeInForce', 'IOC');
+                $exchangeSpecificTif = $this->safe_string($this->options['timeInForce'], $defaultTif, 'ioc');
+                $timeInForce = $exchangeSpecificTif;
             }
         }
+        $priceIsUndefined = ($price === null);
         $priceResolved = $price;
-        if ($isMarketOrder && ($contract === true)) {
+        $zeroPrice = $isMarketOrder && ($contract === true);
+        if ($zeroPrice) {
             $priceResolved = 0;
         }
         $contractAmount = 0;
@@ -4708,27 +6186,20 @@ class gate extends Exchange {
             $sizeRequest = $signedAmount;
         }
         $request = array();
-        $nonTriggerOrder = !$isTpsl && ($trigger === null);
-        if ($nonTriggerOrder) {
+        if (!$isTpsl) {
             if ($contract === true) {
                 // contract order
                 $request = array(
-                    'contract' => $market['id'], // filled in prepareRequest above
-                    'size' => $sizeRequest, // int64 (decimal string on enable_decimal markets), positive = bid, negative = ask
-                    // 'iceberg': 0, // int64, display size for iceberg order, 0 for non-iceberg, note that you will have to pay the taker fee for the hidden size
-                    // 'close': false, // true to close the position, with size set to 0
-                    // 'reduce_only': false, // St as true to be reduce-only order
-                    // 'tif': 'gtc', // gtc, ioc, poc PendingOrCancelled == postOnly order
-                    // 'text': clientOrderId, // 't-abcdef1234567890',
-                    // 'auto_size': '', // close_long, close_short, note size also needs to be set to 0
+                    'contract' => $market['id'],
+                    'size' => $sizeRequest,
                 );
-                if (!$this->safe_bool($market, 'option', false)) {
+                if (!$market['option']) {
                     $request['settle'] = $market['settleId']; // filled in prepareRequest above
                 }
                 if ($isMarketOrder) {
                     $request['price'] = '0'; // set to 0 for market orders
                 } else {
-                    $request['price'] = ($priceResolved === 0) ? '0' : $this->price_to_precision($symbol, $priceResolved);
+                    $request['price'] = $zeroPrice ? '0' : $this->price_to_precision($symbol, $priceResolved);
                 }
                 if ($reduceOnly !== null) {
                     $request['reduce_only'] = $reduceOnly;
@@ -4742,14 +6213,10 @@ class gate extends Exchange {
                 // spot order
                 $request = array(
                     // 'text': clientOrderId, // 't-abcdef1234567890',
-                    'currency_pair' => $market['id'], // filled in prepareRequest above
+                    'currency_pair' => $market['id'],
                     'type' => $type,
-                    'account' => $marginMode, // spot, margin, cross_margin, unified
+                    'account' => $marginMode,
                     'side' => $side,
-                    // 'time_in_force': 'gtc', // gtc, ioc, poc PendingOrCancelled == postOnly order
-                    // 'iceberg': 0, // amount to display for the iceberg order, null or 0 for normal orders, set to -1 to hide the order completely
-                    // 'auto_borrow': false, // used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
-                    // 'auto_repay': false, // automatic repayment for automatic borrow loan generated by cross margin order, disabled by default
                 );
                 if ($isMarketOrder && ($side === 'buy')) {
                     $quoteAmount = null;
@@ -4760,7 +6227,7 @@ class gate extends Exchange {
                     if ($cost !== null) {
                         $quoteAmount = $this->cost_to_precision($symbol, $cost);
                     } elseif ($createMarketBuyOrderRequiresPrice) {
-                        if ($priceResolved === null) {
+                        if ($priceIsUndefined) {
                             throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                         } else {
                             $amountString = $this->number_to_string($amountResolved);
@@ -4782,40 +6249,19 @@ class gate extends Exchange {
                     $request['time_in_force'] = $timeInForce;
                 }
             }
-            $textIsRequired = $this->safe_bool($query, 'textIsRequired', false);
-            if ($clientOrderIdRaw !== null) {
-                // user-defined, must follow the rules if not empty
-                //     prefixed with t-
-                //     no longer than 28 bytes without t- prefix
-                //     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-                if (strlen($clientOrderIdRaw) > 28) {
-                    throw new BadRequest($this->id . ' createOrder () clientOrderId or text param must be up to 28 characters');
-                }
-                $query = $this->omit($query, 'textIsRequired');
-                if (!str_starts_with($clientOrderIdRaw, 't')) {
-                    $clientOrderId = 't-' . $clientOrderIdRaw;
-                }
+            if ($clientOrderId !== null) {
                 $request['text'] = $clientOrderId;
-            } else {
-                if ($textIsRequired) {
-                    // batchOrders requires text in the request
-                    $request['text'] = 't-' . $this->uuid16();
-                }
+            } elseif ($this->safe_bool($paramsPostOnly, 'textIsRequired', false)) {
+                $request['text'] = 't-' . $this->uuid16();
             }
         } else {
-            if ($this->safe_bool($market, 'option', false)) {
+            if ($market['option']) {
                 throw new NotSupported($this->id . ' createOrder() conditional option orders are not supported');
             }
             if ($contract === true) {
                 // contract conditional order
                 $initial = array(
                     'contract' => $market['id'],
-                    // positive = buy, negative = sell, set to 0 to close the position
-                    // 'price': (price === 0) ? '0' : this.priceToPrecision (symbol, price), // set to 0 to use market price
-                    // 'close': false, // set to true if trying to close the position
-                    // 'tif': 'gtc', // gtc, ioc, if using market price, only ioc is supported
-                    // 'text': clientOrderId, // web, api, app
-                    // 'reduce_only': false,
                 );
                 if ($useGateFuturesDecimalSize) {
                     $initial['amount'] = $signedAmount; // FuturesInitialOrder.amount takes precedence over size
@@ -4825,7 +6271,7 @@ class gate extends Exchange {
                 if ($type === 'market') {
                     $initial['price'] = '0';
                 } else {
-                    $initial['price'] = ($priceResolved === 0) ? '0' : $this->price_to_precision($symbol, $priceResolved);
+                    $initial['price'] = $zeroPrice ? '0' : $this->price_to_precision($symbol, $priceResolved);
                 }
                 if ($reduceOnly !== null) {
                     $initial['reduce_only'] = $reduceOnly;
@@ -4840,34 +6286,31 @@ class gate extends Exchange {
                     'initial' => $initial,
                     'settle' => $market['settleId'],
                 );
-                if ($trigger === null) {
-                    $rule = null;
-                    $triggerOrderPrice = null;
-                    if ($isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        $rule = ($side === 'buy') ? 1 : 2;
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
-                    } elseif ($isTakeProfitOrder) {
-                        $rule = ($side === 'buy') ? 2 : 1;
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
-                    }
-                    $priceType = $this->safe_integer($query, 'price_type', 0);
-                    if ($priceType < 0 || $priceType > 2) {
-                        throw new BadRequest($this->id . ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
-                    }
-                    $query = $this->omit($query, array( 'price_type' ));
-                    $request['trigger'] = array(
-                        // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
-                        'price_type' => $priceType, // 0 latest deal price, 1 mark price, 2 index price
-                        'price' => $this->price_to_precision($symbol, $triggerOrderPrice), // price or gap
-                        'rule' => $rule, // 1 means price_type >= price, 2 means price_type <= price
-                        // 'expiration': expiration, how many seconds to wait for the condition to be triggered before cancelling the order
-                    );
+                $rule = null;
+                $triggerOrderPrice = null;
+                if ($isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    $rule = ($side === 'buy') ? 1 : 2;
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
+                } elseif ($isTakeProfitOrder) {
+                    $rule = ($side === 'buy') ? 2 : 1;
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
                 }
+                $priceType = $this->safe_integer($query, 'price_type', 0);
+                if ($priceType < 0 || $priceType > 2) {
+                    throw new BadRequest($this->id . ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
+                }
+                $query = $this->omit($query, array('price_type'));
+                $request['trigger'] = array(
+                    // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
+                    'price_type' => $priceType,
+                    'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
+                    'rule' => $rule,
+                );
             } else {
                 // spot conditional order
-                $options = $this->safe_dict($this->options, 'createOrder', array());
+                $options = $this->options['createOrder'];
                 $marginMode = null;
                 list($marginMode, $query) = $this->get_margin_mode(true, $query);
                 if ($timeInForce === null) {
@@ -4880,34 +6323,32 @@ class gate extends Exchange {
                         'price' => $this->price_to_precision($symbol, $priceResolved),
                         'amount' => $this->amount_to_precision($symbol, $amountResolved),
                         'account' => $marginMode,
-                        'time_in_force' => $timeInForce, // gtc, ioc (ioc is for taker only, so shouldn't be in conditional order)
+                        'time_in_force' => $timeInForce,
                     ),
                     'market' => $market['id'],
                 );
-                if ($trigger === null) {
-                    $defaultExpiration = $this->safe_integer($options, 'expiration');
-                    $expiration = $this->safe_integer($query, 'expiration', $defaultExpiration);
-                    $rule = null;
-                    $triggerOrderPrice = null;
-                    if ($isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        $rule = ($side === 'buy') ? '>=' : '<=';
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
-                    } elseif ($isTakeProfitOrder) {
-                        $rule = ($side === 'buy') ? '<=' : '>=';
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
-                    }
-                    $triggerRequest = array(
-                        'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
-                        'rule' => $rule, // >= triggered when market price larger than or equal to price field, <= triggered when market price less than or equal to price field
-                        'expiration' => $expiration, // required, how long (in seconds) to wait for the condition to be triggered before cancelling the order
-                    );
-                    if ($clientOrderId !== null) {
-                        $triggerRequest['text'] = $clientOrderId;
-                    }
-                    $request['trigger'] = $triggerRequest;
+                $defaultExpiration = $this->safe_integer($options, 'expiration');
+                $expiration = $this->safe_integer($query, 'expiration', $defaultExpiration);
+                $rule = null;
+                $triggerOrderPrice = null;
+                if ($isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    $rule = ($side === 'buy') ? '>=' : '<=';
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
+                } elseif ($isTakeProfitOrder) {
+                    $rule = ($side === 'buy') ? '<=' : '>=';
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
                 }
+                $triggerRequest = array(
+                    'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
+                    'rule' => $rule,
+                    'expiration' => $expiration,
+                );
+                if ($clientOrderId !== null) {
+                    $triggerRequest['text'] = $clientOrderId;
+                }
+                $request['trigger'] = $triggerRequest;
             }
         }
         return $this->extend($request, $query);
@@ -4915,48 +6356,59 @@ class gate extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->unifiedAccount] set to true for creating a unified account order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {bool} [$params.unifiedAccount] set to true for creating a unified account order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' stock market buys require a share quantity');
+        }
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
-        $paramsExtended = $this->extend($params, array( 'createMarketBuyOrderRequiresPrice' => false ));
+        $paramsExtended = $this->extend($params, array(
+            'createMarketBuyOrderRequiresPrice' => false,
+        ));
         return $this->create_order($symbol, 'market', 'buy', $cost, null, $paramsExtended);
     }
 
     public function edit_order_request(string $id, ?string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         $market = $this->market($symbol);
+        if (!$market['spot'] && !$market['swap']) {
+            throw new NotSupported($this->id . ' editOrder() only supports spot and swap markets');
+        }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('editOrder', $market, $params);
-        $accountParsed = $this->convert_type_to_account($marketType);
+        $accountParsed = null;
+        if ($marketType !== null) {
+            $accountParsed = $this->convert_type_to_account($marketType);
+        }
         list($isUnifiedAccount, $paramsUnifiedAccount) = $this->handle_option_bool_and_params($paramsMarketType, 'editOrder', 'unifiedAccount', false);
         $account = $isUnifiedAccount ? 'unified' : $accountParsed;
         $isLimitOrder = ($type === 'limit');
         if ($account === 'spot') {
             if (!$isLimitOrder) {
                 // exchange doesn't have market orders for spot
-                throw new InvalidOrder($this->id . ' editOrder() does not support ' . $type . ' orders for ' . $marketType . ' markets');
+                throw new InvalidOrder($this->id . ' editOrder() does not support ' . $type . ' orders for spot markets');
             }
         }
         $request = array(
-            'order_id' => (string) $id,
+            'order_id' => ((string) $id),
             'currency_pair' => $market['id'],
             'account' => $account,
         );
         if ($amount !== null) {
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($market['spot']) {
                 $request['amount'] = $this->amount_to_precision($symbol, $amount);
             } else {
                 $signedAmount = $this->get_gate_futures_signed_amount($symbol, $side, $amount);
@@ -4970,7 +6422,7 @@ class gate extends Exchange {
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             $request['settle'] = $market['settleId'];
         }
         return $this->extend($request, $paramsUnifiedAccount);
@@ -4978,31 +6430,65 @@ class gate extends Exchange {
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
-         * edit a trade order, gate currently only supports the modification of the $price or $amount fields
+         * edit a spot or perpetual order
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
          * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->unifiedAccount] set to true for editing an order in a unified account
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {bool} [$params.trigger] amend a pending perpetual take-profit or stop-loss order
+         * @param {float} [$params.triggerPrice] new trigger price for a perpetual trigger order
+         * @param {bool} [$params.unifiedAccount] set to true for editing an order in a unified account
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
         $market = $this->market($symbol);
-        $extendedRequest = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $params);
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = $this->privateSpotPatchOrdersOrderId($extendedRequest);
-        } else {
-            $response = $this->privateFuturesPutSettleOrdersOrderId($extendedRequest);
+        if ($this->is_gate_stock($market)) {
+            if (($type !== 'limit') || ($amount === null) || ($price === null)) {
+                throw new ArgumentsRequired($this->id . ' editOrder() requires a limit order, amount and price for stocks');
+            }
+            $request = $this->stock_order_request($symbol, $type, $side, $amount, $price, $params);
+            $update = array(
+                'order_id' => $id,
+                'volume' => $request['volume'],
+                'price' => $request['price'],
+            );
+            $response = $this->privateStockPutOrdersOrderId($update);
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_stock_order($this->extend($request, $data), $market);
+        }
+        $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'trigger_price');
+        $trigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
+        $query = $this->omit($params, array('trigger', 'stop', 'triggerPrice', 'trigger_price'));
+        $extendedRequest = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $query);
+        if ($trigger || ($triggerPrice !== null)) {
+            if (!$market['swap']) {
+                throw new NotSupported($this->id . ' editOrder() only supports trigger orders on swap markets');
+            }
+            $triggerRequest = $this->omit($extendedRequest, array('currency_pair', 'account'));
+            if ($triggerPrice !== null) {
+                $triggerRequest['trigger_price'] = $this->price_to_precision($symbol, $triggerPrice);
+            }
+            if ($this->is_gate_futures_contract_with_decimal_size($market) && ($amount !== null)) {
+                $triggerRequest['amount'] = $this->safe_string($triggerRequest, 'size');
+                $triggerRequest = $this->omit($triggerRequest, 'size');
+            }
+            $response = $this->privateFuturesPutSettlePriceOrdersAmendOrderId($triggerRequest);
+            // Gate also returns the trigger order id directly on testnet.
+            $triggerOrder = $this->safe_dict(array($response), 0, array(
+                'id' => $response,
+            ));
+            return $this->parse_order($triggerOrder, $market);
         }
         //
         //     {
@@ -5035,7 +6521,85 @@ class gate extends Exchange {
         //         "rebated_fee_currency": "ADA"
         //     }
         //
-        return $this->parse_order($response, $market);
+        if ($market['spot']) {
+            $spotOrder = $this->privateSpotPatchOrdersOrderId($extendedRequest);
+            return $this->parse_order($spotOrder, $market);
+        }
+        $swapOrder = $this->privateFuturesPutSettleOrdersOrderId($extendedRequest);
+        return $this->parse_order($swapOrder, $market);
+    }
+
+    public function edit_orders(array $orders, $params = array()): array {
+        /**
+         * amend up to five spot orders or ten perpetual orders with the same settlement currency
+         *
+         * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+         * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+         *
+         * @param {array[]} $orders orders with id, symbol, type, side, amount or price and optional params
+         * @param {array} [$params] extra parameters applied to each order
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+         */
+        $ordersLength = count($orders);
+        if ($ordersLength === 0) {
+            throw new ArgumentsRequired($this->id . ' editOrders() requires at least one order');
+        }
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $this->load_unified_status();
+        $firstMarket = $this->market($this->safe_string($orders[0], 'symbol'));
+        $spot = $this->safe_bool($firstMarket, 'spot');
+        $settle = $this->safe_string($firstMarket, 'settleId');
+        $maxOrders = $spot ? 5 : 10;
+        if ($ordersLength > $maxOrders) {
+            throw new BadRequest($this->id . ' editOrders() accepts at most ' . ((string) $maxOrders) . ' orders');
+        }
+        $requests = array();
+        if (!$spot) {
+            $requests[] = array(
+                'settle' => $settle,
+            );
+        }
+        for ($i = 0; $i < count($orders); $i++) {
+            $order = $this->safe_dict($orders, $i);
+            $symbol = $this->safe_string($order, 'symbol');
+            $market = $this->market($symbol);
+            if ($this->is_gate_stock($market)) {
+                throw new NotSupported($this->id . ' editOrders() is not supported for stock markets');
+            }
+            if (($this->safe_bool($market, 'spot') !== $spot) || ($this->safe_string($market, 'settleId') !== $settle)) {
+                throw new BadRequest($this->id . ' editOrders() requires the same market type and settlement currency');
+            }
+            $id = $this->safe_string($order, 'id');
+            if ($id === null) {
+                throw new ArgumentsRequired($this->id . ' editOrders() requires an id for each order');
+            }
+            $orderParams = $this->extend($params, $this->safe_dict($order, 'params', array()));
+            $trigger = $this->safe_bool_2($orderParams, 'trigger', 'stop', false);
+            if ($trigger || ($this->safe_string_2($orderParams, 'triggerPrice', 'trigger_price') !== null)) {
+                throw new NotSupported($this->id . ' editOrders() does not support trigger orders');
+            }
+            $amount = $this->safe_number($order, 'amount');
+            $price = $this->safe_number($order, 'price');
+            if ($spot && ($amount !== null) && ($price !== null)) {
+                throw new BadRequest($this->id . ' editOrders() can only change one of amount or price per spot order');
+            }
+            $orderType = $this->safe_string($order, 'type');
+            $side = $this->safe_string($order, 'side');
+            $request = $this->edit_order_request($id, $symbol, $orderType, $side, $amount, $price, $this->omit($orderParams, array('trigger', 'stop')));
+            if ($spot) {
+                $requests[] = $request;
+            } else {
+                $item = $this->omit($request, array('settle', 'currency_pair', 'account'));
+                if ($amount !== null) {
+                    $item['size'] = $this->safe_string($request, 'size');
+                }
+                $requests[] = $item;
+            }
+        }
+        $response = $spot ? $this->privateSpotPostAmendBatchOrders($requests) : $this->privateFuturesPostSettleBatchAmendOrders($requests);
+        return $this->parse_gate_batch_orders($response, false);
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -5044,7 +6608,19 @@ class gate extends Exchange {
             '_new' => 'open',
             'filled' => 'closed',
             'cancelled' => 'canceled',
-            'liquidated' => 'closed',
+            'liquidated' => 'canceled',
+            'liquidate_cancelled' => 'canceled',
+            'depth_not_enough' => 'canceled',
+            'trader_not_enough' => 'canceled',
+            'price_protect_cancelled' => 'canceled',
+            'small' => 'rejected',
+            'poc' => 'rejected',
+            'fok' => 'canceled',
+            'stp' => 'canceled',
+            'auto_deleveraged' => 'closed',
+            'reduce_only' => 'canceled',
+            'position_closed' => 'canceled',
+            'reduce_out' => 'canceled',
             'ioc' => 'canceled',
             'failed' => 'canceled',
             'expired' => 'canceled',
@@ -5056,6 +6632,9 @@ class gate extends Exchange {
     }
 
     public function parse_order(array $order, ?array $market = null): array {
+        if ($this->is_gate_stock($market)) {
+            return $this->parse_stock_order($order, $market);
+        }
         //
         // SPOT
         // createOrder/cancelOrder/fetchOrder/editOrder
@@ -5285,7 +6864,7 @@ class gate extends Exchange {
         $cost = $this->safe_string($order, 'filled_total');
         $triggerPrice = $this->safe_number($trigger, 'price');
         $average = $this->safe_number_2($order, 'avg_deal_price', 'fill_price');
-        if (($triggerPrice !== null) && ($triggerPrice !== 0)) {
+        if (($triggerPrice !== null) && (!in_array($triggerPrice, array(0, 0.0), true))) {
             $remainingString = $amount;
             $cost = '0';
         }
@@ -5294,15 +6873,16 @@ class gate extends Exchange {
             $type = $isMarketOrder ? 'market' : 'limit';
             $side = Precise::string_gt($amount, '0') ? 'buy' : 'sell';
         }
-        $rawStatus = $this->safe_string_n($order, array( 'finish_as', 'status', 'open' ));
+        $finishAs = $this->safe_string($order, 'finish_as');
+        $rawStatus = (($finishAs === null) || ($finishAs === 'unknown') || ($finishAs === '')) ? $this->safe_string($order, 'status') : $finishAs;
         $timestampStr = $this->safe_string($order, 'create_time_ms');
         if ($timestampStr === null) {
             $timestampStr = $this->safe_string_2($order, 'create_time', 'ctime');
             if ($timestampStr !== null) {
-                if (strlen($timestampStr) === 10 || mb_strpos($timestampStr, '.') !== false) {
+                if (mb_strlen($timestampStr) === 10 || mb_strpos($timestampStr, '.') !== false) {
                     // ts in seconds, multiply to ms
                     $timestampStr = Precise::string_mul($timestampStr, '1000');
-                } elseif (strlen($timestampStr) === 16) {
+                } elseif (mb_strlen($timestampStr) === 16) {
                     // ts in microseconds, divide to ms
                     $timestampStr = Precise::string_div($timestampStr, '1000');
                 }
@@ -5312,17 +6892,17 @@ class gate extends Exchange {
         if ($lastTradeTimestampStr === null) {
             $lastTradeTimestampStr = $this->safe_string_2($order, 'update_time', 'finish_time');
             if ($lastTradeTimestampStr !== null) {
-                if (strlen($lastTradeTimestampStr) === 10 || mb_strpos($lastTradeTimestampStr, '.') !== false) {
+                if (mb_strlen($lastTradeTimestampStr) === 10 || mb_strpos($lastTradeTimestampStr, '.') !== false) {
                     // ts in seconds, multiply to ms
                     $lastTradeTimestampStr = Precise::string_mul($lastTradeTimestampStr, '1000');
-                } elseif (strlen($lastTradeTimestampStr) === 16) {
+                } elseif (mb_strlen($lastTradeTimestampStr) === 16) {
                     // ts in microseconds, divide to ms
                     $lastTradeTimestampStr = Precise::string_div($lastTradeTimestampStr, '1000');
                 }
             }
         }
         $marketType = 'contract';
-        if ((is_array($order) && array_key_exists('currency_pair' ?? '', $order)) || (is_array($order) && array_key_exists('market' ?? '', $order))) {
+        if (($this->safe_string($order, 'currency_pair') !== null) || ($this->safe_string($order, 'market') !== null)) {
             $marketType = 'spot';
         }
         $exchangeSymbol = $this->safe_string_2($order, 'currency_pair', 'market', $contract);
@@ -5378,18 +6958,24 @@ class gate extends Exchange {
         $reduceOnly = $this->safe_bool($order, 'is_reduce_only', $reduceOnlyInitial);
         $clientOrderId = $this->safe_string($order, 'text');
         if ($clientOrderId === null) {
-            if (is_array($order) && array_key_exists('initial' ?? '', $order)) {
+            if (is_array($order) && array_key_exists('initial', $order)) {
                 $clientOrderId = $this->safe_string($initial, 'text');
-            } elseif (is_array($order) && array_key_exists('trigger' ?? '', $order)) {
+            } elseif (is_array($order) && array_key_exists('trigger', $order)) {
                 $triggerOrder = $this->safe_dict($order, 'trigger', array());
                 $clientOrderId = $this->safe_string($triggerOrder, 'text');
             }
         }
+        $orderId = $this->safe_string($order, 'id');
+        $datetime = $this->iso8601($timestamp);
+        $absoluteAmount = Precise::string_abs($amount);
+        $absoluteCost = Precise::string_abs($cost);
+        $feeValue = $multipleFeeCurrencies ? null : $this->safe_dict($fees, 0);
+        $feesValue = $multipleFeeCurrencies ? $fees : array();
         return $this->safe_order(array(
-            'id' => $this->safe_string($order, 'id'),
+            'id' => $orderId,
             'clientOrderId' => $clientOrderId,
             'timestamp' => $timestamp,
-            'datetime' => $this->iso8601($timestamp),
+            'datetime' => $datetime,
             'lastTradeTimestamp' => $lastTradeTimestamp,
             'status' => $status,
             'symbol' => $symbol,
@@ -5401,15 +6987,34 @@ class gate extends Exchange {
             'price' => $price,
             'triggerPrice' => $triggerPrice,
             'average' => $average,
-            'amount' => Precise::string_abs($amount),
-            'cost' => Precise::string_abs($cost),
+            'amount' => $absoluteAmount,
+            'cost' => $absoluteCost,
             'filled' => null,
             'remaining' => $remaining,
-            'fee' => $multipleFeeCurrencies ? null : $this->safe_dict($fees, 0),
-            'fees' => $multipleFeeCurrencies ? $fees : array(),
+            'fee' => $feeValue,
+            'fees' => $feesValue,
             'trades' => null,
             'info' => $order,
         ), $market);
+    }
+
+    public function gate_client_order_id(string $clientOrderId): string {
+        /**
+         * @ignore
+         * normalize the Gate text field for order creation and lookup
+         */
+        $text = str_starts_with($clientOrderId, 't-') ? $clientOrderId : ('t-' . $clientOrderId);
+        $textLength = mb_strlen($text);
+        if ($textLength > 30) {
+            throw new BadRequest($this->id . ' clientOrderId must be at most 28 bytes excluding the t- prefix');
+        }
+        $allowed = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-.';
+        for ($i = 2; $i < $textLength; $i++) {
+            if (mb_strpos($allowed, mb_substr($text, $i, $i + 1 - $i)) === false) {
+                throw new BadRequest($this->id . ' clientOrderId can only contain ASCII letters, digits, underscores, hyphens and dots');
+            }
+        }
+        return $text;
     }
 
     public function fetch_order_request(string $id, ?string $symbol = null, $params = array()): array {
@@ -5417,23 +7022,28 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $trigger = $this->safe_bool_n($params, array( 'trigger', 'is_stop_order', 'stop' ), false);
-        $paramsOmitted = $this->omit($params, array( 'is_stop_order', 'stop', 'trigger' ));
+        $trigger = $this->safe_bool_n($params, array('trigger', 'is_stop_order', 'stop'), false);
+        $paramsOmitted = $this->omit($params, array('is_stop_order', 'stop', 'trigger'));
         $clientOrderIdRaw = $this->safe_string_2($paramsOmitted, 'text', 'clientOrderId');
         $orderId = $id;
         if ($clientOrderIdRaw !== null) {
-            if (!str_starts_with($clientOrderIdRaw, 't')) {
-                $orderId = 't-' . $clientOrderIdRaw;
-            } else {
-                $orderId = $clientOrderIdRaw;
-            }
+            $orderId = $this->gate_client_order_id($clientOrderIdRaw);
         }
-        $paramsOrder = ($clientOrderIdRaw !== null) ? $this->omit($paramsOmitted, array( 'text', 'clientOrderId' )) : $paramsOmitted;
+        $paramsOrder = ($clientOrderIdRaw !== null) ? $this->omit($paramsOmitted, array('text', 'clientOrderId')) : $paramsOmitted;
         list($type, $query) = $this->handle_market_type_and_params('fetchOrder', $market, $paramsOrder);
         $contract = ($type === 'swap') || ($type === 'future') || ($type === 'option');
-        list($request, $requestParams) = $contract ? $this->prepare_request($market, $type, $query) : $this->spot_order_prepare_request($market, $trigger, $query);
-        $request['order_id'] = (string) $orderId;
-        return array( $request, $requestParams );
+        if ($contract) {
+            list($contractRequest, $contractParams) = $this->prepare_request($market, $type, $query);
+            $contractOrder = $this->extend($contractRequest, array(
+                'order_id' => $orderId,
+            ));
+            return array($contractOrder, $contractParams);
+        }
+        list($request, $requestParams) = $this->spot_order_prepare_request($market, $trigger, $query);
+        $spotOrder = $this->extend($request, array(
+            'order_id' => $orderId,
+        ));
+        return array($spotOrder, $requestParams);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -5447,16 +7057,18 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $id Order $id
-         * @param {string} $symbol Unified $market $symbol, *required for spot and margin*
+         * @param {string} $id Order id
+         * @param {string} $symbol Unified market symbol, *required for spot and margin*
          * @param {array} [$params] Parameters specified by the exchange api
-         * @param {bool} [$params->trigger] True if the order being fetched is a $trigger order
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {string} [$params->type] 'spot', 'swap', or 'future', if not provided $this->options['defaultMarginMode'] is used
-         * @param {string} [$params->settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - $market settle currency is used if $symbol !== null, default="usdt" for swap and "btc" for future
-         * @param {bool} [$params->unifiedAccount] set to true for fetching a unified account order
-         * @return An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {bool} [$params.trigger] True if the order being fetched is a trigger order
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {string} [$params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
+         * @param {string} [$params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
+         * @param {bool} [$params.unifiedAccount] set to true for fetching a unified account order
+         * @param {boolean} [$params.stock] select the stock account when no symbol is supplied
+         * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5466,33 +7078,51 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            $history = $this->fetch_stock_orders($market, false, null, null, $this->extend($params, array(
+                'order_ids' => $id,
+            )));
+            $found = $this->index_by($history, 'id');
+            if (is_array($found) && array_key_exists($id ?? '', $found)) {
+                return $found[$id];
+            }
+            $pending = $this->fetch_stock_orders($market, true, null, null, $params);
+            $openOrders = $this->index_by($pending, 'id');
+            if (is_array($openOrders) && array_key_exists($id ?? '', $openOrders)) {
+                return $openOrders[$id];
+            }
+            throw new OrderNotFound($this->id . ' fetchOrder() stock order not found ' . $id);
+        }
         $type = $this->handle_market_type_and_params('fetchOrder', $market, $params)[0];
-        $trigger = $this->safe_bool_n($params, array( 'trigger', 'is_stop_order', 'stop' ), false);
+        $trigger = $this->safe_bool_n($params, array('trigger', 'is_stop_order', 'stop'), false);
         list($request, $requestParams) = $this->fetch_order_request($id, $symbol, $params);
+        $orderRequest = $this->extend($request, $requestParams);
         if ($type === 'spot' || $type === 'margin') {
             if ($trigger) {
-                $response = $this->privateSpotGetPriceOrdersOrderId($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateSpotGetOrdersOrderId($this->extend($request, $requestParams));
+                $spotTrigger = $this->privateSpotGetPriceOrdersOrderId($orderRequest);
+                return $this->parse_order($spotTrigger, $market);
             }
+            $spotOrder = $this->privateSpotGetOrdersOrderId($orderRequest);
+            return $this->parse_order($spotOrder, $market);
         } elseif ($type === 'swap') {
             if ($trigger) {
-                $response = $this->privateFuturesGetSettlePriceOrdersOrderId($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateFuturesGetSettleOrdersOrderId($this->extend($request, $requestParams));
+                $swapTrigger = $this->privateFuturesGetSettlePriceOrdersOrderId($orderRequest);
+                return $this->parse_order($swapTrigger, $market);
             }
+            $swapOrder = $this->privateFuturesGetSettleOrdersOrderId($orderRequest);
+            return $this->parse_order($swapOrder, $market);
         } elseif ($type === 'future') {
             if ($trigger) {
-                $response = $this->privateDeliveryGetSettlePriceOrdersOrderId($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateDeliveryGetSettleOrdersOrderId($this->extend($request, $requestParams));
+                $futureTrigger = $this->privateDeliveryGetSettlePriceOrdersOrderId($orderRequest);
+                return $this->parse_order($futureTrigger, $market);
             }
+            $futureOrder = $this->privateDeliveryGetSettleOrdersOrderId($orderRequest);
+            return $this->parse_order($futureOrder, $market);
         } elseif ($type === 'option') {
-            $response = $this->privateOptionsGetOrdersOrderId($this->extend($request, $requestParams));
-        } else {
-            throw new NotSupported($this->id . ' fetchOrder() not support this market type');
+            $optionOrder = $this->privateOptionsGetOrdersOrderId($orderRequest);
+            return $this->parse_order($optionOrder, $market);
         }
-        return $this->parse_order($response, $market);
+        throw new NotSupported($this->id . ' fetchOrder() not support this market type');
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -5500,23 +7130,25 @@ class gate extends Exchange {
          * fetch all unfilled currently open orders
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true for fetching trigger orders
-         * @param {string} [$params->type] spot, margin, swap or future, if not provided $this->options['defaultType'] is used
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided $this->options['defaultMarginMode'] is used
-         * @param {bool} [$params->unifiedAccount] set to true for fetching unified account orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] true for fetching trigger orders
+         * @param {string} [$params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
+         * @param {bool} [$params.unifiedAccount] set to true for fetching unified account orders
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_status('open', $symbol, $since, $limit, $params);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple closed orders made by the user
+         * fetch Gate's finished history, including canceled and partially filled orders
          *
          * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
          * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
@@ -5526,37 +7158,98 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true for fetching trigger orders
-         * @param {string} [$params->type] spot, swap or future, if not provided $this->options['defaultType'] is used
-         * @param {string} [$params->marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided $this->options['defaultMarginMode'] is used
-         * @param {boolean} [$params->historical] *swap only* true for using historical endpoint
-         * @param {bool} [$params->unifiedAccount] set to true for fetching unified account orders
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] true for fetching trigger orders
+         * @param {string} [$params.type] spot, swap or future, if not provided this.options['defaultType'] is used
+         * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
+         * @param {boolean} [$params.historical] *swap only* true for using historical endpoint
+         * @param {bool} [$params.unifiedAccount] set to true for fetching unified account orders
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
+         */
+        return $this->fetch_finished_orders('fetchClosedOrders', $symbol, $since, $limit, $params);
+    }
+
+    public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
+        /**
+         * fetch filled and canceled orders together
+         *
+         * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+         * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+         *
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] earliest order timestamp in milliseconds
+         * @param {int} [$limit] maximum number of finished orders to search
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [$params.trigger] fetch trigger orders
+         * @param {int} [$params.until] latest order timestamp in milliseconds
+         * @param {bool} [$params.historical] use perpetual order history by time range
+         * @param {bool} [$params.paginate] paginate results
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+         */
+        return $this->fetch_finished_orders('fetchCanceledAndClosedOrders', $symbol, $since, $limit, $params);
+    }
+
+    public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
+        /**
+         * fetch canceled orders from Gate's finished order history
+         *
+         * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+         * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+         *
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] earliest order timestamp in milliseconds
+         * @param {int} [$limit] maximum number of finished orders to search
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [$params.trigger] fetch trigger orders
+         * @param {int} [$params.until] latest order timestamp in milliseconds
+         * @param {bool} [$params.historical] use perpetual order history by time range
+         * @param {bool} [$params.paginate] paginate results
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+         */
+        $orders = $this->fetch_finished_orders('fetchCanceledOrders', $symbol, $since, $limit, $params);
+        $canceled = $this->filter_by($orders, 'status', 'canceled');
+        return $this->filter_by_limit($canceled, $limit, 'timestamp', $since !== null);
+    }
+
+    public function fetch_finished_orders(string $method, ?string $symbol, ?int $since, ?int $limit, array $orderParams): array {
+        /**
+         * @ignore
+         * Gate lists filled and canceled orders together
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
-        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchClosedOrders', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($orderParams, $method, 'paginate', false);
         if ($paginate) {
-            // see https://github.com/ccxt/ccxt/issues/22825
-            return $this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsPaginate);
+            // Advance on every finished order, even when a page contains no cancellations.
+            $pageParams = $this->extend($paramsPaginate, array(
+                'paginate' => false,
+            ));
+            $historyLimit = ($method === 'fetchCanceledOrders') ? null : $limit;
+            return $this->fetch_paginated_call_dynamic('fetchCanceledAndClosedOrders', $symbol, $since, $historyLimit, $pageParams);
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
-        $type = $this->handle_market_type_and_params('fetchClosedOrders', $market, $paramsPaginate)[0];
-        list($useHistorical, $paramsHistorical) = $this->handle_option_bool_and_params($paramsPaginate, 'fetchClosedOrders', 'historical', false);
-        if (!$useHistorical && (($since === null && $until === null) || ($type !== 'swap'))) {
+        $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
+        $type = $this->handle_market_type_and_params($method, $market, $paramsPaginate)[0];
+        list($useHistorical, $paramsHistorical) = $this->handle_option_bool_and_params($paramsPaginate, $method, 'historical', false);
+        $trigger = $this->safe_bool_2($paramsHistorical, 'trigger', 'stop', false);
+        if ($trigger || ($type !== 'swap') || (!$useHistorical && ($since === null) && ($until === null))) {
             return $this->fetch_orders_by_status('finished', $symbolResolved, $since, $limit, $paramsHistorical);
         }
         list($request, $paramsRequest) = $this->prepare_request($market, $type, $this->omit($paramsHistorical, 'type'));
@@ -5587,7 +7280,11 @@ class gate extends Exchange {
         if ($spot && ($trigger === true)) {
             $request = $this->omit($request, 'account');
         }
-        $request['status'] = ($status === 'closed') ? 'finished' : $status;
+        $requestStatus = $status;
+        if ($status === 'closed') {
+            $requestStatus = 'finished';
+        }
+        $request['status'] = $requestStatus;
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
@@ -5605,10 +7302,10 @@ class gate extends Exchange {
         if ($lastId !== null) {
             $request['last_id'] = $lastId;
         }
-        return array( $request, $finalParams );
+        return array($request, $finalParams);
     }
 
-    public function fetch_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
+    public function fetch_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -5617,41 +7314,21 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
-        $trigger = $this->safe_bool_2($params, 'trigger', 'stop');
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            return $this->fetch_stock_orders($market, $status === 'open', $since, $limit, $params);
+        }
+        $symbolResolved = ($market !== null) ? $market['symbol'] : null;
+        $triggerValue = $this->safe_bool_2($params, 'trigger', 'stop');
+        $trigger = $triggerValue === true;
         $type = $this->handle_market_type_and_params('fetchOrdersByStatus', $market, $params)[0];
         // don't omit here, omits done in prepareOrdersByStatusRequest
         list($request, $requestParams) = $this->prepare_orders_by_status_request($status, $symbolResolved, $since, $limit, $params);
-        $spot = ($type === 'spot') || ($type === 'margin');
-        $openStatus = ($status === 'open');
-        $openSpotOrders = $spot && $openStatus && ($trigger !== true);
-        if ($spot) {
-            if ($trigger !== true) {
-                if ($openStatus) {
-                    $response = $this->privateSpotGetOpenOrders($this->extend($request, $requestParams));
-                } else {
-                    $response = $this->privateSpotGetOrders($this->extend($request, $requestParams));
-                }
-            } else {
-                $response = $this->privateSpotGetPriceOrders($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'swap') {
-            if ($trigger === true) {
-                $response = $this->privateFuturesGetSettlePriceOrders($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateFuturesGetSettleOrders($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'future') {
-            if ($trigger === true) {
-                $response = $this->privateDeliveryGetSettlePriceOrders($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateDeliveryGetSettleOrders($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'option') {
-            $response = $this->privateOptionsGetOrders($this->extend($request, $requestParams));
-        } else {
-            throw new NotSupported($this->id . ' fetchOrders() not support this market type');
-        }
+        $result = $this->request_orders_by_status($type, $status, $trigger, $this->extend($request, $requestParams));
+        $orders = $this->parse_orders($result, $market, $since, $limit);
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limit);
+    }
+
+    public function request_orders_by_status(string $type, string $status, bool $trigger, array $request): array {
         //
         // spot open orders
         //
@@ -5798,18 +7475,35 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        $result = $response;
-        if ($openSpotOrders) {
+        if ($type === 'spot' || $type === 'margin') {
+            if ($trigger) {
+                return $this->privateSpotGetPriceOrders($request);
+            }
+            if ($status !== 'open') {
+                return $this->privateSpotGetOrders($request);
+            }
+            $response = $this->privateSpotGetOpenOrders($request);
             $spotResult = array();
             for ($i = 0; $i < count($response); $i++) {
                 $responseEntry = $this->safe_dict($response, $i, array());
-                $ordersInner = $this->safe_value($responseEntry, 'orders');
-                $spotResult = $this->array_concat($spotResult, $ordersInner);
+                $ordersInner = $this->safe_list($responseEntry, 'orders', array());
+                $spotResult = array_merge($spotResult, $ordersInner);
             }
-            $result = $spotResult;
+            return $spotResult;
+        } elseif ($type === 'swap') {
+            if ($trigger) {
+                return $this->privateFuturesGetSettlePriceOrders($request);
+            }
+            return $this->privateFuturesGetSettleOrders($request);
+        } elseif ($type === 'future') {
+            if ($trigger) {
+                return $this->privateDeliveryGetSettlePriceOrders($request);
+            }
+            return $this->privateDeliveryGetSettleOrders($request);
+        } elseif ($type === 'option') {
+            return $this->privateOptionsGetOrders($request);
         }
-        $orders = $this->parse_orders($result, $market, $since, $limit);
-        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limit);
+        throw new NotSupported($this->id . ' fetchOrders() not support this market type');
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -5823,13 +7517,15 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $id Order $id
-         * @param {string} $symbol Unified $market $symbol
+         * @param {string} $id Order id
+         * @param {string} $symbol Unified market symbol
          * @param {array} [$params] Parameters specified by the exchange api
-         * @param {bool} [$params->trigger] True if the order to be cancelled is a $trigger order
-         * @param {bool} [$params->unifiedAccount] set to true for canceling unified account orders
-         * @return An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {bool} [$params.trigger] True if the order to be cancelled is a trigger order
+         * @param {bool} [$params.unifiedAccount] set to true for canceling unified account orders
+         * @param {boolean} [$params.stock] select the stock account when no symbol is supplied
+         * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5839,34 +7535,25 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $trigger = $this->safe_bool_n($params, array( 'is_stop_order', 'stop', 'trigger' ), false);
-        $paramsOmitted = $this->omit($params, array( 'is_stop_order', 'stop', 'trigger' ));
-        list($type, $query) = $this->handle_market_type_and_params('cancelOrder', $market, $paramsOmitted);
-        list($request, $requestParams) = ($type === 'spot' || $type === 'margin') ? $this->spot_order_prepare_request($market, $trigger, $query) : $this->prepare_request($market, $type, $query);
-        $request['order_id'] = $id;
-        if ($type === 'spot' || $type === 'margin') {
-            if ($trigger) {
-                $response = $this->privateSpotDeletePriceOrdersOrderId($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateSpotDeleteOrdersOrderId($this->extend($request, $requestParams));
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            if ($this->safe_bool_2($params, 'trigger', 'stop', false)) {
+                throw new NotSupported($this->id . ' cancelOrder() does not support stock trigger orders');
             }
-        } elseif ($type === 'swap') {
-            if ($trigger) {
-                $response = $this->privateFuturesDeleteSettlePriceOrdersOrderId($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateFuturesDeleteSettleOrdersOrderId($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'future') {
-            if ($trigger) {
-                $response = $this->privateDeliveryDeleteSettlePriceOrdersOrderId($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateDeliveryDeleteSettleOrdersOrderId($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'option') {
-            $response = $this->privateOptionsDeleteOrdersOrderId($this->extend($request, $requestParams));
-        } else {
-            throw new NotSupported($this->id . ' cancelOrder() not support this market type');
+            $response = $this->privateStockDeleteOrdersOrderId(array(
+                'order_id' => $id,
+            ));
+            return $this->safe_order(array(
+                'id' => $id,
+                'symbol' => $symbol,
+                'info' => $response,
+            ), $market);
         }
+        $trigger = $this->safe_bool_n($params, array('is_stop_order', 'stop', 'trigger'), false);
+        $paramsOmitted = $this->omit($params, array('is_stop_order', 'stop', 'trigger'));
+        list($type, $query) = $this->handle_market_type_and_params('cancelOrder', $market, $paramsOmitted);
+        list($baseRequest, $requestParams) = ($type === 'spot' || $type === 'margin') ? $this->spot_order_prepare_request($market, $trigger, $query) : $this->prepare_request($market, $type, $query);
+        $request = $baseRequest;
+        $request['order_id'] = $id;
         //
         // spot
         //
@@ -5948,21 +7635,47 @@ class gate extends Exchange {
         //         "iceberg": "0",
         //     }
         //
-        return $this->parse_order($response, $market);
+        $orderRequest = $this->extend($request, $requestParams);
+        if ($type === 'spot' || $type === 'margin') {
+            if ($trigger) {
+                $spotTrigger = $this->privateSpotDeletePriceOrdersOrderId($orderRequest);
+                return $this->parse_order($spotTrigger, $market);
+            }
+            $spotOrder = $this->privateSpotDeleteOrdersOrderId($orderRequest);
+            return $this->parse_order($spotOrder, $market);
+        } elseif ($type === 'swap') {
+            if ($trigger) {
+                $swapTrigger = $this->privateFuturesDeleteSettlePriceOrdersOrderId($orderRequest);
+                return $this->parse_order($swapTrigger, $market);
+            }
+            $swapOrder = $this->privateFuturesDeleteSettleOrdersOrderId($orderRequest);
+            return $this->parse_order($swapOrder, $market);
+        } elseif ($type === 'future') {
+            if ($trigger) {
+                $futureTrigger = $this->privateDeliveryDeleteSettlePriceOrdersOrderId($orderRequest);
+                return $this->parse_order($futureTrigger, $market);
+            }
+            $futureOrder = $this->privateDeliveryDeleteSettleOrdersOrderId($orderRequest);
+            return $this->parse_order($futureOrder, $market);
+        } elseif ($type === 'option') {
+            $optionOrder = $this->privateOptionsDeleteOrdersOrderId($orderRequest);
+            return $this->parse_order($optionOrder, $market);
+        }
+        throw new NotSupported($this->id . ' cancelOrder() not support this market type');
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
          * cancel multiple orders
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-$id-list
-         * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-$id-list-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-id-list
+         * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-id-list-2
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->unifiedAccount] set to true for canceling unified account orders
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @param {bool} [$params.unifiedAccount] set to true for canceling unified account orders
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5972,25 +7685,32 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            throw new NotSupported($this->id . ' cancelOrders() does not support stocks, use cancelOrder() for each order');
+        }
         $defaultSettle = null;
         if ($market === null) {
             $defaultSettle = 'usdt';
         } else {
-            $defaultSettle = $market['settle'];
+            $defaultSettle = $this->safe_string($market, 'settleId');
         }
         $settle = $this->safe_string_lower($params, 'settle', $defaultSettle);
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrders', $market, $params);
+        if (($type !== 'spot') && ($type !== 'swap')) {
+            throw new NotSupported($this->id . ' cancelOrders() only supports spot and swap markets');
+        }
         $isSpot = ($type === 'spot');
         if ($isSpot && ($symbol === null)) {
             throw new ArgumentsRequired($this->id . ' cancelOrders requires a symbol argument for spot markets');
         }
         if ($isSpot) {
             $ordersRequests = array();
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
             for ($i = 0; $i < count($ids); $i++) {
                 $id = $this->safe_string($ids, $i, '');
                 $orderItem = array(
                     'id' => $id,
-                    'symbol' => $symbol,
+                    'symbol' => $marketSymbol,
                 );
                 $ordersRequests[] = $orderItem;
             }
@@ -5999,25 +7719,25 @@ class gate extends Exchange {
         $request = array(
             'settle' => $settle,
         );
-        $finalList = array( $request ); // hacky but needs to be done here
+        $finalList = array($request); // hacky but needs to be done here
         for ($i = 0; $i < count($ids); $i++) {
             $finalList[] = $this->safe_string($ids, $i, '');
         }
         $response = $this->privateFuturesPostSettleBatchCancelOrders($finalList);
-        return $this->parse_orders($response);
+        return $this->parse_gate_batch_orders($response, true);
     }
 
     public function cancel_orders_for_symbols(array $orders, $params = array()): array {
         /**
-         * cancel multiple $orders for multiple symbols
+         * cancel multiple orders for multiple symbols
          *
-         * @see https://www.gate.com/en-eu/docs/developers/apiv4/#cancel-a-batch-of-$orders-with-an-$id-list
+         * @see https://www.gate.com/en-eu/docs/developers/apiv4/#cancel-a-batch-of-orders-with-an-id-list
          *
-         * @param {CancellationRequest[]} $orders list of $order ids with $symbol, example [array("id" => "a", "symbol" => "BTC/USDT"), array("id" => "b", "symbol" => "ETH/USDT")]
+         * @param {CancellationRequest[]} $orders list of order ids with symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] client $order ids
-         * @param {bool} [$params->unifiedAccount] set to true for canceling unified account $orders
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
+         * @param {string[]} [$params.clientOrderIds] client order ids
+         * @param {bool} [$params.unifiedAccount] set to true for canceling unified account orders
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6028,7 +7748,10 @@ class gate extends Exchange {
             $order = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($order, 'symbol');
             $market = $this->market($symbol);
-            if (!$this->safe_bool($market, 'spot', false)) {
+            if ($this->is_gate_stock($market)) {
+                throw new NotSupported($this->id . ' cancelOrdersForSymbols() does not support stocks');
+            }
+            if (!$market['spot']) {
                 throw new NotSupported($this->id . ' cancelOrdersForSymbols() supports only spot markets');
             }
             $id = $this->safe_string($order, 'id');
@@ -6047,7 +7770,24 @@ class gate extends Exchange {
         //     }
         // ]
         //
-        return $this->parse_orders($response);
+        return $this->parse_gate_batch_orders($response, true);
+    }
+
+    public function parse_gate_batch_orders(array $response, bool $canceled): array {
+        /**
+         * @ignore
+         * preserve batch result order and normalize successful cancellation acknowledgements
+         */
+        $orders = array();
+        for ($i = 0; $i < count($response); $i++) {
+            $item = $this->safe_dict($response, $i, array());
+            $order = $this->parse_order($item);
+            if ($canceled && $this->safe_bool($item, 'succeeded', false)) {
+                $order['status'] = 'canceled';
+            }
+            $orders[] = $order;
+        }
+        return $orders;
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -6061,11 +7801,13 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->unifiedAccount] set to true for canceling unified account orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.unifiedAccount] set to true for canceling unified account orders
+         * @param {boolean} [$params.stock] cancel all orders in the stock account when no symbol is supplied
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6075,33 +7817,22 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
+        if ($this->is_gate_stock($market)) {
+            // Gate's stock bulk cancel endpoint cannot be scoped to one symbol.
+            throw new NotSupported($this->id . ' cancelAllOrders() cannot cancel stocks by symbol');
+        }
+        if (($symbol === null) && $this->safe_bool($params, 'stock', false)) {
+            $filters = $this->omit($params, 'stock');
+            if (count($filters) > 0) {
+                throw new NotSupported($this->id . ' stock order cancellation cannot be filtered');
+            }
+            $this->privateStockDeleteOrders();
+            return array();
+        }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         list($type, $query) = $this->handle_market_type_and_params('cancelAllOrders', $market, $paramsOmitted);
         list($request, $requestParams) = ($type === 'spot') ? $this->multi_order_spot_prepare_request($market, $trigger, $query) : $this->prepare_request($market, $type, $query);
-        if ($type === 'spot' || $type === 'margin') {
-            if ($trigger === true) {
-                $response = $this->privateSpotDeletePriceOrders($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateSpotDeleteOrders($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'swap') {
-            if ($trigger === true) {
-                $response = $this->privateFuturesDeleteSettlePriceOrders($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateFuturesDeleteSettleOrders($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'future') {
-            if ($trigger === true) {
-                $response = $this->privateDeliveryDeleteSettlePriceOrders($this->extend($request, $requestParams));
-            } else {
-                $response = $this->privateDeliveryDeleteSettleOrders($this->extend($request, $requestParams));
-            }
-        } elseif ($type === 'option') {
-            $response = $this->privateOptionsDeleteOrders($this->extend($request, $requestParams));
-        } else {
-            throw new NotSupported($this->id . ' cancelAllOrders() not support this market type');
-        }
         //
         //    [
         //        {
@@ -6130,22 +7861,41 @@ class gate extends Exchange {
         //        ...
         //    ]
         //
-        return $this->parse_orders($response, $market);
+        $orderRequest = $this->extend($request, $requestParams);
+        if ($type === 'spot' || $type === 'margin') {
+            if ($trigger === true) {
+                return $this->parse_orders($this->privateSpotDeletePriceOrders($orderRequest), $market);
+            }
+            return $this->parse_orders($this->privateSpotDeleteOrders($orderRequest), $market);
+        } elseif ($type === 'swap') {
+            if ($trigger === true) {
+                return $this->parse_orders($this->privateFuturesDeleteSettlePriceOrders($orderRequest), $market);
+            }
+            return $this->parse_orders($this->privateFuturesDeleteSettleOrders($orderRequest), $market);
+        } elseif ($type === 'future') {
+            if ($trigger === true) {
+                return $this->parse_orders($this->privateDeliveryDeleteSettlePriceOrders($orderRequest), $market);
+            }
+            return $this->parse_orders($this->privateDeliveryDeleteSettleOrders($orderRequest), $market);
+        } elseif ($type === 'option') {
+            return $this->parse_orders($this->privateOptionsDeleteOrders($orderRequest), $market);
+        }
+        throw new NotSupported($this->id . ' cancelAllOrders() not support this market type');
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#transfer-between-trading-accounts
          *
-         * @param {string} $code unified $currency $code for $currency being transferred
-         * @param {float} $amount the $amount of $currency to transfer
-         * @param {string} $fromAccount the account to transfer $currency from
-         * @param {string} $toAccount the account to transfer $currency to
+         * @param {string} $code unified currency code for currency being transferred
+         * @param {float} $amount the amount of currency to transfer
+         * @param {string} $fromAccount the account to transfer currency from
+         * @param {string} $toAccount the account to transfer currency to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->symbol] Unified $market $symbol *required for type == margin*
-         * @return A ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {string} [$params.symbol] Unified market symbol *required for type == margin*
+         * @return A {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6155,10 +7905,10 @@ class gate extends Exchange {
         $toId = $this->convert_type_to_account($toAccount);
         $truncated = $this->currency_to_precision($code, $amount);
         $request = array(
-            'currency' => $currency['id'], // todo: currencies have network-junctions
+            'currency' => $currency['id'],
             'amount' => $truncated,
         );
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         if (!(is_array($accountsByType) && array_key_exists($fromId ?? '', $accountsByType))) {
             $request['from'] = 'margin';
             $request['currency_pair'] = $fromId;
@@ -6185,7 +7935,7 @@ class gate extends Exchange {
         $isMarginTransfer = ($fromId === 'margin') || ($toId === 'margin');
         $query = $params;
         if ($isMarginTransfer) {
-            $query = $this->omit($params, 'symbol');
+            $query = $this->omit($query, 'symbol');
         }
         $response = $this->privateWalletPostTransfers($this->extend($request, $query));
         //
@@ -6225,17 +7975,17 @@ class gate extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-$leverage
-         * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-$leverage-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-leverage
+         * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-leverage-2
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -6264,13 +8014,6 @@ class gate extends Exchange {
         } else {
             $request['leverage'] = $stringifiedMargin;
         }
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->privateFuturesPostSettlePositionsContractLeverage($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->privateDeliveryPostSettlePositionsContractLeverage($this->extend($request, $query));
-        } else {
-            throw new NotSupported($this->id . ' setLeverage() not support this market type');
-        }
         //
         //     {
         //         "value": "0",
@@ -6298,7 +8041,12 @@ class gate extends Exchange {
         //         "liq_price": "0"
         //     }
         //
-        return $response;
+        if ($market['swap']) {
+            return $this->privateFuturesPostSettlePositionsContractLeverage($this->extend($request, $query));
+        } elseif ($market['future']) {
+            return $this->privateDeliveryPostSettlePositionsContractLeverage($this->extend($request, $query));
+        }
+        throw new NotSupported($this->id . ' setLeverage() not support this market type');
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -6466,28 +8214,29 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if ($this->is_gate_stock($market)) {
+            $holdings = $this->fetch_positions(array($symbol), $params);
+            $count = count($holdings);
+            if ($count === 0) {
+                throw new NullResponse($this->id . ' fetchPosition() no stock holding for ' . $symbol);
+            }
+            return $holdings[0];
+        }
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchPosition() supports contract markets only');
         }
-        list($request, $paramsValue) = $this->prepare_request($market, $this->safe_string($market, 'type'), $params);
+        list($request, $paramsValue) = $this->prepare_request($market, $market['type'], $params);
         $extendedRequest = $this->extend($request, $paramsValue);
-        $response = null;
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->privateFuturesGetSettlePositionsContract($extendedRequest);
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->privateDeliveryGetSettlePositionsContract($extendedRequest);
-        } elseif ($market['type'] === 'option') {
-            $response = $this->privateOptionsGetPositionsContract($extendedRequest);
-        }
         //
         // swap and future
         //
@@ -6544,10 +8293,23 @@ class gate extends Exchange {
         //         "pending_orders": 0
         //     }
         //
-        if ($response === null) {
-            throw new NullResponse($this->id . ' fetchPosition() returned empty response');
+        if ($market['swap']) {
+            $swapPosition = $this->privateFuturesGetSettlePositionsContract($extendedRequest);
+            if ($swapPosition !== null) {
+                return $this->parse_position($swapPosition, $market);
+            }
+        } elseif ($market['future']) {
+            $futurePosition = $this->privateDeliveryGetSettlePositionsContract($extendedRequest);
+            if ($futurePosition !== null) {
+                return $this->parse_position($futurePosition, $market);
+            }
+        } elseif ($market['type'] === 'option') {
+            $optionPosition = $this->privateOptionsGetPositionsContract($extendedRequest);
+            if ($optionPosition !== null) {
+                return $this->parse_position($optionPosition, $market);
+            }
         }
-        return $this->parse_position($response, $market);
+        throw new NullResponse($this->id . ' fetchPosition() returned empty response');
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
@@ -6557,12 +8319,14 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
-         * @param {string[]|null} $symbols Not used by gate, but parsed internally by CCXT
+         * @param {string[]|undefined} $symbols Not used by gate, but parsed internally by CCXT
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
-         * @param {string} [$params->type] swap, future or option, if not provided $this->options['defaultType'] is used
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
+         * @param {string} [$params.type] swap, future or option, if not provided this.options['defaultType'] is used
+         * @param {boolean} [$params.stock] query the stock account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6575,6 +8339,45 @@ class gate extends Exchange {
                 $market = $this->market($symbolsNormalized[0]);
             }
         }
+        if ($this->is_gate_stock($market) || (($market === null) && $this->safe_bool($params, 'stock', false))) {
+            $stockRequest = $this->omit($params, 'stock');
+            if ($symbolsNormalized !== null) {
+                $count = count($symbolsNormalized);
+                if (($count === 1) && ($market !== null)) {
+                    $stockRequest['symbol'] = $market['id'];
+                }
+            }
+            $holdings = $this->privateStockGetPositions($stockRequest);
+            $stockData = $this->safe_dict($holdings, 'data', array());
+            $rows = $this->safe_list($stockData, 'list', array());
+            $positions = array();
+            for ($i = 0; $i < count($rows); $i++) {
+                $row = $this->safe_dict($rows, $i, array());
+                $base = $this->gate_stock_base($row);
+                $quote = $this->safe_string($row, 'quote_currency');
+                if (($base === null) || ($quote === null)) {
+                    continue;
+                }
+                $stockSymbol = $base . '/' . $quote;
+                if (($symbolsNormalized !== null) && !in_array($stockSymbol, $symbolsNormalized, true)) {
+                    continue;
+                }
+                $volume = $this->safe_string($row, 'volume');
+                $side = Precise::string_lt($volume, '0') ? 'short' : 'long';
+                $positions[] = $this->safe_position(array(
+                    'symbol' => $stockSymbol,
+                    'timestamp' => $this->safe_integer($holdings, 'timestamp'),
+                    'side' => $side,
+                    'contracts' => $this->parse_number(Precise::string_abs($volume)),
+                    'contractSize' => 1,
+                    'entryPrice' => $this->safe_number($row, 'avg_cost_price'),
+                    'markPrice' => $this->safe_number($row, 'last_price'),
+                    'unrealizedPnl' => $this->safe_number($row, 'position_pnl'),
+                    'info' => $row,
+                ));
+            }
+            return $positions;
+        }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPositions', $market, $params);
         $type = $marketType;
         if (($marketType === null) || ($marketType === 'spot')) {
@@ -6585,17 +8388,9 @@ class gate extends Exchange {
         if ($type === 'option') {
             if ($symbolsNormalized !== null) {
                 $marketId = $this->safe_string($market, 'id');
-                $optionParts = explode('-', $marketId);
+                $optionParts = explode('-', ($marketId));
                 $request['underlying'] = $this->safe_string($optionParts, 0);
             }
-        }
-        $response = null;
-        if ($type === 'swap') {
-            $response = $this->privateFuturesGetSettlePositions($this->extend($request, $query));
-        } elseif ($type === 'future') {
-            $response = $this->privateDeliveryGetSettlePositions($this->extend($request, $query));
-        } elseif ($type === 'option') {
-            $response = $this->privateOptionsGetPositions($this->extend($request, $query));
         }
         //
         // swap and future
@@ -6657,28 +8452,37 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        $responseList = array();
-        if ($response !== null) {
-            $responseList = $this->to_array($response);
+        if ($type === 'swap') {
+            $swapPositions = $this->privateFuturesGetSettlePositions($this->extend($request, $query));
+            $rows = ($swapPositions === null) ? array() : $this->to_array($swapPositions);
+            return $this->parse_positions($rows, $symbolsNormalized);
+        } elseif ($type === 'future') {
+            $futurePositions = $this->privateDeliveryGetSettlePositions($this->extend($request, $query));
+            $rows = ($futurePositions === null) ? array() : $this->to_array($futurePositions);
+            return $this->parse_positions($rows, $symbolsNormalized);
+        } elseif ($type === 'option') {
+            $optionPositions = $this->privateOptionsGetPositions($this->extend($request, $query));
+            $rows = ($optionPositions === null) ? array() : $this->to_array($optionPositions);
+            return $this->parse_positions($rows, $symbolsNormalized);
         }
-        return $this->parse_positions($responseList, $symbolsNormalized);
+        return $this->parse_positions(array(), $symbolsNormalized);
     }
 
     public function fetch_leverage_tiers(?array $symbols = null, $params = array()): array {
         /**
-         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, automatically paginating through all $contracts
+         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, automatically paginating through all contracts
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-risk-$limit-$tiers
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-risk-$limit-$tiers-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers-2
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'swap' or 'future'
-         * @param {string} [$params->settle] settlement currency, default 'usdt' for swaps and 'btc' for futures
-         * @param {int} [$params->limit] number of $contracts per $request, between 1 and 100, default 100
-         * @param {int} [$params->offset] starting $contract $offset, default 0
-         * @param {string} [$params->contract] exchange-specific $contract id to fetch $tiers for a single $contract
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-$tiers-structure leverage $tiers structures~, indexed by market $symbols
+         * @param {string} [$params.type] 'swap' or 'future'
+         * @param {string} [$params.settle] settlement currency, default 'usdt' for swaps and 'btc' for futures
+         * @param {int} [$params.limit] number of contracts per request, between 1 and 100, default 100
+         * @param {int} [$params.offset] starting contract offset, default 0
+         * @param {string} [$params.contract] exchange-specific contract id to fetch tiers for a single contract
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6689,19 +8493,18 @@ class gate extends Exchange {
             throw new BadRequest($this->id . ' fetchLeverageTiers only supports swap and future');
         }
         $requestedLimit = $this->safe_integer($requestParams, 'limit', 100);
-        $limit = $this->parse_to_int(($requestedLimit === null) ? 100 : max(1, min($requestedLimit, 100)));
+        $limit = 100;
+        if ($requestedLimit !== null) {
+            $limit = $this->parse_to_int(max(1, min($requestedLimit, 100)));
+        }
         $offset = $this->safe_integer($requestParams, 'offset', 0);
         $contract = $this->safe_string($requestParams, 'contract', '');
-        $paramsOmitted = $this->omit($requestParams, array( 'limit', 'offset' ));
+        $paramsOmitted = $this->omit($requestParams, array('limit', 'offset'));
         $request['limit'] = $limit;
         $tiers = array();
         while (true) {
             $request['offset'] = $offset;
-            if ($type === 'swap') {
-                $response = $this->publicFuturesGetSettleRiskLimitTiers($this->extend($request, $paramsOmitted));
-            } else {
-                $response = $this->publicDeliveryGetSettleRiskLimitTiers($this->extend($request, $paramsOmitted));
-            }
+            $response = $this->request_risk_limit_tiers($type, $this->extend($request, $paramsOmitted));
             // Each page contains all tiers for up to limit contracts, not limit rows.
             $grouped = array();
             if ($contract !== '') {
@@ -6710,26 +8513,26 @@ class gate extends Exchange {
                 $grouped = $this->group_by($response, 'contract');
             }
             $tiers = $this->extend($tiers, $grouped);
-            $contracts = is_array($grouped) ? array_keys($grouped) : array();
+            $contracts = (is_array($grouped) ? array_keys($grouped) : array());
             $numContracts = count($contracts);
             if (($contract !== '') || ($numContracts < $limit)) {
                 break;
             }
-            $offset = $this->sum($offset, $limit);
+            $offset = ($offset + $limit);
         }
         return $this->parse_leverage_tiers($tiers, $symbols);
     }
 
     public function fetch_market_leverage_tiers(string $symbol, $params = array()): array {
         /**
-         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single $market
+         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-risk-limit-tiers
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-risk-limit-tiers-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers-2
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -6740,6 +8543,15 @@ class gate extends Exchange {
         if ($type !== 'future' && $type !== 'swap') {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers only supports swap and future');
         }
+        if ($type === 'swap') {
+            $swapTiers = $this->publicFuturesGetSettleRiskLimitTiers($this->extend($request, $requestParams));
+            return $this->parse_market_leverage_tiers($swapTiers, $market);
+        }
+        $futureTiers = $this->publicDeliveryGetSettleRiskLimitTiers($this->extend($request, $requestParams));
+        return $this->parse_market_leverage_tiers($futureTiers, $market);
+    }
+
+    public function request_risk_limit_tiers(string $type, array $request): array {
         if ($type === 'swap') {
             //
             //     [
@@ -6752,11 +8564,9 @@ class gate extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->publicFuturesGetSettleRiskLimitTiers($this->extend($request, $requestParams));
-        } else {
-            $response = $this->publicDeliveryGetSettleRiskLimitTiers($this->extend($request, $requestParams));
+            return $this->publicFuturesGetSettleRiskLimitTiers($request);
         }
-        return $this->parse_market_leverage_tiers($response, $market);
+        return $this->publicDeliveryGetSettleRiskLimitTiers($request);
     }
 
     public function parse_emulated_leverage_tiers(array $info, ?array $market = null): array {
@@ -6801,7 +8611,7 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        if ((gettype($info) !== 'array' || array_keys($info) !== array_keys(array_keys($info)))) {
+        if (!(gettype($info) === 'array' && array_is_list($info))) {
             return $this->parse_emulated_leverage_tiers($info, $market);
         }
         $minNotional = 0;
@@ -6810,7 +8620,7 @@ class gate extends Exchange {
             $item = $this->safe_dict($info, $i);
             $maxNotional = $this->safe_number($item, 'risk_limit');
             $tiers[] = array(
-                'tier' => $this->sum($i, 1),
+                'tier' => ($i + 1),
                 'symbol' => $this->safe_string($market, 'symbol'),
                 'currency' => $this->safe_string($market, 'settle'),
                 'minNotional' => $minNotional,
@@ -6830,20 +8640,21 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay-2
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {string} $code unified $currency $code of the $currency to repay
-         * @param {float} $amount the $amount to repay
+         * @param {string} $symbol unified market symbol
+         * @param {string} $code unified currency code of the currency to repay
+         * @param {float} $amount the amount to repay
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->mode] 'all' or 'partial' payment mode, extra parameter required for isolated margin
-         * @param {string} [$params->id] '34267567' loan id, extra parameter required for isolated margin
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @param {string} [$params.mode] 'all' or 'partial' payment mode, extra parameter required for isolated margin
+         * @param {string} [$params.id] '34267567' loan id, extra parameter required for isolated margin
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $currency = $this->currency($code);
+        $currencyId = $this->safe_string($currency, 'id', '');
         $request = array(
-            'currency' => strtoupper($currency['id']), // todo: currencies have network-junctions
+            'currency' => strtoupper($currencyId),
             'amount' => $this->currency_to_precision($code, $amount),
         );
         $market = $this->market($symbol);
@@ -6862,31 +8673,31 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay
          *
-         * @param {string} $code unified $currency $code of the $currency to repay
-         * @param {float} $amount the $amount to repay
+         * @param {string} $code unified currency code of the currency to repay
+         * @param {float} $amount the amount to repay
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->mode] 'all' or 'partial' payment mode, extra parameter required for isolated margin
-         * @param {string} [$params->id] '34267567' loan id, extra parameter required for isolated margin
-         * @param {boolean} [$params->unifiedAccount] set to true for repaying in the unified account
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @param {string} [$params.mode] 'all' or 'partial' payment mode, extra parameter required for isolated margin
+         * @param {string} [$params.id] '34267567' loan id, extra parameter required for isolated margin
+         * @param {boolean} [$params.unifiedAccount] set to true for repaying in the unified account
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
         $currency = $this->currency($code);
+        $currencyId = $this->safe_string($currency, 'id', '');
         $request = array(
-            'currency' => strtoupper($currency['id']), // todo: currencies have network-junctions
+            'currency' => strtoupper($currencyId),
             'amount' => $this->currency_to_precision($code, $amount),
         );
         list($isUnifiedAccount, $paramsUnifiedAccount) = $this->handle_option_bool_and_params($params, 'repayCrossMargin', 'unifiedAccount', false);
         if ($isUnifiedAccount) {
             $request['type'] = 'repay';
-            $response = $this->privateUnifiedPostLoans($this->extend($request, $paramsUnifiedAccount));
+            return $this->parse_margin_loan($this->privateUnifiedPostLoans($this->extend($request, $paramsUnifiedAccount)), $currency);
         } else {
             // deprecated and not present in the exchange's docs but still works
-            $response = $this->privateMarginPostCrossRepayments($this->extend($request, $paramsUnifiedAccount));
-            $response = $this->safe_dict($response, 0);
+            $repayments = $this->privateMarginPostCrossRepayments($this->extend($request, $paramsUnifiedAccount));
             //
             //     [
             //         {
@@ -6903,8 +8714,8 @@ class gate extends Exchange {
             //         }
             //     ]
             //
+            return $this->parse_margin_loan($this->safe_dict($repayments, 0), $currency);
         }
-        return $this->parse_margin_loan($response, $currency);
     }
 
     public function borrow_isolated_margin(string $symbol, string $code, float $amount, $params = array()): array {
@@ -6913,19 +8724,20 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay-2
          *
-         * @param {string} $symbol unified $market $symbol, required for isolated margin
-         * @param {string} $code unified $currency $code of the $currency to borrow
-         * @param {float} $amount the $amount to borrow
+         * @param {string} $symbol unified market symbol, required for isolated margin
+         * @param {string} $code unified currency code of the currency to borrow
+         * @param {float} $amount the amount to borrow
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->rate] '0.0002' or '0.002' extra parameter required for isolated margin
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @param {string} [$params.rate] '0.0002' or '0.002' extra parameter required for isolated margin
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $currency = $this->currency($code);
+        $currencyId = $this->safe_string($currency, 'id', '');
         $request = array(
-            'currency' => strtoupper($currency['id']), // todo: currencies have network-junctions
+            'currency' => strtoupper($currencyId),
             'amount' => $this->currency_to_precision($code, $amount),
         );
         $market = $this->market($symbol);
@@ -6960,30 +8772,31 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay
          *
-         * @param {string} $code unified $currency $code of the $currency to borrow
-         * @param {float} $amount the $amount to borrow
+         * @param {string} $code unified currency code of the currency to borrow
+         * @param {float} $amount the amount to borrow
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->rate] '0.0002' or '0.002' extra parameter required for isolated margin
-         * @param {boolean} [$params->unifiedAccount] default true (set to false to use deprecated privateMarginPostCrossLoans method)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure~
+         * @param {string} [$params.rate] '0.0002' or '0.002' extra parameter required for isolated margin
+         * @param {boolean} [$params.unifiedAccount] default true (set to false to use deprecated privateMarginPostCrossLoans method)
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-loan-structure margin loan structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $this->load_unified_status();
         $currency = $this->currency($code);
+        $currencyId = $this->safe_string($currency, 'id', '');
         $request = array(
-            'currency' => strtoupper($currency['id']), // todo: currencies have network-junctions
+            'currency' => strtoupper($currencyId),
             'amount' => $this->currency_to_precision($code, $amount),
         );
         list($isUnifiedAccount, $paramsUnifiedAccount) = $this->handle_option_bool_and_params($params, 'borrowCrossMargin', 'unifiedAccount', false);
         if ($isUnifiedAccount) {
             $request['type'] = 'borrow';
-            $response = $this->privateUnifiedPostLoans($this->extend($request, $paramsUnifiedAccount));
+            return $this->parse_margin_loan($this->privateUnifiedPostLoans($this->extend($request, $paramsUnifiedAccount)), $currency);
         } else {
             // deprecated and not present in the exchange's docs
             // returns {"label":"REQUEST_FORBIDDEN","message":"Request is forbidden"}
-            $response = $this->privateMarginPostCrossLoans($this->extend($request, $paramsUnifiedAccount));
+            $loan = $this->privateMarginPostCrossLoans($this->extend($request, $paramsUnifiedAccount));
             //
             //     {
             //         "id": "17",
@@ -6998,8 +8811,8 @@ class gate extends Exchange {
             //         "unpaid_interest": "0.0000074393366667"
             //     }
             //
+            return $this->parse_margin_loan($loan, $currency);
         }
-        return $this->parse_margin_loan($response, $currency);
     }
 
     public function parse_margin_loan(?array $info, ?array $currency = null): array {
@@ -7059,18 +8872,18 @@ class gate extends Exchange {
 
     public function fetch_borrow_interest(?string $code = null, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch the $interest owed by the user for borrowing $currency for margin trading
+         * fetch the interest owed by the user for borrowing currency for margin trading
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#query-$interest-deduction-records
-         * @see https://www.gate.com/docs/developers/apiv4/en/#query-$interest-deduction-records-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-interest-deduction-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-interest-deduction-records-2
          *
-         * @param {string} [$code] unified $currency $code
-         * @param {string} [$symbol] unified $market $symbol when fetching $interest in isolated markets
-         * @param {int} [$since] the earliest time in ms to fetch borrow $interest for
+         * @param {string} [$code] unified currency code
+         * @param {string} [$symbol] unified market symbol when fetching interest in isolated markets
+         * @param {int} [$since] the earliest time in ms to fetch borrow interest for
          * @param {int} [$limit] the maximum number of structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unifiedAccount] set to true for fetching borrow $interest in the unified account
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=borrow-$interest-structure borrow $interest structures~
+         * @param {boolean} [$params.unifiedAccount] set to true for fetching borrow interest in the unified account
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=borrow-interest-structure borrow interest structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7094,21 +8907,24 @@ class gate extends Exchange {
         if ($limit !== null) {
             $requestUntil['limit'] = $limit;
         }
-        $response = null;
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchBorrowInterest', $paramsUntil, 'cross');
-        if ($isUnifiedAccount) {
-            $response = $this->privateUnifiedGetInterestRecords($this->extend($requestUntil, $paramsMarginMode));
-        } elseif ($marginMode === 'isolated') {
-            if ($market !== null) {
-                $requestUntil['currency_pair'] = $market['id'];
-            }
-            $response = $this->privateMarginGetUniInterestRecords($this->extend($requestUntil, $paramsMarginMode));
-        } elseif ($marginMode === 'cross') {
-            // deprecated and not present in the exchange's docs but still works
-            $response = $this->privateMarginGetCrossInterestRecords($this->extend($requestUntil, $paramsMarginMode));
+        $isolated = !$isUnifiedAccount && ($marginMode === 'isolated');
+        if ($isolated && ($market !== null)) {
+            $requestUntil['currency_pair'] = $market['id'];
         }
+        $response = $this->request_borrow_interest($isUnifiedAccount, $isolated, $this->extend($requestUntil, $paramsMarginMode));
         $interest = $this->parse_borrow_interests($response, $market);
         return $this->filter_by_currency_since_limit($interest, $code, $since, $limit);
+    }
+
+    public function request_borrow_interest(bool $isUnifiedAccount, bool $isolated, array $request): array {
+        if ($isUnifiedAccount === true) {
+            return $this->privateUnifiedGetInterestRecords($request);
+        } elseif ($isolated) {
+            return $this->privateMarginGetUniInterestRecords($request);
+        }
+        // cross: deprecated and not present in the exchange's docs but still works
+        return $this->privateMarginGetCrossInterestRecords($request);
     }
 
     public function parse_borrow_interest(array $info, ?array $market = null): array {
@@ -7140,27 +8956,45 @@ class gate extends Exchange {
         return $this->milliseconds() - $timeDifference;
     }
 
+    public function gate_amendment_json(array $request): string {
+        /**
+         * @ignore
+         * Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+         */
+        $orderId = $this->safe_string($request, 'order_id', '');
+        $digits = '0123456789';
+        if (($orderId === '') || str_starts_with($orderId, '0')) {
+            throw new InvalidOrder($this->id . ' requires a positive numeric order id');
+        }
+        for ($i = 0; $i < mb_strlen($orderId); $i++) {
+            if (mb_strpos($digits, mb_substr($orderId, $i, $i + 1 - $i)) === false) {
+                throw new InvalidOrder($this->id . ' requires a numeric order id');
+            }
+        }
+        $fields = $this->json($this->omit($request, 'order_id'));
+        $suffix = ($fields === '{}') ? '}' : (',' . mb_substr($fields, 1));
+        return '{"order_id":' . $orderId . $suffix;
+    }
+
     public function sign(string $path, array $api = array(), string $method = 'GET', $params = array()): array {
         $authentication = $api[0]; // public, private
         $type = $api[1]; // spot, margin, future, delivery
         $query = $this->omit($params, $this->extract_params($path));
+        if (!(gettype($params) === 'array' && array_is_list($params)) && (is_array($params) && array_key_exists('stock', $params))) {
+            $query = $this->omit($query, 'stock');
+        }
         $pathImploded = '';
         $bodyJson = null;
         $signedHeaders = null;
-        $containsSettle = mb_strpos($path, 'settle') > -1;
-        if ($containsSettle && (str_ends_with($path, 'batch_cancel_orders'))) { // weird check to prevent $settle in php and converting {settle} to array(settle)
+        $containsSettle = mb_strpos($path, 'settle') !== false;
+        if ($containsSettle && (str_ends_with($path, 'batch_cancel_orders') || str_ends_with($path, 'batch_amend_orders'))) {
             // special case where we need to extract the settle from the path
-            // but the body is an array of strings
+            // keep the settlement currency out of the batch body
             $settle = $this->safe_dict($params, 0);
             $pathImploded = $this->implode_params($path, $settle);
             // remove the first element from params
-            $newParams = array();
-            $anyParams = $this->to_array($params);
-            for ($i = 1; $i < count($anyParams); $i++) {
-                $newParams[] = $params[$i];
-            }
-            $query = $newParams;
-        } elseif ((gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params)))) {
+            $query = array_slice($params, 1);
+        } elseif (gettype($params) === 'array' && array_is_list($params)) {
             // endpoints like createOrders use an array instead of an object
             // so we infer the settle from one of the elements
             // they have to be all the same so relying on the first one is fine
@@ -7181,6 +9015,13 @@ class gate extends Exchange {
         if ($baseUrl === null) {
             throw new NotSupported($this->id . ' does not have a testnet for the ' . $type . ' market type.');
         }
+        $timeUnit = null;
+        if (($type === 'futures') && (($path === '{settle}/trades') || ($path === '{settle}/my_trades') || ($path === '{settle}/my_trades_timerange'))) {
+            $timeUnit = $this->safe_string($query, 'timeUnit');
+            if ($timeUnit !== null) {
+                $query = $this->omit($query, 'timeUnit');
+            }
+        }
         $url = $baseUrl . $entirePath;
         if ($authentication === 'public') {
             if (count($query) > 0) {
@@ -7194,7 +9035,8 @@ class gate extends Exchange {
             if ((($type === 'futures') || ($type === 'delivery')) && $method === 'POST') {
                 $pathParts = explode('/', $pathImploded);
                 $secondPart = $this->safe_string($pathParts, 1, '');
-                $requiresURLEncoding = (mb_strpos($secondPart, 'dual') !== false) || (mb_strpos($secondPart, 'positions') !== false);
+                $isDual = mb_strpos($secondPart, 'dual') !== false;
+                $requiresURLEncoding = $isDual || (mb_strpos($secondPart, 'positions') !== false);
             }
             if (($method === 'GET') || ($method === 'DELETE') || $requiresURLEncoding || ($method === 'PATCH')) {
                 if (count($query) > 0) {
@@ -7219,15 +9061,27 @@ class gate extends Exchange {
                     $url .= '?' . $queryString;
                 }
                 $query = $this->omit($query, 'query');
-                $bodyJson = $this->json($query);
+                if (str_ends_with($path, 'batch_amend_orders')) {
+                    $amendments = array_slice($query, 0);
+                    $items = array();
+                    for ($i = 0; $i < count($amendments); $i++) {
+                        $items[] = $this->gate_amendment_json($this->safe_dict($amendments, $i, array()));
+                    }
+                    $bodyJson = '[' . implode(',', $items) . ']';
+                } elseif (str_ends_with($path, 'price_orders/amend/{order_id}')) {
+                    $query['order_id'] = $this->safe_string($params, 'order_id');
+                    $bodyJson = $this->gate_amendment_json($query);
+                } else {
+                    $bodyJson = $this->json($query);
+                }
             }
             $bodyPayload = ($bodyJson === null) ? '' : $bodyJson;
             $bodySignature = $this->hash($this->encode($bodyPayload), 'sha512');
             $nonce = $this->nonce();
             $timestamp = $this->parse_to_int($nonce / 1000);
-            $timestampString = (string) $timestamp;
+            $timestampString = ((string) $timestamp);
             $signaturePath = '/api/' . $this->version . $entirePath;
-            $payloadArray = array( strtoupper($method), $signaturePath, $rawQueryString, $bodySignature, $timestampString );
+            $payloadArray = array(strtoupper($method), $signaturePath, $rawQueryString, $bodySignature, $timestampString);
             // eslint-disable-next-line quotes
             $payload = implode("\n", $payloadArray);
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha512');
@@ -7244,9 +9098,17 @@ class gate extends Exchange {
                 $headersResolved = array();
             }
             $headersResolved['X-Gate-Size-Decimal'] = '1';
+            if ($timeUnit !== null) {
+                $headersResolved['timeUnit'] = $timeUnit;
+            }
         }
         $bodyResolved = $bodyJson;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
     public function modify_margin_helper(string $symbol, ?float $amount, $params = array()): array {
@@ -7256,14 +9118,14 @@ class gate extends Exchange {
         $market = $this->market($symbol);
         list($request, $query) = $this->prepare_request($market, null, $params);
         $request['change'] = $this->number_to_string($amount);
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->privateFuturesPostSettlePositionsContractMargin($this->extend($request, $query));
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->privateDeliveryPostSettlePositionsContractMargin($this->extend($request, $query));
-        } else {
-            throw new NotSupported($this->id . ' modifyMarginHelper() not support this market type');
+        if ($market['swap']) {
+            $swapMargin = $this->privateFuturesPostSettlePositionsContractMargin($this->extend($request, $query));
+            return $this->parse_margin_modification($swapMargin, $market);
+        } elseif ($market['future']) {
+            $futureMargin = $this->privateDeliveryPostSettlePositionsContractMargin($this->extend($request, $query));
+            return $this->parse_margin_modification($futureMargin, $market);
         }
-        return $this->parse_margin_modification($response, $market);
+        throw new NotSupported($this->id . ' modifyMarginHelper() not support this market type');
     }
 
     public function parse_margin_modification(array $data, ?array $market = null): array {
@@ -7318,10 +9180,10 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin
          * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin-2
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, -$amount, $params);
     }
@@ -7333,27 +9195,27 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin
          * @see https://www.gate.com/docs/developers/apiv4/en/#update-position-margin-2
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return $this->modify_margin_helper($symbol, $amount, $params);
     }
 
-    public function fetch_open_interest_history(string $symbol, $timeframe = '5m', ?int $since = null, ?int $limit = null, $params = array()) {
+    public function fetch_open_interest_history(string $symbol, $timeframe = '5m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * Retrieves the open interest history of a currency
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#futures-statistics
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $timeframe "5m", "15m", "30m", "1h", "4h", "1d"
          * @param {int} [$since] the time(ms) of the earliest record to retrieve as a unix timestamp
          * @param {int} [$limit] default 30
          * @param {array} [$params] exchange specific parameters
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7363,7 +9225,7 @@ class gate extends Exchange {
             return $this->fetch_paginated_call_deterministic('fetchOpenInterestHistory', $symbol, $since, $limit, $timeframe, $paramsPaginate, 100);
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchOpenInterestHistory() supports swap markets only');
         }
         $request = array(
@@ -7438,11 +9300,11 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-settlement-history
          *
-         * @param {string} $symbol unified $market $symbol of the settlement history, required on gate
+         * @param {string} $symbol unified market symbol of the settlement history, required on gate
          * @param {int} [$since] timestamp in ms
          * @param {int} [$limit] number of records
-         * @param {array} [$params] exchange specific $params
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=settlement-history-structure settlement history objects~
+         * @param {array} [$params] exchange specific params
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=settlement-history-structure settlement history objects}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchSettlementHistory() requires a symbol argument');
@@ -7455,7 +9317,7 @@ class gate extends Exchange {
         if ($type !== 'option') {
             throw new NotSupported($this->id . ' fetchSettlementHistory() supports option markets only');
         }
-        $marketId = $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
         $optionParts = explode('-', $marketId);
         $request = array(
             'underlying' => $this->safe_string($optionParts, 0),
@@ -7488,13 +9350,13 @@ class gate extends Exchange {
         /**
          * fetches historical settlement records of the user
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-personal-settlement-records
-         * @see https://www.gate.com/docs/developers/apiv4/en/#$query-settlement-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-settlement-records
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-settlement-records
          *
-         * @param {string} $symbol unified $market $symbol of the settlement history
+         * @param {string} $symbol unified market symbol of the settlement history
          * @param {int} [$since] timestamp in ms
          * @param {int} [$limit] number of records
-         * @param {array} [$params] exchange specific $params
+         * @param {array} [$params] exchange specific params
          * @return {array[]} a list of [settlement history objects]
          */
         if ($this->markets === null) {
@@ -7504,7 +9366,7 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : null;
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchMySettlementHistory', $market, $params);
         $isOption = $type === 'option';
         $isFuture = $type === 'future';
@@ -7515,6 +9377,23 @@ class gate extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
+        if ($isOption) {
+            if ($since !== null) {
+                $request['from'] = $since;
+            }
+            if ($market === null) {
+                $underlying = $this->safe_string($paramsMarketType, 'underlying');
+                if ($underlying === null) {
+                    throw new ArgumentsRequired($this->id . ' fetchMySettlementHistory() requires a symbol argument or an underlying parameter in params');
+                }
+            } else {
+                $marketId = $this->safe_string($market, 'id', '');
+                $optionParts = explode('-', $marketId);
+                $request['underlying'] = $this->safe_string($optionParts, 0);
+            }
+        }
+        $requestParams = $isFuture ? $query : $paramsMarketType;
+        $queryParams = $this->extend($request, $requestParams);
         if ($isFuture) {
             //
             //     [
@@ -7531,21 +9410,13 @@ class gate extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->privateDeliveryGetSettleSettlements($this->extend($request, $query));
+            $delivery = $this->privateDeliveryGetSettleSettlements($queryParams);
+            $deliveryResult = $this->safe_dict($delivery, 'result', array());
+            $deliveryRows = $this->safe_list($deliveryResult, 'list', array());
+            $deliverySettlements = $this->parse_settlements($deliveryRows, $market);
+            $sortedDelivery = $this->sort_by($deliverySettlements, 'timestamp');
+            return $this->filter_by_symbol_since_limit($sortedDelivery, $symbolResolved, $since, $limit);
         } else {
-            if ($since !== null) {
-                $request['from'] = $since;
-            }
-            if ($market === null) {
-                $underlying = $this->safe_string($paramsMarketType, 'underlying');
-                if ($underlying === null) {
-                    throw new ArgumentsRequired($this->id . ' fetchMySettlementHistory() requires a symbol argument or an underlying parameter in params');
-                }
-            } else {
-                $marketId = $market['id'];
-                $optionParts = explode('-', $marketId);
-                $request['underlying'] = $this->safe_string($optionParts, 0);
-            }
             //
             //     [
             //         {
@@ -7561,13 +9432,13 @@ class gate extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->privateOptionsGetMySettlements($this->extend($request, $paramsMarketType));
+            $options = $this->privateOptionsGetMySettlements($queryParams);
+            $optionsResult = $this->safe_dict($options, 'result', array());
+            $optionRows = $this->safe_list($optionsResult, 'list', array());
+            $optionSettlements = $this->parse_settlements($optionRows, $market);
+            $sortedOptions = $this->sort_by($optionSettlements, 'timestamp');
+            return $this->filter_by_symbol_since_limit($sortedOptions, $symbolResolved, $since, $limit);
         }
-        $result = $this->safe_dict($response, 'result', array());
-        $data = $this->safe_list($result, 'list', array());
-        $settlements = $this->parse_settlements($data, $market);
-        $sorted = $this->sort_by($settlements, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $symbolResolved, $since, $limit);
     }
 
     public function parse_settlement(array $settlement, ?array $market = null): array {
@@ -7654,7 +9525,8 @@ class gate extends Exchange {
         //
         $result = array();
         for ($i = 0; $i < count($settlements); $i++) {
-            $result[] = $this->parse_settlement($settlements[$i], $market);
+            $settlementRow = $this->extend(array(), $settlements[$i]);
+            $result[] = $this->parse_settlement($settlementRow, $market);
         }
         return $result;
     }
@@ -7669,13 +9541,13 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-change-history
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] end time in ms
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] end time in ms
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7685,7 +9557,6 @@ class gate extends Exchange {
             return $this->fetch_paginated_call_dynamic('fetchLedger', $code, $since, $limit, $paramsPaginate);
         }
         $currency = null;
-        $response = null;
         $request = array();
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchLedger', null, $paramsPaginate);
         if (($type === 'spot') || ($type === 'margin')) {
@@ -7714,17 +9585,6 @@ class gate extends Exchange {
             $request['limit'] = $limit;
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('to', $request, $paramsSettle);
-        if ($type === 'spot') {
-            $response = $this->privateSpotGetAccountBook($this->extend($requestUntil, $paramsUntil));
-        } elseif ($type === 'margin') {
-            $response = $this->privateMarginGetAccountBook($this->extend($requestUntil, $paramsUntil));
-        } elseif ($type === 'swap') {
-            $response = $this->privateFuturesGetSettleAccountBook($this->extend($requestUntil, $paramsUntil));
-        } elseif ($type === 'future') {
-            $response = $this->privateDeliveryGetSettleAccountBook($this->extend($requestUntil, $paramsUntil));
-        } elseif ($type === 'option') {
-            $response = $this->privateOptionsGetAccountBook($this->extend($requestUntil, $paramsUntil));
-        }
         //
         // spot
         //
@@ -7777,7 +9637,18 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_ledger($response, $currency, $since, $limit);
+        if ($type === 'spot') {
+            return $this->parse_ledger($this->privateSpotGetAccountBook($this->extend($requestUntil, $paramsUntil)), $currency, $since, $limit);
+        } elseif ($type === 'margin') {
+            return $this->parse_ledger($this->privateMarginGetAccountBook($this->extend($requestUntil, $paramsUntil)), $currency, $since, $limit);
+        } elseif ($type === 'swap') {
+            return $this->parse_ledger($this->privateFuturesGetSettleAccountBook($this->extend($requestUntil, $paramsUntil)), $currency, $since, $limit);
+        } elseif ($type === 'future') {
+            return $this->parse_ledger($this->privateDeliveryGetSettleAccountBook($this->extend($requestUntil, $paramsUntil)), $currency, $since, $limit);
+        } elseif ($type === 'option') {
+            return $this->parse_ledger($this->privateOptionsGetAccountBook($this->extend($requestUntil, $paramsUntil)), $currency, $since, $limit);
+        }
+        return $this->parse_ledger(null, $currency, $since, $limit);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -7836,12 +9707,13 @@ class gate extends Exchange {
         $currencyId = $this->safe_string($item, 'currency');
         $currencyResolved = $this->safe_currency($currencyId, $currency);
         $type = $this->safe_string($item, 'type');
-        $rawTimestamp = $this->safe_string($item, 'time');
+        $rawTimestamp = $this->safe_string($item, 'time', '');
+        $rawTimestampLength = mb_strlen($rawTimestamp);
         $timestamp = null;
-        if (strlen($rawTimestamp) > 10) {
-            $timestamp = intval($rawTimestamp);
+        if ($rawTimestampLength > 10) {
+            $timestamp = $this->safe_integer($item, 'time');
         } else {
-            $timestamp = intval($rawTimestamp) * 1000;
+            $timestamp = $this->safe_timestamp($item, 'time');
         }
         $balanceString = $this->safe_string($item, 'balance');
         $changeString = $this->safe_string($item, 'change');
@@ -7906,19 +9778,19 @@ class gate extends Exchange {
             'pnl' => 'trade',
             'dnw' => 'deposit/withdraw',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set dual/hedged mode to true or false for a swap $market, make sure all positions are closed and no orders are open before setting dual mode
+         * set dual/hedged mode to true or false for a swap market, make sure all positions are closed and no orders are open before setting dual mode
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#set-position-mode
          *
          * @param {bool} $hedged set to true to enable dual mode
-         * @param {string|null} $symbol if passed, dual mode is set for all markets with the same settle currency
+         * @param {string|undefined} $symbol if passed, dual mode is set for all markets with the same settle currency
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {string} $params->settle settle currency
+         * @param {string} $params.settle settle currency
          * @return {array} response from the exchange
          */
         $market = null;
@@ -7932,13 +9804,13 @@ class gate extends Exchange {
 
     public function fetch_underlying_assets($params = array()): array {
         /**
-         * fetches the market ids of $underlying assets for a specific contract market type
+         * fetches the market ids of underlying assets for a specific contract market type
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-$underlying-assets
+         * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-underlying-assets
          *
-         * @param {array} [$params] exchange specific $params
-         * @param {string} [$params->type] the contract market type, 'option', 'swap' or 'future', the default is 'option'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$underlying-assets-structure $underlying assets~
+         * @param {array} [$params] exchange specific params
+         * @param {string} [$params.type] the contract market type, 'option', 'swap' or 'future', the default is 'option'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=underlying-assets-structure underlying assets}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -7963,8 +9835,7 @@ class gate extends Exchange {
         //
         $underlyings = array();
         for ($i = 0; $i < count($response); $i++) {
-            $underlying = $this->safe_dict($response, $i, array());
-            $name = $this->safe_string($underlying, 'name');
+            $name = $this->safe_string($this->safe_dict($response, $i, array()), 'name');
             if ($name !== null) {
                 $underlyings[] = $name;
             }
@@ -7978,18 +9849,18 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-order-history
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest liquidation
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @param {int} [$params.until] timestamp in ms of the latest liquidation
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' fetchLiquidations() supports swap markets only');
         }
         $request = array(
@@ -8027,11 +9898,11 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-history-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-liquidation-history-of-specified-underlying
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters for the exchange API endpoint
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyLiquidations() requires a symbol argument');
@@ -8043,24 +9914,15 @@ class gate extends Exchange {
         $request = array(
             'contract' => $market['id'],
         );
-        if (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
+        if (($market['swap']) || ($market['future'])) {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
             $request['settle'] = $market['settleId'];
-        } elseif ($this->safe_bool($market, 'option', false)) {
-            $marketId = $market['id'];
+        } elseif ($market['option']) {
+            $marketId = $this->safe_string($market, 'id', '');
             $optionParts = explode('-', $marketId);
             $request['underlying'] = $this->safe_string($optionParts, 0);
-        }
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->privateFuturesGetSettleLiquidates($this->extend($request, $params));
-        } elseif ($this->safe_bool($market, 'future', false)) {
-            $response = $this->privateDeliveryGetSettleLiquidates($this->extend($request, $params));
-        } elseif ($this->safe_bool($market, 'option', false)) {
-            $response = $this->privateOptionsGetPositionClose($this->extend($request, $params));
-        } else {
-            throw new NotSupported($this->id . ' fetchMyLiquidations() does not support ' . $market['type'] . ' orders');
         }
         //
         // swap and future
@@ -8095,7 +9957,17 @@ class gate extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_liquidations($this->to_array($response), $market, $since, $limit);
+        if ($market['swap']) {
+            $swapLiquidations = $this->privateFuturesGetSettleLiquidates($this->extend($request, $params));
+            return $this->parse_liquidations($this->to_array($swapLiquidations), $market, $since, $limit);
+        } elseif ($market['future']) {
+            $futureLiquidations = $this->privateDeliveryGetSettleLiquidates($this->extend($request, $params));
+            return $this->parse_liquidations($this->to_array($futureLiquidations), $market, $since, $limit);
+        } elseif ($market['option']) {
+            $optionLiquidations = $this->privateOptionsGetPositionClose($this->extend($request, $params));
+            return $this->parse_liquidations($this->to_array($optionLiquidations), $market, $since, $limit);
+        }
+        throw new NotSupported($this->id . ' fetchMyLiquidations() does not support ' . $market['type'] . ' orders');
     }
 
     public function parse_liquidation(mixed $liquidation, ?array $market = null): array {
@@ -8152,20 +10024,20 @@ class gate extends Exchange {
             $quoteValueString = Precise::string_mul($baseValueString, $priceString);
         }
         // --- derive side ---
+        // gate reports the liquidated position (size > 0 or 'long' is a long position), the unified side
+        // is the side of the liquidation order: a long is closed by a sell, a short by a buy
         // 1) options payload has explicit 'side': 'long' | 'short'
         $optPos = $this->safe_string_lower($liquidation, 'side');
         $side = null;
         if ($optPos === 'long') {
-            $side = 'buy';
-        } elseif ($optPos === 'short') {
             $side = 'sell';
-        } else {
-            if ($size !== null) { // 2) futures/perpetual (and fallback for options): infer from size
-                if (Precise::string_gt($size, '0')) {
-                    $side = 'buy';
-                } elseif (Precise::string_lt($size, '0')) {
-                    $side = 'sell';
-                }
+        } elseif ($optPos === 'short') {
+            $side = 'buy';
+        } elseif ($size !== null) {
+            if (Precise::string_gt($size, '0')) {
+                $side = 'sell';
+            } elseif (Precise::string_lt($size, '0')) {
+                $side = 'buy';
             }
         }
         return $this->safe_liquidation(array(
@@ -8186,11 +10058,11 @@ class gate extends Exchange {
         /**
          * fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
          *
-         * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-$market-ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch greeks for
+         * @param {string} $symbol unified symbol of the market to fetch greeks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=greeks-structure greeks structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=greeks-structure greeks structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8290,10 +10162,10 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
          *
-         * @param {string} $symbol Unified CCXT market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $side 'buy' or 'sell'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} ~@link https://docs.ccxt.com/?id=position-structure A list of position structures~
+         * @return {array[]} {@link https://docs.ccxt.com/?id=position-structure A list of position structures}
          */
         $request = array(
             'close' => true,
@@ -8306,15 +10178,15 @@ class gate extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-unified-account-information
-         * @see https://www.gate.com/docs/developers/apiv4/en/#get-lending-$market-details
+         * @see https://www.gate.com/docs/developers/apiv4/en/#get-lending-market-details
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unified] default false, set to true for fetching the unified accounts leverage
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @param {boolean} [$params.unified] default false, set to true for fetching the unified accounts leverage
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8330,7 +10202,7 @@ class gate extends Exchange {
         if ($this->safe_bool($market, 'spot', false)) {
             $request['currency_pair'] = $this->safe_string($market, 'id');
             if ($isUnified) {
-                $response = $this->publicMarginGetUniCurrencyPairsCurrencyPair($this->extend($request, $paramsOmitted));
+                $unifiedPair = $this->publicMarginGetUniCurrencyPairsCurrencyPair($this->extend($request, $paramsOmitted));
                 //
                 //     {
                 //         "currency_pair": "BTC_USDT",
@@ -8339,8 +10211,9 @@ class gate extends Exchange {
                 //         "leverage": "10"
                 //     }
                 //
+                return $this->parse_leverage($unifiedPair, $market);
             } else {
-                $response = $this->publicMarginGetCurrencyPairsCurrencyPair($this->extend($request, $paramsOmitted)); // deprecated
+                $marginPair = $this->publicMarginGetCurrencyPairsCurrencyPair($this->extend($request, $paramsOmitted)); // deprecated
                 //
                 //     {
                 //         "id": "BTC_USDT",
@@ -8353,9 +10226,10 @@ class gate extends Exchange {
                 //         "status": 1
                 //     }
                 //
+                return $this->parse_leverage($marginPair, $market);
             }
         } elseif ($isUnified) {
-            $response = $this->privateUnifiedGetAccounts($this->extend($request, $paramsOmitted));
+            $unifiedAccount = $this->privateUnifiedGetAccounts($this->extend($request, $paramsOmitted));
             //
             //     {
             //         "user_id": 10001,
@@ -8406,10 +10280,9 @@ class gate extends Exchange {
             //         "leverage": "2"
             //     }
             //
-        } else {
-            throw new NotSupported($this->id . ' fetchLeverage() does not support ' . $this->safe_string($market, 'type') . ' markets');
+            return $this->parse_leverage($unifiedAccount, $market);
         }
-        return $this->parse_leverage($response, $market);
+        throw new NotSupported($this->id . ' fetchLeverage() does not support ' . $this->safe_string($market, 'type', '') . ' markets');
     }
 
     public function fetch_leverages(?array $symbols = null, $params = array()): array {
@@ -8418,10 +10291,10 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-lending-markets
          *
-         * @param {string[]} $symbols a list of unified market $symbols
+         * @param {string[]} $symbols a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->unified] default false, set to true for fetching unified account leverages
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=leverage-structure leverage structures~
+         * @param {boolean} [$params.unified] default false, set to true for fetching unified account leverages
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=leverage-structure leverage structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8429,10 +10302,8 @@ class gate extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols);
         $isUnified = $this->safe_bool($params, 'unified', false);
         $paramsOmitted = $this->omit($params, 'unified');
-        $marketIdRequest = 'id';
         if ($isUnified) {
-            $marketIdRequest = 'currency_pair';
-            $response = $this->publicMarginGetUniCurrencyPairs($paramsOmitted);
+            $unifiedPairs = $this->publicMarginGetUniCurrencyPairs($paramsOmitted);
             //
             //     [
             //         {
@@ -8443,8 +10314,9 @@ class gate extends Exchange {
             //         },
             //     ]
             //
+            return $this->parse_leverages($this->to_array($unifiedPairs), $symbolsNormalized, 'currency_pair', 'spot');
         } else {
-            $response = $this->publicMarginGetCurrencyPairs($paramsOmitted); // deprecated
+            $marginPairs = $this->publicMarginGetCurrencyPairs($paramsOmitted); // deprecated
             //
             //     [
             //         {
@@ -8459,8 +10331,8 @@ class gate extends Exchange {
             //         },
             //     ]
             //
+            return $this->parse_leverages($this->to_array($marginPairs), $symbolsNormalized, 'id', 'spot');
         }
-        return $this->parse_leverages($this->to_array($response), $symbolsNormalized, $marketIdRequest, 'spot');
     }
 
     public function parse_leverage(array $leverage, ?array $market = null): array {
@@ -8481,9 +10353,9 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-specified-contract-details
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=option-chain-structure option chain structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8542,18 +10414,18 @@ class gate extends Exchange {
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date
          *
-         * @param {string} $code base $currency to fetch an option chain for
+         * @param {string} $code base currency to fetch an option chain for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->underlying] the underlying asset, can be obtained from fetchUnderlyingAssets ()
-         * @param {int} [$params->expiration] unix timestamp of the expiration time
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structures~
+         * @param {string} [$params.underlying] the underlying asset, can be obtained from fetchUnderlyingAssets ()
+         * @param {int} [$params.expiration] unix timestamp of the expiration time
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=option-chain-structure option chain structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $currency = $this->currency($code);
         $request = array(
-            'underlying' => $currency['code'] . '_USDT', // todo: currency['id'].toUpperCase () &  network junctions
+            'underlying' => $currency['code'] . '_USDT',
         );
         $response = $this->publicOptionsGetContracts($this->extend($request, $params));
         //
@@ -8673,17 +10545,17 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/#query-position-close-history
          * @see https://www.gate.com/docs/developers/apiv4/#query-position-close-history-2
          *
-         * @param {string[]} $symbols unified conract $symbols, must all have the same settle currency and the same $market type
+         * @param {string[]} $symbols unified conract symbols, must all have the same settle currency and the same market type
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum amount of records to fetch, default=1000
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch positions for
+         * @param {int} [$params.until] the latest time in ms to fetch positions for
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {int} [$params->offset] list offset, starting from 0
-         * @param {string} [$params->side] long or short
-         * @param {string} [$params->pnl] query profit or loss
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {int} [$params.offset] list offset, starting from 0
+         * @param {string} [$params.side] long or short
+         * @param {string} [$params.pnl] query profit or loss
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -8708,13 +10580,6 @@ class gate extends Exchange {
         if ($until !== null) {
             $request['to'] = $this->parse_to_int($until / 1000);
         }
-        if ($marketType === 'swap') {
-            $response = $this->privateFuturesGetSettlePositionClose($this->extend($request, $paramsValue));
-        } elseif ($marketType === 'future') {
-            $response = $this->privateDeliveryGetSettlePositionClose($this->extend($request, $paramsValue));
-        } else {
-            throw new NotSupported($this->id . ' fetchPositionsHistory() does not support markets of type ' . $marketType);
-        }
         //
         //    [
         //        {
@@ -8735,14 +10600,19 @@ class gate extends Exchange {
         //        ...
         //    ]
         //
-        $responseList = array();
-        if ($response !== null) {
-            $responseList = $this->to_array($response);
+        if ($marketType === 'swap') {
+            $swapHistory = $this->privateFuturesGetSettlePositionClose($this->extend($request, $paramsValue));
+            $rows = ($swapHistory === null) ? array() : $this->to_array($swapHistory);
+            return $this->parse_positions($rows, $symbols, $paramsValue);
+        } elseif ($marketType === 'future') {
+            $futureHistory = $this->privateDeliveryGetSettlePositionClose($this->extend($request, $paramsValue));
+            $rows = ($futureHistory === null) ? array() : $this->to_array($futureHistory);
+            return $this->parse_positions($rows, $symbols, $paramsValue);
         }
-        return $this->parse_positions($responseList, $symbols, $paramsValue);
+        throw new NotSupported($this->id . ' fetchPositionsHistory() does not support markets of type ' . $marketType);
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -8755,7 +10625,7 @@ class gate extends Exchange {
         //    {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
         //
         $label = $this->safe_string($response, 'label');
-        if ($label !== null) {
+        if (($label !== null) && ($label !== '')) {
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $label, $feedback);
             throw new ExchangeError($feedback);

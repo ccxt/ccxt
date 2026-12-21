@@ -21,19 +21,23 @@ def test_extend():
     obj1 = {
         'a': 1,
         'b': [1, 2],
-        'c': [{
-    'test1': 1,
-    'test2': 1,
-}],
+        'c': [
+            {
+                'test1': 1,
+                'test2': 1,
+            },
+        ],
         'd': None,
         'e': 'not_undefined',
         'sub': {
             'a': 1,
             'b': [1, 2],
-            'c': [{
-    'test1': 1,
-    'test2': 2,
-}],
+            'c': [
+                {
+                    'test1': 1,
+                    'test2': 2,
+                },
+            ],
             'd': None,
             'e': 'not_undefined',
             'other1': 'x',
@@ -43,19 +47,23 @@ def test_extend():
     obj2 = {
         'a': 2,
         'b': [3, 4],
-        'c': [{
-    'test1': 2,
-    'test3': 3,
-}],
+        'c': [
+            {
+                'test1': 2,
+                'test3': 3,
+            },
+        ],
         'd': 'not_undefined',
         'e': None,
         'sub': {
             'a': 2,
             'b': [3, 4],
-            'c': [{
-    'test1': 2,
-    'test3': 3,
-}],
+            'c': [
+                {
+                    'test1': 2,
+                    'test3': 3,
+                },
+            ],
             'd': 'not_undefined',
             'e': None,
             'other2': 'y',
@@ -64,42 +72,54 @@ def test_extend():
     }
     # snapshot originals for mutation checks
     obj1_snapshot_a = obj1['a']
-    obj1_snapshot_b0 = obj1['b'][0]
+    obj1_before_b = exchange.safe_list(obj1, 'b', [])
+    obj1_snapshot_b0 = obj1_before_b[0]
     obj1_snapshot_other_1 = obj1['other1']
     obj2_snapshot_a = obj2['a']
-    obj2_snapshot_b0 = obj2['b'][0]
+    obj2_before_b = exchange.safe_list(obj2, 'b', [])
+    obj2_snapshot_b0 = obj2_before_b[0]
     obj2_snapshot_other_2 = obj2['other2']
     # --- test 1: basic extend ---
     extended = exchange.extend(obj1, obj2)
-    tbfe_check_extended(extended, True)
+    extended_b = exchange.safe_list(extended, 'b', [])
+    extended_c = exchange.safe_list(extended, 'c', [])
+    extended_c0 = exchange.safe_dict(extended_c, 0, {})
+    tbfe_check_extended(extended, True, extended_b, extended_c0)
     # --- mutation check: obj1 must NOT be mutated ---
     assert obj1['a'] == obj1_snapshot_a, 'obj1.a was mutated after extend'
-    assert obj1['b'][0] == obj1_snapshot_b0, 'obj1.b[0] was mutated after extend'
+    obj1_after_b = exchange.safe_list(obj1, 'b', [])
+    assert obj1_after_b[0] == obj1_snapshot_b0, 'obj1.b[0] was mutated after extend'
     assert obj1['other1'] == obj1_snapshot_other_1, 'obj1[\'other1\'] was mutated after extend'
     # --- mutation check: obj2 must NOT be mutated ---
     assert obj2['a'] == obj2_snapshot_a, 'obj2.a was mutated after extend'
-    assert obj2['b'][0] == obj2_snapshot_b0, 'obj2.b[0] was mutated after extend'
+    obj2_after_b = exchange.safe_list(obj2, 'b', [])
+    assert obj2_after_b[0] == obj2_snapshot_b0, 'obj2.b[0] was mutated after extend'
     assert obj2['other2'] == obj2_snapshot_other_2, 'obj2[\'other2\'] was mutated after extend'
     # --- test 2: multi-step extend – apply a third patch on top of the first result ---
     obj3 = {
         'a': 3,
         'b': [5, 6],
-        'c': [{
-    'test1': 3,
-    'test4': 4,
-}],
+        'c': [
+            {
+                'test1': 3,
+                'test4': 4,
+            },
+        ],
         'd': 'step3',
         'e': 'back_to_string',
         'other3': 'z',
     }
     extended2 = exchange.extend(extended, obj3)
     assert extended2['a'] == 3, 'step2: a'
-    assert extended2['b'][0] == 5, 'step2: b[0]'
-    assert extended2['b'][1] == 6, 'step2: b[1]'
-    assert extended2['c'][0]['test1'] == 3, 'step2: c[0].test1'
-    assert not ('test2' in extended2['c'][0]), 'step2: c[0] should not have test2'
-    assert not ('test3' in extended2['c'][0]), 'step2: c[0] should not have test3'
-    assert extended2['c'][0]['test4'] == 4, 'step2: c[0].test4'
+    extended2_b = exchange.safe_list(extended2, 'b', [])
+    assert extended2_b[0] == 5, 'step2: b[0]'
+    assert extended2_b[1] == 6, 'step2: b[1]'
+    extended2_c = exchange.safe_list(extended2, 'c', [])
+    extended2_c0 = exchange.safe_dict(extended2_c, 0, {})
+    assert extended2_c0['test1'] == 3, 'step2: c[0].test1'
+    assert not ('test2' in extended2_c0), 'step2: c[0] should not have test2'
+    assert not ('test3' in extended2_c0), 'step2: c[0] should not have test3'
+    assert extended2_c0['test4'] == 4, 'step2: c[0].test4'
     assert extended2['d'] == 'step3', 'step2: d'
     assert extended2['e'] == 'back_to_string', 'step2: e'
     assert extended2['other1'] == 'x', 'step2: extended2[\'other1\'] preserved'
@@ -107,7 +127,8 @@ def test_extend():
     assert extended2['other3'] == 'z', 'step2: extended2[\'other3\'] added'
     # --- mutation check: first result must NOT be mutated by second extend ---
     assert extended['a'] == 2, 'extended[\'a\'] was mutated by second extend'
-    assert extended['b'][0] == 3, 'extended[\'b\'][0] was mutated by second extend'
+    extended_after_b = exchange.safe_list(extended, 'b', [])
+    assert extended_after_b[0] == 3, 'extended[\'b\'][0] was mutated by second extend'
     assert not ('other3' in extended), 'extended[\'other3\'] should not exist after second extend'
     # --- test 3: four-step chained extend on same base object ---
     base = {
@@ -131,9 +152,9 @@ def test_extend():
     r3 = exchange.extend(r2, patch3)
     assert r3['x'] == 3, 'chain: r3[\'x\'] should be 3 after 3 patches'
     assert r3['keep'] == 'yes', 'chain: r3[\'keep\'] should be preserved'
-    assert r3['p1'], 'chain: r3[\'p1\'] should be present'
-    assert r3['p2'], 'chain: r3[\'p2\'] should be present'
-    assert r3['p3'], 'chain: r3[\'p3\'] should be present'
+    assert r3['p1'] is True, 'chain: r3[\'p1\'] should be present'
+    assert r3['p2'] is True, 'chain: r3[\'p2\'] should be present'
+    assert r3['p3'] is True, 'chain: r3[\'p3\'] should be present'
     # --- mutation check: each intermediate must be unaffected ---
     assert base['x'] == 0, 'base[\'x\'] was mutated during chain'
     assert r1['x'] == 1, 'r1[\'x\'] was mutated during chain'
@@ -159,14 +180,13 @@ def test_extend():
     assert with_values['keep1'] == 'A', 'withValues[\'keep1\'] was mutated'
     assert with_values['keep2'] == 'B', 'withValues[\'keep2\'] was mutated'
 
-
-def tbfe_check_extended(extended, has_sub):
+def tbfe_check_extended(extended, has_sub, extended_b, extended_c0):
     assert extended['a'] == 2
-    assert extended['b'][0] == 3
-    assert extended['b'][1] == 4
-    assert extended['c'][0]['test1'] == 2
-    assert not ('test2' in extended['c'][0])
-    assert extended['c'][0]['test3'] == 3
+    assert extended_b[0] == 3
+    assert extended_b[1] == 4
+    assert extended_c0['test1'] == 2
+    assert not ('test2' in extended_c0)
+    assert extended_c0['test3'] == 3
     assert extended['d'] == 'not_undefined'
     assert extended['e'] is None
     assert extended['other1'] == 'x'

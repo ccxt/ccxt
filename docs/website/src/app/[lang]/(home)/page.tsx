@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     // basePath-prefixed so the social-card URL resolves under /v2 (Next doesn't add it).
     // explicit width/height so Telegram/WhatsApp render the large card (they don't fetch
     // dimensions reliably; without these the preview falls back to a tiny thumbnail or none).
-    images: [{ url: `${basePath}/og/home`, width: 1200, height: 630 }],
+    images: [{ url: `${basePath}/og/home.png`, width: 1200, height: 630 }],
   },
 };
 
@@ -60,12 +60,14 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
             href={`${prefix}/docs/install`}
+            data-docs-cta="get_started"
             className="rounded-md bg-fd-primary px-4 py-2 font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
           >
             {t.getStarted}
           </Link>
           <Link
             href={`${prefix}/docs/manual`}
+            data-docs-cta="read_manual"
             className="rounded-md border px-4 py-2 font-medium transition-colors hover:bg-fd-accent"
           >
             {t.readManual}

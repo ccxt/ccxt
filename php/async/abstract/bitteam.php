@@ -10,313 +10,313 @@ abstract class bitteam extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function history_get_api_tw_history_pairname_resolution($params = array()) {
+    public function history_get_api_tw_history_pairname_resolution($params = array()): \React\Promise\PromiseInterface {
         return $this->request('api/tw/history/{pairName}/{resolution}', array('history'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_asset($params = array()) {
+    public function public_get_trade_api_asset($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/asset', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_currencies($params = array()) {
+    public function public_get_trade_api_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/currencies', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_orderbooks_symbol($params = array()) {
+    public function public_get_trade_api_orderbooks_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/orderbooks/{symbol}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_orders($params = array()) {
+    public function public_get_trade_api_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/orders', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_pair_name($params = array()) {
+    public function public_get_trade_api_pair_name($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/pair/{name}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_pairs($params = array()) {
+    public function public_get_trade_api_pairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/pairs', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_pairs_precisions($params = array()) {
+    public function public_get_trade_api_pairs_precisions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/pairs/precisions', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_rates($params = array()) {
+    public function public_get_trade_api_rates($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/rates', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_stats($params = array()) {
+    public function public_get_trade_api_stats($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/stats', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_trade_id($params = array()) {
+    public function public_get_trade_api_trade_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/trade/{id}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_trades($params = array()) {
+    public function public_get_trade_api_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_ccxt_pairs($params = array()) {
+    public function public_get_trade_api_ccxt_pairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/pairs', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_cmc_assets($params = array()) {
+    public function public_get_trade_api_cmc_assets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/assets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_cmc_orderbook_pair($params = array()) {
+    public function public_get_trade_api_cmc_orderbook_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/orderbook/{pair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_trade_api_cmc_summary($params = array()) {
+    public function public_get_trade_api_cmc_summary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/summary', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_trade_api_cmc_ticker($params = array()) {
+    public function public_get_trade_api_cmc_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_trade_api_cmc_trades_pair($params = array()) {
+    public function public_get_trade_api_cmc_trades_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/trades/{pair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_api_ccxt_balance($params = array()) {
+    public function private_get_trade_api_ccxt_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_api_ccxt_order_id($params = array()) {
+    public function private_get_trade_api_ccxt_order_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/order/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_api_ccxt_ordersofuser($params = array()) {
+    public function private_get_trade_api_ccxt_ordersofuser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/ordersOfUser', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_api_ccxt_tradesofuser($params = array()) {
+    public function private_get_trade_api_ccxt_tradesofuser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/tradesOfUser', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_api_transactionsofuser($params = array()) {
+    public function private_get_trade_api_transactionsofuser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/transactionsOfUser', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_api_ccxt_cancel_all_order($params = array()) {
+    public function private_post_trade_api_ccxt_cancel_all_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/cancel-all-order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_api_ccxt_cancelorder($params = array()) {
+    public function private_post_trade_api_ccxt_cancelorder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/cancelorder', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_api_ccxt_ordercreate($params = array()) {
+    public function private_post_trade_api_ccxt_ordercreate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/ordercreate', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function historyGetApiTwHistoryPairNameResolution($params = array()) {
+    public function historyGetApiTwHistoryPairNameResolution($params = array()): \React\Promise\PromiseInterface {
         return $this->request('api/tw/history/{pairName}/{resolution}', array('history'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiAsset($params = array()) {
+    public function publicGetTradeApiAsset($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/asset', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiCurrencies($params = array()) {
+    public function publicGetTradeApiCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/currencies', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiOrderbooksSymbol($params = array()) {
+    public function publicGetTradeApiOrderbooksSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/orderbooks/{symbol}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiOrders($params = array()) {
+    public function publicGetTradeApiOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/orders', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiPairName($params = array()) {
+    public function publicGetTradeApiPairName($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/pair/{name}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiPairs($params = array()) {
+    public function publicGetTradeApiPairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/pairs', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiPairsPrecisions($params = array()) {
+    public function publicGetTradeApiPairsPrecisions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/pairs/precisions', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiRates($params = array()) {
+    public function publicGetTradeApiRates($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/rates', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiStats($params = array()) {
+    public function publicGetTradeApiStats($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/stats', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiTradeId($params = array()) {
+    public function publicGetTradeApiTradeId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/trade/{id}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiTrades($params = array()) {
+    public function publicGetTradeApiTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiCcxtPairs($params = array()) {
+    public function publicGetTradeApiCcxtPairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/pairs', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiCmcAssets($params = array()) {
+    public function publicGetTradeApiCmcAssets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/assets', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiCmcOrderbookPair($params = array()) {
+    public function publicGetTradeApiCmcOrderbookPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/orderbook/{pair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTradeApiCmcSummary($params = array()) {
+    public function publicGetTradeApiCmcSummary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/summary', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetTradeApiCmcTicker($params = array()) {
+    public function publicGetTradeApiCmcTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTradeApiCmcTradesPair($params = array()) {
+    public function publicGetTradeApiCmcTradesPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/cmc/trades/{pair}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeApiCcxtBalance($params = array()) {
+    public function privateGetTradeApiCcxtBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeApiCcxtOrderId($params = array()) {
+    public function privateGetTradeApiCcxtOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/order/{id}', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeApiCcxtOrdersOfUser($params = array()) {
+    public function privateGetTradeApiCcxtOrdersOfUser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/ordersOfUser', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeApiCcxtTradesOfUser($params = array()) {
+    public function privateGetTradeApiCcxtTradesOfUser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/tradesOfUser', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeApiTransactionsOfUser($params = array()) {
+    public function privateGetTradeApiTransactionsOfUser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/transactionsOfUser', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeApiCcxtCancelAllOrder($params = array()) {
+    public function privatePostTradeApiCcxtCancelAllOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/cancel-all-order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeApiCcxtCancelorder($params = array()) {
+    public function privatePostTradeApiCcxtCancelorder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/cancelorder', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeApiCcxtOrdercreate($params = array()) {
+    public function privatePostTradeApiCcxtOrdercreate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/api/ccxt/ordercreate', array('private'), 'POST', $params, array("cost" => 1));
     }
 }

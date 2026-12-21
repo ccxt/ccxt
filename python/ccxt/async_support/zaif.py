@@ -6,10 +6,10 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.zaif import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
 from ccxt.base.errors import BadRequest
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES, PAD_WITH_ZERO, ROUND, TICK_SIZE
 from ccxt.base.precise import Precise
 
 
@@ -26,7 +26,7 @@ class zaif(Exchange, ImplicitAPI):
             'has': {
                 'CORS': None,
                 'spot': True,
-                'margin': None,  # has but unimplemented
+                'margin': None,
                 'swap': False,
                 'future': False,
                 'option': False,
@@ -107,74 +107,147 @@ class zaif(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'depth/{pair}': {'cost': 1},
-                        'currencies/{pair}': {'cost': 1},
-                        'currencies/all': {'cost': 1},
-                        'currency_pairs/{pair}': {'cost': 1},
-                        'currency_pairs/all': {'cost': 1},
-                        'last_price/{pair}': {'cost': 1},
-                        'ticker/{pair}': {'cost': 1},
-                        'trades/{pair}': {'cost': 1},
-                        'vasp_info/{vasp_master_id}': {'cost': 1},
-                        'country_info/{code}': {'cost': 1},
-                        'corp_type_id_info/{id}': {'cost': 1},
+                        'depth/{pair}': {
+                            'cost': 1,
+                        },
+                        'currencies/{pair}': {
+                            'cost': 1,
+                        },
+                        'currencies/all': {
+                            'cost': 1,
+                        },
+                        'currency_pairs/{pair}': {
+                            'cost': 1,
+                        },
+                        'currency_pairs/all': {
+                            'cost': 1,
+                        },
+                        'last_price/{pair}': {
+                            'cost': 1,
+                        },
+                        'ticker/{pair}': {
+                            'cost': 1,
+                        },
+                        'trades/{pair}': {
+                            'cost': 1,
+                        },
+                        'vasp_info/{vasp_master_id}': {
+                            'cost': 1,
+                        },
+                        'country_info/{code}': {
+                            'cost': 1,
+                        },
+                        'corp_type_id_info/{id}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'active_orders': {'cost': 5},  # 10 in 5 seconds = 2 per second => cost = 10 / 2 = 5
-                        'cancel_order': {'cost': 5},
-                        'deposit_history': {'cost': 5},
-                        'get_id_info': {'cost': 5},
-                        'get_info': {'cost': 10},  # 10 in 10 seconds = 1 per second => cost = 10 / 1 = 10
-                        'get_info2': {'cost': 5},  # 20 in 10 seconds = 2 per second => cost = 10 / 2 = 5
-                        'get_personal_info': {'cost': 5},
-                        'trade': {'cost': 5},
-                        'trade_history': {'cost': 50},  # 12 in 60 seconds = 0.2 per second => cost = 10 / 0.2 = 50
-                        'withdraw': {'cost': 5},
-                        'withdraw_history': {'cost': 5},
+                        'active_orders': {
+                            'cost': 5,
+                        },
+                        'cancel_order': {
+                            'cost': 5,
+                        },
+                        'deposit_history': {
+                            'cost': 5,
+                        },
+                        'get_id_info': {
+                            'cost': 5,
+                        },
+                        'get_info': {
+                            'cost': 10,
+                        },
+                        'get_info2': {
+                            'cost': 5,
+                        },
+                        'get_personal_info': {
+                            'cost': 5,
+                        },
+                        'trade': {
+                            'cost': 5,
+                        },
+                        'trade_history': {
+                            'cost': 50,
+                        },
+                        'withdraw': {
+                            'cost': 5,
+                        },
+                        'withdraw_history': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'ecapi': {
                     'post': {
-                        'createInvoice': {'cost': 1},  # unverified
-                        'getInvoice': {'cost': 1},
-                        'getInvoiceIdsByOrderNumber': {'cost': 1},
-                        'cancelInvoice': {'cost': 1},
+                        'createInvoice': {
+                            'cost': 1,
+                        },
+                        'getInvoice': {
+                            'cost': 1,
+                        },
+                        'getInvoiceIdsByOrderNumber': {
+                            'cost': 1,
+                        },
+                        'cancelInvoice': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'tlapi': {
                     'post': {
-                        'get_positions': {'cost': 66},  # 10 in 60 seconds = 0.166 per second => cost = 10 / 0.166 = 66
-                        'position_history': {'cost': 66},  # 10 in 60 seconds
-                        'active_positions': {'cost': 5},  # 20 in 10 seconds
-                        'create_position': {'cost': 33},  # 3 in 10 seconds = 0.3 per second => cost = 10 / 0.3 = 33
-                        'change_position': {'cost': 33},  # 3 in 10 seconds
-                        'cancel_position': {'cost': 33},  # 3 in 10 seconds
+                        'get_positions': {
+                            'cost': 66,
+                        },
+                        'position_history': {
+                            'cost': 66,
+                        },
+                        'active_positions': {
+                            'cost': 5,
+                        },
+                        'create_position': {
+                            'cost': 33,
+                        },
+                        'change_position': {
+                            'cost': 33,
+                        },
+                        'cancel_position': {
+                            'cost': 33,
+                        },
                     },
                 },
                 'fapi': {
                     'get': {
-                        'groups/{group_id}': {'cost': 1},  # testing
-                        'last_price/{group_id}/{pair}': {'cost': 1},
-                        'ticker/{group_id}/{pair}': {'cost': 1},
-                        'trades/{group_id}/{pair}': {'cost': 1},
-                        'depth/{group_id}/{pair}': {'cost': 1},
+                        'groups/{group_id}': {
+                            'cost': 1,
+                        },
+                        'last_price/{group_id}/{pair}': {
+                            'cost': 1,
+                        },
+                        'ticker/{group_id}/{pair}': {
+                            'cost': 1,
+                        },
+                        'trades/{group_id}/{pair}': {
+                            'cost': 1,
+                        },
+                        'depth/{group_id}/{pair}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
-            'options': {
-            },
+            'options': {},
             'features': {
                 'spot': {
                     'sandbox': False,
                     'createOrder': {
-                        'marginMode': True,  # todo
-                        'triggerPrice': True,  # todo implement
+                        'marginMode': True,
+                        'triggerPrice': True,
                         'triggerDirection': False,
                         'triggerPriceType': None,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': False,
@@ -184,29 +257,29 @@ class zaif(Exchange, ImplicitAPI):
                         },
                         'hedged': False,
                         'trailing': False,
-                        'leverage': True,  # todo implement
+                        'leverage': True,
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': False,
                         'iceberg': False,
                     },
                     'createOrders': None,
-                    'fetchMyTrades': None,  # todo
+                    'fetchMyTrades': None,
                     'fetchOrder': None,
                     'fetchOpenOrders': {
-                        'marginMode': True,  # todo
+                        'marginMode': True,
                         'limit': None,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
                     },
-                    'fetchOrders': None,  # todo
+                    'fetchOrders': None,
                     'fetchClosedOrders': {
-                        'marginMode': True,  # todo
+                        'marginMode': True,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
-                        'daysBackCanceled': 1,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': 100000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -225,16 +298,14 @@ class zaif(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'unsupported currency_pair': BadRequest,  # {"error": "unsupported currency_pair"}
+                    'unsupported currency_pair': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
         })
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id12
 
         retrieves data on all markets for zaif
@@ -293,7 +364,7 @@ class zaif(Exchange, ImplicitAPI):
             'swap': False,
             'future': False,
             'option': False,
-            'active': None,  # can trade or not
+            'active': None,
             'contract': False,
             'linear': None,
             'inverse': None,
@@ -354,7 +425,6 @@ class zaif(Exchange, ImplicitAPI):
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id10
 
         query for balance and get the amount of funds available for trading or funds locked in orders
@@ -368,10 +438,9 @@ class zaif(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id34
 
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -428,7 +497,6 @@ class zaif(Exchange, ImplicitAPI):
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id22
 
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -495,7 +563,6 @@ class zaif(Exchange, ImplicitAPI):
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/PublicAPI.html#id28
 
         get the list of most recent trades for a particular symbol
@@ -534,7 +601,6 @@ class zaif(Exchange, ImplicitAPI):
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/MarginTradingAPI.html#id23
 
         create a trade order
@@ -551,9 +617,10 @@ class zaif(Exchange, ImplicitAPI):
         if type != 'limit':
             raise ExchangeError(self.id + ' createOrder() allows limit orders only')
         market = self.market(symbol)
+        action = 'bid' if (side == 'buy') else 'ask'
         request = {
             'currency_pair': market['id'],
-            'action': 'bid' if (side == 'buy') else 'ask',
+            'action': action,
             'amount': amount,
             'price': price,
         }
@@ -566,12 +633,11 @@ class zaif(Exchange, ImplicitAPI):
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id37
 
         cancels an open order
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -653,7 +719,6 @@ class zaif(Exchange, ImplicitAPI):
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/MarginTradingAPI.html#id28
 
         fetch all unfilled currently open orders
@@ -666,20 +731,16 @@ class zaif(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = None
-        request = {
-            # 'is_token': false,
-            # 'is_token_both': false,
-        }
+        request = {}
         if symbol is not None:
             market = self.market(symbol)
             request['currency_pair'] = market['id']
         response = await self.privatePostActiveOrders(self.extend(request, params))
         data = self.safe_dict(response, 'return', {})
-        return self.parse_orders(data, market, since, limit)
+        return self.parse_orders(self.add_key_in_array_items(data, 'id'), market, since, limit)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id24
 
         fetches information on multiple closed orders made by the user
@@ -692,16 +753,7 @@ class zaif(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = None
-        request = {
-            # 'from': 0,
-            # 'count': 1000,
-            # 'from_id': 0,
-            # 'end_id': 1000,
-            # 'order': 'DESC',
-            # 'since': 1503821051,
-            # 'end': 1503821051,
-            # 'is_token': false,
-        }
+        request = {}
         if symbol is not None:
             market = self.market(symbol)
             request['currency_pair'] = market['id']
@@ -711,11 +763,10 @@ class zaif(Exchange, ImplicitAPI):
             request['count'] = min(limit, 1000)
         response = await self.privatePostTradeHistory(self.extend(request, params))
         data = self.safe_dict(response, 'return', {})
-        return self.parse_orders(data, market, since, limit)
+        return self.parse_orders(self.add_key_in_array_items(data, 'id'), market, since, limit)
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
-
         https://zaif-api-document.readthedocs.io/ja/latest/TradingAPI.html#id41
 
         make a withdrawal
@@ -737,8 +788,6 @@ class zaif(Exchange, ImplicitAPI):
             'currency': currency['id'],
             'amount': amount,
             'address': address,
-            # 'message': 'Hi!', // XEM and others
-            # 'opt_fee': 0.003, // BTC and MONA only
         }
         if tagWithdrawTag is not None:
             request['message'] = tagWithdrawTag
@@ -808,14 +857,13 @@ class zaif(Exchange, ImplicitAPI):
         }
 
     def custom_nonce(self) -> str:
-        nonce = self.milliseconds() / 1000
-        return format(nonce, '.8f')
+        return self.decimal_to_precision(self.milliseconds() / 1000, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO)
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
-        baseApiUrl = self.safe_string(self.urls['api'], 'rest')
+        baseApiUrl = self.urls['api']['rest']
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = baseApiUrl
         url = baseUrl + '/'
         if apiName == 'public':
@@ -840,10 +888,20 @@ class zaif(Exchange, ImplicitAPI):
                 'Key': self.apiKey,
                 'Sign': self.hmac(self.encode(bodyEncoded), self.encode(self.secret), hashlib.sha512),
             }
-            return {'url': url, 'method': method, 'body': bodyEncoded, 'headers': headersSigned}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodyEncoded,
+                'headers': headersSigned,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

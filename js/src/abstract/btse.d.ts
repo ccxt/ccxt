@@ -122,7 +122,7 @@ declare abstract class Exchange extends _Exchange {
     privatePutSpotApiV4TradeOrders(params?: {}): Promise<List>;
     privatePutFuturesApiV3TradeOrders(params?: {}): Promise<List>;
     privateDeleteSpotApiV33Order(params?: {}): Promise<Dict | List>;
-    privateDeleteFuturesApiV23Order(params?: {}): Promise<Dict | List>;
+    privateDeleteFuturesApiV23Order(params?: {}): Promise<List>;
     privateDeleteSpotApiV33UserWalletAddress(params?: {}): Promise<Dict | List>;
     privateDeleteSpotApiV4TradeOrders(params?: {}): Promise<List>;
     privateDeleteSpotApiV4TradeOrdersAll(params?: {}): Promise<List>;

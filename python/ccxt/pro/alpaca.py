@@ -4,8 +4,9 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Str, Ticker, Trade
+from ccxt.base.types import Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -40,7 +41,7 @@ class alpaca(ccxt.async_support.alpaca):
                 'watchPosition': False,
                 'watchPositions': False,
                 'watchTicker': True,
-                'watchTickers': False,  # for now
+                'watchTickers': False,
                 'watchTrades': True,
             },
             'urls': {
@@ -57,13 +58,11 @@ class alpaca(ccxt.async_support.alpaca):
                     },
                 },
             },
-            'options': {
-            },
+            'options': {},
             'streaming': {},
             'exceptions': {
                 'ws': {
-                    'exact': {
-                    },
+                    'exact': {},
                 },
             },
         })
@@ -78,7 +77,7 @@ class alpaca(ccxt.async_support.alpaca):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        url = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'crypto')
+        url = self.urls['api']['ws']['crypto']
         await self.authenticate(url)
         if self.markets is None:
             await self.load_markets()
@@ -160,12 +159,12 @@ class alpaca(ccxt.async_support.alpaca):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        url = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'crypto')
+        url = self.urls['api']['ws']['crypto']
         await self.authenticate(url)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         request = {
             'action': 'subscribe',
             'bars': [market['id']],
@@ -194,11 +193,12 @@ class alpaca(ccxt.async_support.alpaca):
         #
         marketId = self.safe_string(message, 'S')
         symbol = self.safe_symbol(marketId)
-        stored = self.safe_value(self.ohlcvs, symbol)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not ('1m' in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol]['1m'] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol]['1m']
         parsed = self.parse_ohlcv(message)
         stored.append(parsed)
         messageHash = 'ohlcv:' + symbol
@@ -206,7 +206,7 @@ class alpaca(ccxt.async_support.alpaca):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#orderbooks
 
@@ -215,12 +215,12 @@ class alpaca(ccxt.async_support.alpaca):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        url = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'crypto')
+        url = self.urls['api']['ws']['crypto']
         await self.authenticate(url)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'orderbook' + ':' + symbolValue
         request = {
             'action': 'subscribe',
@@ -261,7 +261,7 @@ class alpaca(ccxt.async_support.alpaca):
         orderbook = self.orderbooks[symbol]
         if isSnapshot:
             snapshot = self.parse_order_book(message, symbol, timestamp, 'b', 'a', 'p', 's')
-            orderbook.reset(snapshot)
+            (orderbook).reset(snapshot)
         else:
             asks = self.safe_list(message, 'a', [])
             bids = self.safe_list(message, 'b', [])
@@ -270,10 +270,9 @@ class alpaca(ccxt.async_support.alpaca):
             orderbook['timestamp'] = timestamp
             orderbook['datetime'] = datetime
         messageHash = 'orderbook' + ':' + symbol
-        self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict):
         bidAsk = self.parse_order_book_bid_ask(delta, 'p', 's')
         bookside.storeArray(bidAsk)
 
@@ -289,12 +288,12 @@ class alpaca(ccxt.async_support.alpaca):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        url = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'crypto')
+        url = self.urls['api']['ws']['crypto']
         await self.authenticate(url)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'trade:' + symbolValue
         request = {
             'action': 'subscribe',
@@ -320,11 +319,10 @@ class alpaca(ccxt.async_support.alpaca):
         #
         marketId = self.safe_string(message, 'S')
         symbol = self.safe_symbol(marketId)
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         parsed = self.parse_trade(message)
         stored.append(parsed)
         messageHash = 'trade' + ':' + symbol
@@ -343,7 +341,7 @@ class alpaca(ccxt.async_support.alpaca):
         :param boolean [params.unifiedMargin]: use unified margin account
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        url = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading')
+        url = self.urls['api']['ws']['trading']
         await self.authenticate(url)
         messageHash = 'myTrades'
         if self.markets is None:
@@ -351,7 +349,7 @@ class alpaca(ccxt.async_support.alpaca):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            marketSymbol = self.safe_string(market, 'symbol', '')
+            marketSymbol = market['symbol']
             symbolResolved = marketSymbol
             messageHash = 'myTrades:' + marketSymbol
         request = {
@@ -375,7 +373,7 @@ class alpaca(ccxt.async_support.alpaca):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        url = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading')
+        url = self.urls['api']['ws']['trading']
         await self.authenticate(url)
         if self.markets is None:
             await self.load_markets()
@@ -383,7 +381,7 @@ class alpaca(ccxt.async_support.alpaca):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            marketSymbol = self.safe_string(market, 'symbol', '')
+            marketSymbol = market['symbol']
             symbolResolved = marketSymbol
             messageHash = 'orders:' + marketSymbol
         request = {
@@ -527,7 +525,7 @@ class alpaca(ccxt.async_support.alpaca):
         messageHash = 'myTrades'
         client.resolve(myTrades, messageHash)
 
-    def parse_my_trade(self, trade: dict, market: Market = None):
+    def parse_my_trade(self, trade: dict, market: Market = None) -> Optional[Trade]:
         #
         #    {
         #        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
@@ -573,6 +571,7 @@ class alpaca(ccxt.async_support.alpaca):
         if type.find('limit') >= 0:
             # might be limit or stop-limit
             type = 'limit'
+        takerOrMaker = 'taker' if (type == 'market') else 'maker'
         return self.safe_trade({
             'id': self.safe_string(trade, 'i'),
             'info': trade,
@@ -582,26 +581,26 @@ class alpaca(ccxt.async_support.alpaca):
             'order': self.safe_string(trade, 'id'),
             'type': type,
             'side': self.safe_string(trade, 'side'),
-            'takerOrMaker': 'taker' if (type == 'market') else 'maker',
+            'takerOrMaker': takerOrMaker,
             'price': self.safe_string(trade, 'filled_avg_price'),
             'amount': self.safe_string(trade, 'filled_qty'),
             'cost': None,
             'fee': None,
         }, market)
 
-    async def authenticate(self, url: Str, params: dict = {}):
+    async def authenticate(self, url: Str, params: dict = {}) -> dict:
         self.check_required_credentials()
         messageHash = 'authenticated'
         client = self.client(url)
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is None:
+        if not (messageHash in client.subscriptions):
             request = {
                 'action': 'auth',
                 'key': self.apiKey,
                 'secret': self.secret,
             }
-            if url == self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading'):
+            tradingUrl = self.urls['api']['ws']['trading']
+            if url == tradingUrl:
                 # this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',
@@ -613,7 +612,7 @@ class alpaca(ccxt.async_support.alpaca):
             self.watch(url, messageHash, request, messageHash, future)
         return await future
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "T": "error",
@@ -640,7 +639,7 @@ class alpaca(ccxt.async_support.alpaca):
 
     def handle_crypto_message(self, client: Client, message: list[dict]):
         for i in range(0, len(message)):
-            data = message[i]
+            data = self.safe_dict(message, i, {})
             T = self.safe_string(data, 'T')
             msg = self.safe_string(data, 'msg')
             if T == 'subscription':
@@ -652,16 +651,16 @@ class alpaca(ccxt.async_support.alpaca):
             if T == 'success' and msg == 'authenticated':
                 self.handle_authenticate(client, data)
                 return
-            methods = {
-                'error': self.handle_error_message,
-                'b': self.handle_ohlcv,
-                'q': self.handle_ticker,
-                't': self.handle_trades,
-                'o': self.handle_order_book,
-            }
-            method = self.safe_value(methods, T)
-            if method is not None:
-                method(client, data)
+            if T == 'error':
+                self.handle_error_message(client, data)
+            elif T == 'b':
+                self.handle_ohlcv(client, data)
+            elif T == 'q':
+                self.handle_ticker(client, data)
+            elif T == 't':
+                self.handle_trades(client, data)
+            elif T == 'o':
+                self.handle_order_book(client, data)
 
     def handle_trading_message(self, client: Client, message: dict):
         stream = self.safe_string(message, 'stream')
@@ -670,8 +669,8 @@ class alpaca(ccxt.async_support.alpaca):
             'listening': self.handle_subscription,
             'trade_updates': self.handle_trade_update,
         }
-        method = self.safe_value(methods, stream)
-        if method is not None:
+        if (stream is not None) and (stream in methods):
+            method = methods[stream]
             method(client, message)
 
     def handle_message(self, client: Client, message: dict):
@@ -710,8 +709,7 @@ class alpaca(ccxt.async_support.alpaca):
         data = self.safe_dict(message, 'data', {})
         status = self.safe_string(data, 'status')
         if T == 'success' or status == 'authorized':
-            promise = client.futures['authenticated']
-            promise.resolve(message)
+            client.reusableFuture('authenticated').resolve(message)
             return
         raise AuthenticationError(self.id + ' failed to authenticate.')
 

@@ -13,9 +13,8 @@ public final class MarginModes extends TypedMap {
     @SuppressWarnings("unchecked")
     public MarginModes(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.modes = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             this.modes.put(entry.getKey(), new MarginMode(entry.getValue()));
         }
     }

@@ -15,6 +15,180 @@
         "loadAllOutcomes": true
     },
     "methods": {
+        "fetchMarkets": [
+            {
+                "description": "outcome markets quote in the quoteToken of the outcome and price on the 0.00001 grid",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "outcomes": [
+                        {
+                            "outcome": 51656,
+                            "name": "Recurring",
+                            "description": "class:priceBinary|underlying:SOL|expiry:20261130-0600|targetPrice:70.873|period:1d",
+                            "sideSpecs": [
+                                {
+                                    "name": "Yes"
+                                },
+                                {
+                                    "name": "No"
+                                }
+                            ],
+                            "quoteToken": "USDC"
+                        }
+                    ],
+                    "questions": []
+                },
+                "parsedResponse": [
+                    {
+                        "id": "51656",
+                        "lowercaseId": null,
+                        "base": "SOL_ABOVE_70.873_20261130",
+                        "quote": "USDC",
+                        "settle": null,
+                        "baseId": "51656",
+                        "quoteId": "USDC",
+                        "settleId": null,
+                        "type": "prediction",
+                        "spot": false,
+                        "margin": null,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "subType": null,
+                        "taker": 0.0005,
+                        "maker": 0.0002,
+                        "contractSize": null,
+                        "expiry": 1796018400000,
+                        "expiryDatetime": "2026-11-30T06:00:00Z",
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.0001,
+                            "price": 0.00001
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "price": {
+                                "min": 0.00001,
+                                "max": 0.99999
+                            },
+                            "cost": {
+                                "min": 1,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "outcome": 51656,
+                            "name": "Recurring",
+                            "description": "class:priceBinary|underlying:SOL|expiry:20261130-0600|targetPrice:70.873|period:1d",
+                            "sideSpecs": [
+                                {
+                                    "name": "Yes"
+                                },
+                                {
+                                    "name": "No"
+                                }
+                            ],
+                            "quoteToken": "USDC",
+                            "outcomeId": 51656,
+                            "parentSymbol": "SOL_ABOVE_70.873_20261130",
+                            "parsedDescription": {
+                                "class": "priceBinary",
+                                "underlying": "SOL",
+                                "expiry": "20261130-0600",
+                                "targetPrice": "70.873",
+                                "period": "1d"
+                            }
+                        },
+                        "market": "SOL_ABOVE_70.873_20261130",
+                        "marketType": "binary",
+                        "executionModel": "clob",
+                        "prediction": true,
+                        "percentage": true,
+                        "tierBased": false,
+                        "feeSide": "get",
+                        "outcomes": [
+                            {
+                                "id": "#516560",
+                                "outcomeId": "#516560",
+                                "outcome": "SOL_ABOVE_70.873_20261130:YES",
+                                "market": "SOL_ABOVE_70.873_20261130",
+                                "label": "YES",
+                                "active": true,
+                                "precision": {
+                                    "amount": 0.0001,
+                                    "price": 0.00001
+                                },
+                                "info": {
+                                    "encoding": 516560,
+                                    "assetId": 100516560,
+                                    "coinName": "#516560",
+                                    "tokenName": "+516560",
+                                    "side": 0,
+                                    "outcomeId": 51656,
+                                    "name": "Recurring",
+                                    "description": "class:priceBinary|underlying:SOL|expiry:20261130-0600|targetPrice:70.873|period:1d",
+                                    "parsedDescription": {
+                                        "class": "priceBinary",
+                                        "underlying": "SOL",
+                                        "expiry": "20261130-0600",
+                                        "targetPrice": "70.873",
+                                        "period": "1d"
+                                    }
+                                }
+                            },
+                            {
+                                "id": "#516561",
+                                "outcomeId": "#516561",
+                                "outcome": "SOL_ABOVE_70.873_20261130:NO",
+                                "market": "SOL_ABOVE_70.873_20261130",
+                                "label": "NO",
+                                "active": true,
+                                "precision": {
+                                    "amount": 0.0001,
+                                    "price": 0.00001
+                                },
+                                "info": {
+                                    "encoding": 516561,
+                                    "assetId": 100516561,
+                                    "coinName": "#516561",
+                                    "tokenName": "+516561",
+                                    "side": 1,
+                                    "outcomeId": 51656,
+                                    "name": "Recurring",
+                                    "description": "class:priceBinary|underlying:SOL|expiry:20261130-0600|targetPrice:70.873|period:1d",
+                                    "parsedDescription": {
+                                        "class": "priceBinary",
+                                        "underlying": "SOL",
+                                        "expiry": "20261130-0600",
+                                        "targetPrice": "70.873",
+                                        "period": "1d"
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
         "fetchTrades": [
             {
                 "description": "fetch trades",

@@ -1,5 +1,5 @@
 import hollaexRest from '../hollaex.js';
-import type { Int, Str, OrderBook, Order, Trade, Balances, Dict, Bool } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Balances, Dict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class hollaex extends hollaexRest {
     describe(): Dict;
@@ -27,6 +27,17 @@ export default class hollaex extends hollaexRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    /**
+     * @method
+     * @name hollaex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#sending-receiving-messages
+     * @see https://apidocs.hollaex.com/#public-events
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -64,12 +75,24 @@ export default class hollaex extends hollaexRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
-    watchPublic(messageHash: string, params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, params?: Dict): Promise<any>;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    watchPublic(messageHash: string, params?: Dict): Promise<unknown>;
+    /**
+     * @ignore
+     * @method
+     * @name hollaex#unWatchPublic
+     * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+     * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    unWatchPublic(subMessageHash: string, subscription: Dict, params?: Dict): Promise<unknown>;
+    handleUnSubscription(client: Client, message: Dict): void;
+    watchPrivate(messageHash: string, params?: Dict): Promise<unknown>;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
 }

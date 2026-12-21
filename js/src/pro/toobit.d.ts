@@ -1,13 +1,14 @@
 import toobitRest from '../toobit.js';
-import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, List, Market, Strings, Tickers, Balances, Position, Bool } from '../base/types.js';
+import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Dictionary, List, Market, Strings, Tickers, Balances, Position } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class toobit extends toobitRest {
     describe(): Dict;
-    ping(client: Client): {
-        ping: number;
-    };
+    ping(client: Client): Dict;
     handleListMessage(client: Client, message: List): void;
+    handleListItem(client: Client, item: Dict): void;
     handleMessage(client: Client, message: Dict): void;
+    handleStreamMessage(client: Client, message: Dict, topic: string): void;
     handleIncomingPong(client: Client, pongTimestamp: Int): void;
     /**
      * @method
@@ -62,9 +63,9 @@ export default class toobit extends toobitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name toobit#watchTicker
@@ -118,7 +119,7 @@ export default class toobit extends toobitRest {
      */
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
     handleOrderBookPartialSnapshot(client: Client, message: Dict): void;
     setOrderBookSnapshot(client: Client, message: Dict, channel: string): void;
     /**
@@ -185,5 +186,5 @@ export default class toobit extends toobitRest {
     setWsOptions(entry: Dict): void;
     keepAliveListenKey(params?: Dict): Promise<void>;
     getUserStreamUrl(): string;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
 }

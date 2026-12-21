@@ -22,28 +22,26 @@ function helper_test_init_throttler() {
     assert($token_bucket['delay'] === 0.001);
     assert($token_bucket['refillRate'] === 1 / $rate_limit);
     // fix decimal/integer issues across langs
-    assert($exchange->in_array($token_bucket['capacity'], [1, 1]));
+    assert($exchange->in_array($token_bucket['capacity'], array(1, 1)));
     $cost = $exchange->parse_to_numeric($exchange->safe_string_2($token_bucket, 'cost', 'defaultCost')); // python sync, todo fix
-    assert($exchange->in_array($cost, [1, 1]));
-    assert(!(is_array($token_bucket) && array_key_exists('maxCapacity', $token_bucket)) || $exchange->in_array($token_bucket['maxCapacity'], [1000, 1000]));
+    assert($exchange->in_array($cost, array(1, 1)));
+    assert(!(is_array($token_bucket) && array_key_exists('maxCapacity', $token_bucket)) || $exchange->in_array($token_bucket['maxCapacity'], array(1000, 1000)));
 }
-
 
 function helper_test_sandbox_state($exchange, $expect_enabled = true) {
     assert($exchange->urls !== null);
-    assert(is_array($exchange->urls) && array_key_exists('test', $exchange->urls));
+    assert((is_array($exchange->urls) && array_key_exists('test', $exchange->urls)));
     $is_sandbox_mode_enabled = exchange_prop($exchange, 'isSandboxModeEnabled');
     if ($expect_enabled) {
         assert($is_sandbox_mode_enabled === true);
-        assert($exchange->urls['api']['public'] === 'https://testnet.org');
-        assert($exchange->urls['apiBackup']['public'] === 'https://example.com');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'api'), 'public') === 'https://testnet.org');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'apiBackup'), 'public') === 'https://example.com');
     } else {
         assert($is_sandbox_mode_enabled !== true);
-        assert($exchange->urls['api']['public'] === 'https://example.com');
-        assert($exchange->urls['test']['public'] === 'https://testnet.org');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'api'), 'public') === 'https://example.com');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'test'), 'public') === 'https://testnet.org');
     }
 }
-
 
 function helper_test_init_sandbox() {
     // todo: sandbox for real exchanges
@@ -88,7 +86,6 @@ function helper_test_init_sandbox() {
     helper_test_sandbox_state($exchange5, false);
 }
 
-
 function helper_test_init_market() {
     // ############# markets ############# //
     $sample_market = array(
@@ -110,13 +107,12 @@ function helper_test_init_market() {
     assert(($exchange2->markets !== null) && ($exchange2->markets['BTC/USD'] !== null));
 }
 
-
 function helper_test_properties() {
     $exchange = new \ccxt\async\Exchange(array());
     //
     // userAgents
     //
-    $keys = ['chrome', 'chrome39', 'chrome100'];
+    $keys = array('chrome', 'chrome39', 'chrome100');
     assert(exchange_prop($exchange, 'userAgents') !== null);
     for ($i = 0; $i < count($keys); $i++) {
         $key = $keys[$i];
@@ -133,12 +129,12 @@ function helper_test_properties() {
     assert((exchange_prop($exchange, 'apiKey') === null) || (exchange_prop($exchange, 'apiKey') === ''), 'apiKey should be empty string');
     assert(($exchange->secret === null) || ($exchange->secret === ''), 'secret should be empty string');
     assert(($exchange->uid === null) || ($exchange->uid === ''), 'uid should be empty string');
-    assert($exchange->login === null, 'login should be empty string');
+    assert(($exchange->login === null) || ($exchange->login === ''), 'login should be empty string');
     assert(($exchange->password === null) || ($exchange->password === ''), 'password should be empty string');
-    assert($exchange->twofa === null, 'twofa should be undefined');
+    assert(($exchange->twofa === null) || ($exchange->twofa === ''), 'twofa should be undefined');
     assert((exchange_prop($exchange, 'privateKey') === null) || (exchange_prop($exchange, 'privateKey') === ''), 'privateKey should be empty string');
     assert((exchange_prop($exchange, 'walletAddress') === null) || (exchange_prop($exchange, 'walletAddress') === ''), 'walletAddress should be empty string');
-    assert($exchange->token === null, 'token should be empty string');
+    assert(($exchange->token === null) || ($exchange->token === ''), 'token should be empty string');
     $required_credentials = array(
         'apiKey' => true,
         'secret' => true,
@@ -209,10 +205,36 @@ function helper_test_properties() {
     assert(!$exchange->certified, 'certified should be false');
     assert(!$exchange->pro, 'pro should be false');
     assert(!$exchange->alias, 'alias should be false');
-    $http_exception_keys = ['400', '401', '403', '404', '405', '407', '408', '409', '410', '418', '422', '429', '451', '500', '501', '502', '503', '504', '511', '520', '521', '522', '525', '526', '530'];
+    $http_exception_keys = array(
+        '400',
+        '401',
+        '403',
+        '404',
+        '405',
+        '407',
+        '408',
+        '409',
+        '410',
+        '418',
+        '422',
+        '429',
+        '451',
+        '500',
+        '501',
+        '502',
+        '503',
+        '504',
+        '511',
+        '520',
+        '521',
+        '522',
+        '525',
+        '526',
+        '530',
+    );
     // php errors with below, bcz integer key cast
     // testSharedMethods.assertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (testSharedMethods.exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
-    assert(count((is_array(exchange_prop($exchange, 'httpExceptions')) ? array_keys(exchange_prop($exchange, 'httpExceptions')) : array())) === count($http_exception_keys), 'httpExceptions should have ' . ((string) (count($http_exception_keys))) . ' keys');
+    assert(count(((is_array(exchange_prop($exchange, 'httpExceptions')) ? array_keys(exchange_prop($exchange, 'httpExceptions')) : array()))) === count($http_exception_keys), 'httpExceptions should have ' . ((string) (count($http_exception_keys))) . ' keys');
     $limits = array(
         'leverage' => array(
             'min' => null,
@@ -278,7 +300,7 @@ function helper_test_properties() {
         'info' => null,
     );
     assert_deep_equal($exchange, array(), 'status', $exchange->status, $status);
-    assert($exchange->timeout === 10000, 'timeout should be 10000');
+    assert(in_array($exchange->timeout, array(10000, 10000.0), true), 'timeout should be 10000');
     assert(!$exchange->verbose, 'verbose should be false');
     // assert (testSharedMethods.exchangeProp (exchange, 'newUpdates') === true, 'newUpdates should be true'); // todo WS
     assert(exchange_prop($exchange, 'reloadingMarkets') !== true, 'reloadingMarkets should be false');
@@ -329,7 +351,6 @@ function helper_test_properties() {
     $fetch_history_cache = $exchange->get_fetch_cache();
     assert(count($fetch_history_cache) === 0, 'fetchHistoryCache should be an empty array');
 }
-
 
 function test_after_constructor() {
     // here should be added all needed tests

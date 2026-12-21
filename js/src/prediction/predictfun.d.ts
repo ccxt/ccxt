@@ -1,5 +1,5 @@
 import Exchange from '../abstract/prediction/predictfun.js';
-import type { Dict, fetchEventsParams, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings } from '../base/types.js';
+import type { Bool, Dict, fetchEventsParams, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings, List } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 /**
  * @class predictfun
@@ -63,7 +63,7 @@ export default class predictfun extends Exchange {
      * @param {string} [params.status] anything other than 'active' asks the venue to include resolved rows
      * @returns {object[]} an array of raw market topics, each with a nested markets list
      */
-    fetchRawTopicsByQueries(queries: string[], params?: Dict): Promise<any[]>;
+    fetchRawTopicsByQueries(queries: string[], params?: Dict): Promise<NullableDict[]>;
     /**
      * @ignore
      * @method
@@ -81,7 +81,7 @@ export default class predictfun extends Exchange {
      * @param {string} [text] the raw title or outcome label
      * @returns {string} the same text with '$' removed and thousands separators closed up
      */
-    stripPriceFormatting(text: Str): Str;
+    stripPriceFormatting(text: string): string;
     /**
      * @ignore
      * @method
@@ -92,7 +92,7 @@ export default class predictfun extends Exchange {
      * @param {int} [marketCount] how many markets the topic carries
      * @returns {string} the title to append, or the slug itself when the topic holds a single market
      */
-    titleForMarketSymbol(topicSlug: Str, title: Str, marketCount?: Int): Str;
+    titleForMarketSymbol(topicSlug: Str, title: Str, marketCount?: Int): string;
     /**
      * @ignore
      * @method
@@ -264,6 +264,7 @@ export default class predictfun extends Exchange {
      * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
     fetchPositions(outcomes?: Strings, params?: Dict): Promise<PredictionPosition[]>;
+    requestPositions(params: Dict): Promise<Dict>;
     /**
      * @method
      * @name predictfun#fetchPosition
@@ -394,7 +395,7 @@ export default class predictfun extends Exchange {
      * @param {object} requestBody the request body
      * @returns {undefined} nothing, it throws when the venue reported a failure
      */
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @ignore
      * @method
@@ -451,7 +452,7 @@ export default class predictfun extends Exchange {
      * @param {string} [params.gasLimit] gas limit as hex, defaults to 0x186a0
      * @returns {object} the transaction receipt when buying, and the list of receipts when selling - a neg risk market needs two
      */
-    approve(outcome?: Str, params?: Dict): Promise<any>;
+    approve(outcome?: Str, params?: Dict): Promise<Dict | Dict[]>;
     /**
      * @method
      * @name predictfun#watchOrderBook
@@ -472,7 +473,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    unWatchOrderBook(outcome: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(outcome: string, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -534,7 +535,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    unWatchOrders(outcome?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(outcome?: Str, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name predictfun#unWatchMyTrades
@@ -544,7 +545,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    unWatchMyTrades(outcome?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(outcome?: Str, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -562,7 +563,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} whatever the channel resolves with
      */
-    watchWalletEvents(messageHash: string, params?: Dict): Promise<any>;
+    watchWalletEvents(messageHash: string, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -582,7 +583,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    unWatchWalletEvents(channel: string, params?: Dict): Promise<any>;
+    unWatchWalletEvents(channel: string, params?: Dict): Promise<boolean>;
     /**
      * @ignore
      * @method
@@ -598,7 +599,7 @@ export default class predictfun extends Exchange {
      * @description a monotonic id the venue echoes back so a subscription reply can be matched to its request
      * @returns {int} the next request id
      */
-    requestId(): number;
+    requestId(): int;
     /**
      * @ignore
      * @method
@@ -608,7 +609,7 @@ export default class predictfun extends Exchange {
      * @param {object} [market] the outcome the caller asked about
      * @returns {object} the outcome object, or a stub keyed by the token id when it is not cached
      */
-    outcomeForToken(tokenId: Str, market?: any): any;
+    outcomeForToken(tokenId: Str, market?: Market): Market;
     /**
      * @ignore
      * @method
@@ -617,7 +618,7 @@ export default class predictfun extends Exchange {
      * @param {string} [marketId] the venue market id
      * @returns {object[]} the outcome objects
      */
-    outcomesByMarketId(marketId: Str): any[];
+    outcomesByMarketId(marketId: Str): Dict[];
     /**
      * @ignore
      * @method
@@ -722,10 +723,5 @@ export default class predictfun extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: any;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

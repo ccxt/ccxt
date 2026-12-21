@@ -5,6 +5,7 @@
 **Kind**: global class  
 **Extends**: <code>Exchange</code>  
 
+* [fetchStatus](#fetchstatus)
 * [fetchMarkets](#fetchmarkets)
 * [fetchCurrencies](#fetchcurrencies)
 * [fetchOrderBooks](#fetchorderbooks)
@@ -14,6 +15,7 @@
 * [fetchTrades](#fetchtrades)
 * [fetchTradingFees](#fetchtradingfees)
 * [fetchOHLCV](#fetchohlcv)
+* [fetchConvertQuote](#fetchconvertquote)
 * [fetchBalance](#fetchbalance)
 * [fetchOpenOrder](#fetchopenorder)
 * [fetchOpenOrders](#fetchopenorders)
@@ -32,9 +34,30 @@
 * [fetchDepositWithdrawFees](#fetchdepositwithdrawfees)
 * [watchOrderBook](#watchorderbook)
 * [watchTrades](#watchtrades)
+* [unWatchTrades](#unwatchtrades)
 * [watchMyTrades](#watchmytrades)
 * [watchOrders](#watchorders)
 * [watchBalance](#watchbalance)
+
+<a name="fetchStatus" id="fetchstatus"></a>
+
+### fetchStatus{docsify-ignore}
+the latest known information on the availability of the exchange API
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>object</code> - a [status structure](https://docs.ccxt.com/?id=exchange-status-structure)
+
+**See**: https://apidocs.hollaex.com/#health  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hollaex.fetchStatus (params?)
+```
+
 
 <a name="fetchMarkets" id="fetchmarkets"></a>
 
@@ -222,11 +245,35 @@ hollaex has large gaps between candles, so it's recommended to specify since
 | since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
 | limit | <code>int</code> | No | the maximum amount of candles to fetch (max 500) |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest candle to fetch |
+| params.until | <code>int</code> | No | upper timestamp in ms; with since and no limit, the full range is requested |
 
 
 ```javascript
 hollaex.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
+```
+
+
+<a name="fetchConvertQuote" id="fetchconvertquote"></a>
+
+### fetchConvertQuote{docsify-ignore}
+fetch a quote for converting from one currency to another
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>object</code> - a [conversion structure](https://docs.ccxt.com/?id=conversion-structure)
+
+**See**: https://apidocs.hollaex.com/#convert-quote  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| fromCode | <code>string</code> | Yes | the currency that you want to sell and convert from |
+| toCode | <code>string</code> | Yes | the currency that you want to buy and convert into |
+| amount | <code>float</code> | No | how much you want to trade in units of the from currency |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.receiving_amount | <code>float</code> | No | the amount to receive in units of the to currency, instead of amount |
+
+
+```javascript
+hollaex.fetchConvertQuote (fromCode, toCode, amount?, params?)
 ```
 
 
@@ -632,6 +679,31 @@ get the list of most recent trades for a particular symbol
 
 ```javascript
 hollaex.watchTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+unWatches the list of most recent trades for a particular symbol
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>any</code> - true once hollaex acknowledges the unsubscribe
+
+**See**
+
+- https://apidocs.hollaex.com/#sending-receiving-messages
+- https://apidocs.hollaex.com/#public-events
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch the trades for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hollaex.unWatchTrades (symbol, params?)
 ```
 
 

@@ -14,14 +14,14 @@ function test_sort() {
         'id' => 'sampleexchange',
     ));
     // empty array
-    assert_deep_equal($exchange, null, 'sort', $exchange->sort([]), []);
+    assert_deep_equal($exchange, null, 'sort', $exchange->sort(array()), array());
     // single element
-    assert_deep_equal($exchange, null, 'sort', $exchange->sort(['a']), ['a']);
+    assert_deep_equal($exchange, null, 'sort', $exchange->sort(array('a')), array('a'));
     // already sorted (idempotent)
-    assert_deep_equal($exchange, null, 'sort', $exchange->sort(['a', 'b', 'c']), ['a', 'b', 'c']);
+    assert_deep_equal($exchange, null, 'sort', $exchange->sort(array('a', 'b', 'c')), array('a', 'b', 'c'));
     // duplicates
-    assert_deep_equal($exchange, null, 'sort', $exchange->sort(['b', 'a', 'b', 'c']), ['a', 'b', 'b', 'c']);
-    assert_deep_equal($exchange, null, 'sort', $exchange->sort(['b', 'a', 'c', 'd']), ['a', 'b', 'c', 'd']);
+    assert_deep_equal($exchange, null, 'sort', $exchange->sort(array('b', 'a', 'b', 'c')), array('a', 'b', 'b', 'c'));
+    assert_deep_equal($exchange, null, 'sort', $exchange->sort(array('b', 'a', 'c', 'd')), array('a', 'b', 'c', 'd'));
     // todo 1: atm, `sort` is only meant for strings. we should update to support numerics
     // todo 2: add test for above 10, eg: 1, 2, 10, 20, 21
     // // integers (single-digit, safe for cross-language lexicographic/numeric consistency)
@@ -32,7 +32,7 @@ function test_sort() {
     // testSharedMethods.assertDeepEqual (exchange, undefined, 'sort', exchange.sort ([ 1.5, 0.5, 2.5 ]), [ 0.5, 1.5, 2.5 ]);
     // testSharedMethods.assertDeepEqual (exchange, undefined, 'sort', exchange.sort ([ 3.3, 1.1, 2.2 ]), [ 1.1, 2.2, 3.3 ]);
     // immutability - original array should not be modified
-    $original = ['b', 'a', 'c'];
+    $original = array('b', 'a', 'c');
     $exchange->sort($original);
-    assert_deep_equal($exchange, null, 'sort', $original, ['b', 'a', 'c']);
+    assert_deep_equal($exchange, null, 'sort', $original, array('b', 'a', 'c'));
 }

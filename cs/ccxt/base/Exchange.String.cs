@@ -4,7 +4,7 @@ public partial class BaseExchange
 {
 
 
-    public static string BaseUID()
+    private static string BaseUID()
     {
         return Guid.NewGuid().ToString().Replace("-", "");
     }
@@ -38,7 +38,7 @@ public partial class BaseExchange
         {
             return str;
         }
-        return char.ToUpper(str[0]) + str.Substring(1);
+        return char.ToUpperInvariant(str[0]) + str.Substring(1);
     }
 
 

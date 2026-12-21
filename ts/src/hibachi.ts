@@ -5,8 +5,8 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import Exchange from './abstract/hibachi.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Dict, Fee, FeeString, Market, Str, Ticker, Trade, Int, Num, OrderSide, OrderType, OrderBook, TradingFees, Transaction, DepositAddress, OHLCV, Order, LedgerEntry, Currency, int, Position, Strings, FundingRate, FundingRateHistory, OrderRequest, NullableDict, Endpoint, List } from './base/types.js';
-import type { OpenInterest } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Dict, Fee, FeeString, Market, Str, Ticker, Trade, Int, Num, OrderSide, OrderType, OrderBook, TradingFees, Transaction, DepositAddress, OHLCV, Order, LedgerEntry, Currency, int, Position, Strings, FundingRate, FundingRateHistory, OrderRequest, NullableDict, Endpoint, List } from './base/types.js';
+import type { OpenInterest, Bool } from './base/types.js';
 import { ecdsa } from './base/functions/crypto.js';
 import { Precise } from './base/Precise.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, OrderNotFound } from './base/errors.js';
@@ -280,7 +280,7 @@ export default class hibachi extends Exchange {
         });
     }
 
-    getAccountId (): number {
+    getAccountId (): Int {
         this.checkRequiredCredentials ();
         const id = this.parseToInt (this.accountId);
         return id;
@@ -388,7 +388,7 @@ export default class hibachi extends Exchange {
         //     "underlyingDecimals": 9,
         //     "underlyingSymbol": "ETH"
         // },
-        const rows = this.safeList (response, 'futureContracts');
+        const rows = this.safeList (response, 'futureContracts', []);
         return this.parseMarkets (rows);
     }
 
@@ -451,7 +451,7 @@ export default class hibachi extends Exchange {
         };
         // Hibachi only supports USDT on Arbitrum at this time
         const code = this.safeCurrencyCode ('USDT');
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['total'] = this.safeString (response, 'balance');
         account['free'] = this.safeString (response, 'maximalWithdraw');
         if (code !== undefined) {
@@ -552,7 +552,7 @@ export default class hibachi extends Exchange {
         //      }
         const marketId = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const id = this.safeString (trade, 'id');
         const price = this.safeString (trade, 'price');
         const amount = this.safeString (trade, 'quantity');
@@ -831,7 +831,7 @@ export default class hibachi extends Exchange {
         return result;
     }
 
-    orderMessage (market: Market, nonce: number, feeRate: number, type: Str, side: Str, amount: Num, price: Num = undefined) {
+    orderMessage (market: Market, nonce: Int, feeRate: number, type: Str, side: Str, amount: Num, price: Num = undefined): Uint8Array {
         let sideInternal = 0;
         if (side === 'sell') {
             sideInternal = 0;
@@ -873,14 +873,13 @@ export default class hibachi extends Exchange {
             const priceInternal = Precise.stringDiv (Precise.stringDiv (Precise.stringMul (Precise.stringMul (priceStr, priceFactor), '1e' + this.safeString (info, 'settlementDecimals', '')), underlying), one, 0);
             const price16 = this.intToBase16 (this.parseToInt (priceInternal));
             const pricePadded = price16.padStart (16, '0');
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary (pricePadded);
         }
         const message = this.binaryConcat (encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);
         return message;
     }
 
-    createOrderRequest (nonce: number, symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
+    createOrderRequest (nonce: Int, symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' requires a type argument');
         }
@@ -906,7 +905,7 @@ export default class hibachi extends Exchange {
         const message = this.orderMessage (market, nonce, feeRate, type, side, amount, price);
         const signature = this.signMessage (message, this.privateKey);
         const request: Dict = {
-            'symbol': this.safeString (market, 'id'),
+            'symbol': market['id'],
             'nonce': nonce,
             'side': sideInternal,
             'orderType': type.toUpperCase (),
@@ -915,7 +914,7 @@ export default class hibachi extends Exchange {
             'signature': signature,
             'maxFeesPercent': this.numberToString (feeRate),
         };
-        const postOnly = this.isPostOnly (type.toUpperCase () === 'MARKET', undefined, params);
+        const postOnly = this.isPostOnly (type.toUpperCase () === 'MARKET', false, params);
         const reduceOnly = this.safeBool2 (params, 'reduceOnly', 'reduce_only');
         const timeInForce = this.safeStringLower (params, 'timeInForce');
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
@@ -1014,7 +1013,7 @@ export default class hibachi extends Exchange {
         return ret;
     }
 
-    editOrderRequest (nonce: number, id: Str, symbol: Str, type: Str, side: Str, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
+    editOrderRequest (nonce: Int, id: Str, symbol: Str, type: Str, side: Str, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' requires a type argument');
         }
@@ -1024,9 +1023,7 @@ export default class hibachi extends Exchange {
         const market = this.market (symbol);
         const takerFee = this.safeNumber (market, 'taker', 0);
         const makerFee = this.safeNumber (market, 'maker', 0);
-        const takerFeeValue = (takerFee === undefined) ? 0 : takerFee;
-        const makerFeeValue = (makerFee === undefined) ? 0 : makerFee;
-        const feeRate = this.parseNumber (Precise.stringMax (this.numberToString (takerFeeValue), this.numberToString (makerFeeValue)));
+        const feeRate = this.parseNumber (Precise.stringMax (this.numberToString (takerFee), this.numberToString (makerFee)));
         const message = this.orderMessage (market, nonce, feeRate, type, side, amount, price);
         const signature = this.signMessage (message, this.privateKey);
         const request: Dict = {
@@ -1236,7 +1233,7 @@ export default class hibachi extends Exchange {
         ];
     }
 
-    encodeWithdrawMessage (amount: Num, maxFees: Num, address: string) {
+    encodeWithdrawMessage (amount: Num, maxFees: Num, address: string): Uint8Array {
         // Converting them to internal representation:
         // - Quantity: Internal = External * (10^6)
         // - maxFees: Internal = External * (10^6)
@@ -1336,14 +1333,14 @@ export default class hibachi extends Exchange {
         return this.milliseconds ();
     }
 
-    signMessage (message: any, privateKey: string): string {
+    signMessage (message: Uint8Array, privateKey: string): string {
         if (privateKey.length === 44) {
             // For Exchange Managed account, the key length is 44 and we use HMAC to sign the message
             return this.hmac (message, this.encode (privateKey), sha256, 'hex');
         } else {
             // For Trustless account, the key length is 66 including '0x' and we use ECDSA to sign the message
             const hash = this.hash (message, sha256, 'hex');
-            const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+            const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
             const r = this.safeString (signature, 'r', '');
             const s = this.safeString (signature, 's', '');
             const v = this.intToBase16 (signature['v']);
@@ -1464,7 +1461,7 @@ export default class hibachi extends Exchange {
         return this.parseTrades (tradesList, market, since, limit, params);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         // [
         //     {
@@ -1827,7 +1824,7 @@ export default class hibachi extends Exchange {
         if (hasJsonBody) {
             headersValue['Content-Type'] = 'application/json';
         }
-        let bodyResult = undefined;
+        let bodyResult: Str = undefined;
         if (hasJsonBody) {
             bodyResult = this.json (params);
         }
@@ -1838,7 +1835,7 @@ export default class hibachi extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -1920,7 +1917,7 @@ export default class hibachi extends Exchange {
         }
         return this.safeLedgerEntry ({
             'id': this.safeString (item, 'id'),
-            'currency': this.currency ('USDT'),
+            'currency': 'USDT',
             'account': this.numberToString (this.accountId),
             'referenceAccount': referenceAccount,
             'referenceId': referenceId,
@@ -2214,10 +2211,11 @@ export default class hibachi extends Exchange {
         };
     }
 
-    parseSettlements (settlements: any[], market: Market = undefined): Dict[] {
+    parseSettlements (settlements: Dict[], market: Market = undefined): Dict[] {
         const result: Dict[] = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push (this.parseSettlement (settlements[i], market));
+            const settlementRow: Dict = this.extend ({}, settlements[i]);
+            result.push (this.parseSettlement (settlementRow, market));
         }
         return result;
     }
@@ -2244,7 +2242,7 @@ export default class hibachi extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['contractId'] = market['numericId'];
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
         }
         if (since !== undefined) {
             request['startTime'] = this.parseToInt (since / 1000);
@@ -2355,17 +2353,18 @@ export default class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         const funding = this.safeDict (response, 'fundingRateEstimation', {});
-        const timestamp = this.milliseconds ();
+        const timestamp = this.safeInteger (response, 'timestampMs');
         const nextFundingTimestamp = this.safeIntegerProduct (funding, 'nextFundingTimestamp', 1000);
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber (response, 'markPrice'),
+            'indexPrice': this.safeNumber (response, 'spotPrice'),
             'interestRate': this.parseNumber ('0'),
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -2379,7 +2378,7 @@ export default class hibachi extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': '8h',
+            'interval': '1h',
         } as FundingRate;
     }
 

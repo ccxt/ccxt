@@ -13,7 +13,7 @@ class bittrade extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bittrade',
             'name' => 'BitTrade',
-            'countries' => array( 'JP' ),
+            'countries' => array('JP'),
             'rateLimit' => 100,
             'userAgent' => $this->userAgents['chrome39'],
             'certified' => false,
@@ -96,146 +96,372 @@ class bittrade extends Exchange {
             'api' => array(
                 'v2Public' => array(
                     'get' => array(
-                        'reference/currencies' => array( 'cost' => 1 ), // 币链参考信息
-                        'market-status' => array( 'cost' => 1 ), // 获取当前市场状态
+                        'reference/currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'market-status' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v2Private' => array(
                     'get' => array(
-                        'account/ledger' => array( 'cost' => 1 ),
-                        'account/withdraw/quota' => array( 'cost' => 1 ),
-                        'account/withdraw/address' => array( 'cost' => 1 ), // 提币地址查询(限母用户可用)
-                        'account/deposit/address' => array( 'cost' => 1 ),
-                        'account/repayment' => array( 'cost' => 5 ), // 还币交易记录查询
-                        'reference/transact-fee-rate' => array( 'cost' => 1 ),
-                        'account/asset-valuation' => array( 'cost' => 0.2 ), // 获取账户资产估值
-                        'point/account' => array( 'cost' => 5 ), // 点卡余额查询
-                        'sub-user/user-list' => array( 'cost' => 1 ), // 获取子用户列表
-                        'sub-user/user-state' => array( 'cost' => 1 ), // 获取特定子用户的用户状态
-                        'sub-user/account-list' => array( 'cost' => 1 ), // 获取特定子用户的账户列表
-                        'sub-user/deposit-address' => array( 'cost' => 1 ), // 子用户充币地址查询
-                        'sub-user/query-deposit' => array( 'cost' => 1 ), // 子用户充币记录查询
-                        'user/api-key' => array( 'cost' => 1 ), // 母子用户API key信息查询
-                        'user/uid' => array( 'cost' => 1 ), // 母子用户获取用户UID
-                        'algo-orders/opening' => array( 'cost' => 1 ), // 查询未触发OPEN策略委托
-                        'algo-orders/history' => array( 'cost' => 1 ), // 查询策略委托历史
-                        'algo-orders/specific' => array( 'cost' => 1 ), // 查询特定策略委托
-                        'c2c/offers' => array( 'cost' => 1 ), // 查询借入借出订单
-                        'c2c/offer' => array( 'cost' => 1 ), // 查询特定借入借出订单及其交易记录
-                        'c2c/transactions' => array( 'cost' => 1 ), // 查询借入借出交易记录
-                        'c2c/repayment' => array( 'cost' => 1 ), // 查询还币交易记录
-                        'c2c/account' => array( 'cost' => 1 ), // 查询账户余额
-                        'etp/reference' => array( 'cost' => 1 ), // 基础参考信息
-                        'etp/transactions' => array( 'cost' => 5 ), // 获取杠杆ETP申赎记录
-                        'etp/transaction' => array( 'cost' => 5 ), // 获取特定杠杆ETP申赎记录
-                        'etp/rebalance' => array( 'cost' => 1 ), // 获取杠杆ETP调仓记录
-                        'etp/limit' => array( 'cost' => 1 ), // 获取ETP持仓限额
+                        'account/ledger' => array(
+                            'cost' => 1,
+                        ),
+                        'account/withdraw/quota' => array(
+                            'cost' => 1,
+                        ),
+                        'account/withdraw/address' => array(
+                            'cost' => 1,
+                        ),
+                        'account/deposit/address' => array(
+                            'cost' => 1,
+                        ),
+                        'account/repayment' => array(
+                            'cost' => 5,
+                        ),
+                        'reference/transact-fee-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'account/asset-valuation' => array(
+                            'cost' => 0.2,
+                        ),
+                        'point/account' => array(
+                            'cost' => 5,
+                        ),
+                        'sub-user/user-list' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/user-state' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/account-list' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/deposit-address' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/query-deposit' => array(
+                            'cost' => 1,
+                        ),
+                        'user/api-key' => array(
+                            'cost' => 1,
+                        ),
+                        'user/uid' => array(
+                            'cost' => 1,
+                        ),
+                        'algo-orders/opening' => array(
+                            'cost' => 1,
+                        ),
+                        'algo-orders/history' => array(
+                            'cost' => 1,
+                        ),
+                        'algo-orders/specific' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/offers' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/offer' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/transactions' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/repayment' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/account' => array(
+                            'cost' => 1,
+                        ),
+                        'etp/reference' => array(
+                            'cost' => 1,
+                        ),
+                        'etp/transactions' => array(
+                            'cost' => 5,
+                        ),
+                        'etp/transaction' => array(
+                            'cost' => 5,
+                        ),
+                        'etp/rebalance' => array(
+                            'cost' => 1,
+                        ),
+                        'etp/limit' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'account/transfer' => array( 'cost' => 1 ),
-                        'account/repayment' => array( 'cost' => 5 ), // 归还借币（全仓逐仓通用）
-                        'point/transfer' => array( 'cost' => 5 ), // 点卡划转
-                        'sub-user/management' => array( 'cost' => 1 ), // 冻结/解冻子用户
-                        'sub-user/creation' => array( 'cost' => 1 ), // 子用户创建
-                        'sub-user/tradable-market' => array( 'cost' => 1 ), // 设置子用户交易权限
-                        'sub-user/transferability' => array( 'cost' => 1 ), // 设置子用户资产转出权限
-                        'sub-user/api-key-generation' => array( 'cost' => 1 ), // 子用户API key创建
-                        'sub-user/api-key-modification' => array( 'cost' => 1 ), // 修改子用户API key
-                        'sub-user/api-key-deletion' => array( 'cost' => 1 ), // 删除子用户API key
-                        'sub-user/deduct-mode' => array( 'cost' => 1 ), // 设置子用户手续费抵扣模式
-                        'algo-orders' => array( 'cost' => 1 ), // 策略委托下单
-                        'algo-orders/cancel-all-after' => array( 'cost' => 1 ), // 自动撤销订单
-                        'algo-orders/cancellation' => array( 'cost' => 1 ), // 策略委托（触发前）撤单
-                        'c2c/offer' => array( 'cost' => 1 ), // 借入借出下单
-                        'c2c/cancellation' => array( 'cost' => 1 ), // 借入借出撤单
-                        'c2c/cancel-all' => array( 'cost' => 1 ), // 撤销所有借入借出订单
-                        'c2c/repayment' => array( 'cost' => 1 ), // 还币
-                        'c2c/transfer' => array( 'cost' => 1 ), // 资产划转
-                        'etp/creation' => array( 'cost' => 5 ), // 杠杆ETP换入
-                        'etp/redemption' => array( 'cost' => 5 ), // 杠杆ETP换出
-                        'etp/{transactId}/cancel' => array( 'cost' => 10 ), // 杠杆ETP单个撤单
-                        'etp/batch-cancel' => array( 'cost' => 50 ), // 杠杆ETP批量撤单
+                        'account/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'account/repayment' => array(
+                            'cost' => 5,
+                        ),
+                        'point/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'sub-user/management' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/creation' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/tradable-market' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/transferability' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/api-key-generation' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/api-key-modification' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/api-key-deletion' => array(
+                            'cost' => 1,
+                        ),
+                        'sub-user/deduct-mode' => array(
+                            'cost' => 1,
+                        ),
+                        'algo-orders' => array(
+                            'cost' => 1,
+                        ),
+                        'algo-orders/cancel-all-after' => array(
+                            'cost' => 1,
+                        ),
+                        'algo-orders/cancellation' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/offer' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/cancellation' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/cancel-all' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/repayment' => array(
+                            'cost' => 1,
+                        ),
+                        'c2c/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'etp/creation' => array(
+                            'cost' => 5,
+                        ),
+                        'etp/redemption' => array(
+                            'cost' => 5,
+                        ),
+                        'etp/{transactId}/cancel' => array(
+                            'cost' => 10,
+                        ),
+                        'etp/batch-cancel' => array(
+                            'cost' => 50,
+                        ),
                     ),
                 ),
                 'market' => array(
                     'get' => array(
-                        'history/kline' => array( 'cost' => 1 ), // 获取K线数据
-                        'detail/merged' => array( 'cost' => 1 ), // 获取聚合行情(Ticker)
-                        'depth' => array( 'cost' => 1 ), // 获取 Market Depth 数据
-                        'trade' => array( 'cost' => 1 ), // 获取 Trade Detail 数据
-                        'history/trade' => array( 'cost' => 1 ), // 批量获取最近的交易记录
-                        'detail' => array( 'cost' => 1 ), // 获取 Market Detail 24小时成交量数据
-                        'tickers' => array( 'cost' => 1 ),
-                        'etp' => array( 'cost' => 1 ), // 获取杠杆ETP实时净值
+                        'history/kline' => array(
+                            'cost' => 1,
+                        ),
+                        'detail/merged' => array(
+                            'cost' => 1,
+                        ),
+                        'depth' => array(
+                            'cost' => 1,
+                        ),
+                        'trade' => array(
+                            'cost' => 1,
+                        ),
+                        'history/trade' => array(
+                            'cost' => 1,
+                        ),
+                        'detail' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'etp' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
                     'get' => array(
-                        'common/symbols' => array( 'cost' => 1 ), // 查询系统支持的所有交易对
-                        'common/currencys' => array( 'cost' => 1 ), // 查询系统支持的所有币种
-                        'common/timestamp' => array( 'cost' => 1 ), // 查询系统当前时间
-                        'common/exchange' => array( 'cost' => 1 ), // order limits
-                        'settings/currencys' => array( 'cost' => 1 ), // ?language=en-US
-                        'retail/maintain/time' => array( 'cost' => 1 ), // 零售维护时间
+                        'common/symbols' => array(
+                            'cost' => 1,
+                        ),
+                        'common/currencys' => array(
+                            'cost' => 1,
+                        ),
+                        'common/timestamp' => array(
+                            'cost' => 1,
+                        ),
+                        'common/exchange' => array(
+                            'cost' => 1,
+                        ),
+                        'settings/currencys' => array(
+                            'cost' => 1,
+                        ),
+                        'retail/maintain/time' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account/accounts' => array( 'cost' => 0.2 ), // 查询当前用户的所有账户(即account-id)
-                        'account/accounts/{id}/balance' => array( 'cost' => 0.2 ), // 查询指定账户的余额
-                        'account/accounts/{sub-uid}' => array( 'cost' => 1 ),
-                        'account/history' => array( 'cost' => 4 ),
-                        'cross-margin/loan-info' => array( 'cost' => 1 ),
-                        'margin/loan-info' => array( 'cost' => 1 ), // 查询借币币息率及额度
-                        'fee/fee-rate/get' => array( 'cost' => 1 ),
-                        'order/openOrders' => array( 'cost' => 0.4 ),
-                        'order/orders' => array( 'cost' => 0.4 ),
-                        'order/orders/{id}' => array( 'cost' => 0.4 ), // 查询某个订单详情
-                        'order/orders/{id}/matchresults' => array( 'cost' => 0.4 ), // 查询某个订单的成交明细
-                        'order/orders/getClientOrder' => array( 'cost' => 0.4 ),
-                        'order/history' => array( 'cost' => 1 ), // 查询当前委托、历史委托
-                        'order/matchresults' => array( 'cost' => 1 ), // 查询当前成交、历史成交
+                        'account/accounts' => array(
+                            'cost' => 0.2,
+                        ),
+                        'account/accounts/{id}/balance' => array(
+                            'cost' => 0.2,
+                        ),
+                        'account/accounts/{sub-uid}' => array(
+                            'cost' => 1,
+                        ),
+                        'account/history' => array(
+                            'cost' => 4,
+                        ),
+                        'cross-margin/loan-info' => array(
+                            'cost' => 1,
+                        ),
+                        'margin/loan-info' => array(
+                            'cost' => 1,
+                        ),
+                        'fee/fee-rate/get' => array(
+                            'cost' => 1,
+                        ),
+                        'order/openOrders' => array(
+                            'cost' => 0.4,
+                        ),
+                        'order/orders' => array(
+                            'cost' => 0.4,
+                        ),
+                        'order/orders/{id}' => array(
+                            'cost' => 0.4,
+                        ),
+                        'order/orders/{id}/matchresults' => array(
+                            'cost' => 0.4,
+                        ),
+                        'order/orders/getClientOrder' => array(
+                            'cost' => 0.4,
+                        ),
+                        'order/history' => array(
+                            'cost' => 1,
+                        ),
+                        'order/matchresults' => array(
+                            'cost' => 1,
+                        ),
                         // 'dw/withdraw-virtual/addresses', // 查询虚拟币提现地址（Deprecated）
-                        'query/deposit-withdraw' => array( 'cost' => 1 ),
+                        'query/deposit-withdraw' => array(
+                            'cost' => 1,
+                        ),
                         // 'margin/loan-info', // duplicate
-                        'margin/loan-orders' => array( 'cost' => 0.2 ), // 借贷订单
-                        'margin/accounts/balance' => array( 'cost' => 0.2 ), // 借贷账户详情
-                        'cross-margin/loan-orders' => array( 'cost' => 1 ), // 查询借币订单
-                        'cross-margin/accounts/balance' => array( 'cost' => 1 ), // 借币账户详情
-                        'points/actions' => array( 'cost' => 1 ),
-                        'points/orders' => array( 'cost' => 1 ),
-                        'subuser/aggregate-balance' => array( 'cost' => 10 ),
-                        'stable-coin/exchange_rate' => array( 'cost' => 1 ),
-                        'stable-coin/quote' => array( 'cost' => 1 ),
-                        'retail/order/list' => array( 'cost' => 1 ), // 零售订单历史
+                        'margin/loan-orders' => array(
+                            'cost' => 0.2,
+                        ),
+                        'margin/accounts/balance' => array(
+                            'cost' => 0.2,
+                        ),
+                        'cross-margin/loan-orders' => array(
+                            'cost' => 1,
+                        ),
+                        'cross-margin/accounts/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'points/actions' => array(
+                            'cost' => 1,
+                        ),
+                        'points/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'subuser/aggregate-balance' => array(
+                            'cost' => 10,
+                        ),
+                        'stable-coin/exchange_rate' => array(
+                            'cost' => 1,
+                        ),
+                        'stable-coin/quote' => array(
+                            'cost' => 1,
+                        ),
+                        'retail/order/list' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'account/transfer' => array( 'cost' => 1 ), // 资产划转(该节点为母用户和子用户进行资产划转的通用接口。)
-                        'futures/transfer' => array( 'cost' => 1 ),
-                        'order/batch-orders' => array( 'cost' => 0.4 ),
-                        'order/orders/place' => array( 'cost' => 0.2 ), // 创建并执行一个新订单 (一步下单， 推荐使用)
-                        'order/orders/submitCancelClientOrder' => array( 'cost' => 0.2 ),
-                        'order/orders/batchCancelOpenOrders' => array( 'cost' => 0.4 ),
+                        'account/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'order/batch-orders' => array(
+                            'cost' => 0.4,
+                        ),
+                        'order/orders/place' => array(
+                            'cost' => 0.2,
+                        ),
+                        'order/orders/submitCancelClientOrder' => array(
+                            'cost' => 0.2,
+                        ),
+                        'order/orders/batchCancelOpenOrders' => array(
+                            'cost' => 0.4,
+                        ),
                         // 'order/orders', // 创建一个新的订单请求 （仅创建订单，不执行下单）
                         // 'order/orders/{id}/place', // 执行一个订单 （仅执行已创建的订单）
-                        'order/orders/{id}/submitcancel' => array( 'cost' => 0.2 ), // 申请撤销一个订单请求
-                        'order/orders/batchcancel' => array( 'cost' => 0.4 ), // 批量撤销订单
+                        'order/orders/{id}/submitcancel' => array(
+                            'cost' => 0.2,
+                        ),
+                        'order/orders/batchcancel' => array(
+                            'cost' => 0.4,
+                        ),
                         // 'dw/balance/transfer', // 资产划转
-                        'dw/withdraw/api/create' => array( 'cost' => 1 ), // 申请提现虚拟币
+                        'dw/withdraw/api/create' => array(
+                            'cost' => 1,
+                        ),
                         // 'dw/withdraw-virtual/create', // 申请提现虚拟币
                         // 'dw/withdraw-virtual/{id}/place', // 确认申请虚拟币提现（Deprecated）
-                        'dw/withdraw-virtual/{id}/cancel' => array( 'cost' => 1 ), // 申请取消提现虚拟币
-                        'dw/transfer-in/margin' => array( 'cost' => 10 ), // 现货账户划入至借贷账户
-                        'dw/transfer-out/margin' => array( 'cost' => 10 ), // 借贷账户划出至现货账户
-                        'margin/orders' => array( 'cost' => 10 ), // 申请借贷
-                        'margin/orders/{id}/repay' => array( 'cost' => 10 ), // 归还借贷
-                        'cross-margin/transfer-in' => array( 'cost' => 1 ), // 资产划转
-                        'cross-margin/transfer-out' => array( 'cost' => 1 ), // 资产划转
-                        'cross-margin/orders' => array( 'cost' => 1 ), // 申请借币
-                        'cross-margin/orders/{id}/repay' => array( 'cost' => 1 ), // 归还借币
-                        'stable-coin/exchange' => array( 'cost' => 1 ),
-                        'subuser/transfer' => array( 'cost' => 10 ),
-                        'retail/order/place' => array( 'cost' => 1 ), // 零售下单
+                        'dw/withdraw-virtual/{id}/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'dw/transfer-in/margin' => array(
+                            'cost' => 10,
+                        ),
+                        'dw/transfer-out/margin' => array(
+                            'cost' => 10,
+                        ),
+                        'margin/orders' => array(
+                            'cost' => 10,
+                        ),
+                        'margin/orders/{id}/repay' => array(
+                            'cost' => 10,
+                        ),
+                        'cross-margin/transfer-in' => array(
+                            'cost' => 1,
+                        ),
+                        'cross-margin/transfer-out' => array(
+                            'cost' => 1,
+                        ),
+                        'cross-margin/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'cross-margin/orders/{id}/repay' => array(
+                            'cost' => 1,
+                        ),
+                        'stable-coin/exchange' => array(
+                            'cost' => 1,
+                        ),
+                        'subuser/transfer' => array(
+                            'cost' => 10,
+                        ),
+                        'retail/order/place' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -253,11 +479,11 @@ class bittrade extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo: implement
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => false,
@@ -289,7 +515,7 @@ class bittrade extends Exchange {
                     ),
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
-                        'limit' => null, // todo
+                        'limit' => null,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -297,8 +523,8 @@ class bittrade extends Exchange {
                     'fetchOrders' => array(
                         'marginMode' => false,
                         'limit' => null,
-                        'daysBack' => null, // todo
-                        'untilDays' => null, // todo
+                        'daysBack' => null,
+                        'untilDays' => null,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -306,9 +532,9 @@ class bittrade extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => null,
-                        'daysBack' => null, // todo
-                        'daysBackCanceled' => null, // todo
-                        'untilDays' => null, // todo
+                        'daysBack' => null,
+                        'daysBackCanceled' => null,
+                        'untilDays' => null,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
@@ -331,40 +557,40 @@ class bittrade extends Exchange {
                 'broad' => array(
                     'contract is restricted of closing positions on API.  Please contact customer service' => '\\ccxt\\OnMaintenance',
                     'maintain' => '\\ccxt\\OnMaintenance',
-                    'trade not open now' => '\\ccxt\\BadSymbol', // {"status":"error","err-code":"bad-request","err-msg":"symbol:maticjpy trade not open now "}
+                    'trade not open now' => '\\ccxt\\BadSymbol',
                 ),
                 'exact' => array(
                     // err-code
                     'bad-request' => '\\ccxt\\BadRequest',
-                    'base-date-limit-error' => '\\ccxt\\BadRequest', // {"status":"error","err-code":"base-date-limit-error","err-msg":"date less than system limit","data":null}
-                    'api-not-support-temp-addr' => '\\ccxt\\PermissionDenied', // {"status":"error","err-code":"api-not-support-temp-addr","err-msg":"API withdrawal does not support temporary addresses","data":null}
-                    'timeout' => '\\ccxt\\RequestTimeout', // {"ts":1571653730865,"status":"error","err-code":"timeout","err-msg":"Request Timeout"}
-                    'gateway-internal-error' => '\\ccxt\\ExchangeNotAvailable', // {"status":"error","err-code":"gateway-internal-error","err-msg":"Failed to load data. Try again later.","data":null}
-                    'account-frozen-balance-insufficient-error' => '\\ccxt\\InsufficientFunds', // {"status":"error","err-code":"account-frozen-balance-insufficient-error","err-msg":"trade account balance is not enough, left: `0.0027`","data":null}
-                    'invalid-amount' => '\\ccxt\\InvalidOrder', // eg "Paramemter `amount` is invalid."
-                    'order-limitorder-amount-min-error' => '\\ccxt\\InvalidOrder', // limit order amount error, min: `0.001`
-                    'order-limitorder-amount-max-error' => '\\ccxt\\InvalidOrder', // market order amount error, max: `1000000`
-                    'order-marketorder-amount-min-error' => '\\ccxt\\InvalidOrder', // market order amount error, min: `0.01`
-                    'order-limitorder-price-min-error' => '\\ccxt\\InvalidOrder', // limit order price error
-                    'order-limitorder-price-max-error' => '\\ccxt\\InvalidOrder', // limit order price error
-                    'order-holding-limit-failed' => '\\ccxt\\InvalidOrder', // {"status":"error","err-code":"order-holding-limit-failed","err-msg":"Order failed, exceeded the holding limit of this currency","data":null}
-                    'order-orderprice-precision-error' => '\\ccxt\\InvalidOrder', // {"status":"error","err-code":"order-orderprice-precision-error","err-msg":"order price precision error, scale: `4`","data":null}
-                    'order-etp-nav-price-max-error' => '\\ccxt\\InvalidOrder', // {"status":"error","err-code":"order-etp-nav-price-max-error","err-msg":"Order price cannot be higher than 5% of NAV","data":null}
-                    'order-orderstate-error' => '\\ccxt\\OrderNotFound', // canceling an already canceled order
-                    'order-queryorder-invalid' => '\\ccxt\\OrderNotFound', // querying a non-existent order
-                    'order-update-error' => '\\ccxt\\ExchangeNotAvailable', // undocumented error
+                    'base-date-limit-error' => '\\ccxt\\BadRequest',
+                    'api-not-support-temp-addr' => '\\ccxt\\PermissionDenied',
+                    'timeout' => '\\ccxt\\RequestTimeout',
+                    'gateway-internal-error' => '\\ccxt\\ExchangeNotAvailable',
+                    'account-frozen-balance-insufficient-error' => '\\ccxt\\InsufficientFunds',
+                    'invalid-amount' => '\\ccxt\\InvalidOrder',
+                    'order-limitorder-amount-min-error' => '\\ccxt\\InvalidOrder',
+                    'order-limitorder-amount-max-error' => '\\ccxt\\InvalidOrder',
+                    'order-marketorder-amount-min-error' => '\\ccxt\\InvalidOrder',
+                    'order-limitorder-price-min-error' => '\\ccxt\\InvalidOrder',
+                    'order-limitorder-price-max-error' => '\\ccxt\\InvalidOrder',
+                    'order-holding-limit-failed' => '\\ccxt\\InvalidOrder',
+                    'order-orderprice-precision-error' => '\\ccxt\\InvalidOrder',
+                    'order-etp-nav-price-max-error' => '\\ccxt\\InvalidOrder',
+                    'order-orderstate-error' => '\\ccxt\\OrderNotFound',
+                    'order-queryorder-invalid' => '\\ccxt\\OrderNotFound',
+                    'order-update-error' => '\\ccxt\\ExchangeNotAvailable',
                     'api-signature-check-failed' => '\\ccxt\\AuthenticationError',
-                    'api-signature-not-valid' => '\\ccxt\\AuthenticationError', // {"status":"error","err-code":"api-signature-not-valid","err-msg":"Signature not valid: Incorrect Access key [Access key错误]","data":null}
-                    'base-record-invalid' => '\\ccxt\\OrderNotFound', // https://github.com/ccxt/ccxt/issues/5750
-                    'base-symbol-trade-disabled' => '\\ccxt\\BadSymbol', // {"status":"error","err-code":"base-symbol-trade-disabled","err-msg":"Trading is disabled for this symbol","data":null}
-                    'base-symbol-error' => '\\ccxt\\BadSymbol', // {"status":"error","err-code":"base-symbol-error","err-msg":"The symbol is invalid","data":null}
-                    'system-maintenance' => '\\ccxt\\OnMaintenance', // {"status": "error", "err-code": "system-maintenance", "err-msg": "System is in maintenance!", "data": null}
+                    'api-signature-not-valid' => '\\ccxt\\AuthenticationError',
+                    'base-record-invalid' => '\\ccxt\\OrderNotFound',
+                    'base-symbol-trade-disabled' => '\\ccxt\\BadSymbol',
+                    'base-symbol-error' => '\\ccxt\\BadSymbol',
+                    'system-maintenance' => '\\ccxt\\OnMaintenance',
                     // err-msg
-                    'invalid symbol' => '\\ccxt\\BadSymbol', // {"ts":1568813334794,"status":"error","err-code":"invalid-parameter","err-msg":"invalid symbol"}
-                    'symbol trade not open now' => '\\ccxt\\BadSymbol', // {"ts":1576210479343,"status":"error","err-code":"invalid-parameter","err-msg":"symbol trade not open now"},
-                    'invalid-address' => '\\ccxt\\BadRequest', // {"status":"error","err-code":"invalid-address","err-msg":"Invalid address.","data":null},
-                    'base-currency-chain-error' => '\\ccxt\\BadRequest', // {"status":"error","err-code":"base-currency-chain-error","err-msg":"The current currency chain does not exist","data":null},
-                    'dw-insufficient-balance' => '\\ccxt\\InsufficientFunds', // {"status":"error","err-code":"dw-insufficient-balance","err-msg":"Insufficient balance. You can only transfer `12.3456` at most.","data":null}
+                    'invalid symbol' => '\\ccxt\\BadSymbol',
+                    'symbol trade not open now' => '\\ccxt\\BadSymbol',
+                    'invalid-address' => '\\ccxt\\BadRequest',
+                    'base-currency-chain-error' => '\\ccxt\\BadRequest',
+                    'dw-insufficient-balance' => '\\ccxt\\InsufficientFunds',
                 ),
             ),
             'options' => array(
@@ -379,10 +605,10 @@ class bittrade extends Exchange {
                 ),
                 // https://github.com/ccxt/ccxt/issues/5376
                 'fetchOrdersByStates' => array(
-                    'method' => 'privateGetOrderOrders', // 'privateGetOrderHistory' // https://github.com/ccxt/ccxt/pull/5392
+                    'method' => 'privateGetOrderOrders',
                 ),
                 'fetchOpenOrders' => array(
-                    'method' => 'fetch_open_orders_v1', // 'fetch_open_orders_v2' // https://github.com/ccxt/ccxt/issues/5388
+                    'method' => 'fetch_open_orders_v1',
                 ),
                 'createOrder' => array(
                     'createMarketBuyOrderRequiresPrice' => true,
@@ -406,8 +632,8 @@ class bittrade extends Exchange {
                 // https://github.com/ccxt/ccxt/issues/6081
                 // https://github.com/ccxt/ccxt/issues/3365
                 // https://github.com/ccxt/ccxt/issues/2873
-                'GET' => 'Themis', // conflict with GET (Guaranteed Entrance Token, GET Protocol)
-                'GTC' => 'Game.com', // conflict with Gitcoin and Gastrocoin
+                'GET' => 'Themis',
+                'GTC' => 'Game.com',
                 'HIT' => 'HitChain',
                 // https://github.com/ccxt/ccxt/issues/7399
                 // https://coinmarketcap.com/currencies/pnetwork/
@@ -415,7 +641,7 @@ class bittrade extends Exchange {
                 // https://en.cryptonomist.ch/blog/eidoo/the-edo-to-pnt-upgrade-what-you-need-to-know-updated/
                 'PNT' => 'Penta',
                 'SBTC' => 'Super Bitcoin',
-                'BIFI' => 'Bitcoin File', // conflict with Beefy.Finance https://github.com/ccxt/ccxt/issues/8706
+                'BIFI' => 'Bitcoin File',
             ),
         ));
     }
@@ -437,14 +663,20 @@ class bittrade extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbolsResolved = ($symbols === null) ? $this->symbols : $symbols;
+        $symbolsResolved = $this->market_symbols($symbols);
+        if ($symbolsResolved === null) {
+            $symbolsResolved = $this->market_symbols($this->symbols);
+        }
         if ($symbolsResolved === null) {
             throw new ExchangeError($this->id . ' markets not loaded');
         }
         $result = array();
         for ($i = 0; $i < count($symbolsResolved); $i++) {
-            $symbol = $symbolsResolved[$i];
-            $result[$symbol] = $this->fetch_trading_limits_by_id($this->market_id($symbol), $params);
+            $symbol = $this->safe_string($symbolsResolved, $i);
+            $limits = $this->fetch_trading_limits_by_id($this->market_id($symbol), $params);
+            if ($symbol !== null) {
+                $result[$symbol] = $limits;
+            }
         }
         return $result;
     }
@@ -507,17 +739,15 @@ class bittrade extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for huobijp
+         * retrieves data on all markets for huobijp
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $method = $this->safe_string($this->options['fetchMarkets'], 'method', 'publicGetCommonSymbols');
-        $response = null;
-        if ($method === 'publicGetCommonSymbols') {
-            $response = $this->publicGetCommonSymbols($params);
-        } else {
+        if ($method !== 'publicGetCommonSymbols') {
             throw new NotSupported($this->id . ' fetchMarkets() does not support the ' . $method . ' method');
         }
+        $response = $this->publicGetCommonSymbols($params);
         //
         //    {
         //        "status": "ok",
@@ -553,7 +783,7 @@ class bittrade extends Exchange {
         $markets = $this->safe_list($response, 'data', array());
         $numMarkets = count($markets);
         if ($numMarkets < 1) {
-            throw new NetworkError($this->id . ' fetchMarkets() returned empty response => ' . $this->json($markets));
+            throw new NetworkError($this->id . ' fetchMarkets() returned empty response: ' . $this->json($markets));
         }
         $result = array();
         for ($i = 0; $i < count($markets); $i++) {
@@ -724,10 +954,10 @@ class bittrade extends Exchange {
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -759,25 +989,25 @@ class bittrade extends Exchange {
         //         }
         //     }
         //
-        if (is_array($response) && array_key_exists('tick' ?? '', $response)) {
+        if (is_array($response) && array_key_exists('tick', $response)) {
             $tick = $this->safe_dict($response, 'tick');
             if ($tick === null) {
-                throw new BadSymbol($this->id . ' fetchOrderBook() returned empty response => ' . $this->json($response));
+                throw new BadSymbol($this->id . ' fetchOrderBook() returned empty response: ' . $this->json($response));
             }
             $timestamp = $this->safe_integer($tick, 'ts', $this->safe_integer($response, 'ts'));
             $result = $this->parse_order_book($tick, $symbol, $timestamp);
             $result['nonce'] = $this->safe_integer($tick, 'version');
             return $result;
         }
-        throw new ExchangeError($this->id . ' fetchOrderBook() returned unrecognized response => ' . $this->json($response));
+        throw new ExchangeError($this->id . ' fetchOrderBook() returned unrecognized response: ' . $this->json($response));
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -817,10 +1047,10 @@ class bittrade extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market $tickers are returned if not assigned
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -833,8 +1063,8 @@ class bittrade extends Exchange {
         for ($i = 0; $i < count($tickers); $i++) {
             $marketId = $this->safe_string($tickers[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ticker($tickers[$i], $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $ticker = $this->parse_ticker($this->safe_dict($tickers, $i, array()), $market);
             $ticker['timestamp'] = $timestamp;
             $ticker['datetime'] = $this->iso8601($timestamp);
             $result[$symbol] = $ticker;
@@ -929,12 +1159,12 @@ class bittrade extends Exchange {
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all the trades made from a single order
-         * @param {string} $id order $id
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -950,11 +1180,11 @@ class bittrade extends Exchange {
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all trades made by the user
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -970,7 +1200,6 @@ class bittrade extends Exchange {
         }
         if ($since !== null) {
             $request['start-time'] = $since; // a date within 120 days from today
-            // request['end-time'] = this.sum (since, 172800000); // 48 hours window
         }
         $response = $this->privateGetOrderMatchresults($this->extend($request, $params));
         $data = $this->safe_list($response, 'data', array());
@@ -979,12 +1208,12 @@ class bittrade extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = 1000, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
-         * @param {int} [$since] timestamp in ms of the earliest $trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades $trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1026,12 +1255,12 @@ class bittrade extends Exchange {
         for ($i = 0; $i < count($data); $i++) {
             $trades = $this->safe_list($data[$i], 'data', array());
             for ($j = 0; $j < count($trades); $j++) {
-                $trade = $this->parse_trade($trades[$j], $market);
+                $trade = $this->parse_trade($this->safe_dict($trades, $j, array()), $market);
                 $result[] = $trade;
             }
         }
         $result = $this->sort_by($result, 'timestamp');
-        return $this->filter_by_symbol_since_limit($result, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($result, $market['symbol'], $since, $limit);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1059,8 +1288,8 @@ class bittrade extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = 1000, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1099,7 +1328,7 @@ class bittrade extends Exchange {
         /**
          * fetch all the accounts associated with a profile
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1110,9 +1339,9 @@ class bittrade extends Exchange {
 
     public function fetch_currencies($params = array()): array {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         $request = array(
             'language' => $this->handle_option('fetchCurrencies', 'language', 'en-US'),
@@ -1184,7 +1413,7 @@ class bittrade extends Exchange {
             'active' => $active,
             'deposit' => $depositEnabled,
             'withdraw' => $withdrawEnabled,
-            'fee' => null, // todo need to fetch from fee endpoint
+            'fee' => null,
             'precision' => $precision,
             'networks' => null,
             'limits' => array(
@@ -1208,7 +1437,9 @@ class bittrade extends Exchange {
     public function parse_balance(array $response): array {
         $data = $this->safe_dict($response, 'data', array());
         $balances = $this->safe_list($data, 'list', array());
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         for ($i = 0; $i < count($balances); $i++) {
             $balance = $balances[$i];
             $currencyId = $this->safe_string($balance, 'currency');
@@ -1231,7 +1462,7 @@ class bittrade extends Exchange {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1242,13 +1473,11 @@ class bittrade extends Exchange {
         $request = array(
             'id' => $account['id'],
         );
-        $response = null;
         if ($method === 'privateGetAccountAccountsIdBalance') {
-            $response = $this->privateGetAccountAccountsIdBalance($this->extend($request, $params));
-        } else {
-            throw new NotSupported($this->id . ' fetchBalance() does not support the ' . $method . ' method');
+            $balance = $this->privateGetAccountAccountsIdBalance($this->extend($request, $params));
+            return $this->parse_balance($balance);
         }
-        return $this->parse_balance($response);
+        throw new NotSupported($this->id . ' fetchBalance() does not support the ' . $method . ' method');
     }
 
     public function fetch_orders_by_states(string $states, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1264,12 +1493,13 @@ class bittrade extends Exchange {
             $request['symbol'] = $market['id'];
         }
         $method = $this->safe_string($this->options['fetchOrdersByStates'], 'method', 'privateGetOrderOrders');
-        $response = null;
         if (($method === 'private_get_order_history') || ($method === 'privateGetOrderHistory')) {
-            $response = $this->privateGetOrderHistory($this->extend($request, $params));
-        } else {
-            $response = $this->privateGetOrderOrders($this->extend($request, $params));
+            $historyResponse = $this->privateGetOrderHistory($this->extend($request, $params));
+            $history = $this->safe_list($historyResponse, 'data', array());
+            return $this->parse_orders($history, $market, $since, $limit);
         }
+        $response = $this->privateGetOrderOrders($this->extend($request, $params));
+        $orders = $this->safe_list($response, 'data', array());
         //
         //     { "status":   "ok",
         //         "data": [ {                  id:  13997833016,
@@ -1287,16 +1517,16 @@ class bittrade extends Exchange {
         //                                 "state": "filled",
         //                         "canceled-at":  0                      }  ] }
         //
-        return $this->parse_orders($this->safe_list($response, 'data', array()), $market, $since, $limit);
+        return $this->parse_orders($orders, $market, $since, $limit);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an $order made by the user
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the market the $order was made in
+         * fetches information on an order made by the user
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1312,11 +1542,11 @@ class bittrade extends Exchange {
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetches information on multiple orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_states('pre-submitted,submitted,partial-filled,filled,partial-canceled,canceled', $symbol, $since, $limit, $params);
     }
@@ -1324,11 +1554,11 @@ class bittrade extends Exchange {
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all unfilled currently open orders
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $method = $this->safe_string($this->options['fetchOpenOrders'], 'method', 'fetch_open_orders_v1');
         if (($method === 'fetch_open_orders_v2') || ($method === 'fetchOpenOrdersV2')) {
@@ -1347,11 +1577,11 @@ class bittrade extends Exchange {
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetches information on multiple closed orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_states('filled,partial-canceled,canceled', $symbol, $since, $limit, $params);
     }
@@ -1371,7 +1601,7 @@ class bittrade extends Exchange {
             // pick the first account
             $this->load_accounts();
             for ($i = 0; $i < count($this->accounts); $i++) {
-                $account = $this->accounts[$i];
+                $account = $this->safe_dict($this->accounts, $i);
                 if ($this->safe_string($account, 'type') === 'spot') {
                     $accountId = $this->safe_string($account, 'id');
                     if ($accountId !== null) {
@@ -1478,9 +1708,9 @@ class bittrade extends Exchange {
         if ($feeCost !== null) {
             $feeCurrency = null;
             if ($side === 'sell') {
-                $feeCurrency = $marketResolved['quote'];
+                $feeCurrency = $this->safe_string($marketResolved, 'quote');
             } else {
-                $feeCurrency = $marketResolved['base'];
+                $feeCurrency = $this->safe_string($marketResolved, 'base');
             }
             $fee = array(
                 'cost' => $feeCost,
@@ -1514,17 +1744,17 @@ class bittrade extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market buy order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * create a market buy order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1534,13 +1764,13 @@ class bittrade extends Exchange {
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
          * create a trade order
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1560,7 +1790,7 @@ class bittrade extends Exchange {
         } else {
             $request['client-order-id'] = $clientOrderId;
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'client-order-id' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'client-order-id'));
         $paramsOrder = $paramsOmitted;
         if (($type === 'market') && ($side === 'buy')) {
             $quoteAmount = null;
@@ -1594,12 +1824,10 @@ class bittrade extends Exchange {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $method = $this->safe_string($this->options['createOrder'], 'method', 'privatePostOrderOrdersPlace');
-        $response = null;
-        if ($method === 'privatePostOrderOrdersPlace') {
-            $response = $this->privatePostOrderOrdersPlace($this->extend($request, $paramsOrder));
-        } else {
+        if ($method !== 'privatePostOrderOrdersPlace') {
             throw new NotSupported($this->id . ' createOrder() does not support the ' . $method . ' method');
         }
+        $response = $this->privatePostOrderOrdersPlace($this->extend($request, $paramsOrder));
         $id = $this->safe_string($response, 'data');
         return $this->safe_order(array(
             'info' => $response,
@@ -1626,12 +1854,14 @@ class bittrade extends Exchange {
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
          * cancels an open order
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
-        $response = $this->privatePostOrderOrdersIdSubmitcancel(array( 'id' => $id ));
+        $response = $this->privatePostOrderOrdersIdSubmitcancel(array(
+            'id' => $id,
+        ));
         //
         //     {
         //         "status": "ok",
@@ -1647,16 +1877,16 @@ class bittrade extends Exchange {
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
          * cancel multiple orders
-         * @param {string[]} $ids order $ids
+         * @param {string[]} $ids order ids
          * @param {string} $symbol not used by cancelOrders ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $clientOrderIds = $this->safe_value_2($params, 'clientOrderIds', 'client-order-ids');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderIds', 'client-order-ids' ));
+        $clientOrderIds = $this->safe_list_2($params, 'clientOrderIds', 'client-order-ids');
+        $paramsOmitted = $this->omit($params, array('clientOrderIds', 'client-order-ids'));
         $request = array();
         if ($clientOrderIds === null) {
             $request['order-ids'] = $ids;
@@ -1729,11 +1959,14 @@ class bittrade extends Exchange {
         //    }
         //
         $successes = $this->safe_string($orders, 'successes');
-        $success = null;
+        $success = array();
         if ($successes !== null) {
             $success = explode(',', $successes);
         } else {
-            $success = $this->safe_list($orders, 'success', array());
+            $successList = $this->safe_string_list($orders, array('success'));
+            if ($successList !== null) {
+                $success = $successList;
+            }
         }
         $failed = $this->safe_list_2($orders, 'errors', 'failed', array());
         $result = array();
@@ -1760,20 +1993,14 @@ class bittrade extends Exchange {
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
          * cancel all open orders
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'account-id' string false NA The account id used for this cancel Refer to GET /v1/account/accounts
-            // 'symbol': market['id'], // a list of comma-separated symbols, all symbols by default
-            // 'types' 'string', buy-market, sell-market, buy-limit, sell-limit, buy-ioc, sell-ioc, buy-stop-limit, sell-stop-limit, buy-limit-fok, sell-limit-fok, buy-stop-limit-fok, sell-stop-limit-fok
-            // 'side': 'buy', // or 'sell'
-            // 'size': 100, // the number of orders to cancel 1-100
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -1830,11 +2057,11 @@ class bittrade extends Exchange {
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all deposits made to an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $limitResolved = (($limit === null) || ($limit > 100)) ? 100 : $limit;
         if ($this->markets === null) {
@@ -1846,7 +2073,7 @@ class bittrade extends Exchange {
         }
         $request = array(
             'type' => 'deposit',
-            'from' => 0, // From 'id' ... if you want to get results after a particular transaction id, pass the id in params.from
+            'from' => 0,
         );
         if ($currency !== null) {
             $request['currency'] = $currency['id'];
@@ -1861,11 +2088,11 @@ class bittrade extends Exchange {
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all withdrawals made from an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $limitResolved = (($limit === null) || ($limit > 100)) ? 100 : $limit;
         if ($this->markets === null) {
@@ -1877,7 +2104,7 @@ class bittrade extends Exchange {
         }
         $request = array(
             'type' => 'withdraw',
-            'from' => 0, // From 'id' ... if you want to get results after a particular transaction id, pass the id in params.from
+            'from' => 0,
         );
         if ($currency !== null) {
             $request['currency'] = $currency['id'];
@@ -1997,12 +2224,12 @@ class bittrade extends Exchange {
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -2011,7 +2238,7 @@ class bittrade extends Exchange {
         $this->check_address($address, $code, $tagWithdrawTag);
         $currency = $this->currency($code);
         $request = array(
-            'address' => $address, // only supports existing addresses in your withdraw address list
+            'address' => $address,
             'amount' => $amount,
             'currency' => $this->safe_string_lower($currency, 'id'),
         );
@@ -2026,7 +2253,8 @@ class bittrade extends Exchange {
         if ($network !== null) {
             // possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if ($network === 'erc20') {
-                $request['chain'] = $currency['id'] . $network;
+                $currencyId = $this->safe_string($currency, 'id', '');
+                $request['chain'] = $currencyId . $network;
             } else {
                 $request['chain'] = $network . $currency['id'];
             }
@@ -2058,7 +2286,8 @@ class bittrade extends Exchange {
         $query = $this->omit($params, $this->extract_params($path));
         if ($apiName === 'private' || $apiName === 'v2Private') {
             $this->check_required_credentials();
-            $timestamp = $this->ymdhms($this->milliseconds(), 'T');
+            $signMs = $this->milliseconds();
+            $timestamp = $this->ymdhms($signMs, 'T');
             $request = array(
                 'SignatureMethod' => 'HmacSHA256',
                 'SignatureVersion' => '2',
@@ -2068,13 +2297,14 @@ class bittrade extends Exchange {
             if ($method !== 'POST') {
                 $request = $this->extend($request, $query);
             }
-            $requestSorted = $this->keysort($request);
-            $auth = $this->urlencode($requestSorted);
+            $auth = $this->urlencode($this->keysort($request));
             // unfortunately, PHP demands double quotes for the escaped newline symbol
             // eslint-disable-next-line quotes
             $payload = $method . "\n" . $this->hostname . "\n" . $url . "\n" . $auth;
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
-            $auth .= '&' . $this->urlencode(array( 'Signature' => $signature ));
+            $auth .= '&' . $this->urlencode(array(
+                'Signature' => $signature,
+            ));
             $url .= '?' . $auth;
             if ($method === 'POST') {
                 $requestBody = $this->json($query);
@@ -2086,10 +2316,8 @@ class bittrade extends Exchange {
                     'Content-Type' => 'application/x-www-form-urlencoded',
                 );
             }
-        } else {
-            if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
-            }
+        } elseif (count($params) > 0) {
+            $url .= '?' . $this->urlencode($params);
         }
         $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($baseApiUrl === null) {
@@ -2100,10 +2328,15 @@ class bittrade extends Exchange {
         )) . $url;
         $headersResult = $requestHeaders;
         $bodyResult = $requestBody;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersResult,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

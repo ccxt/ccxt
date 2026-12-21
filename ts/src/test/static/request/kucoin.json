@@ -13,6 +13,18 @@
         "uta": false
     },
     "methods": {
+        "isUTAEnabled": [
+            {
+                "description": "account/mode V2 detection",
+                "method": "isUTAEnabled",
+                "url": "https://api.kucoin.com/api/ua/v2/account/mode",
+                "input": [],
+                "output": null,
+                "options": {
+                    "uta": null
+                }
+            }
+        ],
         "fetchPremiumIndexOHLCV": [
             {
                 "description": "fetchPremiumIndexOHLCV",

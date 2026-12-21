@@ -5,7 +5,7 @@ import Exchange from './abstract/luno.js';
 import { ExchangeError, ArgumentsRequired, AuthenticationError, PermissionDenied, AccountNotEnabled, BadRequest, BadSymbol, OperationRejected, ManualInteractionNeeded, InsufficientFunds, InvalidAddress, InvalidOrder, OrderNotFound, DuplicateOrderId, RateLimitExceeded, ExchangeNotAvailable, OnMaintenance, RequestTimeout, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Fee, Int, Market, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, OHLCV, Num, Account, TradingFeeInterface, Dict, int, LedgerEntry, DepositAddress, NullableDict, List, DepositWithdrawFee, Endpoint } from './base/types.js';
+import type { Dictionary, BalanceAccount, Balances, Currency, Currencies, Fee, Int, Market, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, OHLCV, Num, Account, TradingFeeInterface, Dict, int, LedgerEntry, DepositAddress, NullableDict, List, DepositWithdrawFee, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -477,23 +477,53 @@ export default class luno extends Exchange {
         //     }
         //
         const currenciesData = this.safeList (response, 'data', []);
-        const grouped = this.groupBy (currenciesData, 'native_currency');
-        const values = Object.values (grouped);
-        return this.parseCurrencies (values);
-    }
-
-    override parseCurrency (rawCurrency: Dict[]): CurrencyInterface {
-        const id = this.safeString (this.safeDict (rawCurrency, 0), 'native_currency'); // first item is guaranteed
-        const code = this.safeCurrencyCode (id);
-        const networks: Dict = {};
-        for (let i = 0; i < rawCurrency.length; i++) {
-            const networkEntry = this.safeDict (rawCurrency, i);
-            const networkId = this.safeString (networkEntry, 'name');
-            const networkCode = this.networkIdToCode (networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        const grouped: Dictionary<Dict[]> = this.groupBy (currenciesData, 'native_currency');
+        const keys = Object.keys (grouped);
+        const result: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains: Dict[] = grouped[key];
+            const id = this.safeString (this.safeDict (chains, 0), 'native_currency'); // first item is guaranteed
+            const code = this.safeCurrencyCode (id);
+            const networks: Dict = {};
+            for (let j = 0; j < chains.length; j++) {
+                const networkEntry = this.safeDict (chains, j);
+                const networkId = this.safeString (networkEntry, 'name');
+                const networkCode = this.networkIdToCode (networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': undefined,
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': undefined,
+                                'max': undefined,
+                            },
+                        },
+                        'active': undefined,
+                        'deposit': undefined,
+                        'withdraw': undefined,
+                        'fee': undefined,
+                        'precision': undefined,
+                        'info': networkEntry,
+                    };
+                }
+            }
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure ({
+                    'id': id,
+                    'code': code,
+                    'precision': undefined,
+                    'type': undefined,
+                    'name': undefined,
+                    'active': undefined,
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
                     'limits': {
                         'withdraw': {
                             'min': undefined,
@@ -504,38 +534,12 @@ export default class luno extends Exchange {
                             'max': undefined,
                         },
                     },
-                    'active': undefined,
-                    'deposit': undefined,
-                    'withdraw': undefined,
-                    'fee': undefined,
-                    'precision': undefined,
-                    'info': networkEntry,
-                };
+                    'networks': networks,
+                    'info': chains,
+                });
             }
         }
-        return this.safeCurrencyStructure ({
-            'id': id,
-            'code': code,
-            'precision': undefined,
-            'type': undefined,
-            'name': undefined,
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'limits': {
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        });
+        return result as Currencies;
     }
 
     /**
@@ -710,7 +714,7 @@ export default class luno extends Exchange {
                     'total': Precise.stringAdd (this.safeString (result[code], 'total'), balanceUnconfirmed),
                 });
             } else if (code !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['used'] = reservedUnconfirmed;
                 account['total'] = balanceUnconfirmed;
                 result[code] = account;
@@ -764,12 +768,8 @@ export default class luno extends Exchange {
         const request: Dict = {
             'pair': market['id'],
         };
-        let response: NullableDict = undefined;
-        if (limit !== undefined && limit <= 100) {
-            response = await this.publicGetOrderbookTop (this.extend (request, params));
-        } else {
-            response = await this.publicGetOrderbook (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (limit !== undefined && limit <= 100) ? await this.publicGetOrderbookTop (query) : await this.publicGetOrderbook (query);
         const timestamp = this.safeInteger (response, 'timestamp');
         return this.parseOrderBook (response, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
     }
@@ -993,15 +993,14 @@ export default class luno extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetTickers (params);
         const rawTickers = this.safeList (response, 'tickers', []);
-        const tickers = this.indexBy (rawTickers, 'pair');
+        const tickers: Dictionary<Dict> = this.indexBy (rawTickers, 'pair');
         const ids = Object.keys (tickers);
         const result: Dict = {};
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
             const market = this.safeMarket (id);
-            const symbol = market['symbol'];
-            const ticker = tickers[id];
-            result[symbol] = this.parseTicker (ticker, market);
+            const symbol: string = this.safeString (market, 'symbol', '');
+            result[symbol] = this.parseTicker (this.safeDict (tickers, id, {}), market);
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
@@ -1185,9 +1184,12 @@ export default class luno extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
-            'duration': this.safeValue (this.timeframes, timeframe, timeframe),
+            'duration': timeframe,
             'pair': market['id'],
         };
+        if (this.safeString (this.timeframes, timeframe) !== undefined) {
+            request['duration'] = this.timeframes[timeframe];
+        }
         if (since !== undefined) {
             request['since'] = this.parseToInt (since);
         } else {
@@ -1215,7 +1217,7 @@ export default class luno extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         // {
         //     "timestamp": 1664055240000,
         //     "open": "19612.65",
@@ -1342,26 +1344,26 @@ export default class luno extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'pair': market['id'],
         };
-        let response: NullableDict = undefined;
         this.checkRequiredArgument ('createOrder', side, 'side');
         if (type === 'market') {
             request['type'] = side.toUpperCase ();
             // todo add createMarketBuyOrderRequires price logic as it is implemented in the other exchanges
             if (side === 'buy') {
-                request['counter_volume'] = this.amountToPrecision (market['symbol'], amount);
+                request['counter_volume'] = this.amountToPrecision (precisionSymbol, amount);
             } else {
-                request['base_volume'] = this.amountToPrecision (market['symbol'], amount);
+                request['base_volume'] = this.amountToPrecision (precisionSymbol, amount);
             }
-            response = await this.privatePostMarketorder (this.extend (request, params));
         } else {
-            request['volume'] = this.amountToPrecision (market['symbol'], amount);
-            request['price'] = this.priceToPrecision (market['symbol'], price);
+            request['volume'] = this.amountToPrecision (precisionSymbol, amount);
+            request['price'] = this.priceToPrecision (precisionSymbol, price);
             request['type'] = (side === 'buy') ? 'BID' : 'ASK';
-            response = await this.privatePostPostorder (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: NullableDict = (type === 'market') ? await this.privatePostMarketorder (query) : await this.privatePostPostorder (query);
         if (response === undefined) {
             throw new NullResponse (this.id + ' createOrder() returned empty response');
         }
@@ -1400,16 +1402,15 @@ export default class luno extends Exchange {
         });
     }
 
-    async fetchLedgerByEntries (code: Str = undefined, entry: any = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
+    async fetchLedgerByEntries (code: Str = undefined, entry: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
         // by default without entry number or limit number, return most recent entry
         const entryValue = (entry === undefined) ? -1 : entry;
         const limitValue = (limit === undefined) ? 1 : limit;
-        const since: Int = undefined;
         const request: Dict = {
             'min_row': entryValue,
             'max_row': this.sum (entryValue, limitValue),
         };
-        return await this.fetchLedger (code, since, limitValue, this.extend (request, params));
+        return await this.fetchLedger (code, undefined, limitValue, this.extend (request, params));
     }
 
     /**
@@ -1732,11 +1733,11 @@ export default class luno extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
-        const error = this.safeValue (response, 'error');
+        const error = this.safeString (response, 'error');
         if (error !== undefined) {
             const feedback = this.id + ' ' + this.json (response);
             const errorCode = this.safeString (response, 'error_code');

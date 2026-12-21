@@ -1,16 +1,17 @@
-import type { Balances, Dict, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num } from '../base/types.js';
+import type { Balances, Dict, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import lighterRest from '../lighter.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class lighter extends lighterRest {
     describe(): Dict;
     getMessageHash(unifiedChannel: string, symbol?: Str, extra?: Str): string;
-    subscribePublic(messageHash: string, params?: Dict): Promise<any>;
-    subscribePublicMultiple(messageHashes: string[], params?: Dict): Promise<any>;
-    unsubscribe(messageHash: string, params?: Dict): Promise<any>;
-    subscribePrivate(messageHash: string, params?: Dict): Promise<any>;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    subscribePublic(messageHash: string, params?: Dict): Promise<unknown>;
+    subscribePublicMultiple(messageHashes: string[], params?: Dict): Promise<Ticker>;
+    unsubscribe(messageHash: string, params?: Dict): Promise<unknown>;
+    subscribePrivate(messageHash: string, params?: Dict): Promise<unknown>;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
+    handleDeltas(bookside: OrderBookSide, deltas: Dict[]): void;
     handleOrderBookMessage(client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook;
     handleOrderBook(client: Client, message: Dict): void;
     /**
@@ -33,7 +34,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     handleTicker(client: Client, message: Dict): void;
     /**
      * @method
@@ -54,7 +55,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name lighter#watchTickers
@@ -74,7 +75,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name lighter#watchMarkPrice
@@ -104,7 +105,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchMarkPrice(symbol: string, params?: {}): Promise<any>;
+    unWatchMarkPrice(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name lighter#unWatchMarkPrices
@@ -114,7 +115,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchMarkPrices(symbols?: Strings, params?: {}): Promise<any>;
+    unWatchMarkPrices(symbols?: Strings, params?: Dict): Promise<unknown>;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     handleTrades(client: Client, message: Dict): void;
     /**
@@ -138,7 +139,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     parseWsOrderTrade(trade: Dict, market?: Market): Trade;
     handleMyTrades(client: Client, message: Dict): boolean;
     /**
@@ -163,7 +164,7 @@ export default class lighter extends lighterRest {
      * @param {string} [params.accountIndex] account index
      * @returns {any} status of the unwatch request
      */
-    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<unknown>;
     parseWsLiquidation(liquidation: Dict, market?: Market): Liquidation | undefined;
     handleLiquidation(client: Client, message: Dict): void;
     /**
@@ -209,8 +210,8 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
-    requestId(url: string): string;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
+    requestId(url: string): int;
     /**
      * @method
      * @name lighter#createOrderWs
@@ -271,5 +272,5 @@ export default class lighter extends lighterRest {
     handleOrdersUnSubscription(client: Client, marketId: Str): void;
     handleAllOrdersUnSubscription(client: Client): void;
     handlePing(client: Client, message: Dict): void;
-    pong(client: Client, message: any): Promise<void>;
+    pong(client: Client, message: Dict): Promise<void>;
 }

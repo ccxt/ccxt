@@ -2,27 +2,34 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIo() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut ms: Value = exchange.milliseconds();
-    let mut fileName: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("ccxt-test-io-".into()), Value::Str(format!("{}", ms).into())).into()), Value::Str(".ccxtfile".into())).into());
-    // upper tmp dir
-    let mut tempDir: Value = exchange.get_temp_dir();
-    assert!(ccxt::runtime::is_true(&(((tempDir != Value::Null) && (tempDir.as_str() != Some(""))))));
-    let mut filePath: Value = Value::Str(format!("{}{}", tempDir, fileName).into()); // '../../../../../../../../../../../../tmp/' + fileName;
-    let mut fileContent: Value = Value::Str("hello world".into());
-    assert!(ccxt::runtime::is_true(&(exchange.write_file(filePath.clone(), fileContent.clone()))));
-    assert!(ccxt::runtime::is_true(&(exchange.exists_file(filePath.clone()))));
-    let mut readContent: Value = exchange.read_file(filePath.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&readContent, &fileContent)))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let ms = exchange.milliseconds();
+    let fileName = format!("{}{}{}", "ccxt-test-io-", ms.to_string(), ".ccxtfile");
+    let tempDir = exchange.get_temp_dir();
+    assert!((!matches!(&tempDir, Value::Null) && (tempDir.as_str() != Some(""))));
+    let filePath = format!("{}{}", tempDir, fileName);
+    let fileContent = "hello world";
+    assert!(Truthy::truthy(&exchange.write_file(Value::from(filePath.as_str()), Value::from(fileContent))));
+    assert!(Truthy::truthy(&exchange.exists_file(Value::from(filePath.as_str()))));
+    let readContent = exchange.read_file(Value::from(filePath));
+    assert!((readContent.as_str() == Some(fileContent)));
 }

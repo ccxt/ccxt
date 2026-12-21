@@ -31,6 +31,6 @@ async def test_watch_balance(exchange, skipped_properties, code):
             # continue;
             success = False
         if not success:
-            continue
+            continue  # retry
         test_balance(exchange, skipped_properties, method, response)
         now = exchange.milliseconds()

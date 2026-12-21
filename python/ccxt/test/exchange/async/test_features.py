@@ -15,14 +15,14 @@ sys.path.append(root)
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
 async def test_features(exchange, skipped_properties):
-    market_types = ['spot', 'swap', 'future', 'option']
+    market_types = ['spot', 'swap', 'cfd', 'future', 'option']
     sub_types = ['linear', 'inverse']
     features = exchange.features
     keys = list(features.keys())
     for i in range(0, len(keys)):
         test_shared_methods.assert_in_array(exchange, skipped_properties, 'features', keys, i, market_types)
         market_type = keys[i]
-        value = features[market_type]
+        value = exchange.safe_dict(features, market_type)
         # assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
         if value is None:
             continue
@@ -33,12 +33,11 @@ async def test_features(exchange, skipped_properties):
             for j in range(0, len(sub_keys)):
                 sub_key = sub_keys[j]
                 test_shared_methods.assert_in_array(exchange, skipped_properties, 'features', sub_keys, j, sub_types)
-                sub_value = value[sub_key]
+                sub_value = exchange.safe_dict(value, sub_key)
                 # sometimes it might not be available for exchange, eg. future>inverse)
                 if sub_value is not None:
                     test_features_inner(exchange, skipped_properties, sub_value)
     return True
-
 
 def test_features_inner(exchange, skipped_properties, feature_obj):
     format = {
@@ -69,6 +68,7 @@ def test_features_inner(exchange, skipped_properties, feature_obj):
                 'GTD': False,
             },
             'hedged': False,
+            # exchange-supported features
             'trailing': False,
         },
         'createOrders': {

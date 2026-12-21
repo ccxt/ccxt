@@ -38,7 +38,7 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
     assert (Array.isArray (ohlcvs), exchange.id + ' ' + method + ' must return an array, returned ' + logText);
     const now = exchange.milliseconds ();
     for (let i = 0; i < ohlcvs.length; i++) {
-        testOHLCV (exchange, skippedProperties, method, ohlcvs[i] as number[], symbol, now);
+        testOHLCV (exchange, skippedProperties, method, exchange.safeList (ohlcvs, i, []), symbol, now);
     }
     const durationMs = exchange.parseTimeframe (timeframe) * 1000;
     const barsLength = ohlcvs.length;
@@ -59,36 +59,42 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
     }
     // else we continue and check timestamps
     for (let i = 0; i < barsLength; i++) {
-        const ohlcv = ohlcvs[i];
-        const barTs = ohlcv[0];
-        // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-        if (!('compareTimestampToSince' in skippedProperties)) {
-            if (i === 0 && since !== undefined) {
-                assert (barTs >= since, 'Returned bars earliest timestamp (' + barTs.toString () + ') is before than requested since (' + since.toString () + ')' + logText);
+        const ohlcv = exchange.safeList (ohlcvs, i, []);
+        const barTs = exchange.safeInteger (ohlcv, 0);
+        if (barTs !== undefined) {
+            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+            if (!('compareTimestampToSince' in skippedProperties)) {
+                if (i === 0 && since !== undefined) {
+                    assert (barTs >= since, 'Returned bars earliest timestamp (' + barTs.toString () + ') is before than requested since (' + since.toString () + ')' + logText);
+                }
             }
-        }
-        // if this is the last bar, then check if it's <= now
-        if (i === barsLength - 1) {
-            if (!('compareToNow' in skippedProperties)) {
-                assert (barTs <= now, 'Returned bars latest timestamp (' + barTs.toString () + ') is after than current timestamp (' + now.toString () + ')' + logText);
-            }
-            // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-            if (!('compareTimestampToLimit' in skippedProperties)) {
-                if (since !== undefined && limit !== undefined) {
-                    const maxExpectedTs = since + (limit * durationMs);
-                    assert (barTs <= maxExpectedTs, 'Returned bars latest timestamp (' + barTs.toString () + ') is after than requested since + limit * duration (' + maxExpectedTs.toString () + ')' + logText);
+            // if this is the last bar, then check if it's <= now
+            if (i === barsLength - 1) {
+                if (!('compareToNow' in skippedProperties)) {
+                    assert (barTs <= now, 'Returned bars latest timestamp (' + barTs.toString () + ') is after than current timestamp (' + now.toString () + ')' + logText);
+                }
+                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                if (!('compareTimestampToLimit' in skippedProperties)) {
+                    if (since !== undefined && limit !== undefined) {
+                        const maxExpectedTs = since + (limit * durationMs);
+                        assert (barTs <= maxExpectedTs, 'Returned bars latest timestamp (' + barTs.toString () + ') is after than requested since + limit * duration (' + maxExpectedTs.toString () + ')' + logText);
+                    }
                 }
             }
         }
         // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
         if (!('compareDuration' in skippedProperties)) {
             if (i > 0) {
-                const previousBarTs = ohlcvs[i - 1][0];
-                const diffBetweenCurrentAndPrevious = barTs - previousBarTs;
-                assert (diffBetweenCurrentAndPrevious > 0, 'Difference between current bar timestamp (' + barTs.toString () + ') and previous bar timestamp (' + previousBarTs.toString () + ') should be positive' + logText);
-                // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                const isRoundNumber = exchange.isRoundNumber (diffBetweenCurrentAndPrevious / durationMs);
-                assert (isRoundNumber, 'Difference between current bar timestamp (' + barTs.toString () + ') and previous bar timestamp (' + previousBarTs.toString () + ') is not multiplier of duration (' + durationMs.toString () + ')' + logText);
+                const barTsInt = exchange.safeInteger (ohlcv, 0);
+                const previousBarTs = exchange.safeInteger (exchange.safeList (ohlcvs, i - 1), 0);
+                assert ((barTsInt !== undefined) && (previousBarTs !== undefined), 'Bar timestamp should be defined' + logText);
+                if ((barTsInt !== undefined) && (previousBarTs !== undefined)) {
+                    const diffBetweenCurrentAndPrevious = barTsInt - previousBarTs;
+                    assert (diffBetweenCurrentAndPrevious > 0, 'Difference between current bar timestamp (' + barTsInt.toString () + ') and previous bar timestamp (' + previousBarTs.toString () + ') should be positive' + logText);
+                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                    const isRoundNumber = exchange.isRoundNumber (diffBetweenCurrentAndPrevious / durationMs);
+                    assert (isRoundNumber, 'Difference between current bar timestamp (' + barTsInt.toString () + ') and previous bar timestamp (' + previousBarTs.toString () + ') is not multiplier of duration (' + durationMs.toString () + ')' + logText);
+                }
             }
         }
     }

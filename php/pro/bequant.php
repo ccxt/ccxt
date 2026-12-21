@@ -17,7 +17,7 @@ class bequant extends \ccxt\pro\hitbtc {
         return $this->deep_extend($extended, array(
             'id' => 'bequant',
             'name' => 'Bequant',
-            'countries' => array( 'MT' ), // Malta
+            'countries' => array('MT'),
             'pro' => true,
             'urls' => array(
                 'logo' => 'https://user-images.githubusercontent.com/1294454/55248342-a75dfe00-525a-11e9-8aa2-05e9dca943c6.jpg',
@@ -30,12 +30,8 @@ class bequant extends \ccxt\pro\hitbtc {
                     ),
                 ),
                 'www' => 'https://bequant.io',
-                'doc' => array(
-                    'https://api.bequant.io/',
-                ),
-                'fees' => array(
-                    'https://bequant.io/fees-and-limits',
-                ),
+                'doc' => array('https://api.bequant.io/'),
+                'fees' => array('https://bequant.io/fees-and-limits'),
                 'referral' => 'https://bequant.io',
             ),
         ));

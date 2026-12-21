@@ -765,12 +765,18 @@ class dydx extends dydx$1["default"] {
             request['limit'] = Math.min(limit, 1000);
         }
         if (since !== undefined) {
-            request['fromIso'] = this.iso8601(since);
+            request['fromISO'] = this.iso8601(since);
         }
         const until = this.safeInteger(params, 'until');
         const paramsOmitted = this.omit(params, 'until');
         if (until !== undefined) {
-            request['toIso'] = this.iso8601(until);
+            request['toISO'] = this.iso8601(until);
+        }
+        else if (since !== undefined) {
+            // the indexer returns the newest candles in the range, so the range ends where the limit does
+            const duration = this.parseTimeframe(timeframe) * 1000;
+            const count = (limit !== undefined) ? Math.min(limit, 1000) : 1000;
+            request['toISO'] = this.iso8601(this.sum(since, duration * count));
         }
         const response = await this.indexerGetCandlesPerpetualMarketsMarket(this.extend(request, paramsOmitted));
         //
@@ -1202,7 +1208,7 @@ class dydx extends dydx$1["default"] {
         return {
             'r': r.padStart(64, '0'),
             's': s.padStart(64, '0'),
-            'v': this.sum(27, signature['v']),
+            'v': this.sum(27, this.safeInteger(signature, 'v')),
         };
     }
     signMessage(message, privateKey) {
@@ -1237,7 +1243,7 @@ class dydx extends dydx$1["default"] {
     retrieveCredentials() {
         let credentials = this.safeDict(this.options, 'dydxCredentials');
         if (credentials !== undefined) {
-            return credentials;
+            return this.safeDict(this.options, 'dydxCredentials', {});
         }
         const privateKeyOption = this.safeString(this.options, 'privateKey');
         if (privateKeyOption !== undefined) {
@@ -1247,12 +1253,13 @@ class dydx extends dydx$1["default"] {
             const signature = this.signOnboardingAction();
             credentials = this.retrieveDydxCredentials(this.hashMessage(this.base16ToBinary(this.safeString(signature, 'r', '') + this.safeString(signature, 's', ''))));
         }
+        const derived = this.extend({}, credentials);
         credentials = {
-            'privateKey': this.binaryToBase16(credentials['privateKey']),
-            'publicKey': this.binaryToBase16(credentials['publicKey']),
+            'privateKey': this.binaryToBase16(derived['privateKey']),
+            'publicKey': this.binaryToBase16(derived['publicKey']),
         };
-        this.options['dydxCredentials'] = credentials;
-        return credentials;
+        this.extendExchangeOptions({ 'dydxCredentials': credentials });
+        return this.safeDict(this.options, 'dydxCredentials', {});
     }
     async fetchDydxAccount() {
         // required in js
@@ -1284,13 +1291,15 @@ class dydx extends dydx$1["default"] {
         // }
         //
         const response = await this.nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress(request);
-        const account = this.safeDict(response, 'info', {});
-        const pubKey = this.safeDict(account, 'pub_key', {});
-        account['pub_key'] = {
-            // encode with binary key would fail in python
-            'key': pubKey['key'],
-        };
-        this.options['dydxAccount'] = account;
+        const rawAccount = this.safeDict(response, 'info', {});
+        const pubKey = this.safeDict(rawAccount, 'pub_key', {});
+        const account = this.extend(rawAccount, {
+            'pub_key': {
+                // encode with binary key would fail in python
+                'key': pubKey['key'],
+            },
+        });
+        this.extendExchangeOptions({ 'dydxAccount': account });
         return this.safeDict(this.options, 'dydxAccount', {});
     }
     pow(n, m) {
@@ -1324,7 +1333,7 @@ class dydx extends dydx$1["default"] {
         const isConditional = triggerPrice !== undefined || stopLossPrice !== undefined || takeProfitPrice !== undefined;
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringUpper(paramsSubAccountId, 'timeInForce', 'GTT');
-        const postOnly = this.isPostOnly(isMarket, undefined, paramsSubAccountId);
+        const postOnly = this.isPostOnly(isMarket, false, paramsSubAccountId);
         const amountStr = this.amountToPrecision(symbol, amount);
         const priceStr = this.priceToPrecision(symbol, price);
         const marketInfo = this.safeDict(market, 'info', {});
@@ -1338,6 +1347,7 @@ class dydx extends dydx$1["default"] {
         let conditionalType = 0;
         let conditionalOrderTriggerSubticks = '0';
         let orderFlag = undefined;
+        let isShortTerm = false;
         let timeInForceNumber = undefined;
         if (timeInForce === 'FOK') {
             throw new errors.InvalidOrder(this.id + ' timeInForce fok has been deprecated');
@@ -1345,6 +1355,7 @@ class dydx extends dydx$1["default"] {
         if (orderType === 'MARKET') {
             // short-term
             orderFlag = 0;
+            isShortTerm = true;
             clientMetadata = 1; // STOP_MARKET / TAKE_PROFIT_MARKET
             if (timeInForce !== undefined) {
                 // default is ioc
@@ -1355,6 +1366,7 @@ class dydx extends dydx$1["default"] {
             if (timeInForce === 'GTT') {
                 // long-term
                 orderFlag = 64;
+                isShortTerm = false;
                 if (postOnly) {
                     timeInForceNumber = 2;
                 }
@@ -1364,6 +1376,7 @@ class dydx extends dydx$1["default"] {
             }
             else {
                 orderFlag = 0;
+                isShortTerm = true;
                 if (timeInForce === 'IOC') {
                     timeInForceNumber = 1;
                 }
@@ -1375,6 +1388,7 @@ class dydx extends dydx$1["default"] {
         if (isConditional) {
             // conditional
             orderFlag = 32;
+            isShortTerm = false;
             if (stopLossPrice !== undefined) {
                 conditionalType = 1;
                 conditionalOrderTriggerSubticks = this.priceToPrecision(symbol, stopLossPrice);
@@ -1391,7 +1405,7 @@ class dydx extends dydx$1["default"] {
         const goodTillBlockTimeInSeconds = 2592000;
         // default is 30 days
         const [goodTillBlockTimeInSecondsOption, paramsGoodTillBlockTimeInSeconds] = this.handleOptionIntegerAndParams(paramsSubAccountId, 'createOrder', 'goodTillBlockTimeInSeconds', goodTillBlockTimeInSeconds);
-        if (orderFlag === 0) {
+        if (isShortTerm) {
             if (goodTillBlock === undefined) {
                 // short term order
                 if (latestBlockHeight === undefined) {
@@ -1440,9 +1454,15 @@ class dydx extends dydx$1["default"] {
         const paramsOmitted = this.omit(paramsGoodTillBlockTimeInSeconds, ['reduceOnly', 'reduce_only', 'clientOrderId', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'latestBlockHeight', 'goodTillBlock', 'goodTillBlockTimeInSeconds', 'subaccountId']);
         const walletAddress = this.getWalletAddress();
         const clobPairId = this.safeInteger(marketInfo, 'clobPairId', 0);
-        const subaccountIdValue = (subaccountIdOption === undefined) ? 0 : subaccountIdOption;
+        let subaccountIdValue = 0;
+        if (subaccountIdOption !== undefined) {
+            subaccountIdValue = subaccountIdOption;
+        }
         const clientOrderIdValue = (clientOrderId === undefined) ? 0 : clientOrderId;
-        const orderFlagValue = (orderFlag === undefined) ? 0 : orderFlag;
+        let orderFlagValue = 0;
+        if (orderFlag !== undefined) {
+            orderFlagValue = orderFlag;
+        }
         const clobPairIdValue = (clobPairId === undefined) ? 0 : clobPairId;
         const orderId = this.createOrderIdFromParts(walletAddress, subaccountIdValue, clientOrderIdValue, orderFlagValue, clobPairIdValue);
         return [orderId, this.extend(signingPayload, paramsOmitted)];
@@ -1452,7 +1472,8 @@ class dydx extends dydx$1["default"] {
         const clientOrderIdString = this.numberToString(clientOrderId);
         const clobPairIdString = this.numberToString(clobPairId);
         const orderFlagsString = this.numberToString(orderFlags);
-        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + this.numberToString(subAccountNumber)) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
+        const subAccountString = this.numberToString(subAccountNumber);
+        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + subAccountString) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
     }
     async fetchLatestBlockHeight(params = {}) {
         const response = await this.nodeRpcGetAbciInfo(params);
@@ -1509,11 +1530,10 @@ class dydx extends dydx$1["default"] {
         const lastBlockHeight = await this.fetchLatestBlockHeight();
         // params['latestBlockHeight'] = lastBlockHeight;
         const newParams = this.extend(params, { 'latestBlockHeight': lastBlockHeight });
-        const orderRequestRes = this.createOrderRequest(symbol, type, side, amount, price, newParams);
-        const orderId = orderRequestRes[0];
-        const orderRequest = orderRequestRes[1];
+        const [orderId, orderRequest] = this.createOrderRequest(symbol, type, side, amount, price, newParams);
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(this.safeString(credentials, 'privateKey'), orderRequest, '', chainName, account, undefined);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, orderRequest, '', chainName, account, undefined);
         const request = {
             'tx': signedTx,
         };
@@ -1584,8 +1604,7 @@ class dydx extends dydx$1["default"] {
         let goodTillBlockTime = undefined;
         const defaultOrderFlags = (isTrigger) ? 32 : 64;
         const orderFlags = this.safeInteger(paramsGoodTillBlockTimeInSeconds, 'orderFlags', defaultOrderFlags);
-        const subAccountId = 0;
-        const [subAccountIdOption] = this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', subAccountId);
+        const [subAccountIdOption] = this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', 0);
         if (orderFlags !== 0 && orderFlags !== 64 && orderFlags !== 32) {
             throw new errors.InvalidOrder(this.id + ' invalid orderFlags, allowed values are (0, 64, 32).');
         }
@@ -1625,7 +1644,8 @@ class dydx extends dydx$1["default"] {
             'value': cancelPayload,
         };
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(this.safeString(credentials, 'privateKey'), signingPayload, '', chainName, account, undefined);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, '', chainName, account, undefined);
         const request = {
             'tx': signedTx,
         };
@@ -1669,8 +1689,7 @@ class dydx extends dydx$1["default"] {
         if (clientOrderIds === undefined) {
             throw new errors.NotSupported(this.id + ' cancelOrders only support clientOrderIds.');
         }
-        const subAccountId = 0;
-        const [subAccountIdOption, paramsSubAccountId] = this.handleOptionIntegerAndParams(params, 'cancelOrders', 'subAccountId', subAccountId);
+        const [subAccountIdOption, paramsSubAccountId] = this.handleOptionIntegerAndParams(params, 'cancelOrders', 'subAccountId', 0);
         let goodTillBlock = this.safeInteger(paramsSubAccountId, 'goodTillBlock');
         if (goodTillBlock === undefined) {
             const latestBlockHeight = await this.fetchLatestBlockHeight();
@@ -1696,7 +1715,8 @@ class dydx extends dydx$1["default"] {
             'value': cancelPayload,
         };
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(this.safeString(credentials, 'privateKey'), signingPayload, '', chainName, account, undefined);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, '', chainName, account, undefined);
         const request = {
             'tx': signedTx,
         };
@@ -1842,8 +1862,8 @@ class dydx extends dydx$1["default"] {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        const response = await this.fetchTransactionsHelper('fetchLedger', code, since, limit, this.omit(params, 'methodName'));
-        return this.parseLedger(response, currency, since, limit);
+        const rows = await this.fetchTransactionsHelper('fetchLedger', code, since, limit, this.omit(params, 'methodName'));
+        return this.parseLedger(rows, currency, since, limit);
     }
     async estimateTxFee(message, memo, account) {
         const txBytes = this.encodeDydxTxForSimulation(message, memo, this.safeString(account, 'sequence'), this.safeDict(account, 'pub_key', {}));
@@ -1869,7 +1889,7 @@ class dydx extends dydx$1["default"] {
         }
         const defaultFeeDenom = this.safeString(this.options, 'defaultFeeDenom');
         const defaultFeeMultiplier = this.safeString(this.options, 'defaultFeeMultiplier');
-        const feeDenom = this.safeDict(this.options, 'feeDenom', {});
+        const feeDenom = this.options['feeDenom'];
         let gasPrice = undefined;
         let denom = undefined;
         if (defaultFeeDenom === 'uusdc') {
@@ -1880,13 +1900,20 @@ class dydx extends dydx$1["default"] {
             gasPrice = this.safeString(feeDenom, 'CHAINTOKEN_GAS_PRICE');
             denom = this.safeString(feeDenom, 'CHAINTOKEN_DENOM');
         }
-        const gasLimit = Math.ceil(this.parseToNumeric(Precise["default"].stringMul(gasUsed, defaultFeeMultiplier)));
+        const gasLimitNum = this.parseNumber(Precise["default"].stringMul(gasUsed, defaultFeeMultiplier));
+        if (gasLimitNum === undefined) {
+            throw new errors.ExchangeError(this.id + ' estimateTxFee() missing gasLimit');
+        }
+        const gasLimit = Math.ceil(gasLimitNum);
         let feeAmount = Precise["default"].stringMul(this.numberToString(gasLimit), gasPrice);
         if (feeAmount === undefined) {
             throw new errors.ExchangeError(this.id + ' estimateTxFee() missing feeAmount');
         }
         if (feeAmount.indexOf('.') >= 0) {
-            feeAmount = this.numberToString(Math.ceil(this.parseToNumeric(feeAmount)));
+            const feeAmountNum = this.parseNumber(feeAmount);
+            if (feeAmountNum !== undefined) {
+                feeAmount = this.numberToString(Math.ceil(feeAmountNum));
+            }
         }
         const feeObj = {
             'amount': feeAmount,
@@ -1931,7 +1958,7 @@ class dydx extends dydx$1["default"] {
         const account = await this.fetchDydxAccount();
         const usd = this.parseToInt(Precise["default"].stringMul(this.numberToString(amount), '1000000'));
         let payload = undefined;
-        let signingPayload = undefined;
+        let signingPayload = {};
         if (fromAccount === 'main') {
             // deposit to subaccount
             if (toSubaccountId === undefined) {
@@ -1973,7 +2000,8 @@ class dydx extends dydx$1["default"] {
         }
         const txFee = await this.estimateTxFee(signingPayload, '', account);
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(this.safeString(credentials, 'privateKey'), signingPayload, '', chainName, account, undefined, txFee);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, '', chainName, account, undefined, txFee);
         const request = {
             'tx': signedTx,
         };
@@ -2127,7 +2155,8 @@ class dydx extends dydx$1["default"] {
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async withdraw(code, amount, address, params = {}) {
-        const [tag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        const tag = this.safeString(params, 'tag');
+        const paramsWithdrawTag = this.omit(params, 'tag');
         if (code !== 'USDC') {
             throw new errors.NotSupported(this.id + ' withdraw() only support USDC');
         }
@@ -2158,7 +2187,8 @@ class dydx extends dydx$1["default"] {
         };
         const txFee = await this.estimateTxFee(signingPayload, tag, account);
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(this.safeString(credentials, 'privateKey'), signingPayload, tag, chainName, account, undefined, txFee);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, tag, chainName, account, undefined, txFee);
         const request = {
             'tx': signedTx,
         };
@@ -2470,8 +2500,8 @@ class dydx extends dydx$1["default"] {
         const dydxAccount = this.safeDict(this.options, 'dydxAccount');
         if (dydxAccount !== undefined) {
             // return dydxAccount;
-            const wallet = this.safeString(dydxAccount, 'address');
-            if (wallet !== undefined) {
+            const wallet = this.safeString(dydxAccount, 'address', '');
+            if (wallet !== '') {
                 return wallet;
             }
         }
@@ -2533,9 +2563,14 @@ class dydx extends dydx$1["default"] {
     setSandboxMode(enable) {
         super.setSandboxMode(enable);
         // rewrite testnet parameters
-        this.options['chainName'] = 'dydx-testnet-4';
-        this.options['chainId'] = 11155111;
-        this.options['feeDenom']['CHAINTOKEN_DENOM'] = 'adv4tnt';
+        const feeDenomDict = this.extend(this.safeDict(this.options, 'feeDenom', {}), {
+            'CHAINTOKEN_DENOM': 'adv4tnt',
+        });
+        this.extendExchangeOptions({
+            'chainName': 'dydx-testnet-4',
+            'chainId': 11155111,
+            'feeDenom': feeDenomDict,
+        });
     }
 }
 
