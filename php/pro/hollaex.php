@@ -25,6 +25,7 @@ class hollaex extends \ccxt\async\hollaex {
                 'watchTicker' => false,
                 'watchTickers' => false,
                 'watchTrades' => true,
+                'unWatchTrades' => true,
                 'watchTradesForSymbols' => false,
             ),
             'urls' => array(
@@ -157,6 +158,34 @@ class hollaex extends \ccxt\async\hollaex {
             $limitResolved = $trades->getLimit($symbolValue, $limit);
         }
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
+    }
+
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * unWatches the list of most recent trades for a particular symbol
+         *
+         * @see https://apidocs.hollaex.com/#sending-receiving-messages
+         * @see https://apidocs.hollaex.com/#public-events
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} true once hollaex acknowledges the unsubscribe
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $marketId = $this->safe_string($market, 'id', '');
+        $subMessageHash = 'trade' . ':' . $marketId;
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => array($market['symbol']),
+        );
+        return Async\await($this->un_watch_public($subMessageHash, $subscription, $params));
     }
 
     public function handle_trades(Client $client, array $message): void {
@@ -497,6 +526,54 @@ class hollaex extends \ccxt\async\hollaex {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
+    public function un_watch_public(string $subMessageHash, array $subscription, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_public(...))($subMessageHash, $subscription, $params);
+    }
+
+    private function do_un_watch_public(string $subMessageHash, array $subscription, $params = array()) {
+        /**
+         * @ignore
+         * unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+         * @param {string} $subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+         * @param {array} $subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} true once hollaex acknowledges the unsubscribe
+         */
+        $url = $this->urls['api']['ws'];
+        $messageHash = 'unsubscribe:' . $subMessageHash;
+        $request = array(
+            'op' => 'unsubscribe',
+            'args' => array($subMessageHash),
+        );
+        $unsubscription = $this->extend($subscription, array(
+            'unsubscribe' => true,
+            'subMessageHash' => $subMessageHash,
+            'messageHash' => $messageHash,
+        ));
+        $message = $this->extend($request, $params);
+        return Async\await($this->watch($url, $messageHash, $message, $messageHash, $unsubscription));
+    }
+
+    public function handle_un_subscription(Client $client, array $message): void {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        $text = $this->safe_string_2($message, 'message', 'error', '');
+        $parts = explode(' channel ', $text);
+        $subMessageHash = $this->safe_string($parts, 1, '');
+        $messageHash = 'unsubscribe:' . $subMessageHash;
+        $subscription = $this->safe_dict($client->subscriptions, $messageHash);
+        if ($subscription === null) {
+            return;
+        }
+        $this->clean_unsubscription($client, $subMessageHash, $messageHash);
+        $this->clean_cache($subscription);
+    }
+
     public function watch_private(string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($messageHash, $params);
     }
@@ -640,6 +717,12 @@ class hollaex extends \ccxt\async\hollaex {
         $content = $this->safe_string($message, 'message');
         if ($content === 'pong') {
             $this->handle_pong($client, $message);
+            return;
+        }
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        $text = $this->safe_string_2($message, 'message', 'error', '');
+        if (str_starts_with($text, 'Unsubscribed from channel ') || str_starts_with($text, 'Not subscribed to channel ')) {
+            $this->handle_un_subscription($client, $message);
             return;
         }
         $topic = $this->safe_string($message, 'topic');

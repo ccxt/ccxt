@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Gemini extends io.github.ccxt.exchanges.Gemini {
     public Gemini() {
@@ -34,22 +33,15 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
     }
 
     /**
-     * @method
-     * @name gemini#watchTrades
      * @description watch the list of most recent trades for a particular symbol
      * @see https://docs.gemini.com/websocket-api/#market-data-version-2
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -76,34 +68,28 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name gemini#watchTradesForSymbols
      * @see https://docs.gemini.com/websocket-api/#multi-market-data
      * @description get the list of most recent trades for a list of symbols
      * @param {string[]} symbols unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, params));
     }
 
-    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.helperForWatchMultipleConstruct("trades", symbols, parameters)).join());
-        Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+    private List<Trade> watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.helperForWatchMultipleConstruct("trades", symbols, params)).join());
+        Map<String, Object> first = this.safeDict(trades, 0L, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market) {
@@ -175,7 +161,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         //         "side": "buy"
         //     }
         //
-        Map<String, Object> trade = this.parseWsTrade(message, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(message, null);
         String symbol = this.safeString(trade, "symbol", "");
         Long tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000L);
         io.github.ccxt.ws.ArrayCache stored = null;
@@ -232,7 +218,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         //
         String marketId = this.safeStringLower(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
-        List<Object> trades = (List<Object>) (Object) (this.safeList(message, "trades", (List<Object>) null));
+        List<Object> trades = this.safeList(message, "trades", null);
         if (((trades) != null)) {
             String symbol = this.safeString(market, "symbol", "");
             Long tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000L);
@@ -277,24 +263,17 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
     }
 
     /**
-     * @method
-     * @name gemini#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.gemini.com/websocket-api/#candles-data-feed
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -317,7 +296,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public Map<String, Object> handleOHLCV(Client client, Map<String, Object> message) {
@@ -362,7 +341,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         String marketId = (this.safeString(message, "symbol", "")).toLowerCase();
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeSymbol(marketId, market, null, null);
-        List<Object> changes = (List<Object>) (Object) (this.safeList(message, "changes", new ArrayList<Object>()));
+        List<Object> changes = this.safeList(message, "changes", new ArrayList<Object>());
         String timeframe = this.findTimeframe(timeframeId, null);
         if ((((((symbol) == null))) || ((((timeframe) == null))))) {
             return message;
@@ -378,7 +357,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         Long changesLength = Long.valueOf((long) (changes).size());
         // reverse order of array to store candles in ascending order
         for (int i = 0; i < java.util.Objects.requireNonNullElse(changesLength, 0L).intValue(); i++) {
-            (stored).append(this.parseOHLCV(this.safeList(changes, ((java.util.Objects.requireNonNullElse(changesLength, 0L).longValue() - (long) (i)) - 1L), (List<Object>) null), market));
+            (stored).append(this.parseOHLCV(this.safeList(changes, ((java.util.Objects.requireNonNullElse(changesLength, 0L).longValue() - (long) (i)) - 1L), null), market));
         }
         String messageHash = ((("ohlcv:" + symbol) + ":") + timeframeId);
         (client).resolve(stored, messageHash);
@@ -386,21 +365,15 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
     }
 
     /**
-     * @method
-     * @name gemini#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.gemini.com/websocket-api/#market-data-version-2
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -423,12 +396,12 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         }
         String url = (wsUrl + "/v2/marketdata");
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, subscribeHash, null)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
         Boolean isInitial = (((((((message) != null && (message).containsKey("auction_events")))) && ((((message) != null && (message).containsKey("trades")))))) && ((((message) != null && (message).containsKey("changes")))));
-        List<Object> changes = (List<Object>) (Object) (this.safeList(message, "changes", new ArrayList<Object>()));
+        List<Object> changes = this.safeList(message, "changes", new ArrayList<Object>());
         String marketId = this.safeStringLower(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -476,41 +449,32 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
     }
 
     /**
-     * @method
-     * @name gemini#watchOrderBookForSymbols
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.gemini.com/websocket-api/#multi-market-data
      * @param {string[]} symbols unified array of symbols
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, params));
     }
 
-    private Object watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.helperForWatchMultipleConstruct("orderbook", symbols, parameters)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+    private OrderBook watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.helperForWatchMultipleConstruct("orderbook", symbols, params)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     /**
-     * @method
-     * @name gemini#watchBidsAsks
      * @description watches best bid & ask for symbols
      * @see https://docs.gemini.com/websocket-api/#multi-market-data
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, params));
     }
 
-    private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (Map<String, Object>) (Object) ((this.helperForWatchMultipleConstruct("bidsasks", symbols, parameters)).join());
+    private Tickers watchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new Tickers((Map<String, Object>) (Object) ((this.helperForWatchMultipleConstruct("bidsasks", symbols, params)).join()));
     }
 
     public void handleBidsAsksForMultidata(Client client, List<Object> rawBidAskChanges, Long timestamp, Long nonce) {
@@ -557,7 +521,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         String messageHash = ("bidsasks:" + symbol);
         // last update always overwrites the previous state and is the latest state
         for (int i = 0; i < (int) ((long) (rawBidAskChanges).size()); i++) {
-            Map<String, Object> entry = this.safeDict(rawBidAskChanges, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(rawBidAskChanges, i, null);
             String rawSide = this.safeString(entry, "side");
             Double price = this.safeNumber(entry, "price", null);
             String sizeString = this.safeString(entry, "remaining");
@@ -582,12 +546,12 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         (client).resolve(bidsAsksDict, messageHash);
     }
 
-    public CompletableFuture<Object> helperForWatchMultipleConstruct(String itemHashName, List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.helperForWatchMultipleConstructCore(itemHashName, symbols, parameters));
+    public CompletableFuture<Object> helperForWatchMultipleConstruct(String itemHashName, List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.helperForWatchMultipleConstructCore(itemHashName, symbols, params));
     }
 
-    private Object helperForWatchMultipleConstructCore(String itemHashName, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object helperForWatchMultipleConstructCore(String itemHashName, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -599,8 +563,8 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         if ((((!(Boolean.TRUE.equals(((firstMarket) == null ? null : (firstMarket).get("spot")))))) && ((!(Boolean.TRUE.equals(((firstMarket) == null ? null : (firstMarket).get("linear")))))))) {
             throw new NotSupported((this.id + " watchMultiple supports only spot or linear-swap symbols"));
         }
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> marketIds = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = this.safeString(symbolsNormalized, i, "");
             String messageHash = ((itemHashName + ":") + symbol);
@@ -654,7 +618,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         io.github.ccxt.ws.OrderBookSide bids = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
         io.github.ccxt.ws.OrderBookSide asks = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
         for (int i = 0; i < (int) ((long) (rawOrderBookChanges).size()); i++) {
-            Map<String, Object> entry = this.safeDict(rawOrderBookChanges, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(rawOrderBookChanges, i, null);
             Double price = this.safeNumber(entry, "price", null);
             Double size = this.safeNumber(entry, "remaining", null);
             String rawSide = this.safeString(entry, "side");
@@ -715,22 +679,15 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
     }
 
     /**
-     * @method
-     * @name gemini#fetchOrders
      * @description watches information on multiple orders made by the user
      * @see https://docs.gemini.com/websocket-api/#order-events
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String wsUrl = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         if (((wsUrl) == null)) {
             throw new ExchangeError((this.id + " watchOrders() has no websocket url"));
@@ -742,7 +699,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         Map<String, Object> authParams = new HashMap<String, Object>();
         authParams.put("url", url);
         this.authenticate(authParams);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -753,7 +710,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public Map<String, Object> handleHeartbeat(Client client, Map<String, Object> message) {
@@ -815,7 +772,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         }
         io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) (this.orders);
         for (int i = 0; i < (int) ((long) (message).size()); i++) {
-            Map<String, Object> order = this.parseWsOrder(this.safeDict(message, i, new HashMap<String, Object>()), (Map<String, Object>) null);
+            Map<String, Object> order = this.parseWsOrder(this.safeDict(message, i, new HashMap<String, Object>()), null);
             (orders).append(order);
         }
         (client).resolve(this.orders, messageHash);
@@ -980,7 +937,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         if (java.util.Objects.equals(type, "update")) {
             Long ts = this.safeInteger(message, "timestampms", this.milliseconds());
             Long eventId = this.safeInteger(message, "eventId");
-            List<Object> events = (List<Object>) (Object) (this.safeList(message, "events", (List<Object>) null));
+            List<Object> events = this.safeList(message, "events", null);
             if (((events) == null)) {
                 return;
             }
@@ -1018,9 +975,9 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         }
     }
 
-    public void authenticate(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String url = this.safeString(parameters, "url");
+    public void authenticate(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String url = this.safeString(params, "url");
         if (((url) == null)) {
             return;
         }
@@ -1064,7 +1021,7 @@ public class Gemini extends io.github.ccxt.exchanges.Gemini {
         Map<String, Object> _m9 = new HashMap<String, Object>();
         Map<String, Object> _m10 = new HashMap<String, Object>();
         _m10.put("headers", headers);
-        _m9.put("options", this.extend(this.safeDict(wsOptions, "options", (Map<String, Object>) null), _m10));
+        _m9.put("options", this.extend(this.safeDict(wsOptions, "options", null), _m10));
         (this.options).put("ws", this.extend(wsOptions, _m9));
         this.client(url);
         (this.options).put("ws", wsOptions);

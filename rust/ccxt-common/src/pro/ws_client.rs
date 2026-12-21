@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use futures::{SinkExt, StreamExt};
 use std::sync::LazyLock;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::Value;
@@ -41,16 +41,18 @@ pub struct ClientState {
     gen_rx: watch::Receiver<u64>,
 }
 
+type Outgoing = (Message, Option<oneshot::Sender<()>>);
+
 /// Per-connection state. Created, mutated and dropped only on the client
 /// store's owner thread, so nothing here is behind a lock.
 struct ClientCore {
     handle: Arc<ClientState>,
     /// Frames queued for the writer task → socket.
-    outgoing: mpsc::UnboundedSender<Message>,
+    outgoing: mpsc::UnboundedSender<Outgoing>,
     /// Receiver half handed to the writer task when the socket connects (a slot
     /// is pre-registered before connecting so `client.subscriptions` writes
     /// persist — upbit builds its subscribe frame before the socket is up).
-    pending_rx: Option<mpsc::UnboundedReceiver<Message>>,
+    pending_rx: Option<mpsc::UnboundedReceiver<Outgoing>>,
     /// Set while one caller is inside `ensure_client`'s dial for this url; the
     /// store decides the winner, so concurrent callers never open two sockets.
     connecting: bool,
@@ -506,21 +508,31 @@ impl ClientState {
     }
 
     pub fn send_text(&self, s: String) -> bool {
+        self.queue_text(s, None)
+    }
+
+    pub async fn send_text_and_wait(&self, s: String) -> bool {
+        let (tx, rx) = oneshot::channel();
+        self.queue_text(s, Some(tx)) && rx.await.is_ok()
+    }
+
+    fn queue_text(&self, s: String, written: Option<oneshot::Sender<()>>) -> bool {
         if std::env::var("CCXT_WS_DEBUG").is_ok() { eprintln!("[wssend] {}", s.chars().take(200).collect::<String>()); }
         // Static-WS-test mock transport: record the frame (JSON-parsed, like the
         // TS `client.connection.send` stub) instead of hitting a socket.
         self.with(move |c| {
             if c.mock {
                 c.mock_sent.push(parse_text(&s));
+                if let Some(tx) = written { let _ = tx.send(()); }
                 return true;
             }
-            c.outgoing.send(Message::Text(s)).is_ok()
+            c.outgoing.send((Message::Text(s), written)).is_ok()
         })
     }
 
     /// Keep-alive frame straight onto the writer queue (false once it is gone).
     fn send_ping(&self) -> bool {
-        self.with(|c| c.outgoing.send(Message::Ping(Vec::new())).is_ok())
+        self.with(|c| c.outgoing.send((Message::Ping(Vec::new()), None)).is_ok())
     }
 
     /// Injected inbound frame → the same queue the socket reader feeds.
@@ -928,10 +940,11 @@ pub async fn ensure_client_with_options(
 
     // Writer task: drain the outgoing queue to the socket.
     tokio::spawn(async move {
-        while let Some(msg) = rx.recv().await {
+        while let Some((msg, written)) = rx.recv().await {
             if write.send(msg).await.is_err() {
                 break;
             }
+            if let Some(tx) = written { let _ = tx.send(()); }
         }
         let _ = write.close().await;
     });
@@ -1002,7 +1015,7 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
                 return c.handle.clone();
             }
         }
-        let (out_tx, out_rx) = mpsc::unbounded_channel::<Message>();
+        let (out_tx, out_rx) = mpsc::unbounded_channel::<Outgoing>();
         let (gen_tx, gen_rx) = watch::channel(0u64);
         let handle = Arc::new(ClientState { url: u.clone(), gen_rx });
         s.clients.insert(u.clone(), ClientCore {

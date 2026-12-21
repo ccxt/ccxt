@@ -134,7 +134,11 @@ public partial class krakenfutures : Exchange
                     symbol = ((((((baseVar + "/") + quote) + ":") + settle) + "-") + this.yymmdd(expiry));
                 }
             }
-            result.Add(new MarketInterface(new Dictionary<string, object>() { { "id", id }, { "symbol", symbol }, { "base", baseVar }, { "quote", quote }, { "settle", settle }, { "baseId", baseId }, { "quoteId", quoteId }, { "settleId", settleId }, { "type", type }, { "spot", false }, { "margin", false }, { "swap", swap }, { "future", future }, { "option", false }, { "index", index }, { "active", this.safeBool(market, "tradeable") }, { "contract", contract }, { "linear", linear }, { "inverse", inverse }, { "contractSize", this.safeNumber(market, "contractSize") }, { "taker", this.safeValue((this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null), "taker") }, { "maker", this.safeValue((this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null), "maker") }, { "maintenanceMarginRate", null }, { "expiry", expiry }, { "expiryDatetime", this.iso8601(expiry) }, { "strike", null }, { "optionType", null }, { "precision", new Dictionary<string, object>() { { "amount", amountPrecision }, { "price", pricePrecision } } }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "amount", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "price", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "cost", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "created", this.parse8601(this.safeString(market, "openingDate")) }, { "info", market } }));
+            // tradeable stays true on contracts that already stopped trading
+            bool? suspended = this.safeBool(market, "suspended", false);
+            bool? expired = this.safeBool(market, "isExpired", false);
+            bool active = ((((this.safeBool(market, "tradeable") == true)) && (!((suspended == true)))) && (!((expired == true))));
+            result.Add(new MarketInterface(new Dictionary<string, object>() { { "id", id }, { "symbol", symbol }, { "base", baseVar }, { "quote", quote }, { "settle", settle }, { "baseId", baseId }, { "quoteId", quoteId }, { "settleId", settleId }, { "type", type }, { "spot", false }, { "margin", false }, { "swap", swap }, { "future", future }, { "option", false }, { "index", index }, { "active", active }, { "contract", contract }, { "linear", linear }, { "inverse", inverse }, { "contractSize", this.safeNumber(market, "contractSize") }, { "taker", this.safeValue((this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null), "taker") }, { "maker", this.safeValue((this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null), "maker") }, { "maintenanceMarginRate", null }, { "expiry", expiry }, { "expiryDatetime", this.iso8601(expiry) }, { "strike", null }, { "optionType", null }, { "precision", new Dictionary<string, object>() { { "amount", amountPrecision }, { "price", pricePrecision } } }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "amount", new Dictionary<string, object>() { { "min", null }, { "max", this.safeNumber(market, "maxPositionSize") } } }, { "price", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "cost", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "created", this.parse8601(this.safeString(market, "openingDate")) }, { "info", market } }));
         }
         List<object> settlementCurrencies = this.safeList((this.options != null && this.options.ContainsKey("settlementCurrencies") ? this.options["settlementCurrencies"] : null), "flex", new List<object>() {});
         List<object> currencies = new List<object>();
@@ -499,9 +503,7 @@ public partial class krakenfutures : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 2000);
@@ -597,18 +599,14 @@ public partial class krakenfutures : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(paramsPaginate, "fetchTrades", "method", "historyGetMarketSymbolExecutions");
-        string method = _tuple3.Item1;
-        IDictionary<string, object> paramsMethod = _tuple3.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsPaginate, "fetchTrades", "method", "historyGetMarketSymbolExecutions");
         List<object> rawTrades = new List<object>();
         bool isFullHistoryEndpoint = ((method == "historyGetMarketSymbolExecutions"));
         if (isFullHistoryEndpoint)
@@ -624,9 +622,7 @@ public partial class krakenfutures : Exchange
             {
                 request["count"] = limit;
             }
-            IList<object> _tuple4 = this.handleUntilOption("before", request, paramsMethod);
-            IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple4[0]);
-            IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple4[1]);
+            (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("before", request, paramsMethod);
             Dictionary<string, object> response = await this.historyGetMarketSymbolExecutions(this.extend(requestUntil, paramsUntil));
             //
             //    {
@@ -693,9 +689,7 @@ public partial class krakenfutures : Exchange
         }
         else
         {
-            IList<object> _tuple5 = this.handleUntilOption("lastTime", request, paramsMethod);
-            IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-            IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+            (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("lastTime", request, paramsMethod);
             Dictionary<string, object> response = await this.publicGetHistory(this.extend(requestUntil, paramsUntil));
             //
             //    {
@@ -888,9 +882,7 @@ public partial class krakenfutures : Exchange
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string typeValue = this.safeString(parameters, "orderType", type);
         string timeInForce = this.safeString(parameters, "timeInForce");
-        IList<object> _tuple6 = this.handlePostOnly((typeValue == "market"), (typeValue == "post"), parameters);
-        bool? postOnly = ((bool?)_tuple6[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple6[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly((typeValue == "market"), (typeValue == "post"), parameters);
         if ((postOnly == true))
         {
             typeValue = "post";

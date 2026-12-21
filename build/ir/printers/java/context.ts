@@ -27,6 +27,7 @@ import {
     BASE_OVERRIDE_SIGS,
     UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
+    isJavaBaseClass,
     javaIdent,
     javaReturnTypeOf,
     javaTypeOf,
@@ -63,11 +64,10 @@ export interface JavaMethodSpec {
     paramOptional: boolean[];
     /** Public return type (e.g. CompletableFuture<Order> for async, Order / Map<String, Object> / void for sync). */
     publicReturnType: string;
-    /** Core return type (for async methods: Object or void; for sync: same as publicReturnType). */
     coreReturnType: string;
     /** TypedSurface MethodInfo when this async method is a typed surface method. */
     typedInfo?: MethodInfo;
-    /** Optional .thenApply(...) suffix for async wrapper. */
+    projectResult?: (raw: string) => string;
     asyncConverter?: string;
 }
 
@@ -99,6 +99,8 @@ export class JavaPrintContext {
     private anonClassDepth = 0;
     currentMethod: JavaMethodSpec | null = null;
     inAsyncCore = false;
+    inLambda = false;
+    inferredCoreType?: string;
     baseExpr?: (expr: IRExpr) => string | undefined;
     baseType?: (expr: IRExpr) => string | undefined;
     baseReturn?: (expr: IRExpr) => string;
@@ -177,24 +179,19 @@ export class JavaPrintContext {
             this.ownMethods.set(m.name, spec);
         }
         if (!this.baseReturn) {
-            // Second pass: drop redundant .stream().map(X::new) list re-projection
-            // when every return path in *Core already yields a list of X elements.
             for (const m of cls.methods) {
                 const spec = this.ownMethods.get(m.name)!;
-                if (
-                    spec.isAsync
-                    && spec.asyncConverter
-                    && spec.publicReturnType.startsWith('CompletableFuture<List<')
-                    && spec.publicReturnType.endsWith('>>')
-                ) {
-                    const elemDto = spec.publicReturnType.slice('CompletableFuture<List<'.length, -2);
-                    if (bodyReturnsAlreadyWrappedList(this, m.body, elemDto)) {
-                        spec.coreReturnType = `List<${elemDto}>`;
-                        spec.asyncConverter = undefined;
-                    }
+                if (!spec.projectResult) continue;
+                if (spec.coreReturnType.startsWith('List<')
+                    && bodyReturnsAlreadyWrappedList(this, m.body, spec.coreReturnType.slice(5, -1))) {
+                    spec.projectResult = undefined;
+                    continue;
                 }
-                if (spec.asyncConverter && spec.asyncConverter.includes('Collectors')) {
-                    this.addImport('java.util.stream.Collectors');
+                // Keep projection outside venue catch/finally blocks so failures still escape to the caller.
+                if (someIRNode(m.body, n => n.kind === 'tryStmt' && someIRNode(n, child => child.kind === 'returnStmt'))) {
+                    spec.asyncConverter = `.thenApply(res -> ${spec.projectResult('res')})`;
+                    spec.projectResult = undefined;
+                    spec.coreReturnType = 'Object';
                 }
             }
         }
@@ -250,28 +247,23 @@ export class JavaPrintContext {
 
         let publicReturnType: string;
         let coreReturnType: string;
-        let asyncConverter: string | undefined;
+        let projectResult: JavaMethodSpec['projectResult'];
 
         if (effectiveAsync) {
             this.addImport('java.util.concurrent.CompletableFuture');
             if (typedInfo) {
-                publicReturnType = `CompletableFuture<${typedInfo.javaReturnType}>`;
-                this.registerTypeImports(typedInfo.javaReturnType);
+                coreReturnType = typedInfo.javaReturnType;
+                publicReturnType = `CompletableFuture<${coreReturnType}>`;
+                this.registerTypeImports(coreReturnType);
                 if (typedInfo.isArray && typedInfo.elementType) {
-                    coreReturnType = 'Object';
-                    this.registerTypeImports(typedInfo.elementType);
-                    const et = typedInfo.elementType;
-                    asyncConverter = `.thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof ${et} ? (${et}) _el : new ${et}(_el)).collect(Collectors.toList()))`;
-                } else if (DIRECT_TYPED_CORE_RETURNS.has(typedInfo.javaReturnType)) {
-                    coreReturnType = typedInfo.javaReturnType;
-                } else {
-                    coreReturnType = 'Object';
-                    asyncConverter = `.thenApply(${typedInfo.javaReturnType}::new)`;
+                    projectResult = listProjection(typedInfo.elementType);
+                } else if (!DIRECT_TYPED_CORE_RETURNS.has(coreReturnType)) {
+                    projectResult = raw => `new ${coreReturnType}(${raw})`;
                 }
             } else if (this.isWs && m.name === 'fetchOrderBookSnapshot') {
                 publicReturnType = 'CompletableFuture<Void>';
                 coreReturnType = 'Void';
-            } else if (m.isOverride && (m.baseDeclaringClass === 'BaseExchange' || m.baseDeclaringClass === 'Exchange' || m.baseDeclaringClass === 'PredictionExchange')) {
+            } else if (m.isOverride && isJavaBaseClass(m.baseDeclaringClass)) {
                 // Unwrapped base async override (e.g. unWatchTrades, unWatchOrderBook, unWatchOHLCV, fetchOutcome)
                 publicReturnType = 'CompletableFuture<Object>';
                 coreReturnType = 'Object';
@@ -284,18 +276,16 @@ export class JavaPrintContext {
                 const innerJava = dto ? (isArray ? `List<${dto}>` : dto) : inferred === 'void' ? 'Object' : inferred;
                 this.registerTypeImports(innerJava);
                 publicReturnType = `CompletableFuture<${innerJava}>`;
+                coreReturnType = innerJava;
                 if (dto && isArray) {
-                    coreReturnType = 'Object';
-                    asyncConverter = `.thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof ${dto} ? (${dto}) _el : new ${dto}(_el)).collect(Collectors.toList()))`;
+                    projectResult = listProjection(dto);
+                } else if (dto && bodyCanReturnNull(m.body)) {
+                    projectResult = raw => {
+                        if (raw === 'null') return raw;
+                        return `java.util.Optional.ofNullable(${raw}).map(${dto}::new).orElse(null)`;
+                    };
                 } else if (dto) {
-                    coreReturnType = 'Object';
-                    asyncConverter = bodyCanReturnNull(m.body)
-                        ? `.thenApply(res -> res == null ? null : new ${dto}(res))`
-                        : `.thenApply(${dto}::new)`;
-                } else if (innerJava !== 'Object') {
-                    coreReturnType = innerJava;
-                } else {
-                    coreReturnType = 'Object';
+                    projectResult = raw => `new ${dto}(${raw})`;
                 }
             }
         } else {
@@ -320,7 +310,7 @@ export class JavaPrintContext {
             publicReturnType,
             coreReturnType,
             typedInfo,
-            asyncConverter,
+            projectResult,
         };
     }
 
@@ -366,6 +356,7 @@ export class JavaPrintContext {
 
     beginMethod(spec: JavaMethodSpec, params: IRParam[], body?: readonly IRStmt[] | IRNode): void {
         this.currentMethod = spec;
+        this.inferredCoreType = undefined;
         this.scopes = [new Map()];
         this.methodUsedNames = new Set();
         this.typeCheckedVars.clear();
@@ -519,6 +510,16 @@ export class JavaPrintContext {
 
     formatComment(comment: IRComment, indent: string): string[] {
         const lines = splitCommentLines(comment);
+        if (comment.kind === 'jsdoc') {
+            const content = lines.map((line, i) => {
+                if (i === 0) line = line.replace(/^\/\*\*/, '');
+                if (i === lines.length - 1) line = line.replace(/\*\/$/, '');
+                return line.replace(/^\s*\*\s?/, '').trim();
+            }).filter(line => line && !isDocBoilerplate(line));
+            if (!content.length) return [];
+            if (content.length === 1) return [`${indent}/** ${content[0]} */`];
+            return [`${indent}/**`, ...content.map(line => `${indent} * ${line}`), `${indent} */`];
+        }
         return lines.map((line) => {
             if (line.startsWith('*')) {
                 return `${indent} ${line}`;
@@ -532,6 +533,31 @@ export class JavaPrintContext {
         for (const c of comments.leading) {
             out.push(...this.formatComment(c, indent));
         }
+    }
+}
+
+// Match complete standard lines only; suffixes often carry venue-specific constraints.
+function isDocBoilerplate(line: string): boolean {
+    if (/^@(?:method|ignore|deprecated)$|^@name\s+\S+$/.test(line)) return true;
+    if (/^@returns?\s/.test(line)) {
+        const text = line.replace(/^@returns?\s+(?:\{[^}]+\}\s+)?/, '');
+        return /^(?:(?:the )?response from the exchange|(?:the )?exchange response|an array of objects representing market data)\.?$/i.test(text)
+            || /^an? (?:(?:list|dictionary|array) of )?\[[a-z -]+ structures?\](?:\{@link https:\/\/docs\.ccxt\.com\/[^\s}]+\}|\(https:\/\/docs\.ccxt\.com\/[^\s)]+\))\.?$/i.test(text);
+    }
+    const param = /^@param\s+\{[^}]+\}\s+\[?(\w+)\]?\s+(.+?)\.?$/.exec(line);
+    if (!param) return false;
+    const text = param[2].toLowerCase();
+    switch (param[1]) {
+    case 'params': return /^(?:extra|additional|optional) (?:parameters|params) specific to (?:the )?exchange (?:api )?endpoint$/.test(text);
+    case 'symbol': return /^unified (?:market )?symbol(?: of the market(?: (?:the order was made in|orders were made in|to create an order in|to fetch (?:the ticker|the order book|trades|ohlcv data) for))?)?$/.test(text);
+    case 'symbols': return /^(?:a )?list of unified market symbols$/.test(text);
+    case 'code': return text === 'unified currency code';
+    case 'id': return text === 'order id';
+    case 'timeframe': return /^(?:the )?length of time each candle represents$/.test(text);
+    case 'since': return /^timestamp in (?:ms|milliseconds)(?: of the earliest (?:trade|candle|order) to fetch)?$/.test(text)
+        || /^the earliest time in ms to fetch (?:(?:open |closed |canceled )?orders|trades|deposits|withdrawals|transactions|transfers|candles) for$/.test(text);
+    case 'limit': return /^(?:the )?maximum (?:number|amount) of (?:order book entries|orders?|trades?|candles|deposits|withdrawals|transactions|transfers|positions|results)(?: structures)? to (?:retrieve|return|fetch)$/.test(text);
+    default: return false;
     }
 }
 
@@ -690,6 +716,13 @@ function unwrapParenExpr(e: IRExpr): IRExpr {
     let cur = e;
     while (cur.kind === 'paren') cur = cur.expr;
     return cur;
+}
+
+function listProjection(element: string): (raw: string) => string {
+    return raw => {
+        if (raw === 'null') return raw;
+        return `BaseExchange.toArray(${raw}, ${element}.class, ${element}::new)`;
+    };
 }
 
 function bodyCanReturnNull(body: readonly IRStmt[]): boolean {

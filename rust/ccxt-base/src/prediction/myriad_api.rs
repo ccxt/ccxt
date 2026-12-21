@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::myriad::Myriad;
 use crate::exchange::ExchangeRuntime;
 
@@ -48,7 +49,7 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetMarketsIdTrades` implicit endpoint.
-    pub async fn myriad_public_get_markets_id_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn myriad_public_get_markets_id_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("myriad_public_get_markets_id_trades", optional_args).await
     }
 

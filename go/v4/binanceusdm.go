@@ -58,17 +58,17 @@ func (this *Binanceusdm) TransferInAsync(code string, amount float64, optionalAr
 	go this.transferInBody(ch, code, amount, optionalArgs...)
 	return ch
 }
-func (this *Binanceusdm) transferInBody(ch chan AsyncResult[TransferEntry], code string, amount float64, optionalArgs ...any) any {
+func (this *Binanceusdm) transferInBody(ch chan AsyncResult[TransferEntry], code string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	// transfer from spot wallet to usdm futures wallet
-	r := <-this.FuturesTransferAsync(code, amount, 1, params)
+	var ptr1 int64 = 1
+	r := <-this.FuturesTransferAsync(code, amount, &ptr1, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	ch <- AsyncResult[TransferEntry]{Value: r.Value}
-	return nil
 }
 
 func (this *Binanceusdm) TransferOutAsync(code string, amount float64, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
@@ -76,17 +76,17 @@ func (this *Binanceusdm) TransferOutAsync(code string, amount float64, optionalA
 	go this.transferOutBody(ch, code, amount, optionalArgs...)
 	return ch
 }
-func (this *Binanceusdm) transferOutBody(ch chan AsyncResult[TransferEntry], code string, amount float64, optionalArgs ...any) any {
+func (this *Binanceusdm) transferOutBody(ch chan AsyncResult[TransferEntry], code string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	// transfer from usdm futures wallet to spot wallet
-	r := <-this.FuturesTransferAsync(code, amount, 2, params)
+	var ptr1 int64 = 2
+	r := <-this.FuturesTransferAsync(code, amount, &ptr1, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	ch <- AsyncResult[TransferEntry]{Value: r.Value}
-	return nil
 }
 
 func NewBinanceusdm(userConfig map[string]any) *Binanceusdm {

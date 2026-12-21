@@ -32,7 +32,20 @@ const GENERATED_HEADER = [
 ];
 const TEST_HEADER = [
     ...GENERATED_HEADER, '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
-    'use ccxt::Value;', 'use ccxt::runtime::*;',
+    'use std::panic::AssertUnwindSafe;',
+    'use std::sync::Arc;',
+    'use futures::FutureExt;',
+    'use indexmap::IndexMap;',
+    'use ccxt::Value;',
+    'use ccxt::error::CaughtError;',
+    'use ccxt::exchange::Exchange;',
+    'use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};',
+    'use ccxt::pro::order_book::{Book, Side};',
+    'use ccxt::runtime::*;',
+    'use ccxt::types::{FromRaw, IntoRaw, Market};',
+    'use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};',
+    'use crate::live_dispatch;',
+    'use crate::tests_support::{make_exchange, shared};',
 ];
 const BASE_MOD_HEADER = [...GENERATED_HEADER, '#![allow(non_snake_case, unused, dead_code, clippy::all)]'];
 
@@ -400,7 +413,11 @@ export class RustTranspilerBuilder {
                 if (src.includes('// NO_AUTO_TRANSPILE') && (ws || name !== 'test.cryptography')) continue;
                 const mod = lowerSourceFile(sf, ctx.checker, { strict: false, isWs: ws });
                 const content = new RustTestPrinter(ws ? 'baseWs' : 'base', src).print(mod);
-                const imports = ws ? ['use ccxt::pro::*;'] : [
+                const imports = ws ? [
+                    'use ccxt::pro::*;',
+                    'use crate::test_helpers::Truthy;',
+                ] : [
+                    'use crate::test_helpers::Truthy;',
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
                 ];
@@ -496,10 +513,10 @@ export class RustTranspilerBuilder {
         ] : [];
         this.writeIrTest(`${outDir}/mod.rs`, [
             ...GENERATED_HEADER, '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
-            'use ccxt::Value;', ...validators, '', testModules(written), '',
+            'use indexmap::IndexMap;', 'use ccxt::Value;', ...validators, '', testModules(written), '',
             `/// Marker map of available ${ws ? 'WS ' : ''}method tests (Go \`FunctionsMap\`).`,
             'pub fn available_tests() -> Value {',
-            '    let mut m = indexmap::IndexMap::new();',
+            '    let mut m = IndexMap::new();',
             markers,
             '    Value::Map(m)',
             '}', '',
@@ -537,7 +554,7 @@ export class RustTranspilerBuilder {
             const sf = sourceFile(ctx, file);
             const mod = lowerSourceFile(sf, ctx.checker, { strict: false, isWs: false });
             const content = new RustTestPrinter('main', sf.getFullText()).print(mod);
-            this.writeIrTest(`${outDir}/tests.rs`, [...TEST_HEADER, 'use crate::test_helpers::*;', 'use futures::FutureExt;', '', content]);
+            this.writeIrTest(`${outDir}/tests.rs`, [...TEST_HEADER, 'use crate::test_helpers::*;', '', content]);
         } catch (error) {
             this.recordDroppedTest('main', 'tests.ts', error);
         }

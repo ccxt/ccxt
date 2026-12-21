@@ -276,9 +276,7 @@ public partial class aster : Exchange
     public async override Task<Int64> FetchTime(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchTime", null, parameters);
-        string marketType = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTime", null, parameters);
         Dictionary<string, object> response = ((((marketType == "swap"))) ? await this.fapiPublicGetV3Time(paramsMarketType) : await this.sapiPublicGetV3Time(paramsMarketType));
         //
         // both SPOT & PERP has same format
@@ -348,9 +346,7 @@ public partial class aster : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1500L);
         }
-        IList<object> _tuple5 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         requestUntil["interval"] = this.safeString(this.timeframes, timeframe, timeframe);
         string price = this.safeString(paramsUntil, "price");
         string symbolKey = ((((price == "index"))) ? "pair" : "symbol");
@@ -524,9 +520,7 @@ public partial class aster : Exchange
         IDictionary<string, object> paramsUntil = parameters;
         if (untilDefined)
         {
-            IList<object> _tuple6 = this.handleUntilOption("endTime", request, parameters);
-            request = ((IDictionary<string, object>)_tuple6[0]);
-            paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+            (request, paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         }
         Dictionary<string, object> query = this.extend(request, paramsUntil);
         bool swap = (((bool?)(market != null && market.ContainsKey("swap") ? market["swap"] : null)) == true);
@@ -596,9 +590,7 @@ public partial class aster : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple7 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-        string marketType = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
         if ((since != null))
         {
             request["startTime"] = since;
@@ -607,9 +599,7 @@ public partial class aster : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple8 = this.handleUntilOption("endTime", request, paramsMarketType);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple8[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple8[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, paramsMarketType);
         Dictionary<string, object> query = this.extend(requestUntil, paramsUntil);
         List<object> response = ((((marketType == "swap"))) ? await this.fapiPrivateGetV3UserTrades(query) : await this.sapiPrivateGetV3UserTrades(query));
         //
@@ -829,9 +819,7 @@ public partial class aster : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
-        IList<object> _tuple9 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string marketType = ((string)_tuple9[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple9[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
         //
         //     [
         //         {
@@ -891,9 +879,7 @@ public partial class aster : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
-        IList<object> _tuple10 = this.handleMarketTypeAndParams("fetchLastPrices", market, parameters);
-        string marketType = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple10[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchLastPrices", market, parameters);
         if ((((marketType != "swap")) && ((marketType != "spot"))))
         {
             throw new NullResponse((this.id + " fetchLastPrices() returned empty response"));
@@ -963,9 +949,7 @@ public partial class aster : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
-        IList<object> _tuple11 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters);
-        string marketType = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple11[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters);
         if ((((marketType != "swap")) && ((marketType != "spot"))))
         {
             return ccxt.BaseExchange.ToTickers(this.parseTickers(null, symbolsNormalized));
@@ -1166,9 +1150,7 @@ public partial class aster : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple12 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple12[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple12[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         List<object> response = await this.fapiPublicGetV3FundingRate(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1210,9 +1192,7 @@ public partial class aster : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
-        IList<object> _tuple13 = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-        string marketType = ((string)_tuple13[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple13[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
         if ((marketType == "swap"))
         {
             List<object> balances = await this.fapiPrivateGetV3Balance(paramsMarketType);
@@ -1636,9 +1616,7 @@ public partial class aster : Exchange
         {
             request["startTime"] = since;
         }
-        IList<object> _tuple14 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         Dictionary<string, object> query = this.extend(requestUntil, paramsUntil);
         List<object> response = (((((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))) ? await this.fapiPrivateGetV3AllOrders(query) : await this.sapiPrivateGetV3AllOrders(query));
         //
@@ -1711,12 +1689,8 @@ public partial class aster : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple15 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
-        string marketType = ((string)_tuple15[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple15[1]);
-        IList<object> _tuple16 = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarketType);
-        string subType = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple16[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarketType);
         if (this.isLinear(marketType, subType))
         {
             List<object> orders = await this.fapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType));
@@ -2093,9 +2067,7 @@ public partial class aster : Exchange
             }
             request["stopPrice"] = this.priceToPrecision(symbol, stopPrice);
         }
-        (string?, IDictionary<string, object>) _tuple17 = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce");
-        string tifOption = _tuple17.Item1;
-        IDictionary<string, object> paramsTifOption = _tuple17.Item2;
+        (string tifOption, IDictionary<string, object> paramsTifOption) = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce");
         bool tifIsMissing = (((timeInForceIsRequired == true) && ((this.safeString(parameters, "timeInForce") == null))) && ((this.safeString(request, "timeInForce") == null)));
         List<object> omitKeys = new List<object>() { "newClientOrderId", "clientOrderId", "stopPrice", "triggerPrice", "trailingTriggerPrice", "trailingPercent", "trailingDelta", "stopPrice", "stopLossPrice", "takeProfitPrice" };
         IDictionary<string, object> requestParams = null;
@@ -2652,9 +2624,7 @@ public partial class aster : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple18 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple18[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple18[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         List<object> response = await this.fapiPrivateGetV3Income(this.extend(requestUntil, paramsUntil));
         return this.parseIncomes(response, market, since, limit);
     }
@@ -2996,9 +2966,7 @@ public partial class aster : Exchange
     public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple19 = this.handleOptionStringAndParams(parameters, "fetchPositions", "method");
-        string methodOption = _tuple19.Item1;
-        IDictionary<string, object> paramsMethod = _tuple19.Item2;
+        (string methodOption, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, "fetchPositions", "method");
         string defaultMethod = methodOption;
         if ((defaultMethod == null))
         {
@@ -3376,9 +3344,7 @@ public partial class aster : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple20 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple20[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple20[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         await this.loadMarketsAndSignIn();
         Dictionary<string, object> currency = this.currency(code);
@@ -3619,9 +3585,9 @@ public partial class aster : Exchange
 
     public async override Task loadMarketsAndSignIn()
     {
-        Task<IDictionary<string, object>> _pt21 = this.loadMarkets();
-        Task<object> _pt22 = this.signIn();
-        await Task.WhenAll(_pt21, _pt22);
+        Task<IDictionary<string, object>> _pt4 = this.loadMarkets();
+        Task<object> _pt5 = this.signIn();
+        await Task.WhenAll(_pt4, _pt5);
     }
 
     /**

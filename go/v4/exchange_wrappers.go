@@ -745,7 +745,7 @@ func (this *BaseExchange) FetchWebEndpoint(method string, endpointMethod string,
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	res, _ := r.Value.(map[string]any)
 	return res, nil
 }
 func (this *BaseExchange) Fetch2(path string, config map[string]any, options ...Fetch2Options) (map[string]any, error) {
@@ -759,7 +759,7 @@ func (this *BaseExchange) Fetch2(path string, config map[string]any, options ...
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	res, _ := r.Value.(map[string]any)
 	return res, nil
 }
 func (this *BaseExchange) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {

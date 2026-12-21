@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::pacifica::Pacifica;
 use crate::exchange::ExchangeRuntime;
 
@@ -168,12 +169,12 @@ impl Pacifica {
     }
 
     /// Auto-generated wrapper for the `publicGetAccountBuilderCodesApprovals` implicit endpoint.
-    pub async fn public_get_account_builder_codes_approvals(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_account_builder_codes_approvals(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_account_builder_codes_approvals", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetBuilderOverview` implicit endpoint.
-    pub async fn public_get_builder_overview(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_builder_overview(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_builder_overview", optional_args).await
     }
 

@@ -560,9 +560,7 @@ public partial class bitfinex : Exchange
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple3 = this.handleOptionAndParams(parameters, "fetchOrderBook", "precision", "P0");
-        string precision = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsWithoutPrecision = ((IDictionary<string, object>)_tuple3[1]);
+        (string precision, IDictionary<string, object> paramsWithoutPrecision) = this.handleOptionStringAndParams(parameters, "fetchOrderBook", "precision", "P0");
         Dictionary<string, object> orderbook = await this.fetchOrderBookHelper(precision, symbol, limit, paramsWithoutPrecision);
         return new ccxt.OrderBook(orderbook);
     }
@@ -902,9 +900,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, 10000);
@@ -922,9 +918,7 @@ public partial class bitfinex : Exchange
             request["limit"] = Math.Min((limit ?? 0L), 10000L);
         }
         request["sort"] = sort;
-        IList<object> _tuple5 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         List<object> response = await this.publicGetTradesSymbolHist(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -969,9 +963,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 10000);
@@ -984,9 +976,7 @@ public partial class bitfinex : Exchange
             request["start"] = since;
             request["sort"] = 1;
         }
-        IList<object> _tuple7 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple7[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple7[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         List<object> response = await this.publicGetCandlesTradeTimeframeSymbolHist(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1178,9 +1168,7 @@ public partial class bitfinex : Exchange
         {
             orderType = "FOK";
         }
-        (string?, IDictionary<string, object>) _tuple8 = this.handleMarginModeAndParams("createOrder", parameters);
-        string marginMode = _tuple8.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple8.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("createOrder", parameters);
         if (((((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)) && ((marginMode == null))))
         {
             // The EXCHANGE prefix is only required for non margin spot markets
@@ -1682,9 +1670,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple9 = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
-        bool? paginate = _tuple9.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple9.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsPaginate);
@@ -1698,9 +1684,7 @@ public partial class bitfinex : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple10 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple10[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple10[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -2264,9 +2248,7 @@ public partial class bitfinex : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple11 = this.handleParamString(parameters, "tag");
-        string tag = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple11[1]);
+        (string tag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address);
         if ((this.markets == null))
         {
@@ -2638,9 +2620,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple12 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
-        bool? paginate = _tuple12.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple12.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, 2500);
@@ -2655,9 +2635,7 @@ public partial class bitfinex : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple13 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple13[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple13[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         if ((code != null))
         {
             currency = this.currency(code);
@@ -2778,9 +2756,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple14 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple14.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple14.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate, 5000);
@@ -2791,9 +2767,7 @@ public partial class bitfinex : Exchange
         {
             request["start"] = since;
         }
-        IList<object> _tuple15 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple15[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple15[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         List<object> response = await this.publicGetStatusDerivSymbolHist(this.extend(requestUntil, paramsUntil));
         //
         //   [
@@ -3056,9 +3030,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple16 = this.handleOptionBoolAndParams(parameters, "fetchOpenInterestHistory", "paginate", false);
-        bool? paginate = _tuple16.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple16.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenInterestHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", this.FetchOpenInterestHistory, symbol, since, limit, "8h", paramsPaginate, 5000);
@@ -3073,9 +3045,7 @@ public partial class bitfinex : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple17 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple17[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple17[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         List<object> response = await this.publicGetStatusDerivSymbolHist(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -3204,9 +3174,7 @@ public partial class bitfinex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple18 = this.handleOptionBoolAndParams(parameters, "fetchLiquidations", "paginate", false);
-        bool? paginate = _tuple18.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple18.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchLiquidations", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchLiquidations", this.FetchLiquidations, symbol, since, limit, "8h", paramsPaginate, 500);
@@ -3221,9 +3189,7 @@ public partial class bitfinex : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple19 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple19[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple19[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         List<object> response = await this.publicGetLiquidationsHist(this.extend(requestUntil, paramsUntil));
         //
         //     [

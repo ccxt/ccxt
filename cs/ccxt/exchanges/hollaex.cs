@@ -211,9 +211,15 @@ public partial class hollaex : Exchange
             string networkId = ((string)networkIds[j]);
             IDictionary<string, object> networkEntry = this.safeDict(rawNetworks, networkId);
             string networkCode = this.networkIdToCode(networkId, code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            double? networkFee = null;
+            if ((this.safeString(networkEntry, "symbol") == id))
+            {
+                networkFee = this.safeNumber(networkEntry, "value");
+            }
             if ((networkCode != null))
             {
-                networks[networkCode] = new Dictionary<string, object>() { { "id", networkId }, { "network", networkCode }, { "active", this.safeBool(networkEntry, "active") }, { "deposit", null }, { "withdraw", null }, { "fee", this.safeNumber(networkEntry, "value") }, { "precision", null }, { "limits", new Dictionary<string, object>() { { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "info", networkEntry } };
+                networks[networkCode] = new Dictionary<string, object>() { { "id", networkId }, { "network", networkCode }, { "active", this.safeBool(networkEntry, "active") }, { "deposit", null }, { "withdraw", null }, { "fee", networkFee }, { "precision", null }, { "limits", new Dictionary<string, object>() { { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "info", networkEntry } };
             }
         }
         return this.safeCurrencyStructure(new Dictionary<string, object>() { { "id", id }, { "numericId", this.safeInteger(rawCurrency, "id") }, { "code", code }, { "info", rawCurrency }, { "name", this.safeString(rawCurrency, "fullname") }, { "active", this.safeBool(rawCurrency, "active") }, { "deposit", this.safeBool(rawCurrency, "allow_deposit") }, { "withdraw", this.safeBool(rawCurrency, "allow_withdrawal") }, { "fee", this.safeNumber(rawCurrency, "withdrawal_fee") }, { "precision", this.safeNumber(rawCurrency, "increment_unit") }, { "limits", new Dictionary<string, object>() { { "amount", new Dictionary<string, object>() { { "min", this.safeNumber(rawCurrency, "min") }, { "max", this.safeNumber(rawCurrency, "max") } } }, { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", this.safeNumber(withdrawalLimits, 0) } } } } }, { "networks", networks }, { "type", type } });
@@ -569,7 +575,7 @@ public partial class hollaex : Exchange
     * @param {int} [since] timestamp in ms of the earliest candle to fetch
     * @param {int} [limit] the maximum amount of candles to fetch (max 500)
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+    * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
     */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -584,26 +590,33 @@ public partial class hollaex : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "resolution", this.safeString(this.timeframes, timeframe, timeframe) } };
         bool paginate = false;
         Int64 maxLimit = 500L;
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", paginate);
-        bool? paginateOption = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginateOption, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", paginate);
         if ((paginateOption == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         Int64 now = this.milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        Int64? until = this.safeInteger(paramsPaginate, "until", now);
-        Int64 timeDelta = ((this.parseTimeframe(timeframe) * maxLimit) * 1000L);
+        Int64? until = this.safeInteger(paramsPaginate, "until");
+        Int64? untilResolved = ((((until != null))) ? until : now);
+        Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
+        Int64? toSeconds = this.parseToInt((((double)(untilResolved ?? 0L)) / 1000.0));
         if ((since == null))
         {
-            request["from"] = this.parseToInt(((((double)((until ?? 0L) - timeDelta))) / 1000.0));
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            request["from"] = this.parseToInt(((((double)((untilResolved ?? 0L) - (duration * maxLimit)))) / 1000.0));
         }
         else
         {
             request["from"] = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if ((((until == null)) || ((limit != null))))
+            {
+                Int64 limitValue = ((((limit == null))) ? maxLimit : Math.Min((limit ?? 0L), maxLimit));
+                Int64 windowEnd = this.sum(since, ((duration * limitValue) - 1L));
+                toSeconds = this.parseToInt((((double)Math.Min((untilResolved ?? 0L), windowEnd)) / 1000.0));
+            }
         }
-        request["to"] = this.parseToInt((((double)(until ?? 0L)) / 1000.0));
+        request["to"] = toSeconds;
         Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, "until");
         List<object> response = await this.publicGetChart(this.extend(request, paramsOmitted));
         //
@@ -1561,9 +1574,7 @@ public partial class hollaex : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple2[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1651,7 +1662,11 @@ public partial class hollaex : Exchange
                     throw new ArgumentsRequired((this.id + " requires a networkCode argument"));
                 }
                 string networkCodeUpper = (networkCode).ToUpper();
-                double? withdrawalFee = this.safeNumber(value, "value");
+                double? withdrawalFee = null;
+                if ((currencyId == this.safeString(fee, "symbol")))
+                {
+                    withdrawalFee = this.safeNumber(value, "value");
+                }
                 networks[networkCodeUpper] = new Dictionary<string, object>() { { "deposit", null }, { "withdraw", withdrawalFee } };
             }
         }
@@ -1725,7 +1740,7 @@ public partial class hollaex : Exchange
                 requestPath += ("?" + this.urlencode(query));
             }
         }
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item3) == true ? _item3 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

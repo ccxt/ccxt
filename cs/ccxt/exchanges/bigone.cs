@@ -308,9 +308,7 @@ public partial class bigone : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchTicker", market, parameters);
-        string type = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTicker", market, parameters);
         if ((type == "spot"))
         {
             Dictionary<string, object> request = new Dictionary<string, object>() { { "asset_pair_name", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
@@ -337,7 +335,7 @@ public partial class bigone : Exchange
         else
         {
             ccxt.Tickers tickers = await this.FetchTickers(new List<object>() { symbol }, paramsMarketType);
-            ccxt.Ticker spotTicker = ((symbol) is string _key5 && (tickers).tickers?.TryGetValue(_key5, out var _item4) == true ? _item4 : default(ccxt.Ticker));
+            ccxt.Ticker spotTicker = ((symbol) is string _key4 && (tickers).tickers?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.Ticker));
             return spotTicker;
         }
     }
@@ -364,9 +362,7 @@ public partial class bigone : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple6 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string type = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple6[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
         bool isSpot = (type == "spot");
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
@@ -1033,9 +1029,7 @@ public partial class bigone : Exchange
         bool? exchangeSpecificParam = this.safeBool(parameters, "post_only", false);
         bool? postOnly = null;
         IDictionary<string, object> query = null;
-        IList<object> _tuple7 = this.handlePostOnly((uppercaseType == "MARKET"), (exchangeSpecificParam == true), parameters);
-        postOnly = ((bool?)_tuple7[0]);
-        query = ((IDictionary<string, object>)_tuple7[1]);
+        (postOnly, query) = this.handlePostOnly((uppercaseType == "MARKET"), (exchangeSpecificParam == true), parameters);
         string triggerPrice = this.safeStringN(query, new List<object>() { "triggerPrice", "stopPrice", "stop_price" });
         Dictionary<string, object> request = new Dictionary<string, object>() { { "asset_pair_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", requestSide }, { "amount", this.amountToPrecision(symbol, amount) } };
         if ((isLimit || ((uppercaseType == "STOP_LIMIT"))))
@@ -1058,9 +1052,7 @@ public partial class bigone : Exchange
         else if (isBuy)
         {
             bool? createMarketBuyOrderRequiresPrice = null;
-            (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(query, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            createMarketBuyOrderRequiresPrice = _tuple8.Item1;
-            query = _tuple8.Item2;
+            (createMarketBuyOrderRequiresPrice, query) = this.handleOptionBoolAndParams(query, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber(query, "cost");
             query = this.omit(query, "cost");
             if ((createMarketBuyOrderRequiresPrice == true))
@@ -1467,9 +1459,7 @@ public partial class bigone : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "asset_symbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple9 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple9.Item1;
-        IDictionary<string, object> paramsOmitted = _tuple9.Item2;
+        (string networkCode, IDictionary<string, object> paramsOmitted) = this.handleNetworkCodeAndParams(parameters);
         Dictionary<string, object> response = await this.privateGetAssetsAssetSymbolAddress(this.extend(request, paramsOmitted));
         //
         // the actual response format is not the same as the documented one
@@ -1769,9 +1759,7 @@ public partial class bigone : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple10 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple10[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1783,9 +1771,7 @@ public partial class bigone : Exchange
         {
             request["memo"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple11 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple11.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple11.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode != null))
         {
             request["gateway_name"] = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));

@@ -343,9 +343,7 @@ public partial class hitbtc : ccxt.hitbtc
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        IList<object> _tuple13 = this.handleParamString(parameters, "callerMethodName", "watchTickers");
-        string methodName = ((string)_tuple13[0]);
-        IDictionary<string, object> paramsMethod = ((IDictionary<string, object>)_tuple13[1]);
+        (string methodName, IDictionary<string, object> paramsMethod) = this.handleParamString(parameters, "callerMethodName", "watchTickers");
         IDictionary<string, object> options = this.safeDict(this.options, methodName);
         string defaultMethod = this.safeString(options, "method", "ticker/{speed}/batch");
         string method = this.safeString2(paramsMethod, "method", "defaultMethod", defaultMethod);
@@ -439,11 +437,11 @@ public partial class hitbtc : ccxt.hitbtc
             Dictionary<string, object> market = this.safeMarket(marketId);
             string symbol = this.safeSymbol(marketId, market);
             ccxt.Ticker ticker = this.parseWsTicker(this.safeDict(data, marketId, new Dictionary<string, object>() {}), market);
-            Dictionary<string, object> _payload14 = ccxt.BaseExchange.FromTicker(ticker);
-            this.tickers[symbol] = _payload14;
-            result[symbol] = _payload14;
+            Dictionary<string, object> _payload13 = ccxt.BaseExchange.FromTicker(ticker);
+            this.tickers[symbol] = _payload13;
+            result[symbol] = _payload13;
             string messageHash = ((topic + "::") + symbol);
-            client.resolve(_payload14, messageHash);
+            client.resolve(_payload13, messageHash);
         }
         client.resolve(result, topic);
     }
@@ -556,11 +554,11 @@ public partial class hitbtc : ccxt.hitbtc
             Dictionary<string, object> market = this.safeMarket(marketId);
             string symbol = this.safeSymbol(marketId, market);
             ccxt.Ticker ticker = this.parseWsBidAsk(this.safeDict(data, marketId, new Dictionary<string, object>() {}), market);
-            Dictionary<string, object> _payload15 = ccxt.BaseExchange.FromTicker(ticker);
-            this.bidsasks[symbol] = _payload15;
-            result[symbol] = _payload15;
+            Dictionary<string, object> _payload14 = ccxt.BaseExchange.FromTicker(ticker);
+            this.bidsasks[symbol] = _payload14;
+            result[symbol] = _payload14;
             string messageHash = ((topic + "::") + symbol);
-            client.resolve(_payload15, messageHash);
+            client.resolve(_payload14, messageHash);
         }
         client.resolve(result, topic);
     }
@@ -829,13 +827,13 @@ public partial class hitbtc : ccxt.hitbtc
             string marketId = ((string)marketIds[i]);
             Dictionary<string, object> market = this.safeMarket(marketId);
             string symbol = this.safeSymbol(marketId, market);
-            this.ohlcvs[symbol] = ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : new Dictionary<string, object>() {});
-            if (!(((((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : null) is { } _map20 && (timeframe) is string _key21 && _map20.ContainsKey(_key21)))))
+            this.ohlcvs[symbol] = ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : new Dictionary<string, object>() {});
+            if (!(((((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : null) is { } _map19 && (timeframe) is string _key20 && _map19.ContainsKey(_key20)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                ((symbol) is string _key22 && this.ohlcvs?.TryGetValue(_key22, out var _item21) == true ? _item21 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key27 && ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)?.TryGetValue(_key27, out var _item26) == true && _item26 is ccxt.pro.ArrayCacheByTimestamp _found28 ? _found28 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key26 && ((symbol) is string _key24 && this.ohlcvs?.TryGetValue(_key24, out var _item23) == true ? _item23 : null)?.TryGetValue(_key26, out var _item25) == true && _item25 is ccxt.pro.ArrayCacheByTimestamp _found27 ? _found27 : null);
             // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
             List<object> rawOhlcvs = this.safeList(data, marketId, new List<object>() {});
             for (int j = 0; j < (rawOhlcvs).Count; j++)
@@ -890,9 +888,7 @@ public partial class hitbtc : ccxt.hitbtc
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple29 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        string marketType = ((string)_tuple29[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple29[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
         string name = this.getSupportedMapping(marketType, new Dictionary<string, object>() { { "spot", "spot_subscribe" }, { "margin", "margin_subscribe" }, { "swap", "futures_subscribe" }, { "future", "futures_subscribe" } });
         ccxt.pro.ArrayCacheBySymbolById orders = await this.subscribePrivate<ccxt.pro.ArrayCacheBySymbolById>(name, symbol, paramsMarketType);
         Int64? limitResolved = limit;
@@ -1114,9 +1110,7 @@ public partial class hitbtc : ccxt.hitbtc
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple30 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple30[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple30[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         string name = this.getSupportedMapping(type, new Dictionary<string, object>() { { "spot", "spot_balance_subscribe" }, { "swap", "futures_balance_subscribe" }, { "future", "futures_balance_subscribe" } });
         string mode = this.safeString(paramsMarketType, "mode", "batches");
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarketType, "mode");
@@ -1152,15 +1146,9 @@ public partial class hitbtc : ccxt.hitbtc
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple31 = this.handleMarketTypeAndParams("createOrder", market, parameters);
-        string marketType = ((string)_tuple31[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple31[1]);
-        (string?, IDictionary<string, object>) _tuple32 = this.handleMarginModeAndParams("createOrder", paramsMarketType);
-        string marginMode = _tuple32.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple32.Item2;
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple33 = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
-        IDictionary<string, object> orderRequest = _tuple33.Item1;
-        IDictionary<string, object> paramsValue = _tuple33.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("createOrder", market, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("createOrder", paramsMarketType);
+        (IDictionary<string, object> orderRequest, IDictionary<string, object> paramsValue) = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
         Dictionary<string, object> request = this.extend(orderRequest, paramsValue);
         if ((marketType == "swap"))
         {
@@ -1203,12 +1191,8 @@ public partial class hitbtc : ccxt.hitbtc
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple34 = this.handleMarketTypeAndParams("cancelOrderWs", market, parameters);
-        string marketType = ((string)_tuple34[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple34[1]);
-        (string?, IDictionary<string, object>) _tuple35 = this.handleMarginModeAndParams("cancelOrderWs", paramsMarketType);
-        string marginMode = _tuple35.Item1;
-        IDictionary<string, object> query = _tuple35.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelOrderWs", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("cancelOrderWs", paramsMarketType);
         request = this.extend(request, query);
         if ((marketType == "swap"))
         {
@@ -1248,12 +1232,8 @@ public partial class hitbtc : ccxt.hitbtc
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple36 = this.handleMarketTypeAndParams("cancelAllOrdersWs", market, parameters);
-        string marketType = ((string)_tuple36[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple36[1]);
-        (string?, IDictionary<string, object>) _tuple37 = this.handleMarginModeAndParams("cancelAllOrdersWs", paramsMarketType);
-        string marginMode = _tuple37.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple37.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrdersWs", market, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("cancelAllOrdersWs", paramsMarketType);
         if ((marketType == "swap"))
         {
             return ccxt.BaseExchange.ToOrderList(await this.tradeRequest<object>("futures_cancel_orders", paramsMarginMode));
@@ -1297,11 +1277,8 @@ public partial class hitbtc : ccxt.hitbtc
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple38 = this.handleMarketTypeAndParams("fetchOpenOrdersWs", market, parameters);
-        string marketType = ((string)_tuple38[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple38[1]);
-        (string?, IDictionary<string, object>) _tuple39 = this.handleMarginModeAndParams("fetchOpenOrdersWs", paramsMarketType);
-        string marginMode = _tuple39.Item1;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOpenOrdersWs", market, parameters);
+        (string marginMode, _) = this.handleMarginModeAndParams("fetchOpenOrdersWs", paramsMarketType);
         if ((marketType == "swap"))
         {
             return ccxt.BaseExchange.ToOrderList(await this.tradeRequest<object>("futures_get_orders", request));

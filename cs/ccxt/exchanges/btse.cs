@@ -191,9 +191,7 @@ public partial class btse : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Int64 maxLimit = 300L;
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -215,9 +213,7 @@ public partial class btse : Exchange
             // the endpoint accepts timestamps in seconds
             request["start"] = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
         }
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOHLCV", "until");
-        Int64? until = _tuple2.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOHLCV", "until");
         if ((until != null))
         {
             if ((since != null))
@@ -345,9 +341,7 @@ public partial class btse : Exchange
         }
         string period = null;
         IDictionary<string, object> paramsPeriod = null;
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(parameters, "fetchFundingRateHistory", "period");
-        period = _tuple3.Item1;
-        paramsPeriod = _tuple3.Item2;
+        (period, paramsPeriod) = this.handleOptionStringAndParams(parameters, "fetchFundingRateHistory", "period");
         if ((period == null))
         {
             period = "7D";
@@ -367,9 +361,7 @@ public partial class btse : Exchange
             }
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "period", period } };
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(paramsPeriod, "fetchFundingRateHistory", "until");
-        Int64? until = _tuple4.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(paramsPeriod, "fetchFundingRateHistory", "until");
         Dictionary<string, object> response = await this.publicGetPublicApiMarketV1RecentFundingHistory(this.extend(request, paramsUntil));
         //
         //     {
@@ -431,9 +423,7 @@ public partial class btse : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        IList<object> _tuple5 = this.handleMarketTypeAndParams("fetchBalance", null, parameters, "spot");
-        string marketType = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple5[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters, "spot");
         if ((marketType == "spot"))
         {
             Dictionary<string, object> walletResponse = await this.privateGetPublicApiWalletV1UserAssets(paramsMarketType);
@@ -460,9 +450,7 @@ public partial class btse : Exchange
         }
         else
         {
-            (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsMarketType, "fetchBalance", "wallet", "CROSS@");
-            string wallet = _tuple6.Item1;
-            IDictionary<string, object> paramsWallet = _tuple6.Item2;
+            (string wallet, IDictionary<string, object> paramsWallet) = this.handleOptionStringAndParams(paramsMarketType, "fetchBalance", "wallet", "CROSS@");
             Dictionary<string, object> request = new Dictionary<string, object>() { { "wallet", wallet } };
             List<object> wallets = await this.privateGetFuturesApiV23UserWallet(this.extend(request, paramsWallet));
             //
@@ -644,7 +632,7 @@ public partial class btse : Exchange
             throw new BadRequest((this.id + " fetchMarketLeverageTiers() supports contract markets only"));
         }
         ccxt.LeverageTiers result = await this.FetchLeverageTiers(new List<object>() { symbol }, parameters);
-        List<ccxt.LeverageTier> tiers = ((symbol) is string _key8 && (result).tiers?.TryGetValue(_key8, out var _item7) == true ? _item7 : default(List<ccxt.LeverageTier>));
+        List<ccxt.LeverageTier> tiers = ((symbol) is string _key2 && (result).tiers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(List<ccxt.LeverageTier>));
         return tiers;
     }
 
@@ -935,9 +923,7 @@ public partial class btse : Exchange
             request["limit"] = Math.Min((limit ?? 0L), 500L);
         }
         // the unified trades endpoint has no server-side time filtering, since and until are applied client-side below
-        (Int64?, object) _tuple9 = this.handleOptionIntegerAndParams(parameters, "fetchTrades", "until");
-        Int64? until = _tuple9.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple9.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchTrades", "until");
         Dictionary<string, object> response = await this.publicGetPublicApiMarketV1Trades(this.extend(request, paramsUntil));
         //
         //     {
@@ -1015,12 +1001,8 @@ public partial class btse : Exchange
             request["count"] = limit;
         }
         IDictionary<string, object> paramsUntil = null;
-        IList<object> _tuple10 = this.handleUntilOption("endTime", request, parameters);
-        request = ((IDictionary<string, object>)_tuple10[0]);
-        paramsUntil = ((IDictionary<string, object>)_tuple10[1]);
-        IList<object> _tuple11 = this.handleMarketTypeAndParams("fetchMyTrades", market, paramsUntil, "spot");
-        string marketType = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple11[1]);
+        (request, paramsUntil) = this.handleUntilOption("endTime", request, parameters);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, paramsUntil, "spot");
         if ((marketType == "spot"))
         {
             if ((symbol == null))
@@ -1111,9 +1093,9 @@ public partial class btse : Exchange
     {
         // Both spot and futures may return a bare array or a data envelope.
         IList<object> rows = new List<object>() {};
-        if (response is IList<object> _rows12)
+        if (response is IList<object> _rows3)
         {
-            rows = _rows12;
+            rows = _rows3;
         }
         else
         {
@@ -1337,9 +1319,7 @@ public partial class btse : Exchange
         bool isLimitOrder = ((typeValue == "LIMIT"));
         bool? postOnly = false;
         // exchange-specific postOnly is the same as the unified one
-        IList<object> _tuple13 = this.handlePostOnly(isMarketOrder, false, query);
-        postOnly = ((bool?)_tuple13[0]);
-        query = ((IDictionary<string, object>)_tuple13[1]);
+        (postOnly, query) = this.handlePostOnly(isMarketOrder, false, query);
         if ((postOnly == true))
         {
             request["postOnly"] = true;
@@ -1371,9 +1351,7 @@ public partial class btse : Exchange
         {
             string quoteAmount = null;
             bool? createMarketBuyOrderRequiresPrice = true;
-            (bool?, IDictionary<string, object>) _tuple14 = this.handleOptionBoolAndParams(query, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            createMarketBuyOrderRequiresPrice = _tuple14.Item1;
-            query = _tuple14.Item2;
+            (createMarketBuyOrderRequiresPrice, query) = this.handleOptionBoolAndParams(query, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             string cost = this.safeString(query, "cost");
             query = this.omit(query, "cost");
             if ((cost != null))
@@ -1555,13 +1533,9 @@ public partial class btse : Exchange
         if ((positionMode == null))
         {
             bool? hedged = false;
-            (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(query, "createOrder", "hedged", hedged);
-            hedged = _tuple15.Item1;
-            query = _tuple15.Item2;
+            (hedged, query) = this.handleOptionBoolAndParams(query, "createOrder", "hedged", hedged);
             string marginMode = "cross";
-            (string?, IDictionary<string, object>) _tuple16 = this.handleOptionStringAndParams(query, "createOrder", "marginMode", marginMode);
-            marginMode = _tuple16.Item1;
-            query = _tuple16.Item2;
+            (marginMode, query) = this.handleOptionStringAndParams(query, "createOrder", "marginMode", marginMode);
             if ((marginMode == "isolated"))
             {
                 if ((hedged == true))
@@ -1579,9 +1553,7 @@ public partial class btse : Exchange
         bool isLimitOrder = ((typeValue == "LIMIT"));
         bool? postOnly = false;
         // exchange-specific postOnly is the same as the unified one
-        IList<object> _tuple17 = this.handlePostOnly(isMarketOrder, false, query);
-        postOnly = ((bool?)_tuple17[0]);
-        query = ((IDictionary<string, object>)_tuple17[1]);
+        (postOnly, query) = this.handlePostOnly(isMarketOrder, false, query);
         if ((postOnly == true))
         {
             request["postOnly"] = true;
@@ -1762,9 +1734,7 @@ public partial class btse : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple18 = this.handleMarketTypeAndParams("fetchOrder", market, paramsOmitted, "spot");
-        string marketType = ((string)_tuple18[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple18[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrder", market, paramsOmitted, "spot");
         Dictionary<string, object> query = this.extend(request, paramsMarketType);
         if ((marketType == "spot"))
         {
@@ -1968,9 +1938,7 @@ public partial class btse : Exchange
             market = this.market(symbol);
         }
         string marketType = "spot";
-        IList<object> _tuple19 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, marketType);
-        string marketTypeOption = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple19[1]);
+        (string marketTypeOption, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, marketType);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((marketTypeOption == "spot"))
         {
@@ -2014,9 +1982,7 @@ public partial class btse : Exchange
         await this.loadMarkets();
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         string marketType = "spot";
-        IList<object> _tuple20 = this.handleMarketTypeAndParams("cancelAllOrdersAfter", null, parameters, marketType);
-        string marketTypeOption = ((string)_tuple20[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple20[1]);
+        (string marketTypeOption, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrdersAfter", null, parameters, marketType);
         if ((marketTypeOption == "spot"))
         {
             request["timeout"] = timeout;
@@ -2054,9 +2020,7 @@ public partial class btse : Exchange
             market = this.market(symbol);
         }
         string marketType = "spot";
-        IList<object> _tuple21 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, marketType);
-        string marketTypeOption = ((string)_tuple21[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
+        (string marketTypeOption, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, marketType);
         if ((marketTypeOption == "spot"))
         {
             if ((symbol != null))
@@ -2191,9 +2155,7 @@ public partial class btse : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         string marketType = "spot";
-        IList<object> _tuple22 = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters, marketType);
-        string marketTypeOption = ((string)_tuple22[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple22[1]);
+        (string marketTypeOption, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters, marketType);
         List<object> responseList = await this.fetchTradingFeeRows((marketTypeOption == "spot"), paramsMarketType);
         //
         //     [
@@ -2262,9 +2224,7 @@ public partial class btse : Exchange
         {
             request["pageSize"] = limit;
         }
-        (Int64?, object) _tuple23 = this.handleOptionIntegerAndParams(paramsOmitted, methodName, "until");
-        Int64? until = _tuple23.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple23.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(paramsOmitted, methodName, "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -2462,9 +2422,7 @@ public partial class btse : Exchange
         {
             request["pageSize"] = limit;
         }
-        (Int64?, object) _tuple24 = this.handleOptionIntegerAndParams(paramsOmitted, "fetchLedger", "until");
-        Int64? until = _tuple24.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple24.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(paramsOmitted, "fetchLedger", "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -2845,9 +2803,7 @@ public partial class btse : Exchange
             throw new ArgumentsRequired((this.id + " closePosition() requires a positionId parameter"));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", this.futuresRequestId(market) } };
-        (string?, IDictionary<string, object>) _tuple25 = this.handleOptionStringAndParams(parameters, "closePosition", "type", "market");
-        string orderType = _tuple25.Item1;
-        IDictionary<string, object> paramsOrderType = _tuple25.Item2;
+        (string orderType, IDictionary<string, object> paramsOrderType) = this.handleOptionStringAndParams(parameters, "closePosition", "type", "market");
         string typeUpper = (orderType).ToUpper();
         request["orderType"] = typeUpper;
         if ((typeUpper == "LIMIT"))
@@ -2959,9 +2915,7 @@ public partial class btse : Exchange
         // the endpoint defaults to the ISOLATED bucket when marginMode is omitted,
         // verified live - a bare call on a cross account silently changes the
         // isolated leverage only, so the unified marginMode param is translated here
-        (string?, IDictionary<string, object>) _tuple26 = this.handleMarginModeAndParams("setLeverage", parameters);
-        string marginMode = _tuple26.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple26.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("setLeverage", parameters);
         if ((marginMode != null))
         {
             request["marginMode"] = (marginMode).ToUpper();
@@ -3029,9 +2983,9 @@ public partial class btse : Exchange
             throw new ExchangeError(feedback);
         }
         IList<object> rows = new List<object>() {};
-        if (response is IList<object> _rows27)
+        if (response is IList<object> _rows4)
         {
-            rows = _rows27;
+            rows = _rows4;
         }
         else
         {

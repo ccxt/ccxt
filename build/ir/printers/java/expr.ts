@@ -28,6 +28,7 @@ import {
     UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
     escapeJavaString,
+    isJavaBaseClass,
     javaIdent,
     javaReturnTypeOf,
     javaTypeOf,
@@ -322,10 +323,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             const typed = ctx.typedTable.get(e.method);
             if (typed) return `CompletableFuture<${typed.javaReturnType}>`;
             if (e.calleeSig && (e.calleeSig.isAsync || e.calleeSig.returnType.kind === 'promise')) {
-                if (e.calleeSig.declaringClass
-                    && e.calleeSig.declaringClass !== 'BaseExchange'
-                    && e.calleeSig.declaringClass !== 'Exchange'
-                    && e.calleeSig.declaringClass !== 'PredictionExchange') {
+                if (e.calleeSig.declaringClass && !isJavaBaseClass(e.calleeSig.declaringClass)) {
                     const inner = e.calleeSig.returnType.kind === 'promise' ? e.calleeSig.returnType.inner : e.calleeSig.returnType;
                     const raw = e.calleeSig.rawReturnTypeName?.match(/^Promise<(.+)>$/)?.[1];
                     const rt = javaReturnTypeOf(inner, raw);
@@ -333,10 +331,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
                 }
                 return 'CompletableFuture<?>';
             }
-            if (e.calleeSig && e.calleeSig.declaringClass
-                && e.calleeSig.declaringClass !== 'BaseExchange'
-                && e.calleeSig.declaringClass !== 'Exchange'
-                && e.calleeSig.declaringClass !== 'PredictionExchange') {
+            if (e.calleeSig && e.calleeSig.declaringClass && !isJavaBaseClass(e.calleeSig.declaringClass)) {
                 if (!e.calleeSig.isAsync && e.calleeSig.rawReturnTypeName && UNIFIED_TYPED_MAP_RETURNS[e.calleeSig.rawReturnTypeName]) {
                     return UNIFIED_TYPED_MAP_RETURNS[e.calleeSig.rawReturnTypeName];
                 }
@@ -427,7 +422,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
 }
 
 function castExpr(s: string, src: string, targetType: string): string {
-    if (src === 'null') {
+    if (src === 'null' || (src === 'List<?>' && targetType.startsWith('List<'))) {
         return `(${targetType}) (${s})`;
     }
     if (src === 'Object' && !targetType.includes('<')) {
@@ -443,20 +438,27 @@ export function extractMapValueType(mapType: string): string | undefined {
     return undefined;
 }
 
-function typedNullFor(ctx: JavaPrintContext, targetType: string | undefined): string {
-    if (targetType === 'List<String>') {
-        ctx.addImport('java.util.List');
-        return '(List<String>) null';
+function coerceArgument(ctx: JavaPrintContext, method: string, arity: number, index: number, arg: IRExpr | undefined, targetType: string, printStmtList?: PrintStmtListFn): string {
+    // TypedSurface pairs List<String> with String[] only at full arity.
+    if ((!arg || arg.kind === 'nullLit') && targetType === 'List<String>') {
+        const info = ctx.typedTable.get(method);
+        if (info && info.requiredParams.length + info.optionalParams.length === arity
+            && (info.requiredParams[index] ?? info.optionalParams[index - info.requiredParams.length])?.javaType === targetType) {
+            ctx.addImport('java.util.List');
+            return '(List<String>) null';
+        }
     }
-    if (targetType === 'List<Object>') {
-        ctx.addImport('java.util.List');
-        return '(List<Object>) null';
-    }
-    if (targetType === 'Map<String, Object>') {
-        ctx.addImport('java.util.Map');
-        return '(Map<String, Object>) null';
-    }
-    return 'null';
+    if (!arg) return 'null';
+    return coerceExpr(ctx, arg, targetType, printStmtList);
+}
+
+// BaseExchange's generic producers infer the target element type; the list-default readers return a raw List.
+function returnsAssignableList(ctx: JavaPrintContext, e: IRExpr): boolean {
+    if (e.kind !== 'methodCall' || e.receiver.kind !== 'thisRef' || ctx.ownMethods.has(e.method)) return false;
+    if (/^(?:sortBy2?|toArray|filterBy)$/.test(e.method)) return true;
+    if (e.method !== 'safeList' && e.method !== 'safeList2') return false;
+    const fallback = e.args[BASE_CALL_PADS[e.method].arity - 1];
+    return !fallback || fallback.kind === 'nullLit' || fallback.kind === 'arrayLit' || exprJavaType(ctx, fallback) === 'List<Object>';
 }
 
 /** Coerce a printed Java expression to a required Java target type (zero helpers). */
@@ -474,9 +476,6 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         if (targetType === 'long') return '0L';
         if (targetType === 'double') return '0.0';
         if (targetType === 'boolean') return 'false';
-        if (targetType === 'Map<String, Object>') { ctx.addImport('java.util.Map'); return '(Map<String, Object>) null'; }
-        if (targetType === 'List<Object>') { ctx.addImport('java.util.List'); return '(List<Object>) null'; }
-        if (targetType === 'List<String>') { ctx.addImport('java.util.List'); return '(List<String>) null'; }
         return 'null';
     }
     if (targetType === 'Long') {
@@ -616,7 +615,20 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         ctx.addImport('java.util.Map');
         return castExpr(s, src, 'Map<String, Object>');
     }
+    if (targetType.startsWith('List<')) {
+        if (returnsAssignableList(ctx, e)) return printExpr(ctx, e, printStmtList);
+        if ((e.kind === 'varRef' && ctx.lookupVar(e.name)?.javaType === 'Object')
+            || (e.kind === 'awaitExpr' && e.expr.kind === 'methodCall' && e.expr.receiver.kind === 'thisRef'
+                && BASE_METHOD_RETURNS[e.expr.method] === 'CompletableFuture<Object>' && !ctx.ownMethods.has(e.expr.method))) {
+            ctx.registerTypeImports(targetType);
+            return `(${targetType}) (${printExpr(ctx, e, printStmtList)})`;
+        }
+    }
     if (targetType === 'List<String>') {
+        if (e.kind === 'arrayLit' && !e.elements.length) {
+            ctx.addImport('java.util.ArrayList');
+            return 'new ArrayList<String>()';
+        }
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'List<String>') return s;
@@ -1412,9 +1424,9 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
             return `new io.github.ccxt.exchanges.pro.${parentClass}().describeData()`;
         }
         const pad = BASE_CALL_PADS[e.method];
-        const args = pad
-            ? buildPaddedArgs(ctx, e.args, pad, printStmtList)
-            : e.args.map((a) => printExpr(ctx, a, printStmtList));
+        let args: string[];
+        if (pad) args = buildPaddedArgs(ctx, e.method, e.args, pad, printStmtList);
+        else args = e.args.map((a) => printExpr(ctx, a, printStmtList));
         return `super.${e.method}(${args.join(', ')})`;
     }
     case 'staticCall': {
@@ -1520,7 +1532,10 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const ps = e.params.map((p) => javaIdent(p.name)).join(', ');
         const paramsHead = e.params.length === 1 ? ps : `(${ps})`;
         if (Array.isArray(e.body)) {
-            const bodyLines = printStmtList ? printStmtList(e.body, 2).join('\n') : '';
+            const outer = ctx.inLambda;
+            ctx.inLambda = true;
+            const bodyLines = printStmtList?.(e.body, 2).join('\n') ?? '';
+            ctx.inLambda = outer;
             return `${paramsHead} -> {\n${bodyLines}\n}`;
         }
         ctx.enterConditional();
@@ -2155,7 +2170,7 @@ function printMethodCall(
         // this.watch / this.watchMultiple with optional explicit type witness
         if (e.method === 'watch' || e.method === 'watchMultiple') {
             const pad = BASE_CALL_PADS[e.method];
-            const args = buildPaddedArgs(ctx, e.args, pad, printStmtList);
+            const args = buildPaddedArgs(ctx, e.method, e.args, pad, printStmtList);
             const witness = watchTypeArg && watchTypeArg !== 'void' ? `<${watchTypeArg}>` : '<Object>';
             return `${self}.${witness}${e.method}(${args.join(', ')})`;
         }
@@ -2188,13 +2203,8 @@ function printMethodCall(
                 outArgs.push(i < e.args.length ? printExpr(ctx, e.args[i], printStmtList) : 'null');
             }
             if (e.args.length <= defIdx || e.args[defIdx].kind === 'nullLit') {
-                if (isDict) {
-                    ctx.addImport('java.util.Map');
-                    outArgs.push('(Map<String, Object>) null');
-                } else {
-                    ctx.addImport('java.util.List');
-                    outArgs.push('(List<Object>) null');
-                }
+                // The container overload is more specific than the Object fallback.
+                outArgs.push('null');
             } else if (!isDict && e.args[defIdx].kind === 'arrayLit') {
                 outArgs.push(coerceExpr(ctx, e.args[defIdx], 'List<Object>', printStmtList));
             } else {
@@ -2218,19 +2228,11 @@ function printMethodCall(
         if (own) {
             const args: string[] = [];
             for (let i = 0; i < own.paramTypes.length; i++) {
-                if (i < e.args.length) {
-                    if (i === 0 && coerceIdArg0 && own.paramTypes[0] === 'String') {
-                        args.push(`java.util.Objects.toString(${printExpr(ctx, e.args[0], printStmtList)}, null)`);
-                    } else {
-                        args.push(coerceExpr(ctx, e.args[i], own.paramTypes[i], printStmtList));
-                    }
+                if (i === 0 && coerceIdArg0 && own.paramTypes[i] === 'String') {
+                    args.push(`java.util.Objects.toString(${printExpr(ctx, e.args[i], printStmtList)}, null)`);
                 } else {
-                    const def = own.paramDefaults[i];
-                    if (def) {
-                        args.push(coerceExpr(ctx, def, own.paramTypes[i], printStmtList));
-                    } else {
-                        args.push(typedNullFor(ctx, own.paramTypes[i]));
-                    }
+                    const arg = e.args[i] ?? own.paramDefaults[i];
+                    args.push(coerceArgument(ctx, e.method, own.paramTypes.length, i, arg, own.paramTypes[i], printStmtList));
                 }
             }
             return `${self}.${e.method}(${args.join(', ')})`;
@@ -2238,25 +2240,20 @@ function printMethodCall(
         // Known BaseExchange fixed-arity method call
         const pad = BASE_CALL_PADS[e.method];
         if (pad) {
-            const args = buildPaddedArgs(ctx, e.args, pad, printStmtList, coerceIdArg0);
+            const args = buildPaddedArgs(ctx, e.method, e.args, pad, printStmtList, coerceIdArg0);
             return `${self}.${e.method}(${args.join(', ')})`;
         }
         // Inherited REST exchange superclass method (e.g. pro calling REST helper like customParseBidAsk)
         if (e.calleeSig && e.calleeSig.declaringClass
-            && e.calleeSig.declaringClass !== 'BaseExchange'
-            && e.calleeSig.declaringClass !== 'Exchange'
-            && e.calleeSig.declaringClass !== 'PredictionExchange'
+            && !isJavaBaseClass(e.calleeSig.declaringClass)
             && !e.calleeSig.params.some((p) => p.isRest)) {
             const args: string[] = [];
             for (let i = 0; i < e.calleeSig.params.length; i++) {
                 const p = e.calleeSig.params[i];
                 let pt = javaTypeOf(p.type, p.rawTypeName);
                 if (!e.calleeSig.isAsync && pt === 'Double') pt = 'Object';
-                if (i < e.args.length) {
-                    args.push(coerceExpr(ctx, e.args[i], pt === 'void' ? 'Object' : pt, printStmtList));
-                } else {
-                    args.push(typedNullFor(ctx, pt));
-                }
+                if (pt === 'void') pt = 'Object';
+                args.push(coerceArgument(ctx, e.method, e.calleeSig.params.length, i, e.args[i], pt, printStmtList));
             }
             return `${self}.${e.method}(${args.join(', ')})`;
         }
@@ -2310,6 +2307,7 @@ function printMethodCall(
 
 function buildPaddedArgs(
     ctx: JavaPrintContext,
+    method: string,
     args: IRExpr[],
     pad: { arity: number; defaults: Record<number, string>; paramTypes?: Record<number, string> },
     printStmtList?: PrintStmtListFn,
@@ -2323,7 +2321,7 @@ function buildPaddedArgs(
             if (i === 0 && idArg0ToString && pt === 'String') {
                 out.push(`java.util.Objects.toString(${printExpr(ctx, args[i], printStmtList)}, null)`);
             } else {
-                out.push(pt ? coerceExpr(ctx, args[i], pt, printStmtList) : printExpr(ctx, args[i], printStmtList));
+                out.push(coerceArgument(ctx, method, count, i, args[i], pt ?? 'Object', printStmtList));
             }
         } else {
             const def = pad.defaults[i] ?? 'null';

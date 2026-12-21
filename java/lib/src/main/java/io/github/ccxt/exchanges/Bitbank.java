@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitbank extends BitbankApi {
     public Bitbank() {
@@ -38,20 +37,16 @@ public class Bitbank extends BitbankApi {
     }
 
     /**
-     * @method
-     * @name bitbank#fetchMarkets
      * @description retrieves data on all markets for bitbank
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-all-pairs-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.marketsGetSpotPairs(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.marketsGetSpotPairs(params)).join();
         //
         //     {
         //       "success": 1,
@@ -79,8 +74,8 @@ public class Bitbank extends BitbankApi {
         //       }
         //     }
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        List<Object> pairs = (List<Object>) (Object) (this.safeList(data, "pairs", new ArrayList<Object>()));
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        List<Object> pairs = this.safeList(data, "pairs", new ArrayList<Object>());
         return this.parseMarkets(pairs);
     }
 
@@ -175,57 +170,46 @@ public class Bitbank extends BitbankApi {
     }
 
     /**
-     * @method
-     * @name bitbank#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPairTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPairTicker(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTicker(data, market);
+        return new Ticker(this.parseTicker(data, market));
     }
 
     /**
-     * @method
-     * @name bitbank#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#depth
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPairDepth(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPairDepth(this.extend(request, params))).join();
         Map<String, Object> orderbook = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(orderbook, "timestamp");
-        return this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -246,7 +230,7 @@ public class Bitbank extends BitbankApi {
         String amountString = this.safeString(trade, "amount");
         String id = this.safeString2(trade, "transaction_id", "trade_id");
         String takerOrMaker = this.safeString(trade, "maker_taker");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(trade, "fee_amount_quote");
         if (((feeCostString) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -275,52 +259,42 @@ public class Bitbank extends BitbankApi {
     }
 
     /**
-     * @method
-     * @name bitbank#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#transactions
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPairTransactions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPairTransactions(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "transactions", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(data, "transactions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitbank#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-all-pairs-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.marketsGetSpotPairs(parameters)).join();
+        Map<String, Object> response = (this.marketsGetSpotPairs(params)).join();
         //
         //     {
         //         "success": "1",
@@ -350,7 +324,7 @@ public class Bitbank extends BitbankApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> pairs = (List<Object>) (Object) (this.safeList(data, "pairs", new ArrayList<Object>()));
+        List<Object> pairs = this.safeList(data, "pairs", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (pairs).size()); i++) {
             Object pair = ((pairs) == null || (i) < 0 || (i) >= (pairs).size() ? null : (pairs).get(i));
@@ -366,7 +340,7 @@ public class Bitbank extends BitbankApi {
             _m0.put("tierBased", false);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -384,24 +358,17 @@ public class Bitbank extends BitbankApi {
     }
 
     /**
-     * @method
-     * @name bitbank#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/public-api.md#candlestick
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         // it doesn't have any defaults, might return 200, might 2000 (i.e. https://public.bitbank.cc/btc_jpy/candlestick/4hour/2020)
         Long windowLimit = (((((limit) == null))) ? (Long.valueOf(1000L)) : (limit));
         Long limitResolved = (((((since) == null))) ? (windowLimit) : (limit));
@@ -419,7 +386,7 @@ public class Bitbank extends BitbankApi {
         request.put("pair", ((market) == null ? null : (market).get("id")));
         request.put("candletype", this.safeString(this.timeframes, timeframe, timeframe));
         request.put("yyyymmdd", this.yyyymmdd(sinceResolved, ""));
-        Map<String, Object> response = (this.publicGetPairCandlestickCandletypeYyyymmdd(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPairCandlestickCandletypeYyyymmdd(this.extend(request, params))).join();
         //
         //     {
         //         "success":1,
@@ -439,10 +406,10 @@ public class Bitbank extends BitbankApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> candlestick = (List<Object>) (Object) (this.safeList(data, "candlestick", new ArrayList<Object>()));
+        List<Object> candlestick = this.safeList(data, "candlestick", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(candlestick, 0L, new HashMap<String, Object>());
-        List<Object> ohlcv = (List<Object>) (Object) (this.safeList(first, "ohlcv", new ArrayList<Object>()));
-        return this.parseOHLCVs(ohlcv, market, timeframe, sinceResolved, limitResolved, false);
+        List<Object> ohlcv = this.safeList(first, "ohlcv", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcv, market, timeframe, sinceResolved, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -451,9 +418,9 @@ public class Bitbank extends BitbankApi {
         result.put("timestamp", null);
         result.put("datetime", null);
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> assets = (List<Object>) (Object) (this.safeList(data, "assets", new ArrayList<Object>()));
+        List<Object> assets = this.safeList(data, "assets", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (assets).size()); i++) {
-            Map<String, Object> balance = this.safeDict(assets, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(assets, i, null);
             String currencyId = this.safeString(balance, "asset");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -468,23 +435,19 @@ public class Bitbank extends BitbankApi {
     }
 
     /**
-     * @method
-     * @name bitbank#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetUserAssets(parameters)).join();
+        Map<String, Object> response = (this.privateGetUserAssets(params)).join();
         //
         //     {
         //       "success": "1",
@@ -518,7 +481,7 @@ public class Bitbank extends BitbankApi {
         //       }
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     public String parseOrderStatus(String status) {
@@ -570,24 +533,19 @@ public class Bitbank extends BitbankApi {
     }
 
     /**
-     * @method
-     * @name bitbank#createOrder
      * @description create a trade order
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#create-new-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -600,27 +558,21 @@ public class Bitbank extends BitbankApi {
         if (java.util.Objects.equals(type, "limit")) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
-        Map<String, Object> response = (this.privatePostUserSpotOrder(this.extend(request, parameters))).join();
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        Map<String, Object> response = (this.privatePostUserSpotOrder(this.extend(request, params))).join();
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     /**
-     * @method
-     * @name bitbank#cancelOrder
      * @description cancels an open order
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -628,7 +580,7 @@ public class Bitbank extends BitbankApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privatePostUserSpotCancelOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostUserSpotCancelOrder(this.extend(request, params))).join();
         //
         //    {
         //        "success": 1,
@@ -652,26 +604,21 @@ public class Bitbank extends BitbankApi {
         //        }
         //    }
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        return this.parseOrder(data, (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        return new Order(this.parseOrder(data, null));
     }
 
     /**
-     * @method
-     * @name bitbank#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-order-information
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -679,7 +626,7 @@ public class Bitbank extends BitbankApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetUserSpotOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserSpotOrder(this.extend(request, params))).join();
         //
         //    {
         //        "success": 1,
@@ -702,27 +649,21 @@ public class Bitbank extends BitbankApi {
         //        }
         //    }
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     /**
-     * @method
-     * @name bitbank#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-active-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -735,34 +676,27 @@ public class Bitbank extends BitbankApi {
         if (((since) != null)) {
             (request).put("since", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
         }
-        Map<String, Object> response = (this.privateGetUserSpotActiveOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserSpotActiveOrders(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitbank#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#fetch-trade-history
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
@@ -773,37 +707,32 @@ public class Bitbank extends BitbankApi {
         if (((since) != null)) {
             (request).put("since", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
         }
-        Map<String, Object> response = (this.privateGetUserSpotTradeHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserSpotTradeHistory(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "trades", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(data, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitbank#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#get-withdrawal-accounts
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetUserWithdrawalAccount(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserWithdrawalAccount(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         // Not sure about this if there could be more than one account...
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(data, "accounts", new ArrayList<Object>()));
+        List<Object> accounts = this.safeList(data, "accounts", new ArrayList<Object>());
         Map<String, Object> firstAccount = this.safeDict(accounts, 0L, new HashMap<String, Object>());
         String address = this.safeString(firstAccount, "address");
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -812,32 +741,27 @@ public class Bitbank extends BitbankApi {
         _m0.put("network", null);
         _m0.put("address", address);
         _m0.put("tag", null);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     /**
-     * @method
-     * @name bitbank#withdraw
      * @description make a withdrawal
      * @see https://github.com/bitbankinc/bitbank-api-docs/blob/38d6d7c6f486c793872fd4b4087a0d090a04cd0a/rest-api.md#new-withdrawal-request
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> tagAndParams = (List<Object>) (Object) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> tagAndParams = (List<Object>) (Object) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) (((tagAndParams) == null || (0) < 0 || (0) >= (tagAndParams).size() ? null : (tagAndParams).get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (((tagAndParams) == null || (1) < 0 || (1) >= (tagAndParams).size() ? null : (tagAndParams).get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
-        if (!((((parameters) != null && (parameters).containsKey("uuid"))))) {
+        if (!((((params) != null && (params).containsKey("uuid"))))) {
             throw new ExchangeError((this.id + " uuid is required for withdrawal"));
         }
         if (((this.markets) == null)) {
@@ -866,7 +790,7 @@ public class Bitbank extends BitbankApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTransaction(data, currency);
+        return new Transaction(this.parseTransaction(data, currency));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -916,21 +840,21 @@ public class Bitbank extends BitbankApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        Map<String, Object> query = this.extend(new HashMap<String, Object>(), this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = this.extend(new HashMap<String, Object>(), this.omit(params, this.extractParams(path)));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (this.implodeHostname(apiUrl) + "/");
         String requestBody = null;
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         if ((((java.util.Objects.equals(apiName, "public"))) || ((java.util.Objects.equals(apiName, "markets"))))) {
-            url = (url + this.implodeParams(path, parameters));
+            url = (url + this.implodeParams(path, params));
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -949,7 +873,7 @@ public class Bitbank extends BitbankApi {
             if (Boolean.TRUE.equals(isTimeWindow)) {
                 auth = (requestTime + timeWindow);
             }
-            url = (url + ((this.version + "/") + this.implodeParams(path, parameters)));
+            url = (url + ((this.version + "/") + this.implodeParams(path, params)));
             if (java.util.Objects.equals(method, "POST")) {
                 String jsonBody = this.json(query);
                 requestBody = jsonBody;
@@ -993,7 +917,7 @@ public class Bitbank extends BitbankApi {
             return null;
         }
         Long success = this.safeInteger(response, "success");
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "data", null);
         if ((((((((success) == null)) || (java.util.Objects.equals(success, 0L))))) || ((((data) == null))))) {
             Map<String, Object> errorMessages = new HashMap<String, Object>();
             errorMessages.put("10000", "URL does not exist");

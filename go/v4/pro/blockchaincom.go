@@ -77,7 +77,7 @@ func (this *Blockchaincom) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Blockchaincom) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -98,7 +98,6 @@ func (this *Blockchaincom) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balanc
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Blockchaincom) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -176,7 +175,7 @@ func (this *Blockchaincom) WatchOHLCVAsync(symbol string, optionalArgs ...any) <
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -212,7 +211,6 @@ func (this *Blockchaincom) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV]
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Blockchaincom) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -291,7 +289,7 @@ func (this *Blockchaincom) WatchTickerAsync(symbol string, optionalArgs ...any) 
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -317,7 +315,6 @@ func (this *Blockchaincom) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker]
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Blockchaincom) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -430,7 +427,7 @@ func (this *Blockchaincom) WatchTradesAsync(symbol string, optionalArgs ...any) 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -459,7 +456,6 @@ func (this *Blockchaincom) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
 	}
 	var trades []any = r1.Value
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
-	return nil
 }
 
 func (this *Blockchaincom) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -552,7 +548,7 @@ func (this *Blockchaincom) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.Asy
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Blockchaincom) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -592,7 +588,6 @@ func (this *Blockchaincom) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Blockchaincom) HandleOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -681,9 +676,9 @@ func (this *Blockchaincom) HandleOrders(client ccxt.ClientInterface, message map
 	} else if event != nil && *event == "rejected" {
 		panic(ccxt.ExchangeError(this.Id + " " + this.Json(message)))
 	} else if event != nil && *event == "snapshot" {
-		var orders []map[string]any = this.SafeListMapsTyped(message, "orders")
+		orders, _ := message["orders"].([]any)
 		for i := int64(0); i < int64(len(orders)); i++ {
-			var order map[string]any = orders[i]
+			order, _ := orders[i].(map[string]any)
 			var parsedOrder map[string]any = this.ParseWsOrder(order)
 			cachedOrders.Append(parsedOrder)
 		}
@@ -798,7 +793,7 @@ func (this *Blockchaincom) WatchOrderBookAsync(symbol string, optionalArgs ...an
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Blockchaincom) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -827,7 +822,6 @@ func (this *Blockchaincom) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Orde
 	v2, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Blockchaincom) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -957,7 +951,7 @@ func (this *Blockchaincom) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Blockchaincom) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Blockchaincom) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -966,7 +960,7 @@ func (this *Blockchaincom) authenticateBody(ch chan ccxt.AsyncResult[*string], o
 	var client ccxt.ClientInterface = this.Client(url)
 	var messageHash string = "authenticated"
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
-	var isAuthenticated *bool = this.SafeBool(client.SubscriptionsSnapshot(), messageHash)
+	var isAuthenticated *bool = ccxt.SubscriptionBool(client, messageHash)
 	if isAuthenticated == nil {
 		this.CheckRequiredCredentials(true)
 		var request map[string]any = map[string]any{
@@ -979,14 +973,13 @@ func (this *Blockchaincom) authenticateBody(ch chan ccxt.AsyncResult[*string], o
 			panic(r.Err)
 		}
 		ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r.Value)}
-		return nil
+		return
 	}
 	r1 := <-future.Await()
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r1.Value)}
-	return nil
 }
 
 func NewBlockchaincom(userConfig map[string]any) *Blockchaincom {

@@ -2,22 +2,35 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIso8601() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!((exchange.iso8601(514862627000i64) == Value::Str("1986-04-26T01:23:47.000Z".into())));
     assert!((exchange.iso8601(514862627559i64) == Value::Str("1986-04-26T01:23:47.559Z".into())));
     assert!((exchange.iso8601(514862627062i64) == Value::Str("1986-04-26T01:23:47.062Z".into())));
     assert!((exchange.iso8601(1i64) == Value::Str("1970-01-01T00:00:00.001Z".into())));
     assert!(matches!(&exchange.iso8601((-1i64)), Value::Null));
-    assert!(matches!(&exchange.iso8601(&ccxt::value::NULL), Value::Null));
+    assert!(matches!(&exchange.iso8601(&NULL), Value::Null));
     assert!(matches!(&exchange.iso8601(""), Value::Null));
     assert!(matches!(&exchange.iso8601("a"), Value::Null));
-    assert!(matches!(&exchange.iso8601(Value::Map(indexmap::IndexMap::new())), Value::Null));
+    assert!(matches!(&exchange.iso8601(Value::Map(IndexMap::new())), Value::Null));
     assert!((exchange.iso8601(1000i64) == Value::Str("1970-01-01T00:00:01.000Z".into())));
     assert!((exchange.iso8601(1001i64) == Value::Str("1970-01-01T00:00:01.001Z".into())));
     assert!((exchange.iso8601(86399999i64) == Value::Str("1970-01-01T23:59:59.999Z".into())));
@@ -55,7 +68,7 @@ pub fn testIso8601() {
     assert!(matches!(&exchange.iso8601(1e+300f64), Value::Null));
 }
 pub fn testParse8601() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!((exchange.parse8601("1986-04-26T01:23:47.000Z") == Some(514862627000i64)));
     assert!((exchange.parse8601("1986-04-26T01:23:47.559Z") == Some(514862627559i64)));
     assert!((exchange.parse8601("1986-04-26T01:23:47.062Z") == Some(514862627062i64)));
@@ -68,39 +81,39 @@ pub fn testParse8601() {
     assert!(exchange.parse8601("3333").is_none());
     assert!(exchange.parse8601("Sr90").is_none());
     assert!(exchange.parse8601("").is_none());
-    assert!(exchange.parse8601(&ccxt::value::NULL).is_none());
-    assert!(exchange.parse8601(Value::Map(indexmap::IndexMap::new())).is_none());
+    assert!(exchange.parse8601(&NULL).is_none());
+    assert!(exchange.parse8601(Value::Map(IndexMap::new())).is_none());
     assert!(exchange.parse8601(33i64).is_none());
 }
 pub fn testParseDate() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!((exchange.parse_date(Value::Str("1986-04-26 00:00:00".into()), &[]) == Value::Int(514857600000i64)));
     assert!((exchange.parse_date(Value::Str("1986-04-26T01:23:47.000Z".into()), &[]) == Value::Int(514862627000i64)));
     assert!(matches!(&exchange.parse_date(Value::Str("1986-13-13 00:00:00".into()), &[]), Value::Null));
 }
 pub fn testMicroseconds() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let value = exchange.microseconds();
     let valueString = value.to_string();
     assert!((value > 0i64));
     assert!(((valueString.chars().count() as i64) == 16i64));
 }
 pub fn testMilliseconds() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let value = exchange.milliseconds();
     let valueString = value.to_string();
     assert!((value > 0i64));
     assert!(((valueString.chars().count() as i64) == 13i64));
 }
 pub fn testSeconds() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let value = exchange.seconds();
     let valueString = value.to_string();
     assert!((value > 0i64));
     assert!(((valueString.chars().count() as i64) == 10i64));
 }
 pub fn testConvertExpireDate() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!((exchange.convert_expire_date(Some("260503")) == Value::Str("2026-05-03T00:00:00.000Z".into())));
     assert!((exchange.convert_expire_date(Some("240426")) == Value::Str("2024-04-26T00:00:00.000Z".into())));
     assert!((exchange.parse8601(exchange.convert_expire_date(Some("260503"))) == Some(1777766400000i64)));
@@ -109,7 +122,7 @@ pub fn testConvertExpireDate() {
     assert!(matches!(&exchange.convert_expire_date(None), Value::Null));
 }
 pub fn testYymmdd() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let nowMs = exchange.milliseconds();
     let testMs = ((nowMs - nowMs) + 1750123456789i64);
     let value = exchange.yymmdd(Value::Int(testMs), &[Value::Str("_".into())]);
@@ -120,7 +133,7 @@ pub fn testYymmdd() {
     assert!(((intNum.map_or(f64::NAN, |n| n as f64) > (260000i64 as f64)) && (intNum.map_or(f64::NAN, |n| n as f64) < (360000i64 as f64))));
 }
 pub fn testYyyymmdd() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let nowMs = exchange.milliseconds();
     let testMs = ((nowMs - nowMs) + 1750123456789i64);
     let value = exchange.yyyymmdd(Value::Int(testMs), &[Value::Str("_".into())]);
@@ -131,18 +144,22 @@ pub fn testYyyymmdd() {
     assert!(((intNum.map_or(f64::NAN, |n| n as f64) > (20260000i64 as f64)) && (intNum.map_or(f64::NAN, |n| n as f64) < (20360000i64 as f64))));
 }
 pub fn testYmd() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let nowMs = exchange.milliseconds();
     let testMs = ((nowMs - nowMs) + 1750123456789i64);
     let value = exchange.ymd(Value::Int(testMs), &[Value::Str("_".into())]);
     assert!((value.as_str() == Some("2025_06_17")));
+    let endOfDayMs = ((nowMs - nowMs) + 1750204799999i64);
+    assert!((exchange.ymd(Value::Int(endOfDayMs), &[Value::Str("_".into())]) == Value::Str("2025_06_17".into())));
 }
 pub fn testYmdhms() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let nowMs = exchange.milliseconds();
     let testMs = ((nowMs - nowMs) + 1750123456789i64);
     let value = exchange.ymdhms(Value::Int(testMs), &[Value::Str("_".into())]);
-    assert!(((value.as_str() == Some("2025-06-17_01:24:16")) || (value.as_str() == Some("2025-06-17_01:24:17"))));
+    assert!((value.as_str() == Some("2025-06-17_01:24:16")));
+    let endOfDayMs = ((nowMs - nowMs) + 1750204799999i64);
+    assert!((exchange.ymdhms(Value::Int(endOfDayMs), &[]) == Value::Str("2025-06-17 23:59:59".into())));
 }
 pub fn testDatetime() {
     testIso8601();

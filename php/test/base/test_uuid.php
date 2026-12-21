@@ -21,8 +21,8 @@ function test_uuid() {
     assert($id1 !== $id2, 'uuid() must return unique values on each call');
     assert(((string) $id1) === $id1, 'uuid() must return a string');
     assert(((string) $id2) === $id2, 'uuid() must return a string');
-    assert(strlen($id1) === 36, 'uuid() must return a 36-character string, returned id1: ' . $id1);
-    assert(strlen($id2) === 36, 'uuid() must return a 36-character string, returned id2: ' . $id2);
+    assert(mb_strlen($id1) === 36, 'uuid() must return a 36-character string, returned id1: ' . $id1);
+    assert(mb_strlen($id2) === 36, 'uuid() must return a 36-character string, returned id2: ' . $id2);
     assert(mb_strpos($id1, '-') === 8, 'uuid() must have dash, returned id1: ' . $id1);
     // uuid16() - 16-char hex string
     $id16a = $exchange->uuid16();
@@ -32,8 +32,8 @@ function test_uuid() {
     assert($id16a !== $id16b, 'uuid16() must return unique values on each call, returned id16a: ' . $id16a . ', id16b: ' . $id16b);
     assert(((string) $id16a) === $id16a, 'uuid16() must return a string, returned id16a: ' . $id16a);
     assert(((string) $id16b) === $id16b, 'uuid16() must return a string, returned id16b: ' . $id16b);
-    assert(strlen($id16a) === 16, 'uuid16() must return a 16-character string, returned id16a: ' . $id16a);
-    assert(strlen($id16b) === 16, 'uuid16() must return a 16-character string, returned id16b: ' . $id16b);
+    assert(mb_strlen($id16a) === 16, 'uuid16() must return a 16-character string, returned id16a: ' . $id16a);
+    assert(mb_strlen($id16b) === 16, 'uuid16() must return a 16-character string, returned id16b: ' . $id16b);
     // uuid22() - 22-char hex string
     $id22a = $exchange->uuid22();
     $id22b = $exchange->uuid22();
@@ -42,6 +42,6 @@ function test_uuid() {
     assert($id22a !== $id22b, 'uuid22() must return unique values on each call');
     assert(((string) $id22a) === $id22a, 'uuid22() must return a string, returned id22a: ' . $id22a);
     assert(((string) $id22b) === $id22b, 'uuid22() must return a string, returned id22b: ' . $id22b);
-    assert(strlen($id22a) === 22, 'uuid22() must return a 22-character string, returned id22a: ' . $id22a);
-    assert(strlen($id22b) === 22, 'uuid22() must return a 22-character string, returned id22b: ' . $id22b);
+    assert(mb_strlen($id22a) === 22, 'uuid22() must return a 22-character string, returned id22a: ' . $id22a);
+    assert(mb_strlen($id22b) === 22, 'uuid22() must return a 22-character string, returned id22b: ' . $id22b);
 }

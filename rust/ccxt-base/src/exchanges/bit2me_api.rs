@@ -8,17 +8,18 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bit2me::Bit2me;
 use crate::exchange::ExchangeRuntime;
 
 impl Bit2me {
     /// Auto-generated wrapper for the `publicGetV2TradingMarketConfig` implicit endpoint.
-    pub async fn public_get_v2_trading_market_config(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_v2_trading_market_config(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_v2_trading_market_config", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetV2TradingTickers` implicit endpoint.
-    pub async fn public_get_v2_trading_tickers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_v2_trading_tickers(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_v2_trading_tickers", optional_args).await
     }
 
@@ -28,12 +29,12 @@ impl Bit2me {
     }
 
     /// Auto-generated wrapper for the `publicGetV1TradingCandle` implicit endpoint.
-    pub async fn public_get_v1_trading_candle(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_v1_trading_candle(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_v1_trading_candle", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetV1TradingTradeLast` implicit endpoint.
-    pub async fn public_get_v1_trading_trade_last(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_v1_trading_trade_last(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_v1_trading_trade_last", optional_args).await
     }
 
@@ -48,12 +49,12 @@ impl Bit2me {
     }
 
     /// Auto-generated wrapper for the `publicGetV1WalletSettingsAssets` implicit endpoint.
-    pub async fn public_get_v1_wallet_settings_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_v1_wallet_settings_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_v1_wallet_settings_assets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetV1TradingOrder` implicit endpoint.
-    pub async fn private_get_v1_trading_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_v1_trading_order(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_v1_trading_order", optional_args).await
     }
 
@@ -63,7 +64,7 @@ impl Bit2me {
     }
 
     /// Auto-generated wrapper for the `privateGetV1TradingOrderIdTrades` implicit endpoint.
-    pub async fn private_get_v1_trading_order_id_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_v1_trading_order_id_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_v1_trading_order_id_trades", optional_args).await
     }
 
@@ -73,17 +74,17 @@ impl Bit2me {
     }
 
     /// Auto-generated wrapper for the `privateGetV1TradingWalletBalance` implicit endpoint.
-    pub async fn private_get_v1_trading_wallet_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_v1_trading_wallet_balance(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_v1_trading_wallet_balance", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetV1TradingWorkingCapital` implicit endpoint.
-    pub async fn private_get_v1_trading_working_capital(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_v1_trading_working_capital(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_v1_trading_working_capital", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetV1TradingMovement` implicit endpoint.
-    pub async fn private_get_v1_trading_movement(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_v1_trading_movement(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_v1_trading_movement", optional_args).await
     }
 

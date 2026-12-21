@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bingx extends io.github.ccxt.exchanges.Bingx {
     public Bingx() {
@@ -36,17 +35,17 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchOrderBook", true); put("watchOrderBookForSymbols", false); put("watchOHLCV", true); put("watchOHLCVForSymbols", false); put("watchOrders", true); put("watchMyTrades", true); put("watchTicker", true); put("watchTickers", false); put("watchBalance", true); put("watchPositions", true); put("unWatchOHLCV", true); put("unWatchOrderBook", true); put("unWatchTicker", true); put("unWatchTrades", true); }}); put("urls", new HashMap<String, Object>() {{ put("test", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("linear", "wss://vst-open-api-ws.bingx.com/swap-market"); }}); }}); put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("spot", "wss://open-api-ws.bingx.com/market"); put("linear", "wss://open-api-swap.bingx.com/swap-market"); put("inverse", "wss://open-api-cswap-ws.bingx.com/market"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("listenKeyRefreshRate", 3540000L); put("ws", new HashMap<String, Object>() {{ put("gunzip", true); }}); put("swap", new HashMap<String, Object>() {{ put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("12h", "12h"); put("1d", "1d"); put("3d", "3d"); put("1w", "1w"); put("1M", "1M"); }}); }}); put("spot", new HashMap<String, Object>() {{ put("timeframes", new HashMap<String, Object>() {{ put("1m", "1min"); put("5m", "5min"); put("15m", "15min"); put("30m", "30min"); put("1h", "60min"); put("1d", "1day"); }}); }}); put("watchBalance", new HashMap<String, Object>() {{ put("fetchBalanceSnapshot", true); put("awaitBalanceSnapshot", true); }}); put("watchPositions", new HashMap<String, Object>() {{ put("fetchPositionsSnapshot", true); put("awaitPositionsSnapshot", false); }}); put("watchOrderBook", new HashMap<String, Object>() {{ put("depth", 100L); }}); put("watchTrades", new HashMap<String, Object>() {{ put("ignoreDuplicates", true); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("keepAlive", 1800000L); }}); }});
     }
 
-    public CompletableFuture<Object> unWatch(String messageHash, String subMessageHash, String subscribeHash, String dataType, String topic, Map<String, Object> market, String methodName, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchCore(messageHash, subMessageHash, subscribeHash, dataType, topic, market, methodName, parameters));
+    public CompletableFuture<Object> unWatch(String messageHash, String subMessageHash, String subscribeHash, String dataType, String topic, Map<String, Object> market, String methodName, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchCore(messageHash, subMessageHash, subscribeHash, dataType, topic, market, methodName, params));
     }
 
-    private Object unWatchCore(String messageHash, String subMessageHash, String subscribeHash, String dataType, String topic, Map<String, Object> market, String methodName, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchCore(String messageHash, String subMessageHash, String subscribeHash, String dataType, String topic, Map<String, Object> market, String methodName, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String marketType = null;
         String subType = null;
         String url = null;
         Map<String, Object> query = null;
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, params, null);
         marketType = _arr0.first();
         query = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams(methodName, market, query, "linear");
@@ -73,7 +72,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         subscription.put("messageHashes", new ArrayList<String>(Arrays.asList(messageHash)));
         subscription.put("symbols", symbols);
         subscription.put("topic", topic);
-        List<Object> symbolsAndTimeframes = (List<Object>) (Object) (this.safeList(query, "symbolsAndTimeframes", (List<Object>) null));
+        List<Object> symbolsAndTimeframes = this.safeList(query, "symbolsAndTimeframes", null);
         if (((symbolsAndTimeframes) != null)) {
             (subscription).put("symbolsAndTimeframes", symbolsAndTimeframes);
             query = this.omit(query, "symbolsAndTimeframes");
@@ -82,27 +81,22 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
     }
 
     /**
-     * @method
-     * @name bingx#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20Price%20Change
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20price%20changes
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%2024-Hour%20Price%20Change
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchTicker", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchTicker", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchTicker", market, paramsMarketType, "linear");
@@ -123,26 +117,21 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("unsubscribe", false);
         subscription.put("id", uuid);
-        return (this.<Map<String, Object>>watch((url), messageHash, this.extend(request, paramsSubType), messageHash, subscription)).join();
+        return new Ticker((this.<Map<String, Object>>watch((url), messageHash, this.extend(request, paramsSubType), messageHash, subscription)).join());
     }
 
     /**
-     * @method
-     * @name bingx#unWatchTicker
      * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20Price%20Change
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20to%2024-hour%20price%20changes
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%2024-Hour%20Price%20Change
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
     }
 
-    private Object unWatchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -152,7 +141,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         String messageHash = ("unsubscribe::" + subMessageHash);
         String topic = "ticker";
         String methodName = "unWatchTicker";
-        return (this.unWatch(messageHash, subMessageHash, messageHash, dataType, topic, market, methodName, parameters)).join();
+        return (this.unWatch(messageHash, subMessageHash, messageHash, dataType, topic, market, methodName, params)).join();
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -219,7 +208,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (Boolean.TRUE.equals(isSwap)) {
             marketType = "swap";
         }
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         // the Coin-M stream is a distinct endpoint, so it identifies an inverse
         // ticker even when the market id could not be resolved
@@ -315,30 +304,23 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
     }
 
     /**
-     * @method
-     * @name bingx#watchTrades
      * @description watches information on multiple trades made in a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20the%20Latest%20Trade%20Detail
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchTrades", market, paramsMarketType, "linear");
@@ -369,30 +351,25 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         Boolean ignoreDuplicates = _arr4.first();
         if (Boolean.TRUE.equals(ignoreDuplicates)) {
             List<Object> filtered = (List<Object>) (Object) (this.removeRepeatedTradesFromArray(result));
-            filtered = (List<Object>) (Object) (this.sortBy(filtered, "timestamp"));
-            return filtered;
+            filtered = this.sortBy(filtered, "timestamp");
+            return BaseExchange.toArray(filtered, Trade.class, Trade::new);
         }
-        return result;
+        return BaseExchange.toArray(result, Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bingx#unWatchTrades
      * @description unsubscribes from the trades channel
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20the%20Latest%20Trade%20Detail
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscription%20transaction%20by%20transaction
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -401,7 +378,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         String messageHash = ("unsubscribe::" + subMessageHash);
         String topic = "trades";
         String methodName = "unWatchTrades";
-        return (this.unWatch(messageHash, subMessageHash, messageHash, (this.safeString(market, "id", "") + "@trade"), topic, market, methodName, parameters)).join();
+        return (this.unWatch(messageHash, subMessageHash, messageHash, (this.safeString(market, "id", "") + "@trade"), topic, market, methodName, params)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -486,7 +463,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         //         }
         //     }
         //
-        List<Object> dataList = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> dataList = this.safeList(message, "data", new ArrayList<Object>());
         String rawHash = this.safeString(message, "dataType", "");
         List<String> hashParts = new ArrayList<String>(Arrays.asList((rawHash).split(java.util.regex.Pattern.quote("@"), -1)));
         String marketId = this.safeString(hashParts, 0L);
@@ -496,11 +473,11 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (Boolean.TRUE.equals(isSwap)) {
             marketType = "swap";
         }
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("trade::" + symbol);
         List<Object> trades = null;
-        if (((this.safeDict(message, "data", (Map<String, Object>) null)) == null)) {
+        if (((this.safeDict(message, "data", null)) == null)) {
             trades = this.parseTrades(dataList, market, null, null, new HashMap<String, Object>());
         } else {
             trades = new ArrayList<Object>(Arrays.asList(this.parseTrade(this.safeDict(message, "data", new HashMap<String, Object>()), market)));
@@ -517,28 +494,22 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
     }
 
     /**
-     * @method
-     * @name bingx#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20Market%20Depth%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Partial%20Order%20Book%20Depth
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Limited%20Depth
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOrderBook", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOrderBook", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchOrderBook", market, paramsMarketType, "linear");
@@ -565,26 +536,21 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         subscriptionArgs.put("limit", limit);
         subscriptionArgs.put("params", paramsSubType);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, this.deepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     /**
-     * @method
-     * @name bingx#unWatchOrderBook
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20Market%20Depth%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Partial%20Order%20Book%20Depth
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Limited%20Depth
-     * @param {string} symbol unified symbol of the market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -595,7 +561,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         String messageHash = ("unsubscribe::" + subMessageHash);
         String topic = "orderbook";
         String methodName = "unWatchOrderBook";
-        return (this.unWatch(messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, parameters)).join();
+        return (this.unWatch(messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, params)).join();
     }
 
     public void handleDelta(io.github.ccxt.ws.OrderBookSide bookside, Object delta) {
@@ -684,12 +650,12 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (Boolean.TRUE.equals(isSwap)) {
             marketType = "swap";
         }
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
             // const limit = [ 5, 10, 20, 50, 100 ]
             String subscriptionHash = dataType;
-            Map<String, Object> subscription = this.safeDict(client.subscriptions, subscriptionHash, (Map<String, Object>) null);
+            Map<String, Object> subscription = this.safeDict(client.subscriptions, subscriptionHash, null);
             // see handleOHLCV — subscription.limit may be missing for non-orderbook callers;
             // default to a reasonable depth instead of throwing NPE in the Java port.
             Long limit = this.safeInteger(subscription, "limit", 100L);
@@ -818,13 +784,13 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (Boolean.TRUE.equals(isSwap)) {
             marketType = "swap";
         }
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
-        List<Object> candles = (List<Object>) null;
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
+        List<Object> candles = null;
         if (Boolean.TRUE.equals(isSwap)) {
             if (Boolean.TRUE.equals(((market) == null ? null : (market).get("inverse")))) {
                 candles = new ArrayList<Object>(Arrays.asList(this.safeDict(message, "data", new HashMap<String, Object>())));
             } else {
-                candles = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+                candles = this.safeList(message, "data", new ArrayList<Object>());
             }
         } else {
             Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
@@ -833,7 +799,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         String symbol = this.safeString(market, "symbol", "");
         List<String> timeframeParts = new ArrayList<String>(Arrays.asList((dataType).split(java.util.regex.Pattern.quote("_"), -1)));
         String rawTimeframe = this.safeString(timeframeParts, 1L);
-        Map<String, Object> marketOptions = this.safeDict(this.options, marketType, (Map<String, Object>) null);
+        Map<String, Object> marketOptions = this.safeDict(this.options, marketType, null);
         Map<String, Object> timeframes = this.safeDict(marketOptions, "timeframes", new HashMap<String, Object>());
         String unifiedTimeframe = this.findTimeframe(rawTimeframe, timeframes);
         if (((unifiedTimeframe) == null)) {
@@ -841,7 +807,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         }
         Map<String, Object> symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>());
         if (!((((symbolOhlcvs) != null && (symbolOhlcvs).containsKey(unifiedTimeframe))))) {
-            Map<String, Object> subscription = this.safeDict(client.subscriptions, dataType, (Map<String, Object>) null);
+            Map<String, Object> subscription = this.safeDict(client.subscriptions, dataType, null);
             // subscription.limit is only set when watchOHLCV registers the subscription;
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
@@ -867,31 +833,24 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
     }
 
     /**
-     * @method
-     * @name bingx#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/K-line%20Streamst
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20K-Line%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Latest%20Trading%20Pair%20K-Line
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOHLCV", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOHLCV", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((marketType) == null)) {
@@ -930,28 +889,23 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name bingx#unWatchOHLCV
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/K-line%20Streamst
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Subscribe%20K-Line%20Data
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Market%20Data/Subscribe%20to%20Latest%20Trading%20Pair%20K-Line
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -964,39 +918,34 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         String topic = "ohlcv";
         String methodName = "unWatchOHLCV";
         List<Object> symbolsAndTimeframes = new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("symbol")), timeframe))));
-        (parameters).put("symbolsAndTimeframes", symbolsAndTimeframes);
-        return (this.unWatch(messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, parameters)).join();
+        (params).put("symbolsAndTimeframes", symbolsAndTimeframes);
+        return (this.unWatch(messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, params)).join();
     }
 
     /**
-     * @method
-     * @name bingx#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Account%20Data/order%20update%20event
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Account%20Data/Order%20update%20push
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Account%20Data/Order%20update%20push
      * @param {string} [symbol] unified market symbol of the market orders are made in
      * @param {int} [since] the earliest time in ms to watch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String symbolResolved = (String) ((((((market) != null))) ? (((market) == null ? null : (market).get("symbol"))) : (symbol)));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchOrders", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchOrders", market, paramsMarketType, "linear");
@@ -1023,7 +972,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         }
         String uuid = this.uuid();
         String baseUrl = null;
-        Map<String, Object> request = (Map<String, Object>) null;
+        Map<String, Object> request = null;
         if (java.util.Objects.equals(type, "swap")) {
             if (java.util.Objects.equals(subType, "inverse")) {
                 throw new NotSupported((this.id + " watchOrders is not supported for inverse swap markets yet"));
@@ -1050,38 +999,33 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bingx#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Account%20Data/order%20update%20event
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Account%20Data/Order%20update%20push
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Account%20Data/Order%20update%20push
      * @param {string} [symbol] unified market symbol of the market the trades are made in
      * @param {int} [since] the earliest time in ms to watch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String symbolResolved = (String) ((((((market) != null))) ? (((market) == null ? null : (market).get("symbol"))) : (symbol)));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType, "linear");
@@ -1108,7 +1052,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         }
         String uuid = this.uuid();
         String baseUrl = null;
-        Map<String, Object> request = (Map<String, Object>) null;
+        Map<String, Object> request = null;
         if (java.util.Objects.equals(type, "swap")) {
             if (java.util.Objects.equals(subType, "inverse")) {
                 throw new NotSupported((this.id + " watchMyTrades is not supported for inverse swap markets yet"));
@@ -1135,33 +1079,29 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bingx#watchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Account%20Data/Subscription%20account%20balance%20push
      * @see https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Account%20Data/Account%20balance%20and%20position%20update%20push
      * @see https://bingx-api.github.io/docs-v3/#/en/Coin-M%20Futures/Websocket%20Account%20Data/Account%20balance%20and%20position%20update%20push
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchBalance", null, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
-        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchBalance", (Map<String, Object>) null, paramsMarketType, "linear");
+        Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType, "linear");
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
         Boolean isSpot = (java.util.Objects.equals(type, "spot"));
@@ -1177,7 +1117,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (Boolean.TRUE.equals(isSpot)) {
             subscriptionHash = spotSubHash;
         }
-        Map<String, Object> request = (Map<String, Object>) null;
+        Map<String, Object> request = null;
         String baseUrl = null;
         String uuid = this.uuid();
         if (java.util.Objects.equals(type, "swap")) {
@@ -1212,15 +1152,15 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("unsubscribe", false);
         subscription.put("id", uuid);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, subscriptionHash, subscription)).join();
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, subscriptionHash, subscription)).join());
     }
 
-    public void setBalanceCache(Client client, String type, String subType, String subscriptionHash, Map<String, Object> parameters) {
+    public void setBalanceCache(Client client, String type, String subType, String subscriptionHash, Map<String, Object> params) {
         Map<String, Object> _m0 = client.subscriptions;
         if (((_m0) != null && (_m0).containsKey(subscriptionHash))) {
             return;
         }
-        Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
+        Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(params, "watchBalance", "fetchBalanceSnapshot", true);
         Boolean fetchBalanceSnapshot = _arr1.first();
         if (Boolean.TRUE.equals(fetchBalanceSnapshot)) {
             String messageHash = (type + ":fetchBalanceSnapshot");
@@ -1256,34 +1196,29 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
     }
 
     /**
-     * @method
-     * @name bingx#watchPositions
      * @description watch all open positions
      * @see https://bingx-api.github.io/docs/#/en-us/swapV2/socket/account.html#Account%20balance%20and%20position%20update%20push
-     * @param {string[]|undefined} [symbols] list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch positions for
      * @param {int} [limit] the maximum number of position structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, params));
     }
 
-    private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         String messageHash = "";
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if ((((((symbolsNormalized) != null))) && (!(this.isEmpty(symbolsNormalized))))) {
             market = this.getMarketFromSymbols(symbolsNormalized);
             messageHash = ("::" + String.join(",", symbolsNormalized));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchPositions", market, parameters, "swap");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchPositions", market, params, "swap");
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchPositions", market, paramsMarketType, "linear");
@@ -1319,13 +1254,13 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         subscription.put("id", uuid);
         if (((((Boolean.TRUE.equals(fetchPositionsSnapshot)) && (Boolean.TRUE.equals(awaitPositionsSnapshot)))) && (((this.positions) == null)))) {
             List<Object> snapshot = (List<Object>) (Object) (((client).future((type + ":fetchPositionsSnapshot"))).getFuture().join());
-            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
+            return BaseExchange.toArray(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true), Position.class, Position::new);
         }
         List<Object> newPositions = (this.<List<Object>>watch(url, messageHash, null, subscriptionHash, subscription)).join();
         if (this.newUpdates) {
-            return newPositions;
+            return BaseExchange.toArray(newPositions, Position.class, Position::new);
         }
-        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public void setPositionsCache(Client client, String type, List<String> symbols) {
@@ -1406,7 +1341,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", position);
         _m0.put("id", null);
-        _m0.put("symbol", this.safeSymbol(marketId, (Map<String, Object>) null, null, "swap"));
+        _m0.put("symbol", this.safeSymbol(marketId, null, null, "swap"));
         _m0.put("notional", null);
         _m0.put("marginMode", marginMode);
         _m0.put("liquidationPrice", null);
@@ -1460,11 +1395,11 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         if (!((((data) != null && (data).containsKey("P"))))) {
             return;
         }
-        List<Object> rawPositions = (List<Object>) (Object) (this.safeList(data, "P", new ArrayList<Object>()));
+        List<Object> rawPositions = this.safeList(data, "P", new ArrayList<Object>());
         List<Object> newPositions = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawPositions).size()); i++) {
             Map<String, Object> rawPosition = (Map<String, Object>) (((rawPositions) == null || (i) < 0 || (i) >= (rawPositions).size() ? null : (rawPositions).get(i)));
-            Map<String, Object> position = this.parseWsPosition(rawPosition, (Map<String, Object>) null);
+            Map<String, Object> position = this.parseWsPosition(rawPosition, null);
             String symbol = this.safeString(position, "symbol");
             if (((symbol) == null)) {
                 continue;
@@ -1512,12 +1447,12 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         return true;
     }
 
-    public CompletableFuture<Object> keepAliveListenKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.keepAliveListenKeyCore(parameters));
+    public CompletableFuture<Object> keepAliveListenKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.keepAliveListenKeyCore(params));
     }
 
-    private Object keepAliveListenKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object keepAliveListenKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String listenKey = this.safeString(this.options, "listenKey");
         if (((listenKey) == null)) {
             // A network error happened: we can't renew a listen key that does not exist.
@@ -1550,16 +1485,16 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         }
         // whether or not to schedule another listenKey keepAlive request
         Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 3600000L);
-        this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
+        this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, params);
         return null;
     }
 
-    public CompletableFuture<Object> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Object> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long time = this.milliseconds();
         Long lastAuthenticatedTime = this.safeInteger(this.options, "lastAuthenticatedTime", 0L);
         Long listenKeyRefreshRate = this.safeInteger(this.options, "listenKeyRefreshRate", 3600000L);
@@ -1594,7 +1529,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
                 }
                 (this.options).put("listenKey", listenKey);
                 (this.options).put("lastAuthenticatedTime", time);
-                this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, parameters);
+                this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, params);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 (client).resolve(listenKey, messageHash);
@@ -1841,7 +1776,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
             type = "spot";
         }
         String marketId = this.safeString(result, "s");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, "-", type);
+        Map<String, Object> market = this.safeMarket(marketId, null, "-", type);
         Map<String, Object> parsed = this.parseTrade(result, market);
         String symbol = this.safeString(parsed, "symbol", "");
         String spotHash = "spot:mytrades";
@@ -1893,7 +1828,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
         //     }
         //
         Map<String, Object> a = this.safeDict(message, "a", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(a, "B", new ArrayList<Object>()));
+        List<Object> data = this.safeList(a, "B", new ArrayList<Object>());
         Long timestamp = this.safeInteger2(message, "T", "E");
         String spotUrl = this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), "spot");
         Boolean isSpot = (((((spotUrl) != null))) && (((((long) ((client.url) == null ? -1 : (client.url).indexOf(spotUrl))) == (0L)))));
@@ -1979,7 +1914,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
             Boolean isExecution = (java.util.Objects.equals(status, "FILLED"));
             if ((((java.util.Objects.equals(type2, "TRADE"))) && ((java.util.Objects.equals(status, "PARTIALLY_FILLED"))))) {
                 String marketId = this.safeString(data2, "s");
-                Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, "-", "swap");
+                Map<String, Object> market = this.safeMarket(marketId, null, "-", "swap");
                 // parseTrade gates its `l`/`L` last-fill preference on the same
                 // `market['linear'] === true`, so an unresolved market id must be skipped here:
                 // delivering it would report the order aggregate `q`/`p` as a single fill.
@@ -1989,7 +1924,7 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
                 this.handleMyTrades(client, message);
             }
         }
-        Map<String, Object> msgData = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> msgData = this.safeDict(message, "data", null);
         String msgEvent = this.safeString(msgData, "e");
         if (java.util.Objects.equals(msgEvent, "24hTicker")) {
             this.handleTicker(client, message);
@@ -2019,8 +1954,8 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx {
     }
 
     public void handleUnSubscription(Client client, Map<String, Object> subscription) {
-        List<String> messageHashes = (List<String>) (Object) (this.safeList(subscription, "messageHashes", new ArrayList<Object>()));
-        List<Object> subMessageHashes = (List<Object>) (Object) (this.safeList(subscription, "subMessageHashes", new ArrayList<Object>()));
+        List<String> messageHashes = this.safeList(subscription, "messageHashes", new ArrayList<Object>());
+        List<Object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (messageHashes).size()); i++) {
             String unsubHash = this.safeString(messageHashes, i, "");
             String subHash = this.safeString(subMessageHashes, i, "");

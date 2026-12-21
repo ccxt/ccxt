@@ -64,7 +64,7 @@ func (this *Ndax) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan cc
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Ndax) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Ndax) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -98,7 +98,6 @@ func (this *Ndax) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Ndax) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -159,7 +158,7 @@ func (this *Ndax) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan cc
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Ndax) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Ndax) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -202,7 +201,6 @@ func (this *Ndax) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Ndax) LastUpdateByMarket(payload []any, marketIdIndex int64) map[string]any {
@@ -282,7 +280,7 @@ func (this *Ndax) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccx
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Ndax) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Ndax) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -327,7 +325,6 @@ func (this *Ndax) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -360,6 +357,11 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	//     ]
 	//
 	var updates map[string]any = this.LastUpdateByMarket(payload, 8)
+	keys1 := make([]string, 0, len(this.Timeframes))
+	for k := range this.Timeframes {
+		keys1 = append(keys1, k)
+	}
+	var keys []string = keys1
 	for i := int64(0); i < int64(len(payload)); i++ {
 		ohlcv, _ := payload[i].([]any)
 		var marketId *string = this.SafeString(ohlcv, 8)
@@ -367,12 +369,6 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 		var symbol *string = this.SafeString(market, "symbol", "")
 		var lastIndex *int64 = this.SafeInteger(updates, marketId)
 		symbolOhlcvs := this.Ohlcvs.Get(symbol)
-		var timeframes map[string]any = this.Extend(map[string]any{}, this.Timeframes)
-		keys1 := make([]string, 0, len(timeframes))
-		for k := range timeframes {
-			keys1 = append(keys1, k)
-		}
-		var keys []string = keys1
 		for j := int64(0); j < int64(len(keys)); j++ {
 			var timeframe string = keys[j]
 			var interval *string = this.SafeString(this.Timeframes, timeframe, timeframe)
@@ -404,16 +400,10 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 			}
 			v5, _ := current[timeframe].(ccxt.WsArrayCache)
 			var stored ccxt.WsArrayCache = v5
-			var candles []any = this.ToArray(stored)
-			var length int64 = int64(len(candles))
-			var index6 int64 = length - 1
-			var previous []any
-			if index6 >= 0 && index6 < int64(len(candles)) {
-				previous, _ = candles[index6].([]any)
-			}
-			if previous == nil {
-				previous = parsed
-			}
+			var candles ccxt.WsArrayCache = stored
+			var length int64 = int64(len(candles.ToArray()))
+			v6, _ := this.SafeList(candles, length-1, parsed).([]any)
+			var previous []any = v6
 			var previousTimestamp *int64 = this.SafeInteger(previous, 0)
 			if ((length > 0) && (previousTimestamp != nil)) && (*previousTimestamp == candleTimestamp) {
 				var parsedHigh *float64 = this.SafeFloat(ohlcv, 1)
@@ -466,7 +456,7 @@ func (this *Ndax) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Ndax) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Ndax) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -524,7 +514,6 @@ func (this *Ndax) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	v4, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v4
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Ndax) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {

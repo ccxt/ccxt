@@ -679,6 +679,16 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     // Handle* tuple-returning helpers handled specially
 };
 
+// Exchange-specific Go base classes embedding Exchange (go/v4/exchange_exchanges.go),
+// mirroring ts/src/base/exchanges/.
+const EXCHANGE_BASE_CLASSES: Record<string, string> = {
+    Paradex: 'StarknetExchange',
+    Extended: 'StarknetExchange',
+    Apex: 'ZklinkExchange',
+    Dydx: 'DydxExchange',
+    Mexc: 'MexcExchange',
+};
+
 // Tuple-returning BaseExchange methods -> Go return element types
 const BASE_TUPLE_METHODS: Record<string, string[]> = {
     handleMarketTypeAndParams: ['*string', 'map[string]any'],
@@ -1169,6 +1179,10 @@ class GoEmitCtx {
 
     get isDescribe(): boolean {
         return this.localMethod?.name === 'describe';
+    }
+
+    isMethodTail(stmt: IRStmt): boolean {
+        return this.localMethod?.body.at(-1) === stmt;
     }
 
     get locals(): GoLocals | undefined {
@@ -2081,6 +2095,8 @@ interface GoExprResult {
     slotTypes?: string[];
     rawResponse?: string;
     orderBookCacheOwner?: string;
+    // Last normalized operand of a logical chain, without re-emitting its effects.
+    logicalTail?: string;
     // Alternate layout if a numeric conversion breaks a left-associative chain.
     compactCode?: string;
 }
@@ -4515,10 +4531,13 @@ function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>)
         const cond = emitBoolCond(ctx, expr.left);
         return { code: `!(${stripOuterParens(cond)})`, goType: 'bool' };
     }
-    const leftCond = emitBoolCond(ctx, expr.left);
+    let left = expr.left;
+    while (left.kind === 'paren') left = left.expr;
+    const chain = left.kind === 'logical' && left.op === expr.op ? emitExpr(ctx, expr.left) : undefined;
+    const leftCond = chain?.code ?? emitBoolCond(ctx, expr.left);
     // Narrow only the adjacent local in `... && x != nil && x == value`.
     // Repeated property reads and method calls need their own nil checks.
-    let last = expr.left;
+    let last: IRExpr = left;
     while (last.kind === 'paren' || (last.kind === 'logical' && last.op === expr.op)) {
         last = last.kind === 'paren' ? last.expr : last.right!;
     }
@@ -4540,12 +4559,12 @@ function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>)
         // Fold only identities: the other operand must still run once.
         const identity = expr.op === 'and' ? 'true' : 'false';
         if (lNorm === identity) return { code: rNorm, goType: 'bool' };
-        if (rNorm === identity) return { code: lNorm, goType: 'bool' };
-        if (lNorm === rNorm && !lNorm.includes('(') && !lNorm.includes('<-')) {
-            return { code: lNorm, goType: 'bool' };
+        const duplicate = lNorm === rNorm || chain?.logicalTail === rNorm;
+        if (rNorm === identity || (duplicate && !rNorm.includes('(') && !rNorm.includes('<-'))) {
+            return { code: lNorm, goType: 'bool', logicalTail: chain?.logicalTail };
         }
         const op = expr.op === 'and' ? '&&' : '||';
-        return { code: `(${lNorm}) ${op} (${rNorm})`, goType: 'bool' };
+        return { code: `(${lNorm}) ${op} (${rNorm})`, goType: 'bool', logicalTail: rNorm };
     }
     // Short-circuit safely when RHS required hoisted statements
     const tmp = ctx.nextTmp('cond');
@@ -7292,12 +7311,8 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                 out.push(...ctx.drainPending(indent));
                 out.push(`${indent}ch <- ${p}AsyncResult[${innerT}]{Value: ${coerced}}`);
             }
-            if (tryFrame) {
-                out.push(`${indent}${tryFrame.returnedVar} = true`);
-                out.push(`${indent}return`);
-            } else {
-                out.push(`${indent}return nil`);
-            }
+            if (tryFrame) out.push(`${indent}${tryFrame.returnedVar} = true`);
+            if (!ctx.isMethodTail(stmt)) out.push(`${indent}return`);
             return out;
         }
         // Sync method return
@@ -7665,8 +7680,6 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                 }
                 out.push(`${indent}\t${outerFrame.returnedVar} = true`);
                 out.push(`${indent}\treturn`);
-            } else if (ctx.inAsyncBody) {
-                out.push(`${indent}\treturn nil`);
             } else if (frame.tupleVars) {
                 out.push(`${indent}\treturn ${frame.tupleVars.join(', ')}`);
             } else if (frame.valVar) {
@@ -7902,8 +7915,12 @@ function emitMethod(ctx: GoEmitCtx, m: IRMethod): string[] {
         forwardArgs.push(prm.goName);
         ctx.declareVar(prm.tsName, bodyType);
     }
-    if (sig.hasOptionalArgs) {
-        sigParams.push('optionalArgs ...any');
+    // Keep the public variadic ABI even when the goroutine needs no extractions.
+    if (sig.hasOptionalArgs) sigParams.push('optionalArgs ...any');
+    const optionalParams = sig.hasOptionalArgs ? sig.params.slice(sig.requiredCount)
+        .map(prm => ({ prm, usage: ctx.locals?.parameterUsage(prm.tsName) }))
+        .filter(({ usage }) => usage !== 'unused') : [];
+    if (sig.isAsync && optionalParams.length) {
         bodyParams.push('optionalArgs ...any');
         forwardArgs.push('optionalArgs...');
     }
@@ -7920,7 +7937,7 @@ function emitMethod(ctx: GoEmitCtx, m: IRMethod): string[] {
         out.push(`}`);
         // Body goroutine method
         const bodySignature = [`ch chan ${asyncChanType}`, ...bodyParams].join(', ');
-        out.push(`func (this *${ctx.className}) ${sig.bodyGoName}(${bodySignature}) any {`);
+        out.push(`func (this *${ctx.className}) ${sig.bodyGoName}(${bodySignature}) {`);
         out.push(`\tdefer close(ch)`);
         out.push(`\tdefer ${p}ReturnPanicError(ch)`);
         out.push(...bodyBindings);
@@ -7955,27 +7972,20 @@ function emitMethod(ctx: GoEmitCtx, m: IRMethod): string[] {
         }
     }
 
-    // Extract optionalArgs
-    if (sig.hasOptionalArgs) {
-        for (let i = sig.requiredCount; i < sig.params.length; i++) {
-            const prm = sig.params[i];
-            const usage = ctx.locals?.parameterUsage(prm.tsName);
-            if (usage === 'unused') continue;
-            ctx.declareVar(prm.tsName, prm.goType);
-            out.push(...emitOptionalArgExtract(ctx, prm, '\t'));
-            if (usage === 'written') out.push(`\t_ = ${prm.goName}`);
-        }
+    for (const { prm, usage } of optionalParams) {
+        ctx.declareVar(prm.tsName, prm.goType);
+        out.push(...emitOptionalArgExtract(ctx, prm, '\t'));
+        if (usage === 'written') out.push(`\t_ = ${prm.goName}`);
     }
 
     // Emit body statements
     const bodyLines = emitStmtBlock(ctx, m.body, '\t');
     out.push(...bodyLines);
 
-    // Ensure trailing return for async body or non-void sync method
+    // Fallthrough sends a zero result for async methods and returns it for non-void sync methods.
     if (sig.isAsync && !endsWithReturnOrThrow(m.body)) {
         const innerT = sig.retGoType || 'any';
         out.push(`\tch <- ${p}AsyncResult[${innerT}]{Value: ${goZeroValue(innerT)}}`);
-        out.push(`\treturn nil`);
     } else if (!sig.isAsync && sig.retGoType && !endsWithReturnOrThrow(m.body)) {
         if (sig.tupleRetTypes) {
             out.push(`\treturn ${sig.tupleRetTypes.map(goZeroValue).join(', ')}`);
@@ -8225,9 +8235,12 @@ export class GoPrinter implements IRPrinter {
                 `}`,
             ].join('\n'));
         } else {
+            const embeddedBase = ctx.isPrediction
+                ? 'ccxt.PredictionExchange'
+                : (ctx.superClass === 'Exchange' ? EXCHANGE_BASE_CLASSES[ctx.className] ?? ctx.superClass : ctx.superClass);
             sections.push([
                 `type ${ctx.className} struct {`,
-                `\t${ctx.isPrediction ? 'ccxt.PredictionExchange' : ctx.superClass}`,
+                `\t${embeddedBase}`,
                 `}`,
             ].join('\n'));
             sections.push([

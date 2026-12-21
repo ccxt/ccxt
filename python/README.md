@@ -32,9 +32,11 @@ Current feature list:
 
 ## CCXT Terminal
 
-[![CCXT Terminal: One App. Every Market. High-performance trading with real-time sync](https://github.com/user-attachments/assets/11f1ead4-24bb-49d5-bb67-cd8f4be35ad6)](https://terminal.ccxt.com/?utm_source=github&utm_medium=referral&utm_campaign=web_terminal_launch&utm_content=readme_banner)
+[![CCXT Terminal: One App. Every Market. High-performance trading with real-time sync](https://github.com/user-attachments/assets/b463bf1c-3674-4a9d-8f78-b3f59a467b22)](https://terminal.ccxt.com/?utm_source=github&utm_medium=referral&utm_campaign=web_terminal_launch&utm_content=readme_banner)
 
-[**CCXT Terminal**](https://terminal.ccxt.com/?utm_source=github&utm_medium=referral&utm_campaign=web_terminal_launch&utm_content=readme_text_link) is a non-custodial trading platform built on the same open-source CCXT library you already use. It takes you from market analysis to order execution in one place, pairing a scalper DOM and real-time liquidity visualization with low-latency order routing across multiple exchanges.
+**CCXT Terminal** is a high-performance trading app for active traders and scalpers, built on top of the CCXT library you already use. Trade from a professional DOM with liquidity visualization, execute in a tap with Smart Orders, and follow the market on charts down to 15 seconds across Binance, Bybit and Hyperliquid. Available on web, iOS and Android, synced in real time.
+
+[![Web](https://img.shields.io/badge/Web-terminal.ccxt.com-black)](https://terminal.ccxt.com/?utm_source=github&utm_campaign=readme) [![App Store](https://img.shields.io/badge/App_Store-iOS-black?logo=apple)](https://apps.apple.com/app/ccxt-terminal/id6810760684) [![Google Play](https://img.shields.io/badge/Google_Play-Android-black?logo=googleplay)](https://play.google.com/store/apps/details?id=com.ccxt.android&referrer=utm_source%3Dgithub%26utm_campaign%3Dreadme)
 
 
 ## See Also

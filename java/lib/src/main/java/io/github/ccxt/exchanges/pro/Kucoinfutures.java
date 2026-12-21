@@ -30,41 +30,32 @@ public class Kucoinfutures extends io.github.ccxt.exchanges.Kucoinfutures {
     }
 
     /**
-     * @method
-     * @name kucoinfutures#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "futuresPublicGetAllTickers");
-        return (this.fetchTickers(symbols, this.extend(request, parameters))).join();
+        return new Tickers((this.fetchTickers(symbols, this.extend(request, params))).join());
     }
 
     /**
-     * @method
-     * @name kucoinfutures#transfer
      * @description transfer currency internally between wallets on the same account
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -77,7 +68,7 @@ public class Kucoinfutures extends io.github.ccxt.exchanges.Kucoinfutures {
         Map<String, Object> data = null;
         if (((java.util.Objects.equals(toAccountString, "TRADE")) || (java.util.Objects.equals(toAccountString, "MAIN")))) {
             (request).put("recAccountType", toAccountString);
-            Map<String, Object> response = (this.futuresPrivatePostTransferOut(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.futuresPrivatePostTransferOut(this.extend(request, params))).join();
             //
             //     {
             //         "code": "200000",
@@ -105,7 +96,7 @@ public class Kucoinfutures extends io.github.ccxt.exchanges.Kucoinfutures {
             data = this.safeDict(response, "data", new HashMap<String, Object>());
         } else if (((((java.util.Objects.equals(toAccount, "future")) || (java.util.Objects.equals(toAccount, "swap")))) || (java.util.Objects.equals(toAccount, "contract")))) {
             (request).put("payAccountType", this.parseTransferType(fromAccount));
-            Map<String, Object> response2 = (this.futuresPrivatePostTransferIn(this.extend(request, parameters))).join();
+            Map<String, Object> response2 = (this.futuresPrivatePostTransferIn(this.extend(request, params))).join();
             //
             //    {
             //        "code": "200000",
@@ -122,7 +113,7 @@ public class Kucoinfutures extends io.github.ccxt.exchanges.Kucoinfutures {
         _m0.put("amount", this.parseNumber(amountToPrecision));
         _m0.put("fromAccount", fromAccount);
         _m0.put("toAccount", toAccount);
-        return this.extend(this.parseTransfer(data, currency), _m0);
+        return new TransferEntry(this.extend(this.parseTransfer(data, currency), _m0));
     }
 
     public String parseTransferType(String transferType) {

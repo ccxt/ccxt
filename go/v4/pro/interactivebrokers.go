@@ -108,7 +108,7 @@ func (this *Interactivebrokers) IbkrConnectAsync() <-chan ccxt.AsyncResult[strin
 	go this.ibkrConnectBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]) any {
+func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.AuthenticateAsync()
@@ -187,7 +187,7 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]
 	}
 	var activeClient ccxt.ClientInterface = this.Client(url)
 	var awaitAuthenticated *bool = this.SafeBool(this.Options, "awaitAuthenticated", true)
-	var isAuthenticated *bool = this.SafeBool(activeClient.SubscriptionsSnapshot(), "ibkrAuthenticated", false)
+	var isAuthenticated *bool = ccxt.SubscriptionBool(activeClient, "ibkrAuthenticated", false)
 	// watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
 	if (awaitAuthenticated != nil && *awaitAuthenticated) && (!(isAuthenticated != nil && *isAuthenticated)) {
 		// resolved by the sts message
@@ -196,7 +196,7 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-	} else if !(*this.SafeBool(activeClient.SubscriptionsSnapshot(), "ibkrConnected", false)) {
+	} else if !(*ccxt.SubscriptionBool(activeClient, "ibkrConnected", false)) {
 		// resolved by the first system message, sent by IBKR right after the connection opens
 		var messageHash string = "connected"
 		r3 := <-this.Watch(url, messageHash, nil, messageHash)
@@ -205,7 +205,6 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]
 		}
 	}
 	ch <- ccxt.AsyncResult[string]{Value: url}
-	return nil
 }
 
 /**
@@ -221,21 +220,21 @@ func (this *Interactivebrokers) IbkrKeepAliveSessionAsync(client ccxt.ClientInte
 	go this.ibkrKeepAliveSessionBody(ch, client)
 	return ch
 }
-func (this *Interactivebrokers) ibkrKeepAliveSessionBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface) any {
+func (this *Interactivebrokers) ibkrKeepAliveSessionBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var url string = client.GetUrl()
 	_, ok1 := this.Clients[url]
 	if !(ok1) {
 		ch <- ccxt.AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
 	var current ccxt.ClientInterface = this.Client(url)
-	var connectionId *string = this.SafeString(client.SubscriptionsSnapshot(), "ibkrConnectionId")
-	var currentId *string = this.SafeString(current.SubscriptionsSnapshot(), "ibkrConnectionId")
+	var connectionId *string = ccxt.SubscriptionString(client, "ibkrConnectionId")
+	var currentId *string = ccxt.SubscriptionString(current, "ibkrConnectionId")
 	if (connectionId == nil) || ((currentId == nil) != (connectionId == nil) || (currentId != nil && connectionId != nil && *currentId != *connectionId)) {
 		ch <- ccxt.AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
 	var caughtErr2 any
 	func() {
@@ -258,26 +257,21 @@ func (this *Interactivebrokers) ibkrKeepAliveSessionBody(ch chan ccxt.AsyncResul
 	}
 	// resubscribe the market data streams before they expire
 	var sent map[string]any = map[string]any{}
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys3 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys3 = append(keys3, k)
-	}
-	var keys []string = keys3
+	var keys []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(keys)); i++ {
-		var request *string = this.SafeString(subscriptionsByHash[keys[i]], "request")
-		cond5 := false
+		var request *string = this.SafeString(client.SubscriptionGet(keys[i]), "request")
+		cond4 := false
 		if (request != nil) && (strings.HasPrefix(*request, "smd+")) {
-			_, ok4 := sent[*request]
-			cond5 = !(ok4)
+			_, ok3 := sent[*request]
+			cond4 = !(ok3)
 		}
-		if cond5 {
+		if cond4 {
 			sent[*request] = true
-			var caughtErr6 any
+			var caughtErr5 any
 			func() {
 				defer func() {
 					if rec := recover(); rec != nil {
-						caughtErr6 = rec
+						caughtErr5 = rec
 					}
 				}()
 				r1 := <-client.SendAsync(request)
@@ -285,8 +279,8 @@ func (this *Interactivebrokers) ibkrKeepAliveSessionBody(ch chan ccxt.AsyncResul
 					panic(r1.Err)
 				}
 			}()
-			if caughtErr6 != nil {
-				e := caughtErr6
+			if caughtErr5 != nil {
+				e := caughtErr5
 				// the connection is gone, the client reconnects on the next watch call
 				if this.Verbose {
 					this.Log("ibkrKeepAliveSession resubscribe failed " + this.ExceptionMessage(e))
@@ -297,7 +291,6 @@ func (this *Interactivebrokers) ibkrKeepAliveSessionBody(ch chan ccxt.AsyncResul
 	var tickleInterval int64 = *this.SafeInteger(this.Options, "tickleInterval", 240000)
 	this.Delay(tickleInterval, this.IbkrKeepAliveSessionAsync, client)
 	ch <- ccxt.AsyncResult[any]{Value: nil}
-	return nil
 }
 
 /**
@@ -316,13 +309,13 @@ func (this *Interactivebrokers) IbkrSubscribeAsync(client ccxt.ClientInterface, 
 	go this.ibkrSubscribeBody(ch, client, subscribeHash, request, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrSubscribeBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, subscribeHash string, request string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrSubscribeBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, subscribeHash string, request string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	if client.SubscriptionHas(subscribeHash) {
 		ch <- ccxt.AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
 	client.SubscriptionSet(subscribeHash, this.Extend(subscription, map[string]any{
 		"request": request,
@@ -345,7 +338,6 @@ func (this *Interactivebrokers) ibkrSubscribeBody(ch chan ccxt.AsyncResult[any],
 		panic(e)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: nil}
-	return nil
 }
 
 /**
@@ -364,7 +356,7 @@ func (this *Interactivebrokers) IbkrUnsubscribeAsync(client ccxt.ClientInterface
 	go this.ibkrUnsubscribeBody(ch, client, subHashes, request, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, subHashes []string, request *string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, subHashes []string, request *string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -382,7 +374,6 @@ func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[boo
 		}
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: true}
-	return nil
 }
 
 /**
@@ -399,26 +390,21 @@ func (this *Interactivebrokers) IbkrUnsubscribeMarketDataAsync(client ccxt.Clien
 	go this.ibkrUnsubscribeMarketDataBody(ch, client, marketId)
 	return ch
 }
-func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, marketId *string) any {
+func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, marketId *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if marketId == nil {
 		ch <- ccxt.AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys1 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys1 = append(keys1, k)
-	}
-	var keys []string = keys1
+	var keys []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(keys)); i++ {
-		var request *string = this.SafeString(subscriptionsByHash[keys[i]], "request")
+		var request *string = this.SafeString(client.SubscriptionGet(keys[i]), "request")
 		if (request != nil) && (strings.HasPrefix(*request, "smd+")) {
-			var conid *string = this.SafeString(subscriptionsByHash[keys[i]], "conid")
+			var conid *string = this.SafeString(client.SubscriptionGet(keys[i]), "conid")
 			if (conid == nil && marketId == nil) || (conid != nil && marketId != nil && *conid == *marketId) {
 				ch <- ccxt.AsyncResult[any]{Value: nil}
-				return nil
+				return
 			}
 		}
 	}
@@ -429,7 +415,6 @@ func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.Async
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: nil}
-	return nil
 }
 
 /**
@@ -476,7 +461,7 @@ func (this *Interactivebrokers) WatchTickersAsync(optionalArgs ...any) <-chan cc
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Interactivebrokers) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -491,10 +476,9 @@ func (this *Interactivebrokers) watchTickersBody(ch chan ccxt.AsyncResult[map[st
 		var tickerSymbol *string = this.SafeString(ticker, "symbol", "")
 		result[*tickerSymbol] = ticker
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(result)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbols)}
-	return nil
 }
 
 /**
@@ -511,7 +495,7 @@ func (this *Interactivebrokers) WatchBidsAsksAsync(optionalArgs ...any) <-chan c
 	go this.watchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Interactivebrokers) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -526,10 +510,9 @@ func (this *Interactivebrokers) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[s
 		var tickerSymbol *string = this.SafeString(ticker, "symbol", "")
 		result[*tickerSymbol] = ticker
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(result)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbols)}
-	return nil
 }
 
 /**
@@ -547,7 +530,7 @@ func (this *Interactivebrokers) IbkrWatchMarketDataAsync(topic string, optionalA
 	go this.ibkrWatchMarketDataBody(ch, topic, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrWatchMarketDataBody(ch chan ccxt.AsyncResult[ccxt.Ticker], topic string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrWatchMarketDataBody(ch chan ccxt.AsyncResult[ccxt.Ticker], topic string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -592,7 +575,6 @@ func (this *Interactivebrokers) ibkrWatchMarketDataBody(ch chan ccxt.AsyncResult
 	}
 	var ticker map[string]any = r3.Value
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(ticker)}
-	return nil
 }
 
 /**
@@ -609,7 +591,7 @@ func (this *Interactivebrokers) UnWatchTickersAsync(optionalArgs ...any) <-chan 
 	go this.unWatchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -619,7 +601,6 @@ func (this *Interactivebrokers) unWatchTickersBody(ch chan ccxt.AsyncResult[bool
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -636,7 +617,7 @@ func (this *Interactivebrokers) UnWatchBidsAsksAsync(optionalArgs ...any) <-chan
 	go this.unWatchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -646,7 +627,6 @@ func (this *Interactivebrokers) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[boo
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -664,7 +644,7 @@ func (this *Interactivebrokers) IbkrUnWatchMarketDataAsync(topic string, optiona
 	go this.ibkrUnWatchMarketDataBody(ch, topic, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) ibkrUnWatchMarketDataBody(ch chan ccxt.AsyncResult[bool], topic string, optionalArgs ...any) any {
+func (this *Interactivebrokers) ibkrUnWatchMarketDataBody(ch chan ccxt.AsyncResult[bool], topic string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -707,7 +687,6 @@ func (this *Interactivebrokers) ibkrUnWatchMarketDataBody(ch chan ccxt.AsyncResu
 		}
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: true}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -811,7 +790,7 @@ func (this *Interactivebrokers) WatchOHLCVAsync(symbol string, optionalArgs ...a
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -896,7 +875,6 @@ func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.O
 		resultLimit = ohlcv.GetLimit(unifiedSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, resultLimit, 0, true))}
-	return nil
 }
 
 /**
@@ -914,7 +892,7 @@ func (this *Interactivebrokers) UnWatchOHLCVAsync(symbol string, optionalArgs ..
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -946,7 +924,6 @@ func (this *Interactivebrokers) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool],
 		panic(r3.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: true}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -972,12 +949,7 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	}
 	var barLength *int64 = this.SafeInteger(message, "barLength")
 	// several timeframes of a market share the topic, they are told apart by the bar length
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys1 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys1 = append(keys1, k)
-	}
-	var keys []string = keys1
+	var keys []string = client.SubscriptionKeys()
 	var subscription map[string]any = nil
 	for i := int64(0); i < int64(len(keys)); i++ {
 		var key string = keys[i]
@@ -987,8 +959,8 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 			var candidate any = client.SubscriptionGet(key)
 			var duration *int64 = this.SafeInteger(candidate, "duration")
 			if (subscription == nil) || ((duration == nil && barLength == nil) || (duration != nil && barLength != nil && *duration == *barLength)) {
-				v2, _ := candidate.(map[string]any)
-				subscription = v2
+				v1, _ := candidate.(map[string]any)
+				subscription = v1
 			}
 		}
 	}
@@ -1001,12 +973,12 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 		return
 	}
 	symbolOhlcvs := this.Ohlcvs.Get(symbol)
-	_, ok3 := symbolOhlcvs[*timeframe]
-	if !(ok3) {
+	_, ok2 := symbolOhlcvs[*timeframe]
+	if !(ok2) {
 		return
 	}
-	v4, _ := this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
-	var liveCache ccxt.WsArrayCache = v4
+	v3, _ := this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
+	var liveCache ccxt.WsArrayCache = v3
 	var market map[string]any = this.SafeMarket(marketId)
 	var stored []any = this.ToArray(liveCache)
 	data, _ := message["data"].([]any)
@@ -1024,17 +996,17 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 		}
 		bars = append(bars, parsed)
 		if lastHistoryTimestamp == nil {
+			var ptr4 int64 = timestamp
+			lastHistoryTimestamp = &ptr4
+		} else if timestamp > *lastHistoryTimestamp {
 			var ptr5 int64 = timestamp
 			lastHistoryTimestamp = &ptr5
-		} else if timestamp > *lastHistoryTimestamp {
-			var ptr6 int64 = timestamp
-			lastHistoryTimestamp = &ptr6
 		}
 	}
 	// the live candles built from smd before the history arrived are kept only when they are newer than the history
 	for i := int64(0); i < int64(len(stored)); i++ {
-		rows7, _ := stored[i].([]any)
-		var candle []any = rows7
+		rows6, _ := stored[i].([]any)
+		var candle []any = rows6
 		var candleTimestamp int64 = *this.SafeInteger(candle, 0, 0)
 		if (lastHistoryTimestamp == nil) || (candleTimestamp > *lastHistoryTimestamp) {
 			bars = append(bars, candle)
@@ -1043,12 +1015,12 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	var sorted []any = this.SortBy(bars, 0)
 	var ohlcvLimit int64 = *this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 	var cache ccxt.WsArrayCache = ccxt.NewArrayCacheByTimestamp(ohlcvLimit)
-	ohlcvMap8 := maps.Clone(this.Ohlcvs.Get(symbol))
-	if ohlcvMap8 == nil {
-		ohlcvMap8 = map[string]any{}
+	ohlcvMap7 := maps.Clone(this.Ohlcvs.Get(symbol))
+	if ohlcvMap7 == nil {
+		ohlcvMap7 = map[string]any{}
 	}
-	ohlcvMap8[*timeframe] = cache
-	this.Ohlcvs.Store(symbol, ohlcvMap8)
+	ohlcvMap7[*timeframe] = cache
+	this.Ohlcvs.Store(symbol, ohlcvMap7)
 	for i := int64(0); i < int64(len(sorted)); i++ {
 		cache.Append(sorted[i])
 	}
@@ -1111,7 +1083,7 @@ func (this *Interactivebrokers) IbkrCancelHistoryAsync(client ccxt.ClientInterfa
 	go this.ibkrCancelHistoryBody(ch, client, serverId)
 	return ch
 }
-func (this *Interactivebrokers) ibkrCancelHistoryBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, serverId string) any {
+func (this *Interactivebrokers) ibkrCancelHistoryBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, serverId string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-client.SendAsync("umh+" + serverId)
@@ -1119,7 +1091,6 @@ func (this *Interactivebrokers) ibkrCancelHistoryBody(ch chan ccxt.AsyncResult[a
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: nil}
-	return nil
 }
 
 /**
@@ -1159,14 +1130,11 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 		var stored ccxt.WsArrayCache = v3
 		var duration int64 = this.ParseTimeframe(timeframe) * 1000
 		var candleTimestamp int64 = this.ParseToInt(float64(timestamp)/float64(duration)) * duration
-		var candles []any = this.ToArray(stored)
-		var length int64 = int64(len(candles))
+		var candles ccxt.WsArrayCache = stored
+		var length int64 = int64(len(candles.ToArray()))
 		if length > 0 {
-			var index4 int64 = length - 1
-			var candle []any
-			if index4 >= 0 && index4 < int64(len(candles)) {
-				candle, _ = candles[index4].([]any)
-			}
+			v4, _ := this.SafeList(candles, length-1).([]any)
+			var candle []any = v4
 			var lastTimestamp int64 = *this.SafeInteger(candle, 0, 0)
 			if lastTimestamp > candleTimestamp {
 				continue
@@ -1210,7 +1178,7 @@ func (this *Interactivebrokers) WatchOrderBookAsync(symbol string, optionalArgs 
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Interactivebrokers) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1256,7 +1224,6 @@ func (this *Interactivebrokers) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt
 	v1, _ := r4.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -1274,7 +1241,7 @@ func (this *Interactivebrokers) UnWatchOrderBookAsync(symbol string, optionalArg
 	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1306,7 +1273,6 @@ func (this *Interactivebrokers) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bo
 		panic(r3.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r3.Value}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -1467,7 +1433,7 @@ func (this *Interactivebrokers) WatchOrdersAsync(optionalArgs ...any) <-chan ccx
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1546,7 +1512,6 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 		resultLimit = orders.GetLimit(unifiedSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, unifiedSymbol, since, resultLimit, true))}
-	return nil
 }
 
 /**
@@ -1560,10 +1525,10 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
  */
 func (this *Interactivebrokers) UnWatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.unWatchOrdersBody(ch, optionalArgs...)
+	go this.unWatchOrdersBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.IbkrConnectAsync()
@@ -1584,7 +1549,6 @@ func (this *Interactivebrokers) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool]
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -1686,7 +1650,7 @@ func (this *Interactivebrokers) WatchMyTradesAsync(optionalArgs ...any) <-chan c
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Interactivebrokers) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1740,7 +1704,6 @@ func (this *Interactivebrokers) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccx
 		resultLimit = trades.GetLimit(unifiedSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, unifiedSymbol, since, resultLimit, true))}
-	return nil
 }
 
 /**
@@ -1754,10 +1717,10 @@ func (this *Interactivebrokers) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccx
  */
 func (this *Interactivebrokers) UnWatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.unWatchMyTradesBody(ch, optionalArgs...)
+	go this.unWatchMyTradesBody(ch)
 	return ch
 }
-func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.IbkrConnectAsync()
@@ -1777,7 +1740,6 @@ func (this *Interactivebrokers) unWatchMyTradesBody(ch chan ccxt.AsyncResult[boo
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleMyTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -1903,7 +1865,7 @@ func (this *Interactivebrokers) WatchBalanceAsync(optionalArgs ...any) <-chan cc
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1958,7 +1920,6 @@ func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.B
 	}
 	var balance ccxt.Balances = ccxt.BalancesFromMap(r5.Value)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: balance}
-	return nil
 }
 
 /**
@@ -1975,7 +1936,7 @@ func (this *Interactivebrokers) UnWatchBalanceAsync(optionalArgs ...any) <-chan 
 	go this.unWatchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Interactivebrokers) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2000,7 +1961,6 @@ func (this *Interactivebrokers) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 func (this *Interactivebrokers) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -2039,7 +1999,7 @@ func (this *Interactivebrokers) HandleBalance(client ccxt.ClientInterface, messa
 			dict1 = this.Account()
 		}
 		var account map[string]any = dict1
-		account["total"] = cash
+		account["total"] = *cash
 		account["free"] = nil // recomputed from total - used
 		this.Balance.Store(*code, account)
 		changed = true
@@ -2130,7 +2090,7 @@ func (this *Interactivebrokers) HandleMessage(client ccxt.ClientInterface, messa
 		return
 	}
 	var topic *string = this.SafeString(message, "topic", "")
-	if (topic != nil && *topic == "system") && (!(*this.SafeBool(client.SubscriptionsSnapshot(), "ibkrConnected", false))) {
+	if (topic != nil && *topic == "system") && (!(*ccxt.SubscriptionBool(client, "ibkrConnected", false))) {
 		client.SubscriptionSet("ibkrConnected", true)
 		client.Resolve(true, "connected")
 	}

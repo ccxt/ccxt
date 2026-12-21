@@ -94,22 +94,16 @@ public class Hyperliquid extends HyperliquidApi {
         return super.market(symbol);
     }
 
-    /**
-     * @method
-     * @name hyperliquid#fetchStatus
-     * @description the latest known information on the availability of the exchange API
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
-     */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    /** @description the latest known information on the availability of the exchange API */
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "exchangeStatus");
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     {
         //         "status": "ok"
@@ -123,25 +117,22 @@ public class Hyperliquid extends HyperliquidApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "exchangeStatus");
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         // { specialStatuses: null, time: '1764617438643' }
         //
@@ -149,25 +140,22 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.checkRequiredCredentials(false))) {
             (this.initializeClient()).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "spotMeta");
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -183,7 +171,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     ]
         //
         // const spotMeta = await this.publicPostInfo ({ 'type': 'spotMeta' });
-        List<Object> tokens = (List<Object>) (Object) (this.safeList(response, "tokens", new ArrayList<Object>()));
+        List<Object> tokens = this.safeList(response, "tokens", new ArrayList<Object>());
         // const meta = this.safeList (response, 'universe', []);
         (this.options).put("cachedCurrenciesById", new HashMap<String, Object>());
         return this.parseCurrencies(tokens);
@@ -242,31 +230,27 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchMarkets
      * @description retrieves data on all markets for hyperliquid
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-asset-contexts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> options = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>());
-        List<String> types = (List<String>) (Object) (this.safeList(options, "types", new ArrayList<Object>()));
+        List<String> types = this.safeList(options, "types", new ArrayList<Object>());
         List<CompletableFuture<?>> rawPromises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
             String marketType = this.safeString(types, i);
             if (java.util.Objects.equals(marketType, "swap")) {
-                (rawPromises).add(this.fetchSwapMarkets(parameters));
+                (rawPromises).add(this.fetchSwapMarkets(params));
             } else if (java.util.Objects.equals(marketType, "spot")) {
-                (rawPromises).add(this.fetchSpotMarkets(parameters));
+                (rawPromises).add(this.fetchSpotMarkets(params));
             } else if (java.util.Objects.equals(marketType, "hip3")) {
-                (rawPromises).add(this.fetchHip3Markets(parameters));
+                (rawPromises).add(this.fetchHip3Markets(params));
             }
         }
         List<Object> promises = (CompletableFuture.allOf(rawPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(rawPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
@@ -278,20 +262,16 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchHip3Markets
      * @description retrieves data on all hip3 markets for hyperliquid
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-all-perpetual-dexs
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchHip3Markets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchHip3MarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchHip3Markets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchHip3MarketsCore(params));
     }
 
-    private Object fetchHip3MarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchHip3MarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "perpDexs");
         Object fetchDexesResponse = (this.publicPostInfo(_m0)).join();
@@ -320,7 +300,7 @@ public class Hyperliquid extends HyperliquidApi {
             // builder-deployed perp dexs start at 110000
             Long secondPart = Long.valueOf((((long) (i) * 10000L) - 10000L));
             Long offset = this.sum(110000L, secondPart);
-            String dexKey = this.safeString(this.safeDict(fetchDexes, i, (Map<String, Object>) null), "name", "");
+            String dexKey = this.safeString(this.safeDict(fetchDexes, i, null), "name", "");
             (perpDexesOffset).put(dexKey, offset);
         }
         List<Object> fetchDexesList = new ArrayList<Object>();
@@ -347,7 +327,7 @@ public class Hyperliquid extends HyperliquidApi {
                 if (((fetchDexesLength) != null && ((i3) >= (fetchDexesLength).longValue()))) {
                     break;
                 }
-                String dexName = this.safeString(this.safeDict(fetchDexes, i3, (Map<String, Object>) null), "name");
+                String dexName = this.safeString(this.safeDict(fetchDexes, i3, null), "name");
                 (fetchDexesList).add(dexName);
             }
         }
@@ -356,7 +336,7 @@ public class Hyperliquid extends HyperliquidApi {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("type", "metaAndAssetCtxs");
             request.put("dex", this.safeString(fetchDexesList, i4));
-            (rawPromises).add(this.publicPostInfo(this.extend(request, parameters)));
+            (rawPromises).add(this.publicPostInfo(this.extend(request, params)));
         }
         List<Object> promises = (CompletableFuture.allOf(rawPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(rawPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         (this.options).put("hip3TokensByName", new HashMap<String, Object>());
@@ -364,11 +344,11 @@ public class Hyperliquid extends HyperliquidApi {
         for (int i5 = 0; i5 < (int) ((long) (promises).size()); i5++) {
             String dexName2 = this.safeString(fetchDexesList, i5);
             Long offset2 = this.safeInteger(perpDexesOffset, dexName2);
-            List<Object> response = (List<Object>) (Object) (this.safeList(promises, i5, (List<Object>) null));
+            List<Object> response = this.safeList(promises, i5, null);
             Map<String, Object> meta = this.safeDict(response, 0L, new HashMap<String, Object>());
             String collateralToken = this.safeString(meta, "collateralToken");
-            List<Object> universe = (List<Object>) (Object) (this.safeList(meta, "universe", new ArrayList<Object>()));
-            List<Object> assetCtxs = (List<Object>) (Object) (this.safeList(response, 1L, new ArrayList<Object>()));
+            List<Object> universe = this.safeList(meta, "universe", new ArrayList<Object>());
+            List<Object> assetCtxs = this.safeList(response, 1L, new ArrayList<Object>());
             List<Object> result = new ArrayList<Object>();
             // helper because some endpoints return just the coin name like: flx:crcl
             // and we don't have the base/settle information and we can't assume it's USDC for hip3 markets
@@ -429,26 +409,22 @@ public class Hyperliquid extends HyperliquidApi {
         //     ]
         //
         //
-        return markets;
+        return BaseExchange.toArray(markets, MarketInterface.class, MarketInterface::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchSwapMarkets
      * @description retrieves data on all swap markets for hyperliquid
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "metaAndAssetCtxs");
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -481,8 +457,8 @@ public class Hyperliquid extends HyperliquidApi {
         //
         //
         Map<String, Object> meta = this.safeDict(response, 0L, new HashMap<String, Object>());
-        List<Object> universe = (List<Object>) (Object) (this.safeList(meta, "universe", new ArrayList<Object>()));
-        List<Object> assetCtxs = (List<Object>) (Object) (this.safeList(response, 1L, new ArrayList<Object>()));
+        List<Object> universe = this.safeList(meta, "universe", new ArrayList<Object>());
+        List<Object> assetCtxs = this.safeList(response, 1L, new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (universe).size()); i++) {
             Map<String, Object> data = this.extend(this.safeDict(universe, i, new HashMap<String, Object>()), this.safeDict(assetCtxs, i, new HashMap<String, Object>()));
@@ -493,8 +469,6 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#calculatePricePrecision
      * @description Helper function to calculate the Hyperliquid DECIMAL_PLACES price precision
      * @param {float} price the price to use in the calculation
      * @param {int} amountPrecision the amountPrecision to use in the calculation
@@ -544,22 +518,18 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchSpotMarkets
      * @description retrieves data on all spot markets for hyperliquid
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-asset-contexts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "spotMetaAndAssetCtxs");
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         // [
         //     {
@@ -605,9 +575,9 @@ public class Hyperliquid extends HyperliquidApi {
         // ]
         //
         Map<String, Object> first = this.safeDict(response, 0L, new HashMap<String, Object>());
-        List<Object> second = (List<Object>) (Object) (this.safeList(response, 1L, new ArrayList<Object>()));
-        List<Object> meta = (List<Object>) (Object) (this.safeList(first, "universe", new ArrayList<Object>()));
-        List<Object> tokens = (List<Object>) (Object) (this.safeList(first, "tokens", new ArrayList<Object>()));
+        List<Object> second = this.safeList(response, 1L, new ArrayList<Object>());
+        List<Object> meta = this.safeList(first, "universe", new ArrayList<Object>());
+        List<Object> tokens = this.safeList(first, "tokens", new ArrayList<Object>());
         // a pair names its tokens by their "index", which isn't their place in the list (the list has gaps)
         Map<String, Object> tokensByIndex = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (tokens).size()); i++) {
@@ -633,7 +603,7 @@ public class Hyperliquid extends HyperliquidApi {
             Object fees = ((this.fees) == null ? null : (this.fees).get("spot"));
             Double taker = this.safeNumber(fees, "taker", null);
             Double maker = this.safeNumber(fees, "maker", null);
-            List<Object> tokensPos = (List<Object>) (Object) (this.safeList(market, "tokens", new ArrayList<Object>()));
+            List<Object> tokensPos = this.safeList(market, "tokens", new ArrayList<Object>());
             String baseTokenIndex = this.safeString(tokensPos, 0L);
             String quoteTokenIndex = this.safeString(tokensPos, 1L);
             Map<String, Object> baseTokenInfo = this.safeDict(tokensByIndex, baseTokenIndex, new HashMap<String, Object>());
@@ -854,32 +824,28 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-balances
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @param {string} [params.type] wallet type, ['spot', 'swap'], defaults to swap
      * @param {string} [params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
      * @param {string} [params.dex] for hip3 markets, the dex name, eg: 'xyz'
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.enableUnifiedMargin] enable unified margin, CCXT tries to auto-detects this value but you can override it
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // if user provides a different address in params and does not provide the enableUnifiedMargin we assume we need to request the info again
-        Boolean shouldRefresh = (((((this.safeString2(parameters, "user", "address")) != null))) && (((this.safeBool(parameters, "enableUnifiedMargin", null)) == null)));
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchBalance", parameters);
+        Boolean shouldRefresh = (((((this.safeString2(params, "user", "address")) != null))) && (((this.safeBool(params, "enableUnifiedMargin", null)) == null)));
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchBalance", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
-        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsPublicAddress, null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchBalance", null, paramsPublicAddress, null);
         String type = _arr1.first();
         Map<String, Object> paramsMarketType = _arr1.second();
         Pair<String, Map<String, Object>> _arr2 = this.handleMarginModeAndParams("fetchBalance", paramsMarketType, null);
@@ -930,12 +896,12 @@ public class Hyperliquid extends HyperliquidApi {
         //            }
         //     }
         //
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "balances", (List<Object>) null));
+        List<Object> balances = this.safeList(response, "balances", null);
         if (((balances) != null)) {
             Map<String, Object> spotBalances = new HashMap<String, Object>();
             spotBalances.put("info", response);
             for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-                Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+                Map<String, Object> balance = this.safeDict(balances, i, null);
                 String unifiedCode = this.safeCurrencyCode(this.safeString(balance, "coin"), null);
                 String code = (((Boolean.TRUE.equals(isSpot))) ? (this.updateSpotCurrencyCode(unifiedCode)) : (unifiedCode));
                 Map<String, Object> account = this.account();
@@ -947,7 +913,7 @@ public class Hyperliquid extends HyperliquidApi {
                     (spotBalances).put(code, account);
                 }
             }
-            return this.safeBalance(spotBalances);
+            return new Balances(this.safeBalance(spotBalances));
         }
         Map<String, Object> data = this.safeDict(response, "marginSummary", new HashMap<String, Object>());
         Map<String, Object> usdcBalance = new HashMap<String, Object>();
@@ -963,25 +929,19 @@ public class Hyperliquid extends HyperliquidApi {
         Long timestamp = this.safeInteger(response, "time");
         (result).put("timestamp", timestamp);
         (result).put("datetime", this.iso8601(timestamp));
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -990,7 +950,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "l2Book");
         request.put("coin", coin);
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     {
         //         "coin": "ETH",
@@ -1013,39 +973,35 @@ public class Hyperliquid extends HyperliquidApi {
         //         "time": "1704290104840"
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "levels", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "levels", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("bids", this.safeList(data, 0L, new ArrayList<Object>()));
         result.put("asks", this.safeList(data, 1L, new ArrayList<Object>()));
         Long timestamp = this.safeInteger(response, "time");
-        return this.parseOrderBook(result, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "px", "sz", null);
+        return new OrderBook(this.parseOrderBook(result, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "px", "sz", null));
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-spot-asset-contexts
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', by default fetches both
      * @param {boolean} [params.hip3] set to true to fetch hip3 markets only
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         // at this stage, to get tickers data, we use fetchMarkets endpoints
-        String type = this.safeString(parameters, "type");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "type");
+        String type = this.safeString(params, "type");
+        Map<String, Object> paramsOmitted = this.omit(params, "type");
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(paramsOmitted, "fetchTickers", "hip3", false);
         Boolean hip3Option = _arr0.first();
         Map<String, Object> paramsHip3 = _arr0.second();
@@ -1055,12 +1011,12 @@ public class Hyperliquid extends HyperliquidApi {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
             if (((firstSymbol) != null)) {
                 Map<String, Object> market = this.market(firstSymbol);
-                if (Boolean.TRUE.equals(this.safeBool(this.safeDict(market, "info", (Map<String, Object>) null), "hip3", false))) {
+                if (Boolean.TRUE.equals(this.safeBool(this.safeDict(market, "info", null), "hip3", false))) {
                     hip3 = true;
                 }
             }
         }
-        List<Object> response = (List<Object>) (Object) (this.toArray((this.requestTickerMarkets(hip3, type, paramsHip3)).join()));
+        List<Object> response = this.toArray((this.requestTickerMarkets(hip3, type, paramsHip3)).join());
         // same response as under "fetchMarkets"
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
@@ -1070,77 +1026,67 @@ public class Hyperliquid extends HyperliquidApi {
             String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
             (result).put((symbol), ticker);
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
-    public CompletableFuture<List<MarketInterface>> requestTickerMarkets(Boolean hip3, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestTickerMarketsCore(hip3, type, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> requestTickerMarkets(Boolean hip3, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestTickerMarketsCore(hip3, type, params));
     }
 
-    private Object requestTickerMarketsCore(Boolean hip3, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> requestTickerMarketsCore(Boolean hip3, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (java.util.Objects.equals(hip3, true)) {
-            return (this.fetchHip3Markets(this.omit(parameters, "hip3"))).join();
+            return BaseExchange.toArray((this.fetchHip3Markets(this.omit(params, "hip3"))).join(), MarketInterface.class, MarketInterface::new);
         }
         if (java.util.Objects.equals(type, "spot")) {
-            return (this.fetchSpotMarkets(parameters)).join();
+            return BaseExchange.toArray((this.fetchSpotMarkets(params)).join(), MarketInterface.class, MarketInterface::new);
         }
         if (java.util.Objects.equals(type, "swap")) {
-            return (this.fetchSwapMarkets(parameters)).join();
+            return BaseExchange.toArray((this.fetchSwapMarkets(params)).join(), MarketInterface.class, MarketInterface::new);
         }
-        return (this.fetchMarkets(parameters)).join();
+        return BaseExchange.toArray((this.fetchMarkets(params)).join(), MarketInterface.class, MarketInterface::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchFundingRate
      * @description fetch the current funding rate for a symbol - hyperliquid only offers a bulk endpoint, so this filters the result of fetchFundingRates
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/#/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join();
-        Map<String, Object> rate = this.safeDict(rates, ((market) == null ? null : (market).get("symbol")), (Map<String, Object>) null);
+        Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(marketSymbol)), params)).join();
+        Map<String, Object> rate = this.safeDict(rates, ((market) == null ? null : (market).get("symbol")), null);
         if (((rate) == null)) {
             throw new BadSymbol(((this.id + " fetchFundingRate() could not find a funding rate for ") + symbol));
         }
-        return rate;
+        return new FundingRate(rate);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchFundingRates
      * @description retrieves data on all swap markets for hyperliquid
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues
      * @param {string} [params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
      * @param {string} [params.method] 'metaAndAssetCtxs' (default) for the current funding rates, or 'predictedFundings' for the predicted rate and time of the next funding, only available for the main dex, the predictions for other venues are in info
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        String method = this.safeString(this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs"), 0L);
-        Map<String, Object> paramsMethod = this.safeDict(this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs"), 1L, new HashMap<String, Object>());
+        String method = this.safeString(this.handleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs"), 0L);
+        Map<String, Object> paramsMethod = this.safeDict(this.handleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs"), 1L, new HashMap<String, Object>());
         if (java.util.Objects.equals(method, "predictedFundings")) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("type", "predictedFundings");
@@ -1160,20 +1106,20 @@ public class Hyperliquid extends HyperliquidApi {
             List<Object> predictedRows = this.infoList(predictedResponse);
             List<Object> predicted = new ArrayList<Object>();
             for (int i = 0; i < (int) ((long) (predictedRows).size()); i++) {
-                List<Object> coinEntry = (List<Object>) (Object) (this.safeList(predictedRows, i, new ArrayList<Object>()));
-                List<Object> venues = (List<Object>) (Object) (this.safeList(coinEntry, 1L, new ArrayList<Object>()));
+                List<Object> coinEntry = this.safeList(predictedRows, i, new ArrayList<Object>());
+                List<Object> venues = this.safeList(coinEntry, 1L, new ArrayList<Object>());
                 Map<String, Object> venuesByName = new HashMap<String, Object>();
                 for (int j = 0; j < (int) ((long) (venues).size()); j++) {
-                    List<Object> venue = (List<Object>) (Object) (this.safeList(venues, j, new ArrayList<Object>()));
+                    List<Object> venue = this.safeList(venues, j, new ArrayList<Object>());
                     String venueName = this.safeString(venue, 0L, "");
-                    (venuesByName).put(venueName, this.safeDict(venue, 1L, (Map<String, Object>) null));
+                    (venuesByName).put(venueName, this.safeDict(venue, 1L, null));
                 }
                 Map<String, Object> _m1 = new HashMap<String, Object>();
                 _m1.put("name", this.safeString(coinEntry, 0L));
                 _m1.put("predictedFundings", venuesByName);
                 (predicted).add(_m1);
             }
-            return this.parseFundingRates(predicted, symbolsNormalized);
+            return new FundingRates(this.parseFundingRates(predicted, symbolsNormalized));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "metaAndAssetCtxs");
@@ -1214,14 +1160,14 @@ public class Hyperliquid extends HyperliquidApi {
         //
         //
         Map<String, Object> meta = this.safeDict(response, 0L, new HashMap<String, Object>());
-        List<Object> universe = (List<Object>) (Object) (this.safeList(meta, "universe", new ArrayList<Object>()));
-        List<Object> assetCtxs = (List<Object>) (Object) (this.safeList(response, 1L, new ArrayList<Object>()));
+        List<Object> universe = this.safeList(meta, "universe", new ArrayList<Object>());
+        List<Object> assetCtxs = this.safeList(response, 1L, new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (universe).size()); i2++) {
             Map<String, Object> data = this.extend(this.safeDict(universe, i2, new HashMap<String, Object>()), this.safeDict(assetCtxs, i2, new HashMap<String, Object>()));
             (result).add(data);
         }
-        return this.parseFundingRates(result, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(result, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> info, Map<String, Object> market) {
@@ -1248,7 +1194,7 @@ public class Hyperliquid extends HyperliquidApi {
         String base = this.safeString(info, "name");
         String marketId = this.coinToMarketId(base);
         String symbol = this.safeSymbol(marketId, market, null, null);
-        Map<String, Object> predictedFundings = this.safeDict(info, "predictedFundings", (Map<String, Object>) null);
+        Map<String, Object> predictedFundings = this.safeDict(info, "predictedFundings", null);
         if (((predictedFundings) != null)) {
             //
             //     {
@@ -1316,6 +1262,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1330,7 +1277,7 @@ public class Hyperliquid extends HyperliquidApi {
         String name = this.safeString(ticker, "name");
         String marketId = this.coinToMarketId(name);
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
-        List<Object> bidAsk = (List<Object>) (Object) (this.safeList(ticker, "impactPxs", (List<Object>) null));
+        List<Object> bidAsk = this.safeList(ticker, "impactPxs", null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("symbol", ((marketResolved) == null ? null : (marketResolved).get("symbol")));
         _m0.put("timestamp", null);
@@ -1340,36 +1287,33 @@ public class Hyperliquid extends HyperliquidApi {
         _m0.put("last", this.safeNumber(ticker, "price", null));
         _m0.put("bid", this.safeNumber(bidAsk, 0L, null));
         _m0.put("ask", this.safeNumber(bidAsk, 1L, null));
+        _m0.put("baseVolume", this.safeNumber(ticker, "dayBaseVlm", null));
         _m0.put("quoteVolume", this.safeNumber(ticker, "dayNtlVlm", null));
+        _m0.put("markPrice", this.safeNumber(ticker, "markPx", null));
+        _m0.put("indexPrice", this.safeNumber(ticker, "oraclePx", null));
         _m0.put("info", ticker);
         return this.safeTicker(_m0, marketResolved);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#candle-snapshot
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents, support '1m', '15m', '1h', '1d'
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Long until = this.safeInteger(parameters, "until", this.milliseconds());
+        Long until = this.safeInteger(params, "until", this.milliseconds());
         Boolean useTail = ((since) == null);
         Long originalSince = since;
         Long startTime = since;
@@ -1384,7 +1328,7 @@ public class Hyperliquid extends HyperliquidApi {
                 startTime = 0L;
             }
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("coin", ((market) == null ? null : (market).get("id")));
         req.put("interval", this.safeString(this.timeframes, timeframe, timeframe));
@@ -1414,7 +1358,7 @@ public class Hyperliquid extends HyperliquidApi {
         //         }
         //     ]
         //
-        return this.parseOHLCVs(candles, market, timeframe, originalSince, limit, useTail);
+        return BaseExchange.toArray(this.parseOHLCVs(candles, market, timeframe, originalSince, limit, useTail), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1436,34 +1380,27 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTrades", parameters);
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1502,7 +1439,7 @@ public class Hyperliquid extends HyperliquidApi {
         //         }
         //     ]
         //
-        return this.parseTrades(fills, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(fills, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public String amountToPrecision(Object symbol, Object amount) {
@@ -1890,32 +1827,29 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#isUnifiedEnabled
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-abstraction-state
      * @description returns enableUnifiedMargin so the user can check if unified account is enabled
      * @param {string} method the method for which we want to check if unified margin is enabled, this is used to check options for specific methods (e.g. fetchBalance can have a specific option to enable unified margin)
      * @param {string} [address] the wallet address to query; defaults to the configured walletAddress
      * @param {boolean} [shouldRefresh] force a fresh request instead of returning the cached value
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {bool} enableUnifiedMargin
      */
-    public CompletableFuture<Pair<Boolean, Map<String, Object>>> isUnifiedEnabled(String method, String address, Boolean shouldRefresh, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.isUnifiedEnabledCore(method, address, shouldRefresh, parameters));
+    public CompletableFuture<Pair<Boolean, Map<String, Object>>> isUnifiedEnabled(String method, String address, Boolean shouldRefresh, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.isUnifiedEnabledCore(method, address, shouldRefresh, params));
     }
 
-    private Pair<Boolean, Map<String, Object>> isUnifiedEnabledCore(String method, String address, Boolean shouldRefresh, Map<String, Object> parameters) {
+    private Pair<Boolean, Map<String, Object>> isUnifiedEnabledCore(String method, String address, Boolean shouldRefresh, Map<String, Object> params) {
         if (shouldRefresh == null) { shouldRefresh = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String publicAddress = null;
         Map<String, Object> paramsPublicAddress = new HashMap<String, Object>();
         if (((address) == null)) {
-            Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("isUnifiedEnabled", parameters);
+            Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("isUnifiedEnabled", params);
             publicAddress = _arr0.first();
             paramsPublicAddress = _arr0.second();
         }
         String userAddress = (((((address) != null))) ? (address) : (publicAddress));
-        Map<String, Object> paramsAddress = (((((address) != null))) ? (parameters) : (paramsPublicAddress));
+        Map<String, Object> paramsAddress = (((((address) != null))) ? (params) : (paramsPublicAddress));
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsAddress, method, "enableUnifiedMargin", null);
         Boolean enableUnifiedMarginOption = _arr1.first();
         Map<String, Object> paramsEnableUnifiedMargin = _arr1.second();
@@ -1948,8 +1882,6 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#setUserAbstraction
      * @description set user abstraction mode
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#set-user-abstraction
      * @param {string} abstraction one of the strings ["disabled", "unifiedAccount", "portfolioMargin"],
@@ -1957,13 +1889,13 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {string} [params.type] 'userSetAbstraction' or 'agentSetAbstraction' default is 'userSetAbstraction'
      * @returns dictionary response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setUserAbstraction(String abstraction, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setUserAbstractionCore(abstraction, parameters));
+    public CompletableFuture<Map<String, Object>> setUserAbstraction(String abstraction, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setUserAbstractionCore(abstraction, params));
     }
 
-    private Map<String, Object> setUserAbstractionCore(String abstraction, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("setUserAbstraction", parameters);
+    private Map<String, Object> setUserAbstractionCore(String abstraction, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("setUserAbstraction", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Long nonce = this.incrementingNonce();
@@ -2000,21 +1932,18 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#enableUserDexAbstraction
      * @description If set, actions on HIP-3 perps will automatically transfer collateral from validator-operated USDC perps balance for HIP-3 DEXs where USDC is the collateral token, and spot otherwise
      * @param {boolean} enabled whether to enable user dex abstraction
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction'
      * @returns dictionary response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> enableUserDexAbstraction(Boolean enabled, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.enableUserDexAbstractionCore(enabled, parameters));
+    public CompletableFuture<Map<String, Object>> enableUserDexAbstraction(Boolean enabled, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.enableUserDexAbstractionCore(enabled, params));
     }
 
-    private Map<String, Object> enableUserDexAbstractionCore(Boolean enabled, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("enableUserDexAbstraction", parameters);
+    private Map<String, Object> enableUserDexAbstractionCore(Boolean enabled, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("enableUserDexAbstraction", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Long nonce = this.incrementingNonce();
@@ -2051,19 +1980,17 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#setAgentAbstraction
      * @description set agent abstraction mode
      * @param {string} abstraction one of the strings ["i", "u", "p"] where "i" is "disabled", "u" is "unifiedAccount", and "p" is "portfolioMargin"
      * @param {object} [params]
      * @returns dictionary response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setAgentAbstraction(String abstraction, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setAgentAbstractionCore(abstraction, parameters));
+    public CompletableFuture<Map<String, Object>> setAgentAbstraction(String abstraction, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setAgentAbstractionCore(abstraction, params));
     }
 
-    private Map<String, Object> setAgentAbstractionCore(String abstraction, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setAgentAbstractionCore(String abstraction, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long nonce = this.incrementingNonce();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("nonce", nonce);
@@ -2073,22 +2000,18 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
         (request).put("action", action);
         (request).put("signature", signature);
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
         return response;
     }
 
     /**
-     * @method
-     * @name hyperliquid#createOrder
      * @description create a trade order
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
@@ -2102,22 +2025,21 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean isTrailing = ((this.safeString2(parameters, "trailingPercent", "trailingAmount")) != null);
+        Boolean isTrailing = ((this.safeString2(params, "trailingPercent", "trailingAmount")) != null);
         if (Boolean.TRUE.equals(isTrailing)) {
             (this.initializeClient()).join();
             Map<String, Object> trailingMarket = this.market(symbol);
-            Map<String, Object> trailingRequest = this.createTrailingStopRequest(symbol, side, amount, parameters);
+            Map<String, Object> trailingRequest = this.createTrailingStopRequest(symbol, side, amount, params);
             Map<String, Object> trailingResponse = (this.privatePostExchange(trailingRequest)).join();
             //
             //     {
@@ -2134,26 +2056,22 @@ public class Hyperliquid extends HyperliquidApi {
             Map<String, Object> trailingData = this.safeDict(trailingResponseObj, "data", new HashMap<String, Object>());
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("status", "open");
-            return this.parseOrder(this.extend(trailingData, _m0), trailingMarket);
+            return new Order(this.parseOrder(this.extend(trailingData, _m0), trailingMarket));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.parseCreateEditOrderArgs(null, symbol, type, side, amount, price, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.parseCreateEditOrderArgs(null, symbol, type, side, amount, price, params);
         Map<String, Object> order = _arr1.first();
         Map<String, Object> globalParams = _arr1.second();
         List<Object> orders = (List<Object>) (Object) ((this.createOrders(new ArrayList<Object>(Arrays.asList(order)), globalParams)).join());
-        Map<String, Object> created = this.safeDict(orders, 0L, (Map<String, Object>) null);
-        return created;
+        Map<String, Object> created = this.safeDict(orders, 0L, null);
+        return new Order(created);
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hyperliquid#createTrailingStopRequest
      * @description builds the signed request of a native trailing stop order, which executes as a market order once the mark price retraces from its best level, used by createOrder when trailingPercent or trailingAmount is set
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order
      * @param {string} symbol unified symbol of the swap market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.trailingPercent] the percent to trail away from the best mark price
      * @param {float} [params.trailingAmount] the quote amount to trail away from the best mark price
      * @param {float} [params.trailingTriggerPrice] the mark price at which the order starts tracking, tracking starts immediately if omitted
@@ -2161,22 +2079,22 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} the request to be sent to the exchange endpoint
      */
-    public Map<String, Object> createTrailingStopRequest(String symbol, String side, Object amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createTrailingStopRequest(String symbol, String side, Object amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new NotSupported((this.id + " createOrder() supports trailing orders for swap markets only"));
         }
-        String trailingPercent = this.safeString(parameters, "trailingPercent");
-        String trailingAmount = this.safeString(parameters, "trailingAmount");
-        String trailingTriggerPrice = this.safeString(parameters, "trailingTriggerPrice");
+        String trailingPercent = this.safeString(params, "trailingPercent");
+        String trailingAmount = this.safeString(params, "trailingAmount");
+        String trailingTriggerPrice = this.safeString(params, "trailingTriggerPrice");
         Map<String, Object> retracement = new HashMap<String, Object>();
         if (((trailingPercent) != null)) {
             (retracement).put("pct", (trailingPercent + "%"));
         } else {
             (retracement).put("px", this.priceToPrecision(symbol, trailingAmount));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "createOrder", "vaultAddress", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "createOrder", "vaultAddress", null);
         String vaultAddressOption = _arr0.first();
         Map<String, Object> paramsVault = _arr0.second();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
@@ -2209,26 +2127,21 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#createTwapOrder
      * @description create a trade order that is executed as a TWAP order over a specified duration.
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {int} duration the duration of the TWAP order in milliseconds
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createTwapOrder(String symbol, String side, Object amount, Object duration, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createTwapOrderCore(symbol, side, amount, duration, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createTwapOrder(String symbol, String side, Object amount, Object duration, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createTwapOrderCore(symbol, side, amount, duration, params));
     }
 
-    private Object createTwapOrderCore(String symbol, String side, Object amount, Object duration, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createTwapOrderCore(String symbol, String side, Object amount, Object duration, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2236,8 +2149,8 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> market = this.market(symbol);
         Long nonce = this.incrementingNonce();
         Boolean isBuy = (java.util.Objects.equals((side).toUpperCase(), "BUY"));
-        Boolean randomize = this.safeBool(parameters, "randomize", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "randomize");
+        Boolean randomize = this.safeBool(params, "randomize", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "randomize");
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "vaultAddress", null);
         String vaultAddressOption = _arr0.first();
         Map<String, Object> paramsVault = _arr0.second();
@@ -2287,32 +2200,28 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("status", "running");
         _m1.put("oid", orderId);
-        return this.parseOrder(_m1, market);
+        return new Order(this.parseOrder(_m1, market));
     }
 
     /**
-     * @method
-     * @name hyperliquid#createOrders
      * @description create a list of trade orders
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> request = this.createOrdersRequest((List<Object>) (Object) (orders), parameters);
+        Map<String, Object> request = this.createOrdersRequest((List<Object>) (orders), params);
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         //
         //     {
@@ -2333,7 +2242,7 @@ public class Hyperliquid extends HyperliquidApi {
         //
         Map<String, Object> responseObj = this.safeDict(response, "response", new HashMap<String, Object>());
         Map<String, Object> data = this.safeDict(responseObj, "data", new HashMap<String, Object>());
-        List<Object> statuses = (List<Object>) (Object) (this.safeList(data, "statuses", new ArrayList<Object>()));
+        List<Object> statuses = this.safeList(data, "statuses", new ArrayList<Object>());
         List<Object> ordersToBeParsed = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (statuses).size()); i++) {
             Object order = ((statuses) == null || (i) < 0 || (i) >= (statuses).size() ? null : (statuses).get(i));
@@ -2345,11 +2254,11 @@ public class Hyperliquid extends HyperliquidApi {
                 (ordersToBeParsed).add(order);
             }
         }
-        return this.parseOrders(ordersToBeParsed, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(ordersToBeParsed, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, String amount, String price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, String amount, String price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -2361,24 +2270,24 @@ public class Hyperliquid extends HyperliquidApi {
         String sideValue = (side).toUpperCase();
         Boolean isMarket = (java.util.Objects.equals(typeValue, "MARKET"));
         Boolean isBuy = (java.util.Objects.equals(sideValue, "BUY"));
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_id");
-        String slippage = this.safeString(parameters, "slippage");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_id");
+        String slippage = this.safeString(params, "slippage");
         String defaultTimeInForce = "gtc";
         if (Boolean.TRUE.equals(isMarket)) {
             defaultTimeInForce = "ioc";
         }
-        Boolean postOnly = this.safeBool(parameters, "postOnly", false);
+        Boolean postOnly = this.safeBool(params, "postOnly", false);
         if (Boolean.TRUE.equals(postOnly)) {
             defaultTimeInForce = "alo";
         }
-        String timeInForceLower = this.safeStringLower(parameters, "timeInForce", defaultTimeInForce);
+        String timeInForceLower = this.safeStringLower(params, "timeInForce", defaultTimeInForce);
         if (java.util.Objects.equals(timeInForceLower, "po")) {
             timeInForceLower = "alo";
         }
         String timeInForce = this.capitalize(timeInForceLower);
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice", triggerPrice);
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice", triggerPrice);
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
         Boolean isTrigger = ((((((stopLossPrice) != null))) || ((((takeProfitPrice) != null)))));
         String px = null;
         if (Boolean.TRUE.equals(isMarket)) {
@@ -2391,7 +2300,7 @@ public class Hyperliquid extends HyperliquidApi {
             px = this.priceToPrecision(symbol, price);
         }
         String sz = this.amountToPrecision(symbol, amount);
-        Boolean reduceOnly = this.safeBool(parameters, "reduceOnly", false);
+        Boolean reduceOnly = this.safeBool(params, "reduceOnly", false);
         Map<String, Object> orderType = new HashMap<String, Object>();
         if (Boolean.TRUE.equals(isTrigger)) {
             Boolean isTp = false;
@@ -2428,23 +2337,20 @@ public class Hyperliquid extends HyperliquidApi {
         return orderObj;
     }
 
-    public Map<String, Object> createOrdersRequest(List<Object> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrdersRequest(List<Object> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name hyperliquid#createOrdersRequest
          * @description create a list of trade orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
          */
         this.checkRequiredCredentials(true);
         String defaultSlippage = this.safeString(this.options, "defaultSlippage");
-        defaultSlippage = this.safeString(parameters, "slippage", defaultSlippage);
+        defaultSlippage = this.safeString(params, "slippage", defaultSlippage);
         Boolean hasClientOrderId = false;
         Long ordersLength = Long.valueOf((long) (orders).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
             String clientOrderId = this.safeString2(orderParams, "clientOrderId", "client_id");
             if (((clientOrderId) != null)) {
@@ -2453,7 +2359,7 @@ public class Hyperliquid extends HyperliquidApi {
         }
         if (Boolean.TRUE.equals(hasClientOrderId)) {
             for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i2++) {
-                Map<String, Object> rawOrder2 = this.safeDict(orders, i2, (Map<String, Object>) null);
+                Map<String, Object> rawOrder2 = this.safeDict(orders, i2, null);
                 Map<String, Object> orderParams2 = this.safeDict(rawOrder2, "params", new HashMap<String, Object>());
                 String clientOrderId2 = this.safeString2(orderParams2, "clientOrderId", "client_id");
                 if (((clientOrderId2) == null)) {
@@ -2461,13 +2367,13 @@ public class Hyperliquid extends HyperliquidApi {
                 }
             }
         }
-        Map<String, Object> params2 = this.omit(parameters, new ArrayList<String>(Arrays.asList("slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce", "priorityFee")));
+        Map<String, Object> params2 = this.omit(params, new ArrayList<String>(Arrays.asList("slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce", "priorityFee")));
         Long nonce = this.incrementingNonce();
         List<Object> orderReq = new ArrayList<Object>();
         String grouping = "na";
-        Long priorityFee = this.safeInteger(parameters, "priorityFee");
+        Long priorityFee = this.safeInteger(params, "priorityFee");
         for (int i3 = 0; i3 < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i3++) {
-            Map<String, Object> rawOrder3 = this.safeDict(orders, i3, (Map<String, Object>) null);
+            Map<String, Object> rawOrder3 = this.safeDict(orders, i3, null);
             String marketId = this.safeString(rawOrder3, "symbol");
             Map<String, Object> market = this.market(marketId);
             String symbol = (String) (((market) == null ? null : (market).get("symbol")));
@@ -2487,8 +2393,8 @@ public class Hyperliquid extends HyperliquidApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("slippage", slippage);
             orderParams3 = this.extend(orderParams3, _m0);
-            Map<String, Object> stopLoss = this.safeDict(orderParams3, "stopLoss", (Map<String, Object>) null);
-            Map<String, Object> takeProfit = this.safeDict(orderParams3, "takeProfit", (Map<String, Object>) null);
+            Map<String, Object> stopLoss = this.safeDict(orderParams3, "stopLoss", null);
+            Map<String, Object> takeProfit = this.safeDict(orderParams3, "takeProfit", null);
             Boolean hasStopLoss = (((stopLoss) != null));
             Boolean hasTakeProfit = (((takeProfit) != null));
             orderParams3 = this.omit(orderParams3, new ArrayList<String>(Arrays.asList("stopLoss", "takeProfit")));
@@ -2600,58 +2506,47 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#cancelOrder
      * @description cancels an open order
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
      * @param {string} [params.vaultAddress] the vault address for order
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        if (Boolean.TRUE.equals(this.safeBool(parameters, "twap", false))) {
-            return (this.cancelTwapOrder(id, symbol, this.omit(parameters, "twap"))).join();
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (Boolean.TRUE.equals(this.safeBool(params, "twap", false))) {
+            return new Order((this.cancelTwapOrder(id, symbol, this.omit(params, "twap"))).join());
         }
-        List<Object> orders = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), symbol, parameters)).join());
-        Map<String, Object> canceled = this.safeDict(orders, 0L, (Map<String, Object>) null);
-        return canceled;
+        List<Object> orders = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), symbol, params)).join());
+        Map<String, Object> canceled = this.safeDict(orders, 0L, null);
+        return new Order(canceled);
     }
 
     /**
-     * @method
-     * @name hyperliquid#cancelOrders
      * @description cancel multiple orders
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
      * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|string[]} [params.clientOrderId] client order ids, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
@@ -2660,7 +2555,7 @@ public class Hyperliquid extends HyperliquidApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> request = this.cancelOrdersRequest(ids, symbol, parameters);
+        Map<String, Object> request = this.cancelOrdersRequest(ids, symbol, params);
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         //
         //     {
@@ -2675,9 +2570,9 @@ public class Hyperliquid extends HyperliquidApi {
         //         }
         //     }
         //
-        Map<String, Object> innerResponse = this.safeDict(response, "response", (Map<String, Object>) null);
-        Map<String, Object> data = this.safeDict(innerResponse, "data", (Map<String, Object>) null);
-        List<Object> statuses = (List<Object>) (Object) (this.safeList(data, "statuses", new ArrayList<Object>()));
+        Map<String, Object> innerResponse = this.safeDict(response, "response", null);
+        Map<String, Object> data = this.safeDict(innerResponse, "data", null);
+        List<Object> statuses = this.safeList(data, "statuses", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (statuses).size()); i++) {
             Object status = ((statuses) == null || (i) < 0 || (i) >= (statuses).size() ? null : (statuses).get(i));
@@ -2686,27 +2581,21 @@ public class Hyperliquid extends HyperliquidApi {
             _m0.put("status", status);
             (orders).add(this.safeOrder(_m0, null));
         }
-        return orders;
+        return BaseExchange.toArray(orders, Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#cancelTwapOrder
      * @description cancels a running twap order
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-a-twap-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelTwapOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelTwapOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelTwapOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelTwapOrderCore(id, symbol, params));
     }
 
-    private Object cancelTwapOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelTwapOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2714,7 +2603,7 @@ public class Hyperliquid extends HyperliquidApi {
             throw new ArgumentsRequired((this.id + " cancelTwapOrder() requires a symbol argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "cancelTwapOrder", "vaultAddress", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "cancelTwapOrder", "vaultAddress", null);
         String vaultAddressOption = _arr0.first();
         Map<String, Object> paramsUnwrapped = _arr0.second();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
@@ -2755,27 +2644,24 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("status", status);
         _m1.put("oid", id);
-        return this.parseOrder(_m1, market);
+        return new Order(this.parseOrder(_m1, market));
     }
 
-    public Map<String, Object> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @name hyperliquid#cancelOrdersRequest
          * @description build the request payload for cancelling multiple orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
          * @param {string[]} ids order ids
-         * @param {string} symbol unified market symbol
          * @param {object} [params]
          * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
          * @returns {object} the raw request object to be sent to the exchange
          */
         Map<String, Object> market = this.market(symbol);
-        List<String> clientOrderIds = (List<String>) (Object) (this.safeStringList(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_id"))));
-        Boolean fast = this.safeBool(parameters, "fast", false);
-        Map<String, Object> params2 = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_id", "fast")));
+        List<String> clientOrderIds = (List<String>) (Object) (this.safeStringList(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_id"))));
+        Boolean fast = this.safeBool(params, "fast", false);
+        Map<String, Object> params2 = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_id", "fast")));
         Long nonce = this.incrementingNonce();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("nonce", nonce);
@@ -2825,25 +2711,21 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#cancelOrdersForSymbols
      * @description cancel multiple orders for multiple symbols
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s-by-cloid
      * @param {CancellationRequest[]} orders each order should contain the parameters required by cancelOrder namely id and symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters));
+    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, params));
     }
 
-    private List<Order> cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2858,7 +2740,7 @@ public class Hyperliquid extends HyperliquidApi {
         cancelAction.put("cancels", new ArrayList<Object>());
         Boolean cancelByCloid = false;
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> order = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(orders, i, null);
             String clientOrderId = this.safeString(order, "clientOrderId");
             if (((clientOrderId) != null)) {
                 cancelByCloid = true;
@@ -2881,15 +2763,15 @@ public class Hyperliquid extends HyperliquidApi {
         }
         (cancelAction).put("type", ((Boolean.TRUE.equals(cancelByCloid)) ? ("cancelByCloid") : ("cancel")));
         (cancelAction).put("cancels", cancelReq);
-        Boolean fast = this.safeBool(parameters, "fast", false);
+        Boolean fast = this.safeBool(params, "fast", false);
         if (Boolean.TRUE.equals(fast)) {
             // "f" must be omitted when false, actions hashed with "f": false are rejected
             (cancelAction).put("f", true);
         }
-        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams2(parameters, "cancelOrdersForSymbols", "vaultAddress", "subAccountAddress", null);
+        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams2(params, "cancelOrdersForSymbols", "vaultAddress", "subAccountAddress", null);
         String vaultAddressOption = ((_p0) == null ? null : (_p0).first());
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        Long expiresAfter = this.safeInteger(parameters, "expiresAfter");
+        Long expiresAfter = this.safeInteger(params, "expiresAfter");
         Map<String, Object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         (request).put("action", cancelAction);
         (request).put("signature", signature);
@@ -2919,28 +2801,25 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#cancelAllOrdersAfter
      * @description dead man's switch, cancel all orders after the given timeout
      * @param {number} timeout time in milliseconds, 0 represents cancel the timer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters));
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, params));
     }
 
-    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> params2 = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_id")));
+        Map<String, Object> params2 = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_id")));
         Long nonce = this.incrementingNonce();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("nonce", nonce);
@@ -2971,13 +2850,13 @@ public class Hyperliquid extends HyperliquidApi {
         return response;
     }
 
-    public Map<String, Object> editOrdersRequest(List<Object> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> editOrdersRequest(List<Object> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Boolean hasClientOrderId = false;
         Long ordersLength = Long.valueOf((long) (orders).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
             String clientOrderId = this.safeString2(orderParams, "clientOrderId", "client_id");
             if (((clientOrderId) != null)) {
@@ -2986,7 +2865,7 @@ public class Hyperliquid extends HyperliquidApi {
         }
         if (Boolean.TRUE.equals(hasClientOrderId)) {
             for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i2++) {
-                Map<String, Object> rawOrder2 = this.safeDict(orders, i2, (Map<String, Object>) null);
+                Map<String, Object> rawOrder2 = this.safeDict(orders, i2, null);
                 Map<String, Object> orderParams2 = this.safeDict(rawOrder2, "params", new HashMap<String, Object>());
                 String clientOrderId2 = this.safeString2(orderParams2, "clientOrderId", "client_id");
                 if (((clientOrderId2) == null)) {
@@ -2994,10 +2873,10 @@ public class Hyperliquid extends HyperliquidApi {
                 }
             }
         }
-        Map<String, Object> params2 = this.omit(parameters, new ArrayList<String>(Arrays.asList("slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce")));
+        Map<String, Object> params2 = this.omit(params, new ArrayList<String>(Arrays.asList("slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce")));
         List<Object> modifies = new ArrayList<Object>();
         for (int i3 = 0; i3 < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i3++) {
-            Map<String, Object> rawOrder3 = this.safeDict(orders, i3, (Map<String, Object>) null);
+            Map<String, Object> rawOrder3 = this.safeDict(orders, i3, null);
             String id = this.safeString(rawOrder3, "id");
             String marketId = this.safeString(rawOrder3, "symbol");
             Map<String, Object> market = this.market(marketId);
@@ -3103,17 +2982,13 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#editOrder
      * @description edit a trade order
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
      * @param {string} id cancel order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
@@ -3122,49 +2997,44 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {string} [params.vaultAddress] the vault address for order
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         if (((id) == null)) {
             throw new ArgumentsRequired((this.id + " editOrder() requires an id argument"));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.parseCreateEditOrderArgs(id, symbol, type, side, (amount), price, parameters);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.parseCreateEditOrderArgs(id, symbol, type, side, (amount), price, params);
         Map<String, Object> order = _arr0.first();
         Map<String, Object> globalParams = _arr0.second();
         List<Object> orders = (List<Object>) (Object) ((this.editOrders(new ArrayList<Object>(Arrays.asList(order)), globalParams)).join());
-        Map<String, Object> edited = this.safeDict(orders, 0L, (Map<String, Object>) null);
-        return edited;
+        Map<String, Object> edited = this.safeDict(orders, 0L, null);
+        return new Order(edited);
     }
 
     /**
-     * @method
-     * @name hyperliquid#editOrders
      * @description edit a list of trade orders
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, params));
     }
 
-    private Object editOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> editOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> request = this.editOrdersRequest((List<Object>) (Object) (orders), parameters);
+        Map<String, Object> request = this.editOrdersRequest((List<Object>) (orders), params);
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         //
         //     {
@@ -3203,26 +3073,23 @@ public class Hyperliquid extends HyperliquidApi {
         //
         Map<String, Object> responseObject = this.safeDict(response, "response", new HashMap<String, Object>());
         Map<String, Object> dataObject = this.safeDict(responseObject, "data", new HashMap<String, Object>());
-        List<Object> statuses = (List<Object>) (Object) (this.safeList(dataObject, "statuses", new ArrayList<Object>()));
-        return this.parseOrders(statuses, null, null, null, new HashMap<String, Object>());
+        List<Object> statuses = this.safeList(dataObject, "statuses", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(statuses, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#createVault
      * @description creates a value
      * @param {string} name The name of the vault
      * @param {string} description The description of the vault
      * @param {number} initialUsd The initialUsd of the vault
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> createVault(String name, String description, Long initialUsd, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createVaultCore(name, description, initialUsd, parameters));
+    public CompletableFuture<Map<String, Object>> createVault(String name, String description, Long initialUsd, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createVaultCore(name, description, initialUsd, params));
     }
 
-    private Map<String, Object> createVaultCore(String name, String description, Long initialUsd, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> createVaultCore(String name, String description, Long initialUsd, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -3240,7 +3107,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
         (request).put("action", action);
         (request).put("signature", signature);
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
         //
         // {
         //     "status": "ok",
@@ -3254,23 +3121,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-historical-funding-rates
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3287,8 +3150,8 @@ public class Hyperliquid extends HyperliquidApi {
             Long maxLimit = (((((limit) == null))) ? (Long.valueOf(500L)) : (limit));
             (request).put("startTime", (java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - (((java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue() * 60L) * 60L) * 1000L)));
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         if (((until) != null)) {
             (request).put("endTime", until);
         }
@@ -3306,7 +3169,7 @@ public class Hyperliquid extends HyperliquidApi {
         //
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (fundings).size()); i++) {
-            Map<String, Object> entry = this.safeDict(fundings, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(fundings, i, null);
             Long timestamp = this.safeInteger(entry, "time");
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", entry);
@@ -3316,8 +3179,8 @@ public class Hyperliquid extends HyperliquidApi {
             _m0.put("datetime", this.iso8601(timestamp));
             (result).add(_m0);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
+        List<Object> sorted = this.sortBy(result, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public String getDexFromHip3Symbol(Map<String, Object> market) {
@@ -3331,27 +3194,21 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-open-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @param {string} [params.method] 'openOrders' or 'frontendOpenOrders' default is 'frontendOpenOrders'
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {string} [params.dex] perp dex name. default is null
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOpenOrders", parameters);
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOpenOrders", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
@@ -3363,7 +3220,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", method);
         request.put("user", userAddress);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             // check if is hip3 symbol
@@ -3389,117 +3246,93 @@ public class Hyperliquid extends HyperliquidApi {
         //
         List<Object> orderWithStatus = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawOrders).size()); i++) {
-            Map<String, Object> order = this.safeDict(rawOrders, i, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(rawOrders, i, null);
             Map<String, Object> extendOrder = new HashMap<String, Object>();
             if (((this.safeString(order, "status")) == null)) {
                 (extendOrder).put("ccxtStatus", "open");
             }
             (orderWithStatus).add(this.extend(order, extendOrder));
         }
-        return this.parseOrders(orderWithStatus, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(orderWithStatus, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchClosedOrders
      * @description fetch all unfilled currently closed orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, null, parameters)).join());
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, null, params)).join());
         List<Object> closedOrders = (List<Object>) (this.filterByArray(orders, "status", new ArrayList<String>(Arrays.asList("closed")), false));
-        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchCanceledOrders
      * @description fetch all canceled orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, null, parameters)).join());
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, null, params)).join());
         List<Object> closedOrders = (List<Object>) (this.filterByArray(orders, "status", new ArrayList<String>(Arrays.asList("canceled")), false));
-        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchCanceledAndClosedOrders
      * @description fetch all closed and canceled orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, null, parameters)).join());
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, null, params)).join());
         List<Object> closedOrders = (List<Object>) (this.filterByArray(orders, "status", new ArrayList<String>(Arrays.asList("canceled", "closed", "rejected")), false));
-        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOrders
      * @description fetch all orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {string} [params.dex] perp dex name. default is null
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOrders", parameters);
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOrders", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "historicalOrders");
         request.put("user", userAddress);
@@ -3551,37 +3384,31 @@ public class Hyperliquid extends HyperliquidApi {
             }
         }
         List<Object> deduplicated = new ArrayList<Object>((deduplicatedByOid).values());
-        return this.parseOrders(deduplicated, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(deduplicated, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-order-status-by-oid-or-cloid
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @param {string} [params.subAccountAddress] sub account user address
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String userAddress = null;
-        Map<String, Object> params2 = (Map<String, Object>) null;
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOrder", parameters);
+        Map<String, Object> params2 = null;
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchOrder", params);
         userAddress = _arr0.first();
         params2 = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -3624,7 +3451,7 @@ public class Hyperliquid extends HyperliquidApi {
         //         "status": "order"
         //     }
         //
-        return this.parseOrder(this.safeDict(response, "order", new HashMap<String, Object>()), market);
+        return new Order(this.parseOrder(this.safeDict(response, "order", new HashMap<String, Object>()), market));
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -3738,7 +3565,7 @@ public class Hyperliquid extends HyperliquidApi {
         if (((coin) != null)) {
             marketId = this.coinToMarketId(coin);
         }
-        Map<String, Object> marketResolved = (Map<String, Object>) null;
+        Map<String, Object> marketResolved = null;
         if (((this.safeString(entry, "id")) == null)) {
             marketResolved = this.safeMarket(marketId, null, null, null);
         } else {
@@ -3842,34 +3669,27 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.twap] set to true to fetch the fills of twap orders instead, the exchange returns the 2000 most recent ones and ignores since and until
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchMyTrades", parameters);
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchMyTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -3944,9 +3764,9 @@ public class Hyperliquid extends HyperliquidApi {
                 _m1.put("twapId", this.safeString(twapFill, "twapId"));
                 (twapFills).add(this.extend(fill, _m1));
             }
-            return this.parseTrades(twapFills, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(twapFills, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
-        return this.parseTrades(myFills, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(myFills, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -4012,8 +3832,6 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchMyLiquidations
      * @description retrieves the users liquidated positions
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
@@ -4023,21 +3841,20 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {object} [params] exchange specific parameters
      * @param {int} [params.until] timestamp in ms of the latest liquidation
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchMyLiquidations", parameters);
+    private List<Liquidation> fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchMyLiquidations", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -4092,7 +3909,7 @@ public class Hyperliquid extends HyperliquidApi {
                 (fills).add(fill);
             }
         }
-        return this.parseLiquidations(fills, market, since, limit);
+        return BaseExchange.toArray(this.parseLiquidations(fills, market, since, limit), Liquidation.class, Liquidation::new);
     }
 
     public Map<String, Object> parseLiquidation(Object liquidation, Map<String, Object> market) {
@@ -4127,23 +3944,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchPosition
      * @description fetch data on an open position
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
-        return this.safeDict(positions, 0L, new HashMap<String, Object>());
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), params)).join());
+        return new Position(this.safeDict(positions, 0L, new HashMap<String, Object>()));
     }
 
     public String getDexFromSymbols(String methodName, List<String> symbols) {
@@ -4169,27 +3982,22 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchPositions
      * @description fetch all open positions
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-perpetuals-account-summary
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {string} [params.dex] perp dex name, eg: XYZ
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchPositions", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchPositions", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
@@ -4246,13 +4054,13 @@ public class Hyperliquid extends HyperliquidApi {
         //         "withdrawable": "100.0"
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "assetPositions", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "assetPositions", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> parsedPosition = this.parsePosition(this.safeDict(data, i, new HashMap<String, Object>()), (Map<String, Object>) null);
+            Map<String, Object> parsedPosition = this.parsePosition(this.safeDict(data, i, new HashMap<String, Object>()), null);
             (result).add(parsedPosition);
         }
-        return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", symbolsNormalized), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -4298,7 +4106,6 @@ public class Hyperliquid extends HyperliquidApi {
             size = Precise.stringAbs(size);
         }
         String rawUnrealizedPnl = this.safeString(entry, "unrealizedPnl");
-        String absRawUnrealizedPnl = Precise.stringAbs(rawUnrealizedPnl);
         String marginUsed = this.safeString(entry, "marginUsed");
         String initialMargin = null;
         if (Boolean.TRUE.equals(isIsolated)) {
@@ -4306,7 +4113,7 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             initialMargin = marginUsed;
         }
-        String percentage = Precise.stringMul(Precise.stringDiv(absRawUnrealizedPnl, marginUsed), "100");
+        String percentage = Precise.stringMul(Precise.stringDiv(rawUnrealizedPnl, marginUsed), "100");
         String positionValueString = this.safeString(entry, "positionValue");
         String markPriceString = Precise.stringDiv(positionValueString, size);
         String marginString = null;
@@ -4343,24 +4150,20 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#setMarginMode
      * @description set margin mode (symbol)
      * @param {string} marginMode margin mode must be either [isolated, cross]
      * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -4368,14 +4171,14 @@ public class Hyperliquid extends HyperliquidApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Long leverage = this.safeInteger(parameters, "leverage");
+        Long leverage = this.safeInteger(params, "leverage");
         if (((leverage) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a leverage parameter"));
         }
         Long asset = this.parseToInt(((market) == null ? null : (market).get("baseId")));
         Boolean isCross = (java.util.Objects.equals(marginMode, "cross"));
         Long nonce = this.incrementingNonce();
-        Map<String, Object> params2 = this.omit(parameters, new ArrayList<String>(Arrays.asList("leverage")));
+        Map<String, Object> params2 = this.omit(params, new ArrayList<String>(Arrays.asList("leverage")));
         Map<String, Object> updateAction = new HashMap<String, Object>();
         updateAction.put("type", "updateLeverage");
         updateAction.put("asset", asset);
@@ -4409,22 +4212,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers
      * @param {string[]} [symbols] list of unified market symbols, all symbols must belong to the same dex for hip3 markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.dex] the hip3 dex to fetch the tiers from, inferred from the symbols when omitted
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
-    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, parameters)).thenApply(LeverageTiers::new);
+    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, params));
     }
 
-    private Object fetchLeverageTiersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LeverageTiers fetchLeverageTiersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4435,7 +4235,7 @@ public class Hyperliquid extends HyperliquidApi {
         if (((dexName) != null)) {
             (request).put("dex", dexName);
         }
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     {
         //         "universe": [
@@ -4457,11 +4257,11 @@ public class Hyperliquid extends HyperliquidApi {
         //         "collateralToken": 0
         //     }
         //
-        List<Object> universe = (List<Object>) (Object) (this.safeList(response, "universe", new ArrayList<Object>()));
-        List<Object> marginTables = (List<Object>) (Object) (this.safeList(response, "marginTables", new ArrayList<Object>()));
+        List<Object> universe = this.safeList(response, "universe", new ArrayList<Object>());
+        List<Object> marginTables = this.safeList(response, "marginTables", new ArrayList<Object>());
         Map<String, Object> tablesById = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (marginTables).size()); i++) {
-            List<Object> marginTable = (List<Object>) (Object) (this.safeList(marginTables, i, new ArrayList<Object>()));
+            List<Object> marginTable = this.safeList(marginTables, i, new ArrayList<Object>());
             String tableId = this.safeString(marginTable, 0L, "");
             (tablesById).put(tableId, this.safeDict(marginTable, 1L, new HashMap<String, Object>()));
         }
@@ -4474,7 +4274,7 @@ public class Hyperliquid extends HyperliquidApi {
             Map<String, Object> asset = this.safeDict(universe, i2, new HashMap<String, Object>());
             // the coin name resolves to the unified symbol, delisted assets have no market
             String marketId = this.coinToMarketId(this.safeString(asset, "name"));
-            Map<String, Object> market = this.safeDict(this.markets, marketId, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(this.markets, marketId, null);
             if (((market) == null)) {
                 continue;
             }
@@ -4483,7 +4283,7 @@ public class Hyperliquid extends HyperliquidApi {
                 continue;
             }
             Map<String, Object> assetTable = this.safeDict(tablesById, this.safeString(asset, "marginTableId"), new HashMap<String, Object>());
-            List<Object> marginTiers = (List<Object>) (Object) (this.safeList(assetTable, "marginTiers", (List<Object>) null));
+            List<Object> marginTiers = this.safeList(assetTable, "marginTiers", null);
             if (((marginTiers) == null)) {
                 // margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
                 Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -4495,7 +4295,7 @@ public class Hyperliquid extends HyperliquidApi {
             _m1.put("marginTiers", marginTiers);
             (tiers).put(symbol, this.parseMarketLeverageTiers(this.extend(asset, _m1), market));
         }
-        return tiers;
+        return new LeverageTiers(tiers);
     }
 
     public List<Object> parseMarketLeverageTiers(Object info, Map<String, Object> market) {
@@ -4511,7 +4311,7 @@ public class Hyperliquid extends HyperliquidApi {
         //         ]
         //     }
         //
-        List<Object> marginTiers = (List<Object>) (Object) (this.safeList(info, "marginTiers", new ArrayList<Object>()));
+        List<Object> marginTiers = this.safeList(info, "marginTiers", new ArrayList<Object>());
         List<Object> tiers = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (marginTiers).size()); i++) {
             Map<String, Object> tier = this.safeDict(marginTiers, i, new HashMap<String, Object>());
@@ -4534,21 +4334,16 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchLeverage
      * @description fetch the set leverage and margin mode for a swap market
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4556,7 +4351,7 @@ public class Hyperliquid extends HyperliquidApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new NotSupported((this.id + " fetchLeverage() supports swap markets only"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchLeverage", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchLeverage", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -4577,7 +4372,7 @@ public class Hyperliquid extends HyperliquidApi {
         //         "markPx": "70.58"
         //     }
         //
-        return this.parseLeverage(this.extend(new HashMap<String, Object>(), response), market);
+        return new Leverage(this.parseLeverage(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -4598,22 +4393,17 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#setLeverage
      * @description set the level of leverage for a market
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -4621,11 +4411,11 @@ public class Hyperliquid extends HyperliquidApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String marginMode = this.safeString(parameters, "marginMode", "cross");
+        String marginMode = this.safeString(params, "marginMode", "cross");
         Boolean isCross = (java.util.Objects.equals(marginMode, "cross"));
         Long asset = this.parseToInt(((market) == null ? null : (market).get("baseId")));
         Long nonce = this.incrementingNonce();
-        Map<String, Object> params2 = this.omit(parameters, "marginMode");
+        Map<String, Object> params2 = this.omit(params, "marginMode");
         Map<String, Object> updateAction = new HashMap<String, Object>();
         updateAction.put("type", "updateLeverage");
         updateAction.put("asset", asset);
@@ -4660,55 +4450,45 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#addMargin
      * @description add margin
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "add", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "add", params)).join());
     }
 
     /**
-     * @method
-     * @name hyperliquid#reduceMargin
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
      * @description remove margin from a position
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "reduce", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "reduce", params)).join());
     }
 
-    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -4722,10 +4502,10 @@ public class Hyperliquid extends HyperliquidApi {
         updateAction.put("asset", asset);
         updateAction.put("isBuy", true);
         updateAction.put("ntli", sz);
-        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams2(parameters, "modifyMargin", "vaultAddress", "subAccountAddress", null);
+        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams2(params, "modifyMargin", "vaultAddress", "subAccountAddress", null);
         String vaultAddressOption = ((_p0) == null ? null : (_p0).first());
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        Long expiresAfter = this.safeInteger(parameters, "expiresAfter");
+        Long expiresAfter = this.safeInteger(params, "expiresAfter");
         Map<String, Object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", updateAction);
@@ -4748,7 +4528,7 @@ public class Hyperliquid extends HyperliquidApi {
         //
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("code", this.safeString(response, "status"));
-        return this.extend(this.parseMarginModification(response, market), _m1);
+        return new MarginModification(this.extend(this.parseMarginModification(response, market), _m1));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -4772,17 +4552,13 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-between-sub-accounts
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from *spot, swap, main or a sub-account address*
      * @param {string} toAccount account to transfer to *swap, spot, main or a sub-account address*
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] spot <> swap only, moves the balance inside this vault or sub-account instead of the main account
      * @param {string} [params.type] main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger
      * @param {string} [params.method] main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount
@@ -4790,14 +4566,13 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {string} [params.sourceDex] sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot'
      * @param {string} [params.destinationDex] sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot'
      * @param {string} [params.user] sendAsset only, the master wallet address, defaults to walletAddress
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -4810,7 +4585,7 @@ public class Hyperliquid extends HyperliquidApi {
                 throw new NotSupported((this.id + " transfer() only support spot <> swap transfer"));
             }
             String strAmount = this.numberToString(amount);
-            String vaultAddressRaw = this.safeString2(parameters, "vaultAddress", "subAccountAddress");
+            String vaultAddressRaw = this.safeString2(params, "vaultAddress", "subAccountAddress");
             String vaultAddressFormatted = this.formatVaultAddress(vaultAddressRaw);
             if (((vaultAddressFormatted) != null)) {
                 strAmount = ((strAmount + " subaccount:") + vaultAddressFormatted);
@@ -4842,7 +4617,7 @@ public class Hyperliquid extends HyperliquidApi {
             // the sub-account branches below already hand back the unified structure; the
             // spot <> swap branch returned the raw acknowledgement, breaking the shape
             Map<String, Object> currency = this.safeCurrency(code, null);
-            return this.parseTransfer(transferResponse, currency);
+            return new TransferEntry(this.parseTransfer(transferResponse, currency));
         }
         // transfer between main account and subaccount
         Boolean isDeposit = false;
@@ -4856,10 +4631,10 @@ public class Hyperliquid extends HyperliquidApi {
             throw new NotSupported((this.id + " transfer() only support main <> subaccount transfer"));
         }
         this.checkAddress(subAccountAddress, null, null);
-        String transferType = this.safeString(parameters, "type");
+        String transferType = this.safeString(params, "type");
         // subAccountTransfer and subAccountSpotTransfer are rejected with "Action disabled when
         // unified account is active", a unified account has to move balances with sendAsset instead
-        Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(parameters, "transfer", "method", null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(params, "transfer", "method", null);
         String transferMethod = _arr1.first();
         Map<String, Object> paramsMethod = _arr1.second();
         Pair<String, Map<String, Object>> _arr2 = this.handlePublicAddress("transfer", paramsMethod);
@@ -4918,7 +4693,7 @@ public class Hyperliquid extends HyperliquidApi {
             //
             // {'response': {'type': 'default'}, 'status': 'ok'}
             //
-            return this.parseTransfer(sendAssetResponse, sendAssetCurrency);
+            return new TransferEntry(this.parseTransfer(sendAssetResponse, sendAssetCurrency));
         }
         // a standard account keeps separate perp and spot ledgers for sub-account transfers: subAccountTransfer
         // moves perp USD, while subAccountSpotTransfer moves spot tokens (USDC included) - pass
@@ -4941,7 +4716,7 @@ public class Hyperliquid extends HyperliquidApi {
             //
             // {'response': {'type': 'default'}, 'status': 'ok'}
             //
-            return this.parseTransfer(response, this.safeCurrency(code, null));
+            return new TransferEntry(this.parseTransfer(response, this.safeCurrency(code, null)));
         } else {
             // Transfer spot tokens (including spot USDC) with subAccountSpotTransfer - the api
             // expects the token as "NAME:tokenId", e.g. "USDC:0x6d1e7cde53ba9467b783cb7c530ce054"
@@ -4962,7 +4737,7 @@ public class Hyperliquid extends HyperliquidApi {
             request2.put("nonce", nonce);
             request2.put("signature", sig2);
             Map<String, Object> response2 = (this.privatePostExchange(request2)).join();
-            return this.parseTransfer(response2, currency2);
+            return new TransferEntry(this.parseTransfer(response2, currency2));
         }
     }
 
@@ -4984,25 +4759,20 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#withdraw
      * @description make a withdrawal (only support USDC)
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#initiate-a-withdrawal-request
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-or-withdraw-from-a-vault
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {string} [params.vaultAddress] vault address withdraw from
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -5011,7 +4781,7 @@ public class Hyperliquid extends HyperliquidApi {
         if (!java.util.Objects.equals((code).toUpperCase(), "USDC")) {
             throw new NotSupported((this.id + " withdraw() only support USDC"));
         }
-        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams(parameters, "withdraw", "vaultAddress", null);
+        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams(params, "withdraw", "vaultAddress", null);
         String vaultAddressOption = ((_p0) == null ? null : (_p0).first());
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long nonce = this.incrementingNonce();
@@ -5048,7 +4818,7 @@ public class Hyperliquid extends HyperliquidApi {
         request.put("nonce", nonce);
         request.put("signature", sig);
         Map<String, Object> response = (this.privatePostExchange(request)).join();
-        return this.parseTransaction(response, (Map<String, Object>) null);
+        return new Transaction(this.parseTransaction(response, null));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -5068,7 +4838,7 @@ public class Hyperliquid extends HyperliquidApi {
         //
         Long timestamp = this.safeInteger(transaction, "time");
         Map<String, Object> delta = this.safeDict(transaction, "delta", new HashMap<String, Object>());
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Long feeCost = this.safeInteger(delta, "fee");
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -5106,25 +4876,20 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchTradingFee
      * @description fetch the trading fees for a market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @param {string} [params.subAccountAddress] sub account user address
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTradingFee", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTradingFee", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Map<String, Object> market = this.market(symbol);
@@ -5170,7 +4935,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> data = new HashMap<String, Object>();
         data.put("userCrossRate", this.safeString(response, "userCrossRate"));
         data.put("userAddRate", this.safeString(response, "userAddRate"));
-        return this.parseTradingFee(data, market);
+        return new TradingFeeInterface(this.parseTradingFee(data, market));
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -5221,29 +4986,24 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest ledger entry
      * @param {int} [limit] max number of ledger entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest ledger entry
      * @param {string} [params.subAccountAddress] sub account user address
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String userAddress = null;
-        Map<String, Object> params2 = (Map<String, Object>) null;
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchLedger", parameters);
+        Map<String, Object> params2 = null;
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchLedger", params);
         userAddress = _arr0.first();
         params2 = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -5272,7 +5032,7 @@ public class Hyperliquid extends HyperliquidApi {
         // ]
         //
         List<Object> rows = this.infoList(response);
-        return this.parseLedger(rows, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(rows, null, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -5289,7 +5049,7 @@ public class Hyperliquid extends HyperliquidApi {
         //
         Long timestamp = this.safeInteger(item, "time");
         Map<String, Object> delta = this.safeDict(item, "delta", new HashMap<String, Object>());
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Long feeCost = this.safeInteger(delta, "fee");
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -5326,30 +5086,23 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchDeposits
      * @description fetch all deposits made to an account
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch withdrawals for
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {string} [params.vaultAddress] vault address
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String userAddress = null;
-        Map<String, Object> params2 = (Map<String, Object>) null;
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchDepositsWithdrawals", parameters);
+        Map<String, Object> params2 = null;
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchDepositsWithdrawals", params);
         userAddress = _arr0.first();
         params2 = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -5387,7 +5140,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         if (((vaultAddress) == null)) {
             List<Object> filtered = (List<Object>) (this.filterByArray(records, "type", new ArrayList<String>(Arrays.asList("deposit")), false));
-            return this.parseTransactions(filtered, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTransactions(filtered, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
         }
         List<Object> deposits = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (records).size()); i++) {
@@ -5399,34 +5152,27 @@ public class Hyperliquid extends HyperliquidApi {
                 }
             }
         }
-        return this.parseTransactions(deposits, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(deposits, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchWithdrawals
      * @description fetch all withdrawals made from an account
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch withdrawals for
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {string} [params.vaultAddress] vault address
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String userAddress = null;
-        Map<String, Object> params2 = (Map<String, Object>) null;
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchDepositsWithdrawals", parameters);
+        Map<String, Object> params2 = null;
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchDepositsWithdrawals", params);
         userAddress = _arr0.first();
         params2 = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -5461,7 +5207,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         if (((vaultAddress) == null)) {
             List<Object> filtered = (List<Object>) (this.filterByArray(records, "type", new ArrayList<String>(Arrays.asList("withdraw")), false));
-            return this.parseTransactions(filtered, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTransactions(filtered, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
         }
         List<Object> withdrawals = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (records).size()); i++) {
@@ -5473,24 +5219,22 @@ public class Hyperliquid extends HyperliquidApi {
                 }
             }
         }
-        return this.parseTransactions(withdrawals, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(withdrawals, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOpenInterests
      * @description Retrieves the open interest for a list of symbols
      * @param {string[]} [symbols] Unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @param {string} [params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5500,31 +5244,28 @@ public class Hyperliquid extends HyperliquidApi {
         if (((dexName) != null)) {
             (request).put("dex", dexName);
         }
-        List<Object> swapMarkets = (List<Object>) (Object) ((this.fetchSwapMarkets(this.extend(request, parameters))).join());
-        return (Map<String, Object>) (Object) (this.parseOpenInterests(swapMarkets, symbolsNormalized));
+        List<Object> swapMarkets = (List<Object>) (Object) ((this.fetchSwapMarkets(this.extend(request, params))).join());
+        return new OpenInterests((Map<String, Object>) (Object) (this.parseOpenInterests(swapMarkets, symbolsNormalized)));
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String symbolValue = this.symbol(symbol);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> ois = (this.fetchOpenInterests(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
-        Map<String, Object> openInterest = this.safeDict(ois, symbolValue, (Map<String, Object>) null);
-        return openInterest;
+        Map<String, Object> ois = (this.fetchOpenInterests(new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
+        Map<String, Object> openInterest = this.safeDict(ois, symbolValue, null);
+        return new OpenInterest(openInterest);
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -5563,30 +5304,25 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subAccountAddress] sub account user address
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchFundingHistory", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchFundingHistory", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -5618,7 +5354,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     }
         // ]
         //
-        return this.parseIncomes(response, market, since, limit);
+        return BaseExchange.toArray(this.parseIncomes(response, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -5638,7 +5374,7 @@ public class Hyperliquid extends HyperliquidApi {
         //
         String id = this.safeString(income, "hash");
         Long timestamp = this.safeInteger(income, "time");
-        Map<String, Object> delta = this.safeDict(income, "delta", (Map<String, Object>) null);
+        Map<String, Object> delta = this.safeDict(income, "delta", null);
         String coin = this.safeString(delta, "coin");
         String marketId = null;
         if (((coin) != null)) {
@@ -5661,19 +5397,16 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#reserveRequestWeight
      * @description Instead of trading to increase the address based rate limits, this action allows reserving additional actions for 0.0005 USDC per request. The cost is paid from the Perps balance.
      * @param {number} weight the weight to reserve, 1 weight = 1 action, 0.0005 USDC per action
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> reserveRequestWeight(Double weight, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reserveRequestWeightCore(weight, parameters));
+    public CompletableFuture<Map<String, Object>> reserveRequestWeight(Double weight, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reserveRequestWeightCore(weight, params));
     }
 
-    private Map<String, Object> reserveRequestWeightCore(Double weight, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> reserveRequestWeightCore(Double weight, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long nonce = this.incrementingNonce();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("nonce", nonce);
@@ -5683,25 +5416,22 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
         (request).put("action", action);
         (request).put("signature", signature);
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
         return response;
     }
 
     /**
-     * @method
-     * @name hyperliquid#setFundingPremiumFormulas
      * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
      * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> setFundingPremiumFormulas(Map<String, Object> formulas, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setFundingPremiumFormulasCore(formulas, parameters));
+    public CompletableFuture<Map<String, Object>> setFundingPremiumFormulas(Map<String, Object> formulas, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setFundingPremiumFormulasCore(formulas, params));
     }
 
-    private Map<String, Object> setFundingPremiumFormulasCore(Map<String, Object> formulas, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setFundingPremiumFormulasCore(Map<String, Object> formulas, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> formulaIds = new HashMap<String, Object>();
         formulaIds.put("impactMid", "m");
@@ -5717,7 +5447,7 @@ public class Hyperliquid extends HyperliquidApi {
             if (((formulaId) == null)) {
                 throw new BadRequest(((((this.id + " setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ") + formula) + " for ") + key));
             }
-            Map<String, Object> market = this.safeDict(this.markets, key, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(this.markets, key, null);
             String asset = this.safeString(market, "baseName", key);
             (formulasByAsset).put(asset, formulaId);
         }
@@ -5749,7 +5479,7 @@ public class Hyperliquid extends HyperliquidApi {
         //         }
         //     }
         //
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
         return response;
     }
 
@@ -5772,22 +5502,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#approveAgent
      * @description approves an API wallet (agent) that can trade on behalf of the account but can not withdraw, the request must be signed with the private key of the main wallet, not with the one of an API wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets#api-wallets
      * @param {string} agentAddress the address of the API wallet to approve
      * @param {string} [agentName] the name of the API wallet, an account has a single unnamed API wallet, which is replaced when another unnamed one is approved, and up to 3 named ones, append ' valid_until <timestamp in ms>' to the name to set an expiration of at most 180 days
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> approveAgent(String agentAddress, String agentName, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.approveAgentCore(agentAddress, agentName, parameters));
+    public CompletableFuture<Map<String, Object>> approveAgent(String agentAddress, String agentName, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.approveAgentCore(agentAddress, agentName, params));
     }
 
-    private Map<String, Object> approveAgentCore(String agentAddress, String agentName, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> approveAgentCore(String agentAddress, String agentName, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long nonce = this.incrementingNonce();
         Boolean isSandboxMode = this.safeBool(this.options, "sandboxMode", false);
         String hyperliquidChain = (((Boolean.TRUE.equals(isSandboxMode))) ? ("Testnet") : ("Mainnet"));
@@ -5820,69 +5547,59 @@ public class Hyperliquid extends HyperliquidApi {
         //         }
         //     }
         //
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
         return response;
     }
 
     /**
-     * @method
-     * @name hyperliquid#noop
      * @description sends an action that does nothing but marks the nonce as used, which invalidates a pending request sent with the same nonce, it can be a more effective way to cancel in-flight orders than a cancel
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop
      * @param {int} [nonce] the nonce to mark as used, a new one is generated when omitted
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault or sub-account address to send the action for
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> noop(Long nonce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.noopCore(nonce, parameters));
+    public CompletableFuture<Map<String, Object>> noop(Long nonce, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.noopCore(nonce, params));
     }
 
-    private Map<String, Object> noopCore(Long nonce, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> noopCore(Long nonce, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("type", "noop");
-        return (this.postL1Action(action, nonce, parameters)).join();
+        return (this.postL1Action(action, nonce, params)).join();
     }
 
     /**
-     * @method
-     * @name hyperliquid#claimRewards
      * @description claims the rewards earned by the account
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#claim-rewards
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> claimRewards(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.claimRewardsCore(parameters));
+    public CompletableFuture<Map<String, Object>> claimRewards(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.claimRewardsCore(params));
     }
 
-    private Map<String, Object> claimRewardsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> claimRewardsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("type", "claimRewards");
-        return (this.postL1Action(action, null, parameters)).join();
+        return (this.postL1Action(action, null, params)).join();
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hyperliquid#postL1Action
      * @description signs an L1 action that has no market or order data and posts it to the exchange endpoint
      * @param {object} action the action to sign and send
      * @param {int} [nonce] the nonce to sign with, a new one is generated when omitted
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault or sub-account address to send the action for
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> postL1Action(Map<String, Object> action, Long nonce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.postL1ActionCore(action, nonce, parameters));
+    public CompletableFuture<Map<String, Object>> postL1Action(Map<String, Object> action, Long nonce, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.postL1ActionCore(action, nonce, params));
     }
 
-    private Map<String, Object> postL1ActionCore(Map<String, Object> action, Long nonce, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> postL1ActionCore(Map<String, Object> action, Long nonce, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long requestNonce = (((((nonce) == null))) ? (this.incrementingNonce()) : (nonce));
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "createOrder", "vaultAddress", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "createOrder", "vaultAddress", null);
         String vaultAddressOption = _arr0.first();
         Map<String, Object> paramsVault = _arr0.second();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
@@ -5907,21 +5624,18 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#usdSend
      * @description sends USDC from the perp balance to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer
      * @param {float} amount the amount of USDC to send
      * @param {string} address the address to send to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> usdSend(Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.usdSendCore(amount, address, parameters));
+    public CompletableFuture<Map<String, Object>> usdSend(Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.usdSendCore(amount, address, params));
     }
 
-    private Map<String, Object> usdSendCore(Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> usdSendCore(Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkAddress(address, null, null);
         Long nonce = this.incrementingNonce();
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -5942,26 +5656,23 @@ public class Hyperliquid extends HyperliquidApi {
         message.put("destination", address);
         message.put("amount", this.numberToString(amount));
         message.put("time", nonce);
-        return (this.postUserSignedAction("usdSend", "HyperliquidTransaction:UsdSend", messageTypes, message, nonce, parameters)).join();
+        return (this.postUserSignedAction("usdSend", "HyperliquidTransaction:UsdSend", messageTypes, message, nonce, params)).join();
     }
 
     /**
-     * @method
-     * @name hyperliquid#spotSend
      * @description sends a spot asset to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer
      * @param {string} code unified currency code of the asset to send
      * @param {float} amount the amount to send
      * @param {string} address the address to send to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> spotSend(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.spotSendCore(code, amount, address, parameters));
+    public CompletableFuture<Map<String, Object>> spotSend(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.spotSendCore(code, amount, address, params));
     }
 
-    private Map<String, Object> spotSendCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> spotSendCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5991,24 +5702,21 @@ public class Hyperliquid extends HyperliquidApi {
         message.put("token", ((this.safeString(currencyInfo, "name", "") + ":") + this.safeString(currencyInfo, "tokenId", "")));
         message.put("amount", this.numberToString(amount));
         message.put("time", nonce);
-        return (this.postUserSignedAction("spotSend", "HyperliquidTransaction:SpotSend", messageTypes, message, nonce, parameters)).join();
+        return (this.postUserSignedAction("spotSend", "HyperliquidTransaction:SpotSend", messageTypes, message, nonce, params)).join();
     }
 
     /**
-     * @method
-     * @name hyperliquid#stakingDeposit
      * @description moves HYPE from the spot balance into the staking balance, where it can be delegated to validators or used to pay priority fees, the request must be signed with the private key of the main wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking
      * @param {float} amount the amount of HYPE to move into staking
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> stakingDeposit(Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.stakingDepositCore(amount, parameters));
+    public CompletableFuture<Map<String, Object>> stakingDeposit(Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.stakingDepositCore(amount, params));
     }
 
-    private Map<String, Object> stakingDepositCore(Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> stakingDepositCore(Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long nonce = this.incrementingNonce();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -6024,24 +5732,21 @@ public class Hyperliquid extends HyperliquidApi {
         message.put("hyperliquidChain", this.hyperliquidChainName());
         message.put("wei", this.hypeToWei(amount));
         message.put("nonce", nonce);
-        return (this.postUserSignedAction("cDeposit", "HyperliquidTransaction:CDeposit", messageTypes, message, nonce, parameters)).join();
+        return (this.postUserSignedAction("cDeposit", "HyperliquidTransaction:CDeposit", messageTypes, message, nonce, params)).join();
     }
 
     /**
-     * @method
-     * @name hyperliquid#stakingWithdraw
      * @description moves HYPE from the staking balance back to the spot balance, the amount goes through a 7 day unstaking queue, the request must be signed with the private key of the main wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking
      * @param {float} amount the amount of HYPE to move out of staking
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> stakingWithdraw(Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.stakingWithdrawCore(amount, parameters));
+    public CompletableFuture<Map<String, Object>> stakingWithdraw(Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.stakingWithdrawCore(amount, params));
     }
 
-    private Map<String, Object> stakingWithdrawCore(Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> stakingWithdrawCore(Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long nonce = this.incrementingNonce();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -6057,27 +5762,24 @@ public class Hyperliquid extends HyperliquidApi {
         message.put("hyperliquidChain", this.hyperliquidChainName());
         message.put("wei", this.hypeToWei(amount));
         message.put("nonce", nonce);
-        return (this.postUserSignedAction("cWithdraw", "HyperliquidTransaction:CWithdraw", messageTypes, message, nonce, parameters)).join();
+        return (this.postUserSignedAction("cWithdraw", "HyperliquidTransaction:CWithdraw", messageTypes, message, nonce, params)).join();
     }
 
     /**
-     * @method
-     * @name hyperliquid#tokenDelegate
      * @description delegates HYPE of the staking balance to a validator, or undelegates it, a delegation is locked for 1 day, the request must be signed with the private key of the main wallet
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator
      * @param {string} validator the address of the validator
      * @param {float} amount the amount of HYPE to delegate or undelegate
      * @param {boolean} [isUndelegate] true to undelegate, false (default) to delegate
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> tokenDelegate(String validator, Double amount, Boolean isUndelegate, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.tokenDelegateCore(validator, amount, isUndelegate, parameters));
+    public CompletableFuture<Map<String, Object>> tokenDelegate(String validator, Double amount, Boolean isUndelegate, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.tokenDelegateCore(validator, amount, isUndelegate, params));
     }
 
-    private Map<String, Object> tokenDelegateCore(String validator, Double amount, Boolean isUndelegate, Map<String, Object> parameters) {
+    private Map<String, Object> tokenDelegateCore(String validator, Double amount, Boolean isUndelegate, Map<String, Object> params) {
         if (isUndelegate == null) { isUndelegate = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkAddress(validator, null, null);
         Long nonce = this.incrementingNonce();
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -6102,13 +5804,10 @@ public class Hyperliquid extends HyperliquidApi {
         message.put("wei", this.hypeToWei(amount));
         message.put("isUndelegate", isUndelegate);
         message.put("nonce", nonce);
-        return (this.postUserSignedAction("tokenDelegate", "HyperliquidTransaction:TokenDelegate", messageTypes, message, nonce, parameters)).join();
+        return (this.postUserSignedAction("tokenDelegate", "HyperliquidTransaction:TokenDelegate", messageTypes, message, nonce, params)).join();
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hyperliquid#hyperliquidChainName
      * @description the chain name that user-signed actions are signed for
      * @returns {string} 'Testnet' in sandbox mode, 'Mainnet' otherwise
      */
@@ -6118,9 +5817,6 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hyperliquid#hypeToWei
      * @description converts an amount of HYPE to wei, the unit used by the staking actions, HYPE has 8 decimals
      * @param {float} amount the amount of HYPE
      * @returns {int} the amount in wei
@@ -6130,24 +5826,20 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hyperliquid#postUserSignedAction
      * @description signs a user-signed action with the EIP-712 types given and posts it to the exchange endpoint
      * @param {string} actionType the type of the action
      * @param {string} primaryType the EIP-712 primary type of the message
      * @param {object[]} messageTypes the EIP-712 fields of the message
      * @param {object} message the message to sign, its fields are sent as the action
      * @param {int} nonce the nonce of the request
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> postUserSignedAction(String actionType, String primaryType, List<Object> messageTypes, Map<String, Object> message, Long nonce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.postUserSignedActionCore(actionType, primaryType, messageTypes, message, nonce, parameters));
+    public CompletableFuture<Map<String, Object>> postUserSignedAction(String actionType, String primaryType, List<Object> messageTypes, Map<String, Object> message, Long nonce, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.postUserSignedActionCore(actionType, primaryType, messageTypes, message, nonce, params));
     }
 
-    private Map<String, Object> postUserSignedActionCore(String actionType, String primaryType, List<Object> messageTypes, Map<String, Object> message, Long nonce, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> postUserSignedActionCore(String actionType, String primaryType, List<Object> messageTypes, Map<String, Object> message, Long nonce, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> types = new HashMap<String, Object>();
         (types).put(primaryType, messageTypes);
         Map<String, Object> signature = this.signUserSignedAction(types, message);
@@ -6167,27 +5859,24 @@ public class Hyperliquid extends HyperliquidApi {
         //         }
         //     }
         //
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
         return response;
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchApprovedBuilders
      * @description fetch the addresses of the builders the user approved a builder fee for
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {string[]} a list of builder addresses
      */
-    public CompletableFuture<List<String>> fetchApprovedBuilders(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchApprovedBuildersCore(parameters));
+    public CompletableFuture<List<String>> fetchApprovedBuilders(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchApprovedBuildersCore(params));
     }
 
-    private List<String> fetchApprovedBuildersCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String userAddress = this.safeString(this.handlePublicAddress("fetchApprovedBuilders", parameters), 0L);
-        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchApprovedBuilders", parameters), 1L, new HashMap<String, Object>());
+    private List<String> fetchApprovedBuildersCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String userAddress = this.safeString(this.handlePublicAddress("fetchApprovedBuilders", params), 0L);
+        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchApprovedBuilders", params), 1L, new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "approvedBuilders");
         request.put("user", userAddress);
@@ -6196,7 +5885,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
         //
         List<Object> rows = this.infoList(response);
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             String item = this.safeString(rows, i);
             if (((item) != null)) {
@@ -6207,25 +5896,22 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchVaultDetails
      * @description fetch the details of a vault, its leader, description, portfolio history, apr and followers
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-details-for-a-vault
      * @param {string} vaultAddress the address of the vault
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] a user address, when provided the response includes the state of that user as a follower of the vault
      * @returns {object} the vault details as returned by the exchange
      */
-    public CompletableFuture<Map<String, Object>> fetchVaultDetails(String vaultAddress, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchVaultDetailsCore(vaultAddress, parameters));
+    public CompletableFuture<Map<String, Object>> fetchVaultDetails(String vaultAddress, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchVaultDetailsCore(vaultAddress, params));
     }
 
-    private Map<String, Object> fetchVaultDetailsCore(String vaultAddress, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchVaultDetailsCore(String vaultAddress, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "vaultDetails");
         request.put("vaultAddress", vaultAddress);
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     {
         //         "name": "Test",
@@ -6252,22 +5938,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchStakingDelegations
      * @description fetch the amounts of HYPE the user delegated to each validator
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of delegations as returned by the exchange
      */
-    public CompletableFuture<List<Object>> fetchStakingDelegations(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStakingDelegationsCore(parameters));
+    public CompletableFuture<List<Object>> fetchStakingDelegations(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStakingDelegationsCore(params));
     }
 
-    private List<Object> fetchStakingDelegationsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingDelegations", parameters), 0L);
-        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingDelegations", parameters), 1L, new HashMap<String, Object>());
+    private List<Object> fetchStakingDelegationsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingDelegations", params), 0L);
+        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingDelegations", params), 1L, new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "delegations");
         request.put("user", userAddress);
@@ -6285,22 +5968,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchStakingSummary
      * @description fetch the staking balances of the user, the undelegated amount is the one priority fees are paid from
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object} the staking summary as returned by the exchange
      */
-    public CompletableFuture<Map<String, Object>> fetchStakingSummary(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStakingSummaryCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchStakingSummary(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStakingSummaryCore(params));
     }
 
-    private Map<String, Object> fetchStakingSummaryCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingSummary", parameters), 0L);
-        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingSummary", parameters), 1L, new HashMap<String, Object>());
+    private Map<String, Object> fetchStakingSummaryCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingSummary", params), 0L);
+        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingSummary", params), 1L, new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "delegatorSummary");
         request.put("user", userAddress);
@@ -6317,22 +5997,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchStakingHistory
      * @description fetch the history of the staking deposits, withdrawals, delegations and undelegations of the user
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking events as returned by the exchange
      */
-    public CompletableFuture<List<Object>> fetchStakingHistory(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStakingHistoryCore(parameters));
+    public CompletableFuture<List<Object>> fetchStakingHistory(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStakingHistoryCore(params));
     }
 
-    private List<Object> fetchStakingHistoryCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingHistory", parameters), 0L);
-        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingHistory", parameters), 1L, new HashMap<String, Object>());
+    private List<Object> fetchStakingHistoryCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingHistory", params), 0L);
+        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingHistory", params), 1L, new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "delegatorHistory");
         request.put("user", userAddress);
@@ -6356,22 +6033,19 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchStakingRewards
      * @description fetch the staking rewards earned by the user
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking rewards as returned by the exchange
      */
-    public CompletableFuture<List<Object>> fetchStakingRewards(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStakingRewardsCore(parameters));
+    public CompletableFuture<List<Object>> fetchStakingRewards(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStakingRewardsCore(params));
     }
 
-    private List<Object> fetchStakingRewardsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingRewards", parameters), 0L);
-        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingRewards", parameters), 1L, new HashMap<String, Object>());
+    private List<Object> fetchStakingRewardsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String userAddress = this.safeString(this.handlePublicAddress("fetchStakingRewards", params), 0L);
+        Map<String, Object> paramsPublicAddress = this.safeDict(this.handlePublicAddress("fetchStakingRewards", params), 1L, new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "delegatorRewards");
         request.put("user", userAddress);
@@ -6389,21 +6063,17 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchAccounts
      * @description fetch the sub-accounts of a master account
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] the master account address, will default to this.walletAddress if not provided
-     * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchAccounts", parameters);
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchAccounts", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -6436,7 +6106,7 @@ public class Hyperliquid extends HyperliquidApi {
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             (result).add(this.parseAccount(this.safeDict(rows, i, new HashMap<String, Object>())));
         }
-        return result;
+        return BaseExchange.toArray(result, Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -6450,25 +6120,21 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchCrossBorrowRates
      * @description fetch the borrow interest rates of all currencies of the borrow/lend protocol
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    public CompletableFuture<CrossBorrowRates> fetchCrossBorrowRates(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRatesCore(parameters)).thenApply(CrossBorrowRates::new);
+    public CompletableFuture<CrossBorrowRates> fetchCrossBorrowRates(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRatesCore(params));
     }
 
-    private Object fetchCrossBorrowRatesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private CrossBorrowRates fetchCrossBorrowRatesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "allBorrowLendReserveStates");
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     [
         //         [
@@ -6489,32 +6155,27 @@ public class Hyperliquid extends HyperliquidApi {
         List<Object> rows = this.infoList(response);
         Map<String, Object> rates = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
-            List<Object> reserve = (List<Object>) (Object) (this.safeList(rows, i, new ArrayList<Object>()));
+            List<Object> reserve = this.safeList(rows, i, new ArrayList<Object>());
             Map<String, Object> reserveState = this.safeDict(reserve, 1L, new HashMap<String, Object>());
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("token", this.safeString(reserve, 0L));
-            Map<String, Object> rate = this.parseBorrowRate(this.extend(reserveState, _m0), (Map<String, Object>) null);
+            Map<String, Object> rate = this.parseBorrowRate(this.extend(reserveState, _m0), null);
             String code = this.safeString(rate, "currency", "");
             (rates).put(code, rate);
         }
-        return rates;
+        return new CrossBorrowRates(rates);
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchCrossBorrowRate
      * @description fetch the borrow interest rate of a currency of the borrow/lend protocol
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    public CompletableFuture<CrossBorrowRate> fetchCrossBorrowRate(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRateCore(code, parameters)).thenApply(CrossBorrowRate::new);
+    public CompletableFuture<CrossBorrowRate> fetchCrossBorrowRate(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRateCore(code, params));
     }
 
-    private Object fetchCrossBorrowRateCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private CrossBorrowRate fetchCrossBorrowRateCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6522,7 +6183,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "borrowLendReserveState");
         request.put("token", this.parseToInt(((currency) == null ? null : (currency).get("id"))));
-        Object response = (this.publicPostInfo(this.extend(request, parameters))).join();
+        Object response = (this.publicPostInfo(this.extend(request, params))).join();
         //
         //     {
         //         "borrowYearlyRate": "0.05",
@@ -6537,13 +6198,10 @@ public class Hyperliquid extends HyperliquidApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("token", ((currency) == null ? null : (currency).get("id")));
-        return this.parseBorrowRate(this.extend((Map<String, Object>) (Object) (response), _m0), currency);
+        return new CrossBorrowRate(this.parseBorrowRate(this.extend((Map<String, Object>) (Object) (response), _m0), currency));
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hyperliquid#tokenIndexToCurrencyCode
      * @description resolves the index of a spot token, as used by the borrow/lend endpoints, to its unified currency code
      * @param {string} tokenIndex the index of the token
      * @returns {string} the unified currency code
@@ -6593,28 +6251,23 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#fetchBorrowInterest
      * @description fetch the interest owed by the user for the currencies borrowed from the borrow/lend protocol
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state
-     * @param {string} [code] unified currency code
      * @param {string} [symbol] not used by hyperliquid fetchBorrowInterest
      * @param {int} [since] not used by hyperliquid fetchBorrowInterest, the exchange returns the current state only
      * @param {int} [limit] the maximum number of structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
-     * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
-    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, params));
     }
 
-    private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<BorrowInterest> fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchBorrowInterest", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchBorrowInterest", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -6636,10 +6289,10 @@ public class Hyperliquid extends HyperliquidApi {
         //         "healthFactor": null
         //     }
         //
-        List<Object> tokenToState = (List<Object>) (Object) (this.safeList(response, "tokenToState", new ArrayList<Object>()));
+        List<Object> tokenToState = this.safeList(response, "tokenToState", new ArrayList<Object>());
         List<Object> interests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (tokenToState).size()); i++) {
-            List<Object> tokenState = (List<Object>) (Object) (this.safeList(tokenToState, i, new ArrayList<Object>()));
+            List<Object> tokenState = this.safeList(tokenToState, i, new ArrayList<Object>());
             Map<String, Object> state = this.safeDict(tokenState, 1L, new HashMap<String, Object>());
             Map<String, Object> borrow = this.safeDict(state, "borrow", new HashMap<String, Object>());
             // tokens that are only supplied have nothing borrowed
@@ -6650,7 +6303,7 @@ public class Hyperliquid extends HyperliquidApi {
             }
         }
         List<Object> parsed = this.parseBorrowInterests(interests, null);
-        return this.filterByCurrencySinceLimit(parsed, code, null, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(parsed, code, null, limit, false), BorrowInterest.class, BorrowInterest::new);
     }
 
     public Map<String, Object> parseBorrowInterest(Map<String, Object> info, Map<String, Object> market) {
@@ -6679,34 +6332,31 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @method
-     * @name hyperliquid#createSubAccount
      * @description creates a sub-account under the main account
      * @param {string} name the name of the sub-account
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.expiresAfter] time in ms after which the sub-account will expire
      * @returns {object} a response object
      */
-    public CompletableFuture<Map<String, Object>> createSubAccount(String name, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSubAccountCore(name, parameters));
+    public CompletableFuture<Map<String, Object>> createSubAccount(String name, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSubAccountCore(name, params));
     }
 
-    private Map<String, Object> createSubAccountCore(String name, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> createSubAccountCore(String name, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long nonce = this.incrementingNonce();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("nonce", nonce);
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("type", "createSubAccount");
         action.put("name", name);
-        Long expiresAfter = this.safeInteger(parameters, "expiresAfter");
+        Long expiresAfter = this.safeInteger(params, "expiresAfter");
         if (((expiresAfter) != null)) {
             (request).put("expiresAfter", expiresAfter);
         }
         Map<String, Object> signature = this.signL1Action(action, nonce, null, expiresAfter);
         (request).put("action", action);
         (request).put("signature", signature);
-        Map<String, Object> response = (this.privatePostExchange(this.extend(request, this.omit(parameters, "expiresAfter")))).join();
+        Map<String, Object> response = (this.privatePostExchange(this.extend(request, this.omit(params, "expiresAfter")))).join();
         return response;
     }
 
@@ -6731,8 +6381,8 @@ public class Hyperliquid extends HyperliquidApi {
         return address;
     }
 
-    public Pair<String, Map<String, Object>> handlePublicAddress(String methodName, Map<String, Object> parameters) {
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress", null);
+    public Pair<String, Map<String, Object>> handlePublicAddress(String methodName, Map<String, Object> params) {
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, methodName, "user", "subAccountAddress", null);
         String userAux = _arr0.first();
         Map<String, Object> paramsUser = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
@@ -6753,7 +6403,7 @@ public class Hyperliquid extends HyperliquidApi {
             return null;
         }
         Map<String, Object> hi3TokensByname = this.safeDict(this.options, "hip3TokensByName", new HashMap<String, Object>());
-        Map<String, Object> hip3Dict = this.safeDict(hi3TokensByname, coin, (Map<String, Object>) null);
+        Map<String, Object> hip3Dict = this.safeDict(hi3TokensByname, coin, null);
         if (((hip3Dict) != null)) {
             String quote = this.safeString(hip3Dict, "quote", "USDC");
             String code = this.safeString(hip3Dict, "code", coin);
@@ -6803,7 +6453,7 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             Map<String, Object> responsePayload = this.safeDict(response, "response", new HashMap<String, Object>());
             Map<String, Object> data = this.safeDict(responsePayload, "data", new HashMap<String, Object>());
-            List<Object> statuses = (List<Object>) (Object) (this.safeList(data, "statuses", new ArrayList<Object>()));
+            List<Object> statuses = this.safeList(data, "statuses", new ArrayList<Object>());
             for (int i = 0; i < (int) ((long) (statuses).size()); i++) {
                 String statusError = this.safeString(((statuses) == null || (i) < 0 || (i) >= (statuses).size() ? null : (statuses).get(i)), "error");
                 if (((statusError) != null)) {
@@ -6831,10 +6481,10 @@ public class Hyperliquid extends HyperliquidApi {
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
@@ -6842,7 +6492,7 @@ public class Hyperliquid extends HyperliquidApi {
         }
         String url = ((this.implodeHostname(apiUrl) + "/") + path);
         Boolean isPost = (java.util.Objects.equals(method, "POST"));
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         if (Boolean.TRUE.equals(isPost)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("Content-Type", "application/json");
@@ -6850,7 +6500,7 @@ public class Hyperliquid extends HyperliquidApi {
         }
         String requestBody = null;
         if (Boolean.TRUE.equals(isPost)) {
-            requestBody = this.json(parameters);
+            requestBody = this.json(params);
         }
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("url", url);
@@ -6860,9 +6510,9 @@ public class Hyperliquid extends HyperliquidApi {
         return _m1;
     }
 
-    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object parameters, Map<String, Object> config) {
+    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object params, Map<String, Object> config) {
         if (config == null) { config = new HashMap<String, Object>(); }
-        String type = this.safeString(parameters, "type");
+        String type = this.safeString(params, "type");
         if ((((((config) != null && (config).containsKey("byType")))) && ((((type) != null))))) {
             Map<String, Object> byType = this.safeDict(config, "byType", new HashMap<String, Object>());
             if (((byType) != null && (byType).containsKey(type))) {
@@ -6872,10 +6522,10 @@ public class Hyperliquid extends HyperliquidApi {
         return this.safeNumber(config, "cost", 1L);
     }
 
-    public Pair<Map<String, Object>, Map<String, Object>> parseCreateEditOrderArgs(String id, String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<Map<String, Object>, Map<String, Object>> parseCreateEditOrderArgs(String id, String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(parameters, "createOrder", "vaultAddress", "subAccountAddress", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, "createOrder", "vaultAddress", "subAccountAddress", null);
         String vaultAddressOption = _arr0.first();
         Map<String, Object> params2 = _arr0.second();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
@@ -6902,8 +6552,6 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @ignore
-     * @method
      * @description narrows an info endpoint response for a request type that answers with a JSON array
      * @param {object|object[]|string} response the info endpoint response
      * @returns {object[]} the response array, or an empty array for any other response
@@ -6911,7 +6559,7 @@ public class Hyperliquid extends HyperliquidApi {
     public List<Object> infoList(Object response) {
         List<Object> result = new ArrayList<Object>();
         if (((response) instanceof List)) {
-            result = (List<Object>) (Object) (response);
+            result = (List<Object>) (response);
         }
         return result;
     }

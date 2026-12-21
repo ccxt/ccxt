@@ -603,9 +603,7 @@ public partial class kalshi : Exchange
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         bool? exchangeSpecificPostOnly = this.safeBool(parameters, "post_only", false);
-        IList<object> _tuple2 = this.handlePostOnly(false, (exchangeSpecificPostOnly == true), parameters);
-        bool? postOnly = ((bool?)_tuple2[0]);
-        IDictionary<string, object> rest = ((IDictionary<string, object>)_tuple2[1]);
+        (bool? postOnly, IDictionary<string, object> rest) = this.handlePostOnly(false, (exchangeSpecificPostOnly == true), parameters);
         string tif = this.safeStringUpper(rest, "timeInForce", "GTC");
         string timeInForce = this.safeString(rest, "time_in_force", this.safeString((this.options != null && this.options.ContainsKey("timeInForce") ? this.options["timeInForce"] : null), tif));
         bool immediate = (((timeInForce == "immediate_or_cancel")) || ((timeInForce == "fill_or_kill")));
@@ -829,7 +827,11 @@ public partial class kalshi : Exchange
 
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
-        if (((((code >= 400L)) && ((response != null))) && ((response != null))))
+        if ((((response == null)) || ((response == null))))
+        {
+            return null;
+        }
+        if ((code >= 400L))
         {
             IDictionary<string, object> error = this.safeDict(response, "error", new Dictionary<string, object>() {});
             string errorCode = this.safeString(error, "code", this.safeString(response, "code"));

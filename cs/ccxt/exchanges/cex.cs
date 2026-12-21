@@ -279,9 +279,7 @@ public partial class cex : Exchange
         {
             request["fromDateISO"] = this.iso8601(since);
         }
-        IList<object> _tuple3 = this.handleParamInteger2(parameters, "until", "till");
-        Int64? until = ((Int64?)_tuple3[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger2(parameters, "until", "till");
         if ((until != null))
         {
             request["toDateISO"] = this.iso8601(until);
@@ -390,9 +388,7 @@ public partial class cex : Exchange
     {
         timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple4 = this.handleOptionStringAndParams(parameters, "fetchOHLCV", "dataType");
-        string dataType = _tuple4.Item1;
-        IDictionary<string, object> paramsDataType = _tuple4.Item2;
+        (string dataType, IDictionary<string, object> paramsDataType) = this.handleOptionStringAndParams(parameters, "fetchOHLCV", "dataType");
         if ((dataType == null))
         {
             throw new ArgumentsRequired((this.id + " fetchOHLCV requires a parameter \"dataType\" to be either \"bestBid\" or \"bestAsk\""));
@@ -407,9 +403,7 @@ public partial class cex : Exchange
         {
             request["fromISO"] = this.iso8601(since);
         }
-        IList<object> _tuple5 = this.handleParamInteger2(paramsDataType, "until", "till");
-        Int64? until = ((Int64?)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger2(paramsDataType, "until", "till");
         if ((until != null))
         {
             request["toISO"] = this.iso8601(until);
@@ -579,12 +573,8 @@ public partial class cex : Exchange
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple6 = this.handleParamString(parameters, "account", "");
-        string accountName = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsAccount = ((IDictionary<string, object>)_tuple6[1]);
-        IList<object> _tuple7 = this.handleParamString(paramsAccount, "method", "privatePostGetMyWalletBalance");
-        string method = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMethod = ((IDictionary<string, object>)_tuple7[1]);
+        (string accountName, IDictionary<string, object> paramsAccount) = this.handleParamString(parameters, "account", "");
+        (string method, IDictionary<string, object> paramsMethod) = this.handleParamString(paramsAccount, "method", "privatePostGetMyWalletBalance");
         IDictionary<string, object> accountBalance = null;
         if ((method == "privatePostGetMyAccountStatusV3"))
         {
@@ -689,9 +679,7 @@ public partial class cex : Exchange
             // exchange requires a `since` parameter for closed orders, so set default to allowed 365
             request["serverCreateTimestampFrom"] = (this.milliseconds() - ((((364L * 24L) * 60L) * 60L) * 1000L));
         }
-        IList<object> _tuple8 = this.handleParamInteger2(parameters, "until", "till");
-        Int64? until = ((Int64?)_tuple8[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple8[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger2(parameters, "until", "till");
         if ((until != null))
         {
             request["serverCreateTimestampTo"] = until;
@@ -906,9 +894,7 @@ public partial class cex : Exchange
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "createOrder", "accountId");
-        string accountId = _tuple9.Item1;
-        IDictionary<string, object> paramsAccountId = _tuple9.Item2;
+        (string accountId, IDictionary<string, object> paramsAccountId) = this.handleOptionStringAndParams(parameters, "createOrder", "accountId");
         if ((accountId == null))
         {
             throw new ArgumentsRequired((this.id + " createOrder() : API trading is now allowed from main account, set params[\"accountId\"] or .options[\"createOrder\"][\"accountId\"] to the name of your sub-account"));
@@ -920,17 +906,13 @@ public partial class cex : Exchange
         Dictionary<string, object> market = this.market(symbol);
         this.checkRequiredArgument("createOrder", side, "side");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "clientOrderId", this.uuid() }, { "currency1", (market != null && market.ContainsKey("baseId") ? market["baseId"] : null) }, { "currency2", (market != null && market.ContainsKey("quoteId") ? market["quoteId"] : null) }, { "accountId", accountId }, { "orderType", this.capitalize((type).ToLower()) }, { "side", (side).ToUpper() }, { "timestamp", this.milliseconds() }, { "amountCcy1", this.amountToPrecision(symbol, amount) } };
-        (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams(paramsAccountId, "createOrder", "timeInForce", "GTC");
-        string timeInForce = _tuple10.Item1;
-        IDictionary<string, object> paramsTimeInForce = _tuple10.Item2;
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(paramsAccountId, "createOrder", "timeInForce", "GTC");
         if ((type == "limit"))
         {
             request["price"] = this.priceToPrecision(symbol, price);
             request["timeInForce"] = timeInForce;
         }
-        IList<object> _tuple11 = this.handleParamString(paramsTimeInForce, "triggerPrice");
-        string triggerPrice = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsTriggerPrice = ((IDictionary<string, object>)_tuple11[1]);
+        (string triggerPrice, IDictionary<string, object> paramsTriggerPrice) = this.handleParamString(paramsTimeInForce, "triggerPrice");
         if ((triggerPrice != null))
         {
             request["type"] = "Stop Limit";
@@ -1087,9 +1069,7 @@ public partial class cex : Exchange
         {
             request["pageSize"] = limit;
         }
-        IList<object> _tuple12 = this.handleParamInteger2(parameters, "until", "till");
-        Int64? until = ((Int64?)_tuple12[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple12[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger2(parameters, "until", "till");
         if ((until != null))
         {
             request["dateTo"] = until;
@@ -1174,9 +1154,7 @@ public partial class cex : Exchange
         {
             request["pageSize"] = limit;
         }
-        IList<object> _tuple13 = this.handleParamInteger2(parameters, "until", "till");
-        Int64? until = ((Int64?)_tuple13[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple13[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger2(parameters, "until", "till");
         if ((until != null))
         {
             request["dateTo"] = until;
@@ -1346,9 +1324,7 @@ public partial class cex : Exchange
     public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(parameters, "createOrder", "accountId");
-        string accountId = _tuple14.Item1;
-        IDictionary<string, object> paramsAccountId = _tuple14.Item2;
+        (string accountId, IDictionary<string, object> paramsAccountId) = this.handleOptionStringAndParams(parameters, "createOrder", "accountId");
         if ((accountId == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddress() : main account is not allowed to fetch deposit address from api, set params[\"accountId\"] or .options[\"createOrder\"][\"accountId\"] to the name of your sub-account"));
@@ -1357,9 +1333,7 @@ public partial class cex : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple15 = this.handleNetworkCodeAndParams(paramsAccountId);
-        string networkCode = _tuple15.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple15.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsAccountId);
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "blockchain", this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null)) } };
         Dictionary<string, object> response = await this.privatePostGetDepositAddress(this.extend(request, paramsNetworkCode));

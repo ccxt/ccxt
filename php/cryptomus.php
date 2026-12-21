@@ -1240,7 +1240,7 @@ class cryptomus extends Exchange {
                 $privateHeaders['Content-Type'] = 'application/json';
             } else {
                 $query = $this->urlencode($paramsOmitted);
-                if (strlen($query) !== 0) {
+                if (mb_strlen($query) !== 0) {
                     $url .= '?' . $query;
                 }
             }
@@ -1257,7 +1257,7 @@ class cryptomus extends Exchange {
             );
         } else {
             $query = $this->urlencode($paramsOmitted);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
         }

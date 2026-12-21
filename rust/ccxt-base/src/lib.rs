@@ -11,6 +11,7 @@
 pub use ccxt_common::*;
 
 pub use ccxt_common::{
+    base,
     error,
     exchange,
     exchange_errors,

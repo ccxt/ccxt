@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitso extends BitsoApi {
     public Bitso() {
@@ -39,26 +38,22 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetLedger(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetLedger(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -82,9 +77,9 @@ public class Bitso extends BitsoApi {
         //         }]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
         Map<String, Object> currency = this.safeCurrency(code, null);
-        return this.parseLedger(payload, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(payload, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public String parseLedgerEntryType(String type) {
@@ -153,10 +148,10 @@ public class Bitso extends BitsoApi {
         //     }
         String operation = this.safeString(item, "operation");
         String type = this.parseLedgerEntryType(operation);
-        List<Object> balanceUpdates = (List<Object>) (Object) (this.safeList(item, "balance_updates", new ArrayList<Object>()));
+        List<Object> balanceUpdates = this.safeList(item, "balance_updates", new ArrayList<Object>());
         Map<String, Object> firstBalance = this.safeDict(balanceUpdates, 0L, new HashMap<String, Object>());
         String direction = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String amount = this.safeString(firstBalance, "amount");
         String currencyId = this.safeString(firstBalance, "currency");
         String code = this.safeCurrencyCode(currencyId, currency);
@@ -201,20 +196,16 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchMarkets
      * @description retrieves data on all markets for bitso
      * @see https://docs.bitso.com/bitso-api/docs/list-available-books
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetAvailableBooks(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetAvailableBooks(params)).join();
         //
         //     {
         //         "success":true,
@@ -247,7 +238,7 @@ public class Bitso extends BitsoApi {
         //             },
         //         ]
         //     }
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "payload", new ArrayList<Object>());
         Map<String, Object> currencies = this.cachedCurrenciesForLoad();
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (markets).size()); i++) {
@@ -269,7 +260,7 @@ public class Bitso extends BitsoApi {
             String makerString = this.safeString(flatRate, "maker");
             Double taker = this.parseNumber(Precise.stringDiv(takerString, "100"));
             Double maker = this.parseNumber(Precise.stringDiv(makerString, "100"));
-            List<Object> feeTiers = (List<Object>) (Object) (this.safeList(fees, "structure", new ArrayList<Object>()));
+            List<Object> feeTiers = this.safeList(fees, "structure", new ArrayList<Object>());
             Map<String, Object> fee = new HashMap<String, Object>();
             fee.put("taker", taker);
             fee.put("maker", maker);
@@ -278,7 +269,7 @@ public class Bitso extends BitsoApi {
             List<Object> takerFees = new ArrayList<Object>();
             List<Object> makerFees = new ArrayList<Object>();
             for (int j = 0; j < (int) ((long) (feeTiers).size()); j++) {
-                Map<String, Object> tier = this.safeDict(feeTiers, j, (Map<String, Object>) null);
+                Map<String, Object> tier = this.safeDict(feeTiers, j, null);
                 Double volume = this.safeNumber(tier, "volume", null);
                 Double takerFee = this.safeNumber(tier, "taker", null);
                 Double makerFee = this.safeNumber(tier, "maker", null);
@@ -293,7 +284,7 @@ public class Bitso extends BitsoApi {
             tiers.put("taker", takerFees);
             tiers.put("maker", makerFees);
             (fee).put("tiers", tiers);
-            Map<String, Object> baseCurrency = this.safeDict(currencies, base, (Map<String, Object>) null);
+            Map<String, Object> baseCurrency = this.safeDict(currencies, base, null);
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("id", id);
             _m0.put("symbol", ((base + "/") + quote));
@@ -350,20 +341,17 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.bitso.com/bitso-payouts-funding/docs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> catalogues = (this.publicGetCatalogues(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> catalogues = (this.publicGetCatalogues(params)).join();
         //
         //     {
         //         "payload": {
@@ -386,9 +374,9 @@ public class Bitso extends BitsoApi {
         //                         "type": "crypto"
         //                     }, ...
         //
-        Map<String, Object> payload = this.safeDict(catalogues, "payload", (Map<String, Object>) null);
-        Map<String, Object> currencies = this.safeDict(payload, "currencies", (Map<String, Object>) null);
-        List<Object> metadata = (List<Object>) (Object) (this.safeList(currencies, "metadata", new ArrayList<Object>()));
+        Map<String, Object> payload = this.safeDict(catalogues, "payload", null);
+        Map<String, Object> currencies = this.safeDict(payload, "currencies", null);
+        List<Object> metadata = this.safeList(currencies, "metadata", new ArrayList<Object>());
         return this.parseCurrencies(metadata);
     }
 
@@ -427,13 +415,13 @@ public class Bitso extends BitsoApi {
 
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>());
-        List<Object> balances = (List<Object>) (Object) (this.safeList(payload, "balances", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(payload, "balances", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         result.put("timestamp", null);
         result.put("datetime", null);
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -448,23 +436,19 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.bitso.com/bitso-api/docs/get-account-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetBalance(parameters)).join();
+        Map<String, Object> response = (this.privateGetBalance(params)).join();
         //
         //     {
         //       "success": true,
@@ -490,35 +474,29 @@ public class Bitso extends BitsoApi {
         //       },
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name bitso#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitso.com/bitso-api/docs/list-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("book", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetOrderBook(this.extend(request, parameters))).join();
-        Map<String, Object> orderbook = this.safeDict(response, "payload", (Map<String, Object>) null);
+        Map<String, Object> response = (this.publicGetOrderBook(this.extend(request, params))).join();
+        Map<String, Object> orderbook = this.safeDict(response, "payload", null);
         Long timestamp = this.parse8601(this.safeString(orderbook, "updated_at"));
-        return this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "price", "amount", null);
+        return new OrderBook(this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "price", "amount", null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -567,28 +545,23 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.bitso.com/bitso-api/docs/ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("book", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTicker(this.extend(request, parameters))).join();
-        Map<String, Object> ticker = this.safeDict(response, "payload", (Map<String, Object>) null);
+        Map<String, Object> response = (this.publicGetTicker(this.extend(request, params))).join();
+        Map<String, Object> ticker = this.safeDict(response, "payload", null);
         //
         //     {
         //         "success":true,
@@ -606,27 +579,20 @@ public class Bitso extends BitsoApi {
         //         }
         //     }
         //
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name bitso#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -645,7 +611,7 @@ public class Bitso extends BitsoApi {
             (request).put("end", now);
             (request).put("start", (java.util.Objects.requireNonNullElse(now, 0L).longValue() - (((long) (this.parseTimeframe(timeframe)) * 1000L) * java.util.Objects.requireNonNullElse(limit, 0L).longValue())));
         }
-        Map<String, Object> response = (this.publicGetOhlc(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOhlc(this.extend(request, params))).join();
         //
         //     {
         //         "success":true,
@@ -665,8 +631,8 @@ public class Bitso extends BitsoApi {
         //         ]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseOHLCVs(payload, market, timeframe, since, limit, false);
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(payload, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -757,7 +723,7 @@ public class Bitso extends BitsoApi {
         if (((amount) != null)) {
             amount = Precise.stringAbs(amount);
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, "fees_amount");
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeString(trade, "fees_currency");
@@ -792,51 +758,41 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.bitso.com/bitso-api/docs/list-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("book", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTrades(this.extend(request, parameters))).join();
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseTrades(payload, market, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.publicGetTrades(this.extend(request, params))).join();
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(payload, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitso#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://docs.bitso.com/bitso-api/docs/list-fees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetFees(parameters)).join();
+        Map<String, Object> response = (this.privateGetFees(params)).join();
         //
         //    {
         //        "success": true,
@@ -881,12 +837,12 @@ public class Bitso extends BitsoApi {
         //    }
         //
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>());
-        List<Object> fees = (List<Object>) (Object) (this.safeList(payload, "fees", new ArrayList<Object>()));
+        List<Object> fees = this.safeList(payload, "fees", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (fees).size()); i++) {
             Object fee = ((fees) == null || (i) < 0 || (i) >= (fees).size() ? null : (fees).get(i));
             String marketId = this.safeString(fee, "book");
-            String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "_", null);
+            String symbol = this.safeSymbol(marketId, null, "_", null);
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", fee);
             _m0.put("symbol", symbol);
@@ -896,27 +852,20 @@ public class Bitso extends BitsoApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name bitso#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.bitso.com/bitso-api/docs/user-trades
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (limit == null) { limit = 25L; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -924,46 +873,41 @@ public class Bitso extends BitsoApi {
         // the don't support fetching trades starting from a date yet
         // use the `marker` extra param for that
         // this is not a typo, the variable name is 'marker' (don't confuse with 'market')
-        Boolean markerInParams = (((parameters) != null && (parameters).containsKey("marker")));
+        Boolean markerInParams = (((params) != null && (params).containsKey("marker")));
         // warn the user with an exception if the user wants to filter
         // starting from since timestamp, but does not set the trade id with an extra 'marker' param
         if ((((((since) != null))) && (!(Boolean.TRUE.equals(markerInParams))))) {
             throw new ExchangeError((this.id + " fetchMyTrades() does not support fetching trades starting from a timestamp with the `since` argument, use the `marker` extra param to filter starting from an integer trade id"));
         }
         // convert it to an integer unconditionally
-        Map<String, Object> paramsMarker = parameters;
+        Map<String, Object> paramsMarker = params;
         if (Boolean.TRUE.equals(markerInParams)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
-            _m0.put("marker", this.parseToInt(((parameters) == null ? null : (parameters).get("marker"))));
-            paramsMarker = this.extend(parameters, _m0);
+            _m0.put("marker", this.parseToInt(((params) == null ? null : (params).get("marker"))));
+            paramsMarker = this.extend(params, _m0);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("book", ((market) == null ? null : (market).get("id")));
         request.put("limit", limit);
         Map<String, Object> response = (this.privateGetUserTrades(this.extend(request, paramsMarker))).join();
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseTrades(payload, market, since, limit, new HashMap<String, Object>());
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(payload, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitso#createOrder
      * @description create a trade order
      * @see https://docs.bitso.com/bitso-api/docs/place-an-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -977,85 +921,75 @@ public class Bitso extends BitsoApi {
         if (java.util.Objects.equals(type, "limit")) {
             (request).put("price", this.priceToPrecision(precisionSymbol, price));
         }
-        Map<String, Object> response = (this.privatePostOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostOrders(this.extend(request, params))).join();
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>());
         String id = this.safeString(payload, "oid");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("id", id);
-        return this.safeOrder(_m0, market);
+        return new Order(this.safeOrder(_m0, market));
     }
 
     /**
-     * @method
-     * @name bitso#cancelOrder
      * @description cancels an open order
      * @see https://docs.bitso.com/bitso-api/docs/cancel-an-order
-     * @param {string} id order id
      * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("oid", id);
-        Map<String, Object> response = (this.privateDeleteOrdersOid(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrdersOid(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
         //         "payload": ["yWTQGxDMZ0VimZgZ"]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
         String orderId = this.safeString(payload, 0L);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("id", orderId);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name bitso#cancelOrders
      * @description cancel multiple orders
      * @see https://docs.bitso.com/bitso-api/docs/cancel-an-order
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!((((Object) (ids)) instanceof List))) {
             throw new ArgumentsRequired((this.id + " cancelOrders() ids argument should be an array"));
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String oids = String.join(",", ids);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("oids", oids);
-        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
         //         "payload": ["yWTQGxDMZ0VimZgZ"]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (payload).size()); i++) {
             String id = this.safeString(payload, i);
@@ -1069,38 +1003,34 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#cancelAllOrders
      * @description cancel all open orders
      * @see https://docs.bitso.com/bitso-api/docs/cancel-an-order
      * @param {string} [symbol] bitso does not support canceling orders for only a specific market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " cancelAllOrders() deletes all orders for user, it does not support filtering by symbol."));
         }
-        Map<String, Object> response = (this.privateDeleteOrdersAll(parameters)).join();
+        Map<String, Object> response = (this.privateDeleteOrdersAll(params)).join();
         //
         //     {
         //         "success": true,
         //         "payload": ["NWUZUYNT12ljwzDT", "kZUkZmQ2TTjkkYTY"]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
         List<Object> canceledOrders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (payload).size()); i++) {
             String id = this.safeString(payload, i);
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", this.safeString(payload, i));
             _m0.put("id", id);
-            _m0.put("symbol", this.safeSymbol(null, (Map<String, Object>) null, "_", null));
+            _m0.put("symbol", this.safeSymbol(null, null, "_", null));
             (canceledOrders).add(this.safeOrder(_m0, null));
         }
         return (List<Order>) (Object) (canceledOrders);
@@ -1153,23 +1083,17 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.bitso.com/bitso-api/docs/list-open-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (limit == null) { limit = 25L; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1177,108 +1101,92 @@ public class Bitso extends BitsoApi {
         // the don't support fetching trades starting from a date yet
         // use the `marker` extra param for that
         // this is not a typo, the variable name is 'marker' (don't confuse with 'market')
-        Boolean markerInParams = (((parameters) != null && (parameters).containsKey("marker")));
+        Boolean markerInParams = (((params) != null && (params).containsKey("marker")));
         // warn the user with an exception if the user wants to filter
         // starting from since timestamp, but does not set the trade id with an extra 'marker' param
         if ((((((since) != null))) && (!(Boolean.TRUE.equals(markerInParams))))) {
             throw new ExchangeError((this.id + " fetchOpenOrders() does not support fetching orders starting from a timestamp with the `since` argument, use the `marker` extra param to filter starting from an integer trade id"));
         }
         // convert it to an integer unconditionally
-        Map<String, Object> paramsMarker = parameters;
+        Map<String, Object> paramsMarker = params;
         if (Boolean.TRUE.equals(markerInParams)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
-            _m0.put("marker", this.parseToInt(((parameters) == null ? null : (parameters).get("marker"))));
-            paramsMarker = this.extend(parameters, _m0);
+            _m0.put("marker", this.parseToInt(((params) == null ? null : (params).get("marker"))));
+            paramsMarker = this.extend(params, _m0);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("book", ((market) == null ? null : (market).get("id")));
         request.put("limit", limit);
         Map<String, Object> response = (this.privateGetOpenOrders(this.extend(request, paramsMarker))).join();
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseOrders(payload, market, since, limit, new HashMap<String, Object>());
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(payload, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitso#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.bitso.com/bitso-api/docs/look-up-orders
      * @param {string} id the order id
      * @param {string} symbol not used by bitso fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("oid", id);
         Map<String, Object> response = (this.privateGetOrdersOid(_m0)).join();
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
         Long numOrders = Long.valueOf((long) (payload).size());
         if (java.util.Objects.equals(numOrders, 1L)) {
-            return this.parseOrder(this.safeDict(payload, 0L, new HashMap<String, Object>()), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.safeDict(payload, 0L, new HashMap<String, Object>()), null));
         }
         throw new OrderNotFound((((this.id + ": The order ") + id) + " not found."));
     }
 
     /**
-     * @method
-     * @name bitso#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://docs.bitso.com/bitso-api/docs/list-user-trades
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("oid", id);
-        Map<String, Object> response = (this.privateGetOrderTradesOid(this.extend(request, parameters))).join();
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseTrades(payload, market, null, null, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privateGetOrderTradesOid(this.extend(request, params))).join();
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(payload, market, null, null, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitso#fetchDeposit
      * @description fetch information on a deposit
      * @see https://docs.bitso.com/bitso-payouts-funding/docs/fundings
      * @param {string} id deposit id
      * @param {string} code bitso does not support filtering by currency code and will ignore this argument
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, params));
     }
 
-    private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchDepositCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("fid", id);
-        Map<String, Object> response = (this.privateGetFundingsFid(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFundingsFid(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1302,36 +1210,29 @@ public class Bitso extends BitsoApi {
         //         }]
         //     }
         //
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> transactions = this.safeList(response, "payload", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(transactions, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(first, (Map<String, Object>) null);
+        return new Transaction(this.parseTransaction(first, null));
     }
 
     /**
-     * @method
-     * @name bitso#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.bitso.com/bitso-payouts-funding/docs/fundings
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        Map<String, Object> response = (this.privateGetFundings(parameters)).join();
+        Map<String, Object> response = (this.privateGetFundings(params)).join();
         //
         //     {
         //         "success": true,
@@ -1355,31 +1256,24 @@ public class Bitso extends BitsoApi {
         //         }]
         //     }
         //
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseTransactions(transactions, currency, since, limit, parameters);
+        List<Object> transactions = this.safeList(response, "payload", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(transactions, currency, since, limit, params), Transaction.class, Transaction::new);
     }
 
-    /**
-     * @method
-     * @name bitso#fetchDepositAddress
-     * @description fetch the deposit address for a currency associated with this account
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
-     */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    /** @description fetch the deposit address for a currency associated with this account */
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("fund_currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetFundingDestination(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFundingDestination(this.extend(request, params))).join();
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>());
         String address = this.safeString(payload, "account_identifier");
         String tag = null;
@@ -1396,30 +1290,25 @@ public class Bitso extends BitsoApi {
         _m1.put("network", null);
         _m1.put("address", address);
         _m1.put("tag", tag);
-        return _m1;
+        return new DepositAddress(_m1);
     }
 
     /**
-     * @method
-     * @name bitso#fetchTransactionFees
-     * @deprecated
      * @description please use fetchDepositWithdrawFees instead
      * @see https://docs.bitso.com/bitso-api/docs/list-fees
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     @Deprecated
-    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters));
+    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, params));
     }
 
-    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetFees(parameters)).join();
+        Map<String, Object> response = (this.privateGetFees(params)).join();
         //
         //    {
         //        "success": true,
@@ -1465,7 +1354,7 @@ public class Bitso extends BitsoApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         Map<String, Object> payload = this.safeDict(response, "payload", new HashMap<String, Object>());
-        List<Object> depositFees = (List<Object>) (Object) (this.safeList(payload, "deposit_fees", new ArrayList<Object>()));
+        List<Object> depositFees = this.safeList(payload, "deposit_fees", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (depositFees).size()); i++) {
             Object depositFee = ((depositFees) == null || (i) < 0 || (i) >= (depositFees).size() ? null : (depositFees).get(i));
             String currencyId = this.safeString(depositFee, "currency");
@@ -1494,10 +1383,10 @@ public class Bitso extends BitsoApi {
             }
             if (((code2) != null)) {
                 Map<String, Object> _m2 = new HashMap<String, Object>();
-                _m2.put("deposit", this.safeNumber(this.safeDict(result, code2, (Map<String, Object>) null), "deposit", null));
+                _m2.put("deposit", this.safeNumber(this.safeDict(result, code2, null), "deposit", null));
                 _m2.put("withdraw", this.safeNumber(withdrawalFees, currencyId2, null));
                 Map<String, Object> _m3 = new HashMap<String, Object>();
-                _m3.put("deposit", this.safeDict(this.safeDict(this.safeDict(result, code2, (Map<String, Object>) null), "info", (Map<String, Object>) null), "deposit", (Map<String, Object>) null));
+                _m3.put("deposit", this.safeDict(this.safeDict(this.safeDict(result, code2, null), "info", null), "deposit", null));
                 _m3.put("withdraw", this.safeNumber(withdrawalFees, currencyId2, null));
                 _m2.put("info", _m3);
                 (result).put(code2, _m2);
@@ -1507,24 +1396,20 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://docs.bitso.com/bitso-api/docs/list-fees
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetFees(parameters)).join();
+        Map<String, Object> response = (this.privateGetFees(params)).join();
         //
         //    {
         //        "success": true,
@@ -1568,8 +1453,8 @@ public class Bitso extends BitsoApi {
         //        }
         //    }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
-        return this.parseDepositWithdrawFees(payload, codes, null);
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(payload, codes, null));
     }
 
     public Map<String, Object> parseDepositWithdrawFees(Object response, List<String> codes, String currencyIdKey) {
@@ -1614,7 +1499,7 @@ public class Bitso extends BitsoApi {
         //    }
         //
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> depositResponse = (List<Object>) (Object) (this.safeList(response, "deposit_fees", new ArrayList<Object>()));
+        List<Object> depositResponse = this.safeList(response, "deposit_fees", new ArrayList<Object>());
         Map<String, Object> withdrawalResponse = this.safeDict(response, "withdrawal_fees", new HashMap<String, Object>());
         for (int i = 0; i < (int) ((long) (depositResponse).size()); i++) {
             Object entry = ((depositResponse) == null || (i) < 0 || (i) >= (depositResponse).size() ? null : (depositResponse).get(i));
@@ -1643,7 +1528,7 @@ public class Bitso extends BitsoApi {
             String code2 = this.safeCurrencyCode(currencyId2, null);
             if ((((((code2) != null))) && (((((((codes) == null))) || (this.inArray(code2, codes))))))) {
                 Double withdrawFee = this.parseNumber(((withdrawalResponse) == null ? null : (withdrawalResponse).get(currencyId2)));
-                Map<String, Object> resultValue = this.safeDict(result, code2, (Map<String, Object>) null);
+                Map<String, Object> resultValue = this.safeDict(result, code2, null);
                 if (((resultValue) == null)) {
                     Map<String, Object> newInfo = new HashMap<String, Object>();
                     (newInfo).put(code2, this.parseNumber(((withdrawalResponse) == null ? null : (withdrawalResponse).get(currencyId2))));
@@ -1671,23 +1556,18 @@ public class Bitso extends BitsoApi {
     }
 
     /**
-     * @method
-     * @name bitso#withdraw
      * @description make a withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1729,9 +1609,9 @@ public class Bitso extends BitsoApi {
         //         ]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(response, "payload", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(response, "payload", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(payload, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(first, currency);
+        return new Transaction(this.parseTransaction(first, currency));
     }
 
     public CompletableFuture<Map<String, Object>> submitWithdrawal(String method, Map<String, Object> request) {
@@ -1839,14 +1719,14 @@ public class Bitso extends BitsoApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        String endpoint = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String endpoint = ((("/" + this.version) + "/") + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         if (((java.util.Objects.equals(method, "GET")) || (java.util.Objects.equals(method, "DELETE")))) {
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
                 endpoint = (endpoint + ("?" + this.urlencode(query)));
@@ -1895,7 +1775,7 @@ public class Bitso extends BitsoApi {
             Boolean success = this.safeBool(response, "success", false);
             if (!(Boolean.TRUE.equals(success))) {
                 String feedback = ((this.id + " ") + this.json(response));
-                Map<String, Object> error = this.safeDict(response, "error", (Map<String, Object>) null);
+                Map<String, Object> error = this.safeDict(response, "error", null);
                 if (((error) == null)) {
                     throw new ExchangeError(feedback);
                 }

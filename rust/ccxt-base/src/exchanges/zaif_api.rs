@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::zaif::Zaif;
 use crate::exchange::ExchangeRuntime;
 
@@ -18,22 +19,22 @@ impl Zaif {
     }
 
     /// Auto-generated wrapper for the `publicGetCurrenciesPair` implicit endpoint.
-    pub async fn public_get_currencies_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currencies_pair(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currencies_pair", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCurrenciesAll` implicit endpoint.
-    pub async fn public_get_currencies_all(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currencies_all(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currencies_all", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCurrencyPairsPair` implicit endpoint.
-    pub async fn public_get_currency_pairs_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currency_pairs_pair(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currency_pairs_pair", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCurrencyPairsAll` implicit endpoint.
-    pub async fn public_get_currency_pairs_all(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currency_pairs_all(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currency_pairs_all", optional_args).await
     }
 
@@ -48,22 +49,22 @@ impl Zaif {
     }
 
     /// Auto-generated wrapper for the `publicGetTradesPair` implicit endpoint.
-    pub async fn public_get_trades_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_trades_pair(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_trades_pair", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetVaspInfoVaspMasterId` implicit endpoint.
-    pub async fn public_get_vasp_info_vasp_master_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_vasp_info_vasp_master_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_vasp_info_vasp_master_id", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCountryInfoCode` implicit endpoint.
-    pub async fn public_get_country_info_code(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_country_info_code(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_country_info_code", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCorpTypeIdInfoId` implicit endpoint.
-    pub async fn public_get_corp_type_id_info_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_corp_type_id_info_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_corp_type_id_info_id", optional_args).await
     }
 
@@ -173,7 +174,7 @@ impl Zaif {
     }
 
     /// Auto-generated wrapper for the `fapiGetGroupsGroupId` implicit endpoint.
-    pub async fn fapi_get_groups_group_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_get_groups_group_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_get_groups_group_id", optional_args).await
     }
 
@@ -188,7 +189,7 @@ impl Zaif {
     }
 
     /// Auto-generated wrapper for the `fapiGetTradesGroupIdPair` implicit endpoint.
-    pub async fn fapi_get_trades_group_id_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_get_trades_group_id_pair(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_get_trades_group_id_pair", optional_args).await
     }
 

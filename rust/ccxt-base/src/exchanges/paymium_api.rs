@@ -8,17 +8,18 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::paymium::Paymium;
 use crate::exchange::ExchangeRuntime;
 
 impl Paymium {
     /// Auto-generated wrapper for the `publicGetCountries` implicit endpoint.
-    pub async fn public_get_countries(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_countries(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_countries", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCurrencies` implicit endpoint.
-    pub async fn public_get_currencies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currencies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currencies", optional_args).await
     }
 
@@ -28,7 +29,7 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `publicGetDataCurrencyTrades` implicit endpoint.
-    pub async fn public_get_data_currency_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_data_currency_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_data_currency_trades", optional_args).await
     }
 
@@ -38,7 +39,7 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `publicGetBitcoinChartsIdTrades` implicit endpoint.
-    pub async fn public_get_bitcoin_charts_id_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_bitcoin_charts_id_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_bitcoin_charts_id_trades", optional_args).await
     }
 
@@ -53,7 +54,7 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privateGetUserAddresses` implicit endpoint.
-    pub async fn private_get_user_addresses(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_user_addresses(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_user_addresses", optional_args).await
     }
 
@@ -63,7 +64,7 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privateGetUserOrders` implicit endpoint.
-    pub async fn private_get_user_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_user_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_user_orders", optional_args).await
     }
 
@@ -73,12 +74,12 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privateGetUserPriceAlerts` implicit endpoint.
-    pub async fn private_get_user_price_alerts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_user_price_alerts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_user_price_alerts", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetUserWithdrawals` implicit endpoint.
-    pub async fn private_get_user_withdrawals(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_user_withdrawals(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_user_withdrawals", optional_args).await
     }
 
@@ -108,7 +109,7 @@ impl Paymium {
     }
 
     /// Auto-generated wrapper for the `privatePostUserPaymentRequests` implicit endpoint.
-    pub async fn private_post_user_payment_requests(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_user_payment_requests(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_user_payment_requests", optional_args).await
     }
 

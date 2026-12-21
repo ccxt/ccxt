@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Mudrex extends MudrexApi {
     public Mudrex() {
@@ -39,17 +38,17 @@ public class Mudrex extends MudrexApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "mudrex"); put("name", "Mudrex"); put("countries", new ArrayList<String>(Arrays.asList("IN"))); put("rateLimit", 100L); put("version", "v1"); put("pro", true); put("certified", false); put("dex", false); put("hostname", "trade.mudrex.com"); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", false); put("margin", false); put("swap", true); put("future", false); put("option", false); put("addMargin", true); put("cancelOrder", true); put("closePosition", true); put("createMarketOrder", true); put("createOrder", true); put("createOrderWithTakeProfitAndStopLoss", true); put("createReduceOnlyOrder", true); put("editOrder", true); put("fetchBalance", true); put("fetchClosedOrders", true); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchIndexOHLCV", false); put("fetchLeverage", true); put("fetchMarkets", true); put("fetchMarkOHLCV", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", false); put("fetchOpenInterests", false); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", false); put("fetchOrders", true); put("fetchPositions", true); put("fetchPositionsHistory", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTrades", false); put("reduceMargin", true); put("setLeverage", true); put("transfer", true); put("watchOHLCV", true); put("watchTicker", true); put("watchTickers", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3t"); put("5m", "5t"); put("10m", "10t"); put("15m", "15t"); put("30m", "30t"); put("1h", "1h"); put("4h", "4h"); put("6h", "6h"); put("12h", "12h"); put("1d", "1d"); put("1w", "1w"); put("1M", "1mth"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/72368864-84ed-43eb-8c75-d4fb77023b42"); put("api", new HashMap<String, Object>() {{ put("public", "https://trade.mudrex.com/fapi/v1"); put("private", "https://trade.mudrex.com/fapi/v1"); put("market", "https://trade.mudrex.com/fapi/v1"); }}); put("www", "https://mudrex.com"); put("doc", "https://docs.trade.mudrex.com/docs"); put("fees", "https://docs.trade.mudrex.com"); }}); put("api", new HashMap<String, Object>() {{ put("market", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("price/kline", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("price/mark-kline", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>()); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("futures", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/{asset_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/funds", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("futures/funds", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("futures/transactions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/orders/history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/orders/{order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/positions/history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/fee/history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/{asset_id}/leverage", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/positions/{position_id}/liq-price", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("wallet/futures/transfer", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("futures/transfers/inr", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("futures/{asset_id}/order", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/positions/{position_id}/close", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/positions/{position_id}/close/partial", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/positions/{position_id}/reverse", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/positions/{position_id}/add-margin", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/positions/{position_id}/riskorder", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("futures/{asset_id}/leverage", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); put("patch", new HashMap<String, Object>() {{ put("futures/orders/{order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("futures/positions/{position_id}/riskorder", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("futures/orders/{order_id}", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", false); put("secret", true); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", false); put("percentage", true); put("taker", Mudrex.this.parseNumber("0.00059")); put("maker", Mudrex.this.parseNumber("0.00023")); }}); }}); put("options", new HashMap<String, Object>() {{ put("defaultType", "swap"); put("broker", "42ce8902-8585-448c-a1e8-0371a6ca7ca8"); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("400 Invalid trade currency", BadRequest.class); }}); put("broad", new HashMap<String, Object>() {{ put("Invalid trade currency", BadRequest.class); put("Params error", BadRequest.class); put("invalid trigger type", BadRequest.class); put("invalid order type", BadRequest.class); put("order price out of permissible range", BadRequest.class); put("quantity not a multiple of the quantity step", BadRequest.class); put("leverage out of permissible range", BadRequest.class); put("insufficient balance", InsufficientFunds.class); put("asset not found", BadSymbol.class); put("leverage not found", OrderNotFound.class); put("order not found", OrderNotFound.class); put("Rate limit exceeded", RateLimitExceeded.class); }}); }}); }});
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String base = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((base) == null)) {
             throw new ExchangeError(((this.id + " unknown API namespace: ") + apiName));
         }
-        String url = ((base + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        String url = ((base + "/") + this.implodeParams(path, params));
+        Object query = this.omit(params, this.extractParams(path));
         Map<String, Object> requestHeaders = new HashMap<String, Object>();
         String brokerId = this.safeString(this.options, "broker");
         if (((brokerId) != null)) {
@@ -103,7 +102,7 @@ public class Mudrex extends MudrexApi {
         }
         Boolean success = this.safeBool(response, "success", true);
         if (!(Boolean.TRUE.equals(success))) {
-            List<Object> errors = (List<Object>) (Object) (this.safeList(response, "errors", new ArrayList<Object>()));
+            List<Object> errors = this.safeList(response, "errors", new ArrayList<Object>());
             Map<String, Object> first = this.safeDict(errors, 0L, new HashMap<String, Object>());
             String text = this.safeString(first, "text", this.json(response));
             String errCode = this.safeString(first, "code");
@@ -138,31 +137,24 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.trade.mudrex.com/docs/historical-kline
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {string} [params.price] "mark" to fetch mark price candles
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String priceType = this.safeString(parameters, "price");
+        String priceType = this.safeString(params, "price");
         // the endpoint expects the pair in "BASE/QUOTE" format (comma-separated for multiple)
         String baseIdString = this.safeString(market, "baseId", "");
         String quoteIdString = this.safeString(market, "quoteId", "");
@@ -181,8 +173,8 @@ public class Mudrex extends MudrexApi {
             startTime = this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0));
         }
         Long windowEnd = this.parseToInt((java.util.Objects.requireNonNullElse(startTime, 0L).longValue() + (java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue())));
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("price", "until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("price", "until")));
         Long cappedEnd = (((((windowEnd) != null && (now) != null && ((windowEnd).longValue() > (now).longValue())))) ? (now) : (windowEnd));
         Long endTime = this.parseToInt(cappedEnd);
         if (((until) != null)) {
@@ -204,49 +196,37 @@ public class Mudrex extends MudrexApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> assetTicks = this.safeDict(data, "asset_ticks", new HashMap<String, Object>());
-        List<Object> ohlcvs = (List<Object>) (Object) (this.safeList(assetTicks, (assetPair).toLowerCase(), new ArrayList<Object>()));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false);
+        List<Object> ohlcvs = this.safeList(assetTicks, (assetPair).toLowerCase(), new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name mudrex#fetchMarkOHLCV
      * @description fetches historical mark price candlestick data containing the open, high, low, and close price of a market
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchMarkOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkOHLCVCore(symbol, timeframe, since, limit, parameters));
+    public CompletableFuture<List<OHLCV>> fetchMarkOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private List<OHLCV> fetchMarkOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchMarkOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("price", "mark");
-        return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(parameters, _m0))).join();
+        return (this.fetchOHLCV(symbol, timeframe, since, limit, this.extend(params, _m0))).join();
     }
 
     /**
-     * @method
-     * @name mudrex#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -254,36 +234,32 @@ public class Mudrex extends MudrexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_id", ((market) == null ? null : (market).get("id")));
         request.put("is_symbol", 1L);
-        Map<String, Object> response = (this.privateGetFuturesAssetId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFuturesAssetId(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTicker(data, market);
+        return new Ticker(this.parseTicker(data, market));
     }
 
     /**
-     * @method
-     * @name mudrex#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.trade.mudrex.com/docs
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> response = (this.privateGetFutures(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFutures(this.extend(request, params))).join();
         List<Object> rows = new ArrayList<Object>();
-        rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        rows = this.safeList(response, "data", new ArrayList<Object>());
         Long rowsLength = Long.valueOf((long) (rows).size());
         if (java.util.Objects.equals(rowsLength, 0L)) {
-            rows = (List<Object>) (Object) (this.safeList(this.safeDict(response, "data", new HashMap<String, Object>()), "items", new ArrayList<Object>()));
+            rows = this.safeList(this.safeDict(response, "data", new HashMap<String, Object>()), "items", new ArrayList<Object>());
         }
         Map<String, Object> resultTickers = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
@@ -299,7 +275,7 @@ public class Mudrex extends MudrexApi {
             }
             (resultTickers).put(symbol, this.parseTicker(this.safeDict(rows, i, new HashMap<String, Object>()), m));
         }
-        return this.filterByArrayTickers(resultTickers, "symbol", symbols);
+        return new Tickers(this.filterByArrayTickers(resultTickers, "symbol", symbols));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -332,19 +308,15 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#fetchMarkets
      * @description retrieves data on all markets for the exchange
      * @see https://docs.trade.mudrex.com/docs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> aggregated = new ArrayList<Object>();
         Number offset = 0L;
         Long pageLimit = 100L;
@@ -353,23 +325,23 @@ public class Mudrex extends MudrexApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("limit", pageLimit);
             _m0.put("offset", offset);
-            Map<String, Object> q = this.extend(_m0, parameters);
+            Map<String, Object> q = this.extend(_m0, params);
             Map<String, Object> response = (this.privateGetFutures(q)).join();
-            Map<String, Object> dataDict = this.safeDict(response, "data", (Map<String, Object>) null);
+            Map<String, Object> dataDict = this.safeDict(response, "data", null);
             List<Object> items = new ArrayList<Object>();
             if (((dataDict) != null)) {
-                items = (List<Object>) (Object) (this.safeList(dataDict, "items", new ArrayList<Object>()));
+                items = this.safeList(dataDict, "items", new ArrayList<Object>());
                 // hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
                 Long itemsLength = Long.valueOf((long) (items).size());
                 if (java.util.Objects.equals(itemsLength, 0L)) {
-                    items = (List<Object>) (Object) (this.safeList(dataDict, "results", new ArrayList<Object>()));
+                    items = this.safeList(dataDict, "results", new ArrayList<Object>());
                     itemsLength = Long.valueOf((long) (items).size());
                 }
                 if ((((java.util.Objects.equals(itemsLength, 0L))) && ((((dataDict) != null && (dataDict).containsKey("symbol")))))) {
                     items = new ArrayList<Object>(Arrays.asList(dataDict));
                 }
             } else {
-                items = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+                items = this.safeList(response, "data", new ArrayList<Object>());
             }
             Long numItems = Long.valueOf((long) (items).size());
             if (java.util.Objects.equals(numItems, 0L)) {
@@ -458,25 +430,21 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.trade.mudrex.com/docs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'swap' (default) or 'spot' - which wallet balance to fetch
      * @param {string} [params.trade_currency] the settlement currency to query the balance for
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, "swap");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, "swap");
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String requested = this.safeStringN(paramsMarketType, new ArrayList<String>(Arrays.asList("trade_currency", "tradeCurrency", "currency")));
@@ -500,7 +468,7 @@ public class Mudrex extends MudrexApi {
         }
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("currency", currency);
-        return this.parseBalance(this.extend(response, _m1));
+        return new Balances(this.parseBalance(this.extend(response, _m1)));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -524,20 +492,15 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure](https://docs.ccxt.com/#/?id=leverage-structure)
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -545,7 +508,7 @@ public class Mudrex extends MudrexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_id", ((market) == null ? null : (market).get("id")));
         request.put("is_symbol", 1L);
-        Map<String, Object> response = (this.privateGetFuturesAssetIdLeverage(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFuturesAssetIdLeverage(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
@@ -553,26 +516,21 @@ public class Mudrex extends MudrexApi {
         _m0.put("marginMode", this.safeStringLower(data, "margin_type"));
         _m0.put("longLeverage", this.safeNumber(data, "leverage", null));
         _m0.put("shortLeverage", this.safeNumber(data, "leverage", null));
-        return _m0;
+        return new Leverage(_m0);
     }
 
     /**
-     * @method
-     * @name mudrex#setLeverage
      * @description set the level of leverage for a market
      * @see https://docs.trade.mudrex.com/docs
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginType] 'ISOLATED' (default) or 'CROSSED'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol"));
         }
@@ -580,28 +538,24 @@ public class Mudrex extends MudrexApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String marginType = this.safeString(parameters, "marginType", "ISOLATED");
+        String marginType = this.safeString(params, "marginType", "ISOLATED");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_id", ((market) == null ? null : (market).get("id")));
         request.put("is_symbol", 1L);
         request.put("margin_type", marginType);
         request.put("leverage", leverage);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("marginType")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("marginType")));
         Map<String, Object> response = (this.privatePostFuturesAssetIdLeverage(this.extend(request, paramsOmitted))).join();
         return response;
     }
 
     /**
-     * @method
-     * @name mudrex#createOrder
      * @description create a trade order
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} symbol unified market symbol
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price to fulfill the order, in units of the quote currency (also required for market orders on this exchange)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.leverage] leverage for the order, required if setLeverage() was not called beforehand
      * @param {bool} [params.reduceOnly] true if the order is reduce only
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the trigger price of the take-profit order attached to this order
@@ -612,28 +566,27 @@ public class Mudrex extends MudrexApi {
      * @param {float} [params.stopLossPrice] the trigger price for a standalone stop-loss order on an existing position (requires params.positionId)
      * @param {string} [params.positionId] the id of the position the standalone stopLossPrice/takeProfitPrice order is attached to
      * @param {string} [params.trade_currency] the settlement currency for the order
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         // standalone stop-loss / take-profit orders (stopLossPrice/takeProfitPrice) are attached to
         // an existing position through the riskorder endpoint, so a positionId is required
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice");
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice");
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
         if ((((((stopLossPrice) != null))) || ((((takeProfitPrice) != null))))) {
-            String positionId = this.safeString2(parameters, "positionId", "position_id");
+            String positionId = this.safeString2(params, "positionId", "position_id");
             if (((positionId) == null)) {
                 throw new ArgumentsRequired((this.id + " createOrder() requires a positionId parameter to place a stopLossPrice or takeProfitPrice order"));
             }
-            Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stopLossPrice", "takeProfitPrice", "positionId", "position_id")));
+            Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stopLossPrice", "takeProfitPrice", "positionId", "position_id")));
             Map<String, Object> riskRequest = new HashMap<String, Object>();
             riskRequest.put("position_id", positionId);
             if (((takeProfitPrice) != null)) {
@@ -646,9 +599,9 @@ public class Mudrex extends MudrexApi {
             }
             Map<String, Object> riskResponse = (this.privatePostFuturesPositionsPositionIdRiskorder(this.extend(riskRequest, paramsOmitted))).join();
             Map<String, Object> riskData = this.safeDict(riskResponse, "data", riskResponse);
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), riskData), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), riskData), market));
         }
-        Long lev = this.safeInteger(parameters, "leverage", 1L);
+        Long lev = this.safeInteger(params, "leverage", 1L);
         if ((((java.util.Objects.equals(type, "market"))) && ((((price) == null))))) {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument for market orders"));
         }
@@ -662,10 +615,10 @@ public class Mudrex extends MudrexApi {
         request.put("order_price", this.priceToPrecision(symbol, price));
         request.put("order_type", orderType);
         request.put("trigger_type", triggerType);
-        request.put("reduce_only", this.safeBool(parameters, "reduceOnly", false));
+        request.put("reduce_only", this.safeBool(params, "reduceOnly", false));
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
         if (((takeProfit) != null)) {
             (request).put("is_takeprofit", true);
             (request).put("takeprofit_price", this.priceToPrecision(symbol, this.safeStringN(takeProfit, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "price")))));
@@ -674,7 +627,7 @@ public class Mudrex extends MudrexApi {
             (request).put("is_stoploss", true);
             (request).put("stoploss_price", this.priceToPrecision(symbol, this.safeStringN(stopLoss, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "price")))));
         }
-        Map<String, Object> orderParams = this.omit(parameters, new ArrayList<String>(Arrays.asList("leverage", "reduceOnly", "takeProfit", "stopLoss")));
+        Map<String, Object> orderParams = this.omit(params, new ArrayList<String>(Arrays.asList("leverage", "reduceOnly", "takeProfit", "stopLoss")));
         Map<String, Object> response = (this.privatePostFuturesAssetIdOrder(this.extend(request, orderParams))).join();
         Map<String, Object> data = this.safeDict(response, "data", response);
         // the create response omits the order/trigger type, so parse a merged copy - the base derivations, like timeInForce, need to see them - then keep the untouched raw payload under info
@@ -684,33 +637,28 @@ public class Mudrex extends MudrexApi {
         Map<String, Object> merged = this.extend(data, _m0);
         Map<String, Object> order = this.parseOrder(merged, market);
         (order).put("info", data);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name mudrex#editOrder
      * @description edit a trade order
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} id order id
      * @param {string} symbol unified symbol of the market to edit an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} [amount] how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -722,9 +670,9 @@ public class Mudrex extends MudrexApi {
         if (((price) != null)) {
             (request).put("order_price", this.priceToPrecision(symbol, price));
         }
-        Map<String, Object> response = (this.privatePatchFuturesOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePatchFuturesOrdersOrderId(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     public String parseOrderStatus(String status) {
@@ -811,83 +759,64 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#cancelOrder
      * @description cancels an open order
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privateDeleteFuturesOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteFuturesOrdersOrderId(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     /**
-     * @method
-     * @name mudrex#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.trade.mudrex.com/docs
      * @param {string} id the order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privateGetFuturesOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFuturesOrdersOrderId(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     /**
-     * @method
-     * @name mudrex#fetchOrdersByState
-     * @ignore
      * @description fetches a list of orders filtered by their state
      * @param {string} state the state of the orders to fetch
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchOrdersByState(String state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByState(String state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStateCore(String state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStateCore(String state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -895,10 +824,10 @@ public class Mudrex extends MudrexApi {
         if (((limit) != null)) {
             (q).put("limit", limit);
         }
-        Map<String, Object> request = this.extend(q, parameters);
+        Map<String, Object> request = this.extend(q, params);
         Map<String, Object> response = (((java.util.Objects.equals(state, "closed"))) ? ((this.privateGetFuturesOrdersHistory(request)).join()) : ((this.privateGetFuturesOrders(request)).join()));
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        Map<String, Object> market = (Map<String, Object>) null;
+        List<Object> rows = this.safeList(response, "data", new ArrayList<Object>());
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -906,91 +835,66 @@ public class Mudrex extends MudrexApi {
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             (orders).add(this.parseOrder(this.safeDict(rows, i, new HashMap<String, Object>()), market));
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name mudrex#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState("closed", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState("closed", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name mudrex#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState("open", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState("open", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name mudrex#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState("closed", symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState("closed", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name mudrex#fetchPositions
      * @description fetch all open positions
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.trade_currency] the settlement currency to query positions for
-     * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> q = new HashMap<String, Object>();
-        Map<String, Object> response = (this.privateGetFuturesPositions(this.extend(q, parameters))).join();
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetFuturesPositions(this.extend(q, params))).join();
+        List<Object> rows = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> outPos = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             String symRaw = this.safeString(((rows) == null || (i) < 0 || (i) >= (rows).size() ? null : (rows).get(i)), "symbol");
@@ -998,27 +902,22 @@ public class Mudrex extends MudrexApi {
             Map<String, Object> pos = this.parsePosition(this.safeDict(rows, i, new HashMap<String, Object>()), m);
             (outPos).add(pos);
         }
-        return this.filterByArrayPositions(outPos, "symbol", symbols);
+        return BaseExchange.toArray(this.filterByArrayPositions(outPos, "symbol", symbols), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name mudrex#fetchPositionsHistory
      * @description fetches the history of closed positions
      * @see https://docs.trade.mudrex.com/docs/get-position-history
-     * @param {string[]} [symbols] a list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch positions for
      * @param {int} [limit] the maximum number of position structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.trade_currency] the settlement currency to filter positions by
-     * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, params));
     }
 
-    private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1027,7 +926,7 @@ public class Mudrex extends MudrexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetFuturesPositionsHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFuturesPositionsHistory(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1049,9 +948,9 @@ public class Mudrex extends MudrexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> positions = this.parsePositions(data, symbolsNormalized, new HashMap<String, Object>());
-        return this.filterBySinceLimit(positions, since, limit, "timestamp", false);
+        return BaseExchange.toArray(this.filterBySinceLimit(positions, since, limit, "timestamp", false), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -1109,34 +1008,30 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#closePosition
      * @description closes an open position for a market
      * @see https://docs.trade.mudrex.com/docs
      * @param {string} symbol unified CCXT market symbol
      * @param {string} [side] 'buy' or 'sell', not required by mudrex
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.position_id] the id of the position to close, resolved from the symbol if not provided
      * @param {float} [params.amount] the amount to close for a partial close, closes the whole position if not provided
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String positionId = this.safeString(parameters, "position_id");
-        String amount = this.safeString(parameters, "amount");
+        String positionId = this.safeString(params, "position_id");
+        String amount = this.safeString(params, "amount");
         if (((positionId) == null)) {
-            List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
-            List<Object> candidates = (List<Object>) (Object) (this.filterBy(positions, "symbol", ((market) == null ? null : (market).get("symbol"))));
+            List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), params)).join());
+            List<Object> candidates = this.filterBy(positions, "symbol", ((market) == null ? null : (market).get("symbol")));
             if (((side) != null)) {
-                candidates = (List<Object>) (Object) (this.filterBy(candidates, "side", side));
+                candidates = this.filterBy(candidates, "side", side);
             }
             Long numCandidates = Long.valueOf((long) (candidates).size());
             if (((numCandidates) != null && ((numCandidates).longValue() > (0L)))) {
@@ -1150,48 +1045,43 @@ public class Mudrex extends MudrexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("position_id", positionId);
         if (((amount) != null)) {
-            String orderType = this.safeStringUpper(parameters, "order_type", "LIMIT");
+            String orderType = this.safeStringUpper(params, "order_type", "LIMIT");
             (request).put("order_type", orderType);
             (request).put("quantity", this.amountToPrecision(symbol, amount));
-            String lp = this.safeString(parameters, "limit_price");
+            String lp = this.safeString(params, "limit_price");
             if (((java.util.Objects.equals(orderType, "LIMIT")) && (((lp) != null)))) {
                 (request).put("limit_price", lp);
             }
-            Map<String, Object> partialParams = this.omit(parameters, new ArrayList<String>(Arrays.asList("order_type", "limit_price", "amount", "position_id")));
+            Map<String, Object> partialParams = this.omit(params, new ArrayList<String>(Arrays.asList("order_type", "limit_price", "amount", "position_id")));
             Map<String, Object> partialResponse = (this.privatePostFuturesPositionsPositionIdClosePartial(this.extend(request, partialParams))).join();
             Map<String, Object> partialData = this.safeDict(partialResponse, "data", partialResponse);
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), partialData), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), partialData), market));
         }
-        Map<String, Object> closeParams = this.omit(parameters, new ArrayList<String>(Arrays.asList("position_id")));
+        Map<String, Object> closeParams = this.omit(params, new ArrayList<String>(Arrays.asList("position_id")));
         Map<String, Object> response = (this.privatePostFuturesPositionsPositionIdClose(this.extend(request, closeParams))).join();
         Map<String, Object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
     }
 
     /**
-     * @method
-     * @name mudrex#addMargin
      * @description add margin to a position
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.position_id] the id of the position to add margin to, resolved from the symbol if not provided
-     * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=add-margin-structure)
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String positionId = this.safeString(parameters, "position_id");
+        String positionId = this.safeString(params, "position_id");
         if (((positionId) == null)) {
-            List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
-            List<Object> matches = (List<Object>) (Object) (this.filterBy(positions, "symbol", symbol));
+            List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), params)).join());
+            List<Object> matches = this.filterBy(positions, "symbol", symbol);
             Long numMatches = Long.valueOf((long) (matches).size());
             if (((numMatches) != null && ((numMatches).longValue() > (0L)))) {
                 Object found = ((matches) == null || (0) < 0 || (0) >= (matches).size() ? null : (matches).get(0));
@@ -1204,57 +1094,48 @@ public class Mudrex extends MudrexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("position_id", positionId);
         request.put("margin", this.costToPrecision(symbol, amount));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("position_id")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("position_id")));
         Map<String, Object> response = (this.privatePostFuturesPositionsPositionIdAddMargin(this.extend(request, paramsOmitted))).join();
-        return this.extend(response, new HashMap<String, Object>());
+        return new MarginModification(this.extend(response, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name mudrex#reduceMargin
      * @description remove margin from a position
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=reduce-margin-structure)
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.addMargin(symbol, Double.valueOf((-(java.util.Objects.requireNonNullElse(amount, 0.0).doubleValue()))), parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.addMargin(symbol, Double.valueOf((-(java.util.Objects.requireNonNullElse(amount, 0.0).doubleValue()))), params)).join());
     }
 
     /**
-     * @method
-     * @name mudrex#fetchMyTrades
      * @description fetch all trades made by the user, derived from the TRANSACTION rows of the fee history endpoint - FUNDING rows are excluded and each fill's REBATE row is netted into the trade fee
      * @see https://docs.trade.mudrex.com/docs/fees
      * @param {string} [symbol] unified market symbol, applied client-side because the endpoint has no symbol filter
      * @param {int} [since] the earliest time in ms to fetch trades for, applied client-side
      * @param {int} [limit] the maximum number of trade structures to retrieve, further pages are requested until the limit is satisfied, the history ends or the page cap is reached
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.trade_currency] the settlement currency to filter trades by, 'USDT' (default) or 'INR'
      * @param {int} [params.paginationCalls] the maximum number of pages to request (default 10) - a symbol with few or no recent fills can exhaust the cap and return fewer than limit trades
-     * @returns {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchMyTrades", "paginationCalls", 10L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchMyTrades", "paginationCalls", 10L));
         Long maxCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         // every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
@@ -1271,7 +1152,7 @@ public class Mudrex extends MudrexApi {
                 (request).put("offset", offset);
             }
             Map<String, Object> response = (this.privateGetFuturesFeeHistory(this.extend(request, paramsPaginationCalls))).join();
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
             Long dataLength = Long.valueOf((long) (data).size());
             for (int i = 0; i < (int) ((long) (data).size()); i++) {
                 Object entry = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -1295,10 +1176,10 @@ public class Mudrex extends MudrexApi {
             }
         }
         // a REBATE row is a partial refund of one fill's TRANSACTION fee, matched by symbol, time and notional - each rebate is consumed once, so equal fills sharing a key net exactly one refund apiece
-        List<String> rebateKeys = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> rebateAmounts = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> rebateKeys = new ArrayList<String>();
+        List<String> rebateAmounts = new ArrayList<String>();
         List<Object> transactions = new ArrayList<Object>();
-        List<String> transactionKeys = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> transactionKeys = new ArrayList<String>();
         for (int i2 = 0; i2 < (int) ((long) (allRows).size()); i2++) {
             Object entry2 = ((allRows) == null || (i2) < 0 || (i2) >= (allRows).size() ? null : (allRows).get(i2));
             String feeType = this.safeString(entry2, "fee_type");
@@ -1331,7 +1212,7 @@ public class Mudrex extends MudrexApi {
                 (rows).add(this.extend(((transactions) == null || (i3) < 0 || (i3) >= (transactions).size() ? null : (transactions).get(i3)), _m2));
             }
         }
-        return this.parseTrades(rows, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(rows, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1368,7 +1249,7 @@ public class Mudrex extends MudrexApi {
             // a market execution always takes liquidity, a limit execution can be either
             takerOrMaker = "taker";
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(trade, "fee_amount");
         // rebate_amount is attached by fetchMyTrades from the fill's REBATE row - the reported fee is the net charge
         String rebateString = this.safeString(trade, "rebate_amount");
@@ -1399,23 +1280,18 @@ public class Mudrex extends MudrexApi {
     }
 
     /**
-     * @method
-     * @name mudrex#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://docs.trade.mudrex.com/docs
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount 'spot' or 'futures'
      * @param {string} toAccount 'spot' or 'futures'
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> mp = new HashMap<String, Object>();
         mp.put("spot", "SPOT");
         mp.put("SPOT", "SPOT");
@@ -1433,12 +1309,12 @@ public class Mudrex extends MudrexApi {
             useInr = true;
         } else {
             // default USDT does not use the inr path
-            String tradeCurrency = this.safeString2(parameters, "trade_currency", "tradeCurrency");
+            String tradeCurrency = this.safeString2(params, "trade_currency", "tradeCurrency");
             if (java.util.Objects.equals(tradeCurrency, "INR")) {
                 useInr = true;
             }
         }
-        Map<String, Object> requestParams = this.extend(body, parameters);
+        Map<String, Object> requestParams = this.extend(body, params);
         Map<String, Object> response = (((Boolean.TRUE.equals(useInr))) ? ((this.privatePostFuturesTransfersInr(requestParams)).join()) : ((this.privatePostWalletFuturesTransfer(requestParams)).join()));
         Map<String, Object> data = this.safeDict(response, "data", response);
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1451,6 +1327,6 @@ public class Mudrex extends MudrexApi {
         _m0.put("fromAccount", fw);
         _m0.put("toAccount", tw);
         _m0.put("status", "ok");
-        return _m0;
+        return new TransferEntry(_m0);
     }
 }

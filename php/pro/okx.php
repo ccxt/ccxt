@@ -2423,7 +2423,7 @@ class okx extends \ccxt\async\okx {
         for ($i = 0; $i < count($rawOrders); $i++) {
             $rawOrder = $rawOrders[$i];
             $tradeId = $this->safe_string($rawOrder, 'tradeId', '');
-            if (strlen($tradeId) > 0) {
+            if (mb_strlen($tradeId) > 0) {
                 $order = $this->parse_order($rawOrder);
                 $filteredOrders[] = $order;
             }

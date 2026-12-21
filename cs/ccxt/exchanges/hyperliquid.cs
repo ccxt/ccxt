@@ -7,7 +7,7 @@ public partial class hyperliquid : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "hyperliquid" }, { "name", "Hyperliquid" }, { "countries", new List<object>() {} }, { "version", "v1" }, { "rateLimit", 50 }, { "certified", true }, { "pro", true }, { "dex", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", true }, { "borrowCrossMargin", false }, { "borrowIsolatedMargin", false }, { "cancelAllOrders", false }, { "cancelAllOrdersAfter", true }, { "cancelOrder", true }, { "cancelOrders", true }, { "cancelOrdersForSymbols", true }, { "closeAllPositions", false }, { "closePosition", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", true }, { "createOrderWithTakeProfitAndStopLoss", true }, { "createReduceOnlyOrder", true }, { "createStopOrder", true }, { "createTriggerOrder", true }, { "editOrder", true }, { "editOrders", true }, { "fetchAccounts", true }, { "fetchBalance", true }, { "fetchBorrowInterest", true }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchCanceledAndClosedOrders", true }, { "fetchCanceledOrders", true }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", true }, { "fetchCrossBorrowRates", true }, { "fetchCurrencies", true }, { "fetchDepositAddress", false }, { "fetchDepositAddresses", false }, { "fetchDeposits", true }, { "fetchDepositWithdrawFee", "emulated" }, { "fetchDepositWithdrawFees", false }, { "fetchFundingHistory", true }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", true }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchLedger", true }, { "fetchLeverage", true }, { "fetchLeverageTiers", true }, { "fetchLiquidations", false }, { "fetchMarginMode", null }, { "fetchMarketLeverageTiers", "emulated" }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMyLiquidations", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", true }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", true }, { "fetchOrderTrades", false }, { "fetchPosition", true }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", true }, { "fetchTicker", "emulated" }, { "fetchTickers", true }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", true }, { "fetchTradingFees", false }, { "fetchTransfer", false }, { "fetchTransfers", false }, { "fetchWithdrawal", false }, { "fetchWithdrawals", true }, { "reduceMargin", true }, { "repayCrossMargin", false }, { "repayIsolatedMargin", false }, { "sandbox", true }, { "setLeverage", true }, { "setMarginMode", true }, { "setPositionMode", false }, { "transfer", true }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "3m", "3m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "2h", "2h" }, { "4h", "4h" }, { "8h", "8h" }, { "12h", "12h" }, { "1d", "1d" }, { "3d", "3d" }, { "1w", "1w" }, { "1M", "1M" } } }, { "hostname", "hyperliquid.xyz" }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8" }, { "api", new Dictionary<string, object>() { { "public", "https://api.{hostname}" }, { "private", "https://api.{hostname}" } } }, { "test", new Dictionary<string, object>() { { "public", "https://api.hyperliquid-testnet.xyz" }, { "private", "https://api.hyperliquid-testnet.xyz" } } }, { "www", "https://hyperliquid.xyz" }, { "doc", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api" }, { "fees", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees" }, { "referral", "https://app.hyperliquid.xyz/" } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "info", new Dictionary<string, object>() { { "cost", 10 }, { "byType", new Dictionary<string, object>() { { "l2Book", 2 }, { "allMids", 2 }, { "clearinghouseState", 2 }, { "orderStatus", 2 }, { "spotClearinghouseState", 2 }, { "exchangeStatus", 2 }, { "candleSnapshot", 4 } } } } } } } } }, { "private", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "exchange", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "swap", new Dictionary<string, object>() { { "taker", this.parseNumber("0.00045") }, { "maker", this.parseNumber("0.00015") } } }, { "spot", new Dictionary<string, object>() { { "taker", this.parseNumber("0.0007") }, { "maker", this.parseNumber("0.0004") } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", false }, { "secret", false }, { "walletAddress", true }, { "privateKey", true } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() {} }, { "broad", new Dictionary<string, object>() { { "Price must be divisible by tick size.", typeof(InvalidOrder) }, { "Order must have minimum value of $10", typeof(InvalidOrder) }, { "Insufficient margin to place order.", typeof(InsufficientFunds) }, { "Reduce only order would increase position.", typeof(InvalidOrder) }, { "Post only order would have immediately matched,", typeof(InvalidOrder) }, { "Order could not immediately match against any resting orders.", typeof(InvalidOrder) }, { "Invalid TP/SL price.", typeof(InvalidOrder) }, { "No liquidity available for market order.", typeof(InvalidOrder) }, { "Order was never placed, already canceled, or filled.", typeof(OrderNotFound) }, { "User or API Wallet ", typeof(InvalidOrder) }, { "Order has invalid size", typeof(InvalidOrder) }, { "Order price cannot be more than 80% away from the reference price", typeof(InvalidOrder) }, { "Order has zero size.", typeof(InvalidOrder) }, { "Insufficient spot balance asset", typeof(InsufficientFunds) }, { "Insufficient balance for withdrawal", typeof(InsufficientFunds) }, { "Insufficient balance for token transfer", typeof(InsufficientFunds) }, { "Insufficient delegatable balance for priority order", typeof(InsufficientFunds) }, { "TWAP order value too small. Min is $1200, which is $10 per minute.", typeof(InvalidOrder) }, { "TWAP was never placed, already canceled, or filled.", typeof(OrderNotFound) }, { "Too many cumulative requests sent", typeof(RateLimitExceeded) } } } } }, { "precisionMode", TICK_SIZE }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "options", new Dictionary<string, object>() { { "defaultType", "swap" }, { "sandboxMode", false }, { "builderFee", true }, { "defaultSlippage", 0.05 }, { "marketHelperProps", new List<object>() { "hip3TokensByName", "cachedCurrenciesById" } }, { "zeroAddress", "0x0000000000000000000000000000000000000000" }, { "spotCurrencyMapping", new Dictionary<string, object>() { { "UDZ", "2Z" }, { "UBONK", "BONK" }, { "UBTC", "BTC" }, { "UETH", "ETH" }, { "UFART", "FARTCOIN" }, { "HPENGU", "PENGU" }, { "UPUMP", "PUMP" }, { "USOL", "SOL" }, { "UUUSPX", "SPX" }, { "USDT0", "USDT" }, { "XAUT0", "XAUT" }, { "UXPL", "XPL" } } }, { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "spot", "swap", "hip3" } }, { "hip3", new Dictionary<string, object>() { { "limit", 10 }, { "dexes", new List<object>() {} } } } } } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", new Dictionary<string, object>() { { "triggerPriceType", new Dictionary<string, object>() { { "last", false }, { "mark", false }, { "index", false } } }, { "triggerPrice", true }, { "type", true }, { "price", true } } }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", false }, { "PO", true }, { "GTD", false } } }, { "hedged", false }, { "trailing", false }, { "leverage", false }, { "marketBuyByCost", false }, { "marketBuyRequiresPrice", false }, { "selfTradePrevention", false }, { "iceberg", false } } }, { "createOrders", new Dictionary<string, object>() { { "max", 1000 } } }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "daysBack", null }, { "untilDays", null }, { "symbolRequired", true } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "daysBack", null }, { "untilDays", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "daysBack", null }, { "daysBackCanceled", null }, { "untilDays", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 5000 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" } } }, { "forPerps", new Dictionary<string, object>() { { "extends", "default" }, { "createOrder", new Dictionary<string, object>() { { "stopLossPrice", true }, { "takeProfitPrice", true }, { "attachedStopLossTakeProfit", null }, { "trailing", true } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forPerps" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "forPerps" } } } } }, { "future", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forPerps" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "forPerps" } } } } } } }, { "rollingWindowSize", 0 } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "hyperliquid" }, { "name", "Hyperliquid" }, { "countries", new List<object>() {} }, { "version", "v1" }, { "rateLimit", 50 }, { "certified", true }, { "pro", true }, { "dex", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", true }, { "borrowCrossMargin", false }, { "borrowIsolatedMargin", false }, { "cancelAllOrders", false }, { "cancelAllOrdersAfter", true }, { "cancelOrder", true }, { "cancelOrders", true }, { "cancelOrdersForSymbols", true }, { "closeAllPositions", false }, { "closePosition", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", true }, { "createOrderWithTakeProfitAndStopLoss", true }, { "createReduceOnlyOrder", true }, { "createStopOrder", true }, { "createTriggerOrder", true }, { "editOrder", true }, { "editOrders", true }, { "fetchAccounts", true }, { "fetchBalance", true }, { "fetchBorrowInterest", true }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchCanceledAndClosedOrders", true }, { "fetchCanceledOrders", true }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", true }, { "fetchCrossBorrowRates", true }, { "fetchCurrencies", true }, { "fetchDepositAddress", false }, { "fetchDepositAddresses", false }, { "fetchDeposits", true }, { "fetchDepositWithdrawFee", "emulated" }, { "fetchDepositWithdrawFees", false }, { "fetchFundingHistory", true }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", true }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchLedger", true }, { "fetchLeverage", true }, { "fetchLeverageTiers", true }, { "fetchLiquidations", false }, { "fetchMarginMode", null }, { "fetchMarketLeverageTiers", "emulated" }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMyLiquidations", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", true }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", true }, { "fetchOrderTrades", false }, { "fetchPosition", true }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", true }, { "fetchTicker", "emulated" }, { "fetchTickers", true }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", true }, { "fetchTradingFees", false }, { "fetchTransfer", false }, { "fetchTransfers", false }, { "fetchWithdrawal", false }, { "fetchWithdrawals", true }, { "reduceMargin", true }, { "repayCrossMargin", false }, { "repayIsolatedMargin", false }, { "sandbox", true }, { "setLeverage", true }, { "setMarginMode", true }, { "setPositionMode", false }, { "transfer", true }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "3m", "3m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "2h", "2h" }, { "4h", "4h" }, { "8h", "8h" }, { "12h", "12h" }, { "1d", "1d" }, { "3d", "3d" }, { "1w", "1w" }, { "1M", "1M" } } }, { "hostname", "hyperliquid.xyz" }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8" }, { "api", new Dictionary<string, object>() { { "public", "https://api.{hostname}" }, { "private", "https://api.{hostname}" } } }, { "test", new Dictionary<string, object>() { { "public", "https://api.hyperliquid-testnet.xyz" }, { "private", "https://api.hyperliquid-testnet.xyz" } } }, { "www", "https://hyperliquid.xyz" }, { "doc", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api" }, { "fees", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees" }, { "referral", "https://app.hyperliquid.xyz/" } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "info", new Dictionary<string, object>() { { "cost", 10 }, { "byType", new Dictionary<string, object>() { { "l2Book", 2 }, { "allMids", 2 }, { "clearinghouseState", 2 }, { "orderStatus", 2 }, { "spotClearinghouseState", 2 }, { "exchangeStatus", 2 }, { "candleSnapshot", 4 } } } } } } } } }, { "private", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "exchange", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "swap", new Dictionary<string, object>() { { "taker", this.parseNumber("0.00045") }, { "maker", this.parseNumber("0.00015") } } }, { "spot", new Dictionary<string, object>() { { "taker", this.parseNumber("0.0007") }, { "maker", this.parseNumber("0.0004") } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", false }, { "secret", false }, { "walletAddress", true }, { "privateKey", true } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() {} }, { "broad", new Dictionary<string, object>() { { "Price must be divisible by tick size.", typeof(InvalidOrder) }, { "Order must have minimum value of $10", typeof(InvalidOrder) }, { "Insufficient margin to place order.", typeof(InsufficientFunds) }, { "Reduce only order would increase position.", typeof(InvalidOrder) }, { "Post only order would have immediately matched,", typeof(InvalidOrder) }, { "Order could not immediately match against any resting orders.", typeof(InvalidOrder) }, { "Invalid TP/SL price.", typeof(InvalidOrder) }, { "No liquidity available for market order.", typeof(InvalidOrder) }, { "Order was never placed, already canceled, or filled.", typeof(OrderNotFound) }, { "User or API Wallet ", typeof(InvalidOrder) }, { "Order has invalid size", typeof(InvalidOrder) }, { "Order price cannot be more than 80% away from the reference price", typeof(InvalidOrder) }, { "Order has zero size.", typeof(InvalidOrder) }, { "Insufficient spot balance asset", typeof(InsufficientFunds) }, { "Insufficient balance for withdrawal", typeof(InsufficientFunds) }, { "Insufficient balance for token transfer", typeof(InsufficientFunds) }, { "Insufficient delegatable balance for priority order", typeof(InsufficientFunds) }, { "TWAP order value too small. Min is $1200, which is $10 per minute.", typeof(InvalidOrder) }, { "TWAP was never placed, already canceled, or filled.", typeof(OrderNotFound) }, { "Too many cumulative requests sent", typeof(RateLimitExceeded) } } } } }, { "precisionMode", TICK_SIZE }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "options", new Dictionary<string, object>() { { "defaultType", "swap" }, { "sandboxMode", false }, { "builderFee", true }, { "defaultSlippage", 0.05 }, { "marketHelperProps", new List<object>() { "hip3TokensByName", "cachedCurrenciesById" } }, { "zeroAddress", "0x0000000000000000000000000000000000000000" }, { "spotCurrencyMapping", new Dictionary<string, object>() { { "UDZ", "2Z" }, { "UBONK", "BONK" }, { "UBTC", "BTC" }, { "UETH", "ETH" }, { "UFART", "FARTCOIN" }, { "HPENGU", "PENGU" }, { "UPUMP", "PUMP" }, { "USOL", "SOL" }, { "UUUSPX", "SPX" }, { "USDT0", "USDT" }, { "XAUT0", "XAUT" }, { "UXPL", "XPL" } } }, { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "spot", "swap", "hip3" } }, { "hip3", new Dictionary<string, object>() { { "limit", 10 }, { "dexes", new List<object>() {} } } } } } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", new Dictionary<string, object>() { { "triggerPriceType", new Dictionary<string, object>() { { "last", false }, { "mark", false }, { "index", false } } }, { "triggerPrice", true }, { "type", true }, { "price", true } } }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", false }, { "PO", true }, { "GTD", false } } }, { "hedged", false }, { "trailing", false }, { "leverage", false }, { "marketBuyByCost", false }, { "marketBuyRequiresPrice", true }, { "selfTradePrevention", false }, { "iceberg", false } } }, { "createOrders", new Dictionary<string, object>() { { "max", 1000 } } }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "daysBack", null }, { "untilDays", null }, { "symbolRequired", true } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "daysBack", null }, { "untilDays", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 2000 }, { "daysBack", null }, { "daysBackCanceled", null }, { "untilDays", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 5000 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" } } }, { "forPerps", new Dictionary<string, object>() { { "extends", "default" }, { "createOrder", new Dictionary<string, object>() { { "stopLossPrice", true }, { "takeProfitPrice", true }, { "attachedStopLossTakeProfit", null }, { "trailing", true } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forPerps" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "forPerps" } } } } }, { "future", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forPerps" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "forPerps" } } } } } } }, { "rollingWindowSize", 0 } });
     }
 
     public override void setSandboxMode(bool? enabled)
@@ -722,18 +722,10 @@ public partial class hyperliquid : Exchange
         parameters ??= new Dictionary<string, object>();
         // if user provides a different address in params and does not provide the enableUnifiedMargin we assume we need to request the info again
         bool shouldRefresh = (((this.safeString2(parameters, "user", "address") != null)) && (this.safeBool(parameters, "enableUnifiedMargin") == null));
-        (string?, IDictionary<string, object>) _tuple1 = this.handlePublicAddress("fetchBalance", parameters);
-        string userAddress = _tuple1.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple1.Item2;
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("fetchBalance", null, paramsPublicAddress);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
-        (string?, IDictionary<string, object>) _tuple3 = this.handleMarginModeAndParams("fetchBalance", paramsMarketType);
-        string marginMode = _tuple3.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple3.Item2;
-        (bool?, IDictionary<string, object>) _tuple4 = await this.isUnifiedEnabled("fetchBalance", userAddress, shouldRefresh, paramsMarginMode);
-        bool? isUnifiedEnabled = _tuple4.Item1;
-        IDictionary<string, object> paramsValue = _tuple4.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchBalance", parameters);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, paramsPublicAddress);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchBalance", paramsMarketType);
+        (bool? isUnifiedEnabled, IDictionary<string, object> paramsValue) = await this.isUnifiedEnabled("fetchBalance", userAddress, shouldRefresh, paramsMarginMode);
         string dex = this.safeString(paramsValue, "dex");
         bool isSpot = (((((type == "spot")) || ((isUnifiedEnabled == true)))) && ((dex == null)));
         string requestType = (((isSpot)) ? "spotClearinghouseState" : "clearinghouseState");
@@ -884,9 +876,7 @@ public partial class hyperliquid : Exchange
         // at this stage, to get tickers data, we use fetchMarkets endpoints
         string type = this.safeString(parameters, "type");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "type");
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(paramsOmitted, "fetchTickers", "hip3", false);
-        bool? hip3Option = _tuple5.Item1;
-        IDictionary<string, object> paramsHip3 = _tuple5.Item2;
+        (bool? hip3Option, IDictionary<string, object> paramsHip3) = this.handleOptionBoolAndParams(paramsOmitted, "fetchTickers", "hip3", false);
         bool? hip3 = hip3Option;
         if ((symbolsNormalized != null))
         {
@@ -949,7 +939,7 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() { marketSymbol }, parameters);
-        ccxt.FundingRate rate = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key7 && (rates).fundingRates?.TryGetValue(_key7, out var _item6) == true ? _item6 : default(ccxt.FundingRate));
+        ccxt.FundingRate rate = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key2 && (rates).fundingRates?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.FundingRate));
         if (EqualityComparer<ccxt.FundingRate>.Default.Equals(rate, default(ccxt.FundingRate)))
         {
             throw new BadSymbol(((this.id + " fetchFundingRate() could not find a funding rate for ") + symbol));
@@ -977,8 +967,8 @@ public partial class hyperliquid : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        string method = this.safeString(this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs"), 0);
-        IDictionary<string, object> paramsMethod = this.safeDict(this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs"), 1, new Dictionary<string, object>() {});
+        string method = ccxt.BaseExchange.SafeStringValue((this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs")).Item1);
+        IDictionary<string, object> paramsMethod = ((this.handleOptionAndParams(parameters, "fetchFundingRates", "method", "metaAndAssetCtxs")).Item2 ?? new Dictionary<string, object>() {});
         if ((method == "predictedFundings"))
         {
             //
@@ -1117,6 +1107,7 @@ public partial class hyperliquid : Exchange
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1132,7 +1123,7 @@ public partial class hyperliquid : Exchange
         string marketId = this.coinToMarketId(name);
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         List<object> bidAsk = this.safeList(ticker, "impactPxs");
-        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "timestamp", null }, { "datetime", null }, { "previousClose", this.safeNumber(ticker, "prevDayPx") }, { "close", this.safeNumber(ticker, "midPx") }, { "last", this.safeNumber(ticker, "price") }, { "bid", this.safeNumber(bidAsk, 0) }, { "ask", this.safeNumber(bidAsk, 1) }, { "quoteVolume", this.safeNumber(ticker, "dayNtlVlm") }, { "info", ticker } }, marketResolved);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "timestamp", null }, { "datetime", null }, { "previousClose", this.safeNumber(ticker, "prevDayPx") }, { "close", this.safeNumber(ticker, "midPx") }, { "last", this.safeNumber(ticker, "price") }, { "bid", this.safeNumber(bidAsk, 0) }, { "ask", this.safeNumber(bidAsk, 1) }, { "baseVolume", this.safeNumber(ticker, "dayBaseVlm") }, { "quoteVolume", this.safeNumber(ticker, "dayNtlVlm") }, { "markPrice", this.safeNumber(ticker, "markPx") }, { "indexPrice", this.safeNumber(ticker, "oraclePx") }, { "info", ticker } }, marketResolved);
     }
 
     /**
@@ -1241,9 +1232,7 @@ public partial class hyperliquid : Exchange
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple8 = this.handlePublicAddress("fetchTrades", parameters);
-        string userAddress = _tuple8.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple8.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchTrades", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -1573,15 +1562,11 @@ public partial class hyperliquid : Exchange
         IDictionary<string, object> paramsPublicAddress = new Dictionary<string, object>() {};
         if ((address == null))
         {
-            (string?, IDictionary<string, object>) _tuple9 = this.handlePublicAddress("isUnifiedEnabled", parameters);
-            publicAddress = _tuple9.Item1;
-            paramsPublicAddress = _tuple9.Item2;
+            (publicAddress, paramsPublicAddress) = this.handlePublicAddress("isUnifiedEnabled", parameters);
         }
         string userAddress = ((((address != null))) ? address : publicAddress);
         IDictionary<string, object> paramsAddress = ((((address != null))) ? parameters : paramsPublicAddress);
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(paramsAddress, method, "enableUnifiedMargin");
-        bool? enableUnifiedMarginOption = _tuple10.Item1;
-        IDictionary<string, object> paramsEnableUnifiedMargin = _tuple10.Item2;
+        (bool? enableUnifiedMarginOption, IDictionary<string, object> paramsEnableUnifiedMargin) = this.handleOptionBoolAndParams(paramsAddress, method, "enableUnifiedMargin");
         bool? enableUnifiedMargin = enableUnifiedMarginOption;
         if (((enableUnifiedMarginOption == null) || (shouldRefresh == true)))
         {
@@ -1627,9 +1612,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<Dictionary<string, object>> setUserAbstraction(string abstraction, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple11 = this.handlePublicAddress("setUserAbstraction", parameters);
-        string userAddress = _tuple11.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple11.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("setUserAbstraction", parameters);
         Int64? nonce = this.incrementingNonce();
         bool? isSandboxMode = this.safeBool(this.options, "sandboxMode", false);
         string type = this.safeString(paramsPublicAddress, "type", "userSetAbstraction");
@@ -1661,9 +1644,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<Dictionary<string, object>> enableUserDexAbstraction(bool enabled, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple12 = this.handlePublicAddress("enableUserDexAbstraction", parameters);
-        string userAddress = _tuple12.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple12.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("enableUserDexAbstraction", parameters);
         Int64? nonce = this.incrementingNonce();
         bool? isSandboxMode = this.safeBool(this.options, "sandboxMode", false);
         string type = this.safeString(paramsPublicAddress, "type", "userDexAbstraction");
@@ -1714,7 +1695,7 @@ public partial class hyperliquid : Exchange
     * @param {string} type 'market' or 'limit'
     * @param {string} side 'buy' or 'sell'
     * @param {float} amount how much of currency you want to trade in units of base currency
-    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
     * @param {object} [params] extra parameters specific to the exchange API endpoint
     * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
     * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -1760,9 +1741,7 @@ public partial class hyperliquid : Exchange
             IDictionary<string, object> trailingData = this.safeDict(trailingResponseObj, "data", new Dictionary<string, object>() {});
             return this.parseOrder(this.extend(trailingData, new Dictionary<string, object>() { { "status", "open" } }), trailingMarket);
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple13 = this.parseCreateEditOrderArgs(null, symbol, type, side, amount, price, parameters);
-        IDictionary<string, object> order = _tuple13.Item1;
-        IDictionary<string, object> globalParams = _tuple13.Item2;
+        (IDictionary<string, object> order, IDictionary<string, object> globalParams) = this.parseCreateEditOrderArgs(null, symbol, type, side, amount, price, parameters);
         List<ccxt.Order> orders = await this.CreateOrders(new List<object>() { order }, globalParams);
         ccxt.Order created = (orders != null && 0 < orders.Count ? orders[0] : default(ccxt.Order));
         return created;
@@ -1805,9 +1784,7 @@ public partial class hyperliquid : Exchange
         {
             retracement["px"] = this.priceToPrecision(symbol, trailingAmount);
         }
-        (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(parameters, "createOrder", "vaultAddress");
-        string vaultAddressOption = _tuple14.Item1;
-        IDictionary<string, object> paramsVault = _tuple14.Item2;
+        (string vaultAddressOption, IDictionary<string, object> paramsVault) = this.handleOptionStringAndParams(parameters, "createOrder", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? nonce = this.incrementingNonce();
         // the action is hashed and signed, so the order of the keys must match the exchange's
@@ -1858,9 +1835,7 @@ public partial class hyperliquid : Exchange
         bool isBuy = (((side).ToUpper() == "BUY"));
         bool? randomize = this.safeBool(parameters, "randomize", false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "randomize");
-        (string?, IDictionary<string, object>) _tuple15 = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "vaultAddress");
-        string vaultAddressOption = _tuple15.Item1;
-        IDictionary<string, object> paramsVault = _tuple15.Item2;
+        (string vaultAddressOption, IDictionary<string, object> paramsVault) = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64 durationMins = ((Int64)Math.Floor(((((double)this.parseToInt(duration)) / 1000.0) / 60.0)));
         Dictionary<string, object> orderObj = new Dictionary<string, object>() { { "a", this.parseToInt((market != null && market.ContainsKey("baseId") ? market["baseId"] : null)) }, { "b", isBuy }, { "s", this.amountToPrecision(symbol, amount) }, { "r", this.safeBool(paramsVault, "reduceOnly", false) }, { "m", durationMins }, { "t", randomize } };
@@ -2164,8 +2139,7 @@ public partial class hyperliquid : Exchange
                 orderReq.Add(mainOrderObj);
             }
         }
-        (string?, IDictionary<string, object>) _tuple16 = this.handleOptionStringAndParams(params2, "createOrder", "vaultAddress");
-        string vaultAddressOption = _tuple16.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams(params2, "createOrder", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Dictionary<string, object> orderAction = new Dictionary<string, object>() { { "type", "order" }, { "orders", orderReq } };
         if ((priorityFee != null))
@@ -2338,9 +2312,7 @@ public partial class hyperliquid : Exchange
             throw new ArgumentsRequired((this.id + " cancelTwapOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        (string?, IDictionary<string, object>) _tuple17 = this.handleOptionStringAndParams(parameters, "cancelTwapOrder", "vaultAddress");
-        string vaultAddressOption = _tuple17.Item1;
-        IDictionary<string, object> paramsUnwrapped = _tuple17.Item2;
+        (string vaultAddressOption, IDictionary<string, object> paramsUnwrapped) = this.handleOptionStringAndParams(parameters, "cancelTwapOrder", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         IDictionary<string, object> params2 = paramsUnwrapped;
         Dictionary<string, object> action = new Dictionary<string, object>() { { "type", "twapCancel" }, { "a", this.parseToInt((market != null && market.ContainsKey("baseId") ? market["baseId"] : null)) }, { "t", this.parseToNumeric(id) } };
@@ -2422,8 +2394,7 @@ public partial class hyperliquid : Exchange
             // "f" must be omitted when false, actions hashed with "f": false are rejected
             cancelAction["f"] = true;
         }
-        (string?, IDictionary<string, object>) _tuple18 = this.handleOptionStringAndParams2(params2, "cancelOrders", "vaultAddress", "subAccountAddress");
-        string vaultAddressOption = _tuple18.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams2(params2, "cancelOrders", "vaultAddress", "subAccountAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
         Dictionary<string, object> signature = this.signL1Action(cancelAction, (nonce ?? 0L), vaultAddress, expiresAfter);
@@ -2558,8 +2529,7 @@ public partial class hyperliquid : Exchange
         Int64? nonce = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "nonce", nonce } };
         Dictionary<string, object> cancelAction = new Dictionary<string, object>() { { "type", "scheduleCancel" }, { "time", ((nonce ?? 0L) + (this.parseToInt(timeout) ?? 0L)) } };
-        (string?, IDictionary<string, object>) _tuple19 = this.handleOptionStringAndParams2(params2, "cancelAllOrdersAfter", "vaultAddress", "subAccountAddress");
-        string vaultAddressOption = _tuple19.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams2(params2, "cancelAllOrdersAfter", "vaultAddress", "subAccountAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
         Dictionary<string, object> signature = this.signL1Action(cancelAction, (nonce ?? 0L), vaultAddress, expiresAfter);
@@ -2703,8 +2673,7 @@ public partial class hyperliquid : Exchange
         }
         Int64? nonce = this.incrementingNonce();
         Dictionary<string, object> modifyAction = new Dictionary<string, object>() { { "type", "batchModify" }, { "modifies", modifies } };
-        (string?, IDictionary<string, object>) _tuple20 = this.handleOptionStringAndParams(params2, "editOrder", "vaultAddress");
-        string vaultAddressOption = _tuple20.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams(params2, "editOrder", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
         Dictionary<string, object> signature = this.signL1Action(modifyAction, (nonce ?? 0L), vaultAddress, expiresAfter);
@@ -2753,9 +2722,7 @@ public partial class hyperliquid : Exchange
         {
             throw new ArgumentsRequired((this.id + " editOrder() requires an id argument"));
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple21 = this.parseCreateEditOrderArgs(id, symbol, type, side, ((amount ?? 0.0)), price, parameters);
-        IDictionary<string, object> order = _tuple21.Item1;
-        IDictionary<string, object> globalParams = _tuple21.Item2;
+        (IDictionary<string, object> order, IDictionary<string, object> globalParams) = this.parseCreateEditOrderArgs(id, symbol, type, side, ((amount ?? 0.0)), price, parameters);
         List<ccxt.Order> orders = await this.EditOrders(new List<object>() { order }, globalParams);
         ccxt.Order edited = (orders != null && 0 < orders.Count ? orders[0] : default(ccxt.Order));
         return edited;
@@ -2952,12 +2919,8 @@ public partial class hyperliquid : Exchange
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple22 = this.handlePublicAddress("fetchOpenOrders", parameters);
-        string userAddress = _tuple22.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple22.Item2;
-        (string?, IDictionary<string, object>) _tuple23 = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
-        string method = _tuple23.Item1;
-        IDictionary<string, object> paramsMethod = _tuple23.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchOpenOrders", parameters);
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -3021,8 +2984,8 @@ public partial class hyperliquid : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchOrders(symbol, null, null, parameters);
-        IList<object> closedOrders = ((IList<object>)this.filterByArray(ccxt.BaseExchange.FromOrderList(orders), "status", new List<object>() { "closed" }, false));
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit));
+        List<ccxt.Order> closedOrders = ccxt.BaseExchange.ToOrderList(this.filterByArray(ccxt.BaseExchange.FromOrderList(orders), "status", new List<object>() { "closed" }, false));
+        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
 
     /**
@@ -3044,8 +3007,8 @@ public partial class hyperliquid : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchOrders(symbol, null, null, parameters);
-        IList<object> closedOrders = ((IList<object>)this.filterByArray(ccxt.BaseExchange.FromOrderList(orders), "status", new List<object>() { "canceled" }, false));
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit));
+        List<ccxt.Order> closedOrders = ccxt.BaseExchange.ToOrderList(this.filterByArray(ccxt.BaseExchange.FromOrderList(orders), "status", new List<object>() { "canceled" }, false));
+        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
 
     /**
@@ -3067,8 +3030,8 @@ public partial class hyperliquid : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchOrders(symbol, null, null, parameters);
-        IList<object> closedOrders = ((IList<object>)this.filterByArray(ccxt.BaseExchange.FromOrderList(orders), "status", new List<object>() { "canceled", "closed", "rejected" }, false));
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit));
+        List<ccxt.Order> closedOrders = ccxt.BaseExchange.ToOrderList(this.filterByArray(ccxt.BaseExchange.FromOrderList(orders), "status", new List<object>() { "canceled", "closed", "rejected" }, false));
+        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
 
     /**
@@ -3087,9 +3050,7 @@ public partial class hyperliquid : Exchange
     public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple24 = this.handlePublicAddress("fetchOrders", parameters);
-        string userAddress = _tuple24.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple24.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchOrders", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -3172,9 +3133,7 @@ public partial class hyperliquid : Exchange
         parameters ??= new Dictionary<string, object>();
         string userAddress = null;
         IDictionary<string, object> params2 = null;
-        (string?, IDictionary<string, object>) _tuple25 = this.handlePublicAddress("fetchOrder", parameters);
-        userAddress = _tuple25.Item1;
-        params2 = _tuple25.Item2;
+        (userAddress, params2) = this.handlePublicAddress("fetchOrder", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -3438,9 +3397,7 @@ public partial class hyperliquid : Exchange
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple26 = this.handlePublicAddress("fetchMyTrades", parameters);
-        string userAddress = _tuple26.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple26.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchMyTrades", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -3595,9 +3552,7 @@ public partial class hyperliquid : Exchange
     public async override Task<List<ccxt.Liquidation>> FetchMyLiquidations(string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple27 = this.handlePublicAddress("fetchMyLiquidations", parameters);
-        string userAddress = _tuple27.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple27.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchMyLiquidations", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -3752,9 +3707,7 @@ public partial class hyperliquid : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple28 = this.handlePublicAddress("fetchPositions", parameters);
-        string userAddress = _tuple28.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple28.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchPositions", parameters);
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "clearinghouseState" }, { "user", userAddress } };
         string dexName = this.getDexFromSymbols("fetchPositions", symbolsNormalized);
@@ -3863,7 +3816,6 @@ public partial class hyperliquid : Exchange
             size = Precise.stringAbs(size);
         }
         string rawUnrealizedPnl = this.safeString(entry, "unrealizedPnl");
-        string absRawUnrealizedPnl = Precise.stringAbs(rawUnrealizedPnl);
         string marginUsed = this.safeString(entry, "marginUsed");
         string initialMargin = null;
         if (isIsolated)
@@ -3874,7 +3826,7 @@ public partial class hyperliquid : Exchange
         {
             initialMargin = marginUsed;
         }
-        string percentage = Precise.stringMul(Precise.stringDiv(absRawUnrealizedPnl, marginUsed), "100");
+        string percentage = Precise.stringMul(Precise.stringDiv(rawUnrealizedPnl, marginUsed), "100");
         string positionValueString = this.safeString(entry, "positionValue");
         string markPriceString = Precise.stringDiv(positionValueString, size);
         string marginString = null;
@@ -3920,8 +3872,7 @@ public partial class hyperliquid : Exchange
         Int64? nonce = this.incrementingNonce();
         Dictionary<string, object> params2 = this.omit(parameters, new List<object>() { "leverage" });
         Dictionary<string, object> updateAction = new Dictionary<string, object>() { { "type", "updateLeverage" }, { "asset", asset }, { "isCross", isCross }, { "leverage", leverage } };
-        (string?, IDictionary<string, object>) _tuple29 = this.handleOptionStringAndParams2(params2, "setMarginMode", "vaultAddress", "subAccountAddress");
-        string vaultAddressOption = _tuple29.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams2(params2, "setMarginMode", "vaultAddress", "subAccountAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
         Dictionary<string, object> signature = this.signL1Action(updateAction, (nonce ?? 0L), vaultAddress, expiresAfter);
@@ -4085,9 +4036,7 @@ public partial class hyperliquid : Exchange
         {
             throw new NotSupported((this.id + " fetchLeverage() supports swap markets only"));
         }
-        (string?, IDictionary<string, object>) _tuple30 = this.handlePublicAddress("fetchLeverage", parameters);
-        string userAddress = _tuple30.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple30.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchLeverage", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "activeAssetData" }, { "user", userAddress }, { "coin", this.safeString(market, "baseName") } };
         IDictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
@@ -4148,8 +4097,7 @@ public partial class hyperliquid : Exchange
         Int64? nonce = this.incrementingNonce();
         IDictionary<string, object> params2 = this.omit(parameters, "marginMode");
         Dictionary<string, object> updateAction = new Dictionary<string, object>() { { "type", "updateLeverage" }, { "asset", asset }, { "isCross", isCross }, { "leverage", leverage } };
-        (string?, IDictionary<string, object>) _tuple31 = this.handleOptionStringAndParams2(params2, "setLeverage", "vaultAddress", "subAccountAddress");
-        string vaultAddressOption = _tuple31.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams2(params2, "setLeverage", "vaultAddress", "subAccountAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
         Dictionary<string, object> signature = this.signL1Action(updateAction, (nonce ?? 0L), vaultAddress, expiresAfter);
@@ -4341,20 +4289,14 @@ public partial class hyperliquid : Exchange
         string transferType = this.safeString(parameters, "type");
         // subAccountTransfer and subAccountSpotTransfer are rejected with "Action disabled when
         // unified account is active", a unified account has to move balances with sendAsset instead
-        (string?, IDictionary<string, object>) _tuple32 = this.handleOptionStringAndParams(parameters, "transfer", "method");
-        string transferMethod = _tuple32.Item1;
-        IDictionary<string, object> paramsMethod = _tuple32.Item2;
-        (string?, IDictionary<string, object>) _tuple33 = this.handlePublicAddress("transfer", paramsMethod);
-        string masterAddress = _tuple33.Item1;
-        IDictionary<string, object> paramsAddress = _tuple33.Item2;
+        (string transferMethod, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, "transfer", "method");
+        (string masterAddress, IDictionary<string, object> paramsAddress) = this.handlePublicAddress("transfer", paramsMethod);
         IDictionary<string, object> query = paramsAddress;
         bool? useSendAsset = ((transferMethod == "sendAsset"));
         if ((transferMethod == null))
         {
             bool? isUnified = null;
-            (bool?, IDictionary<string, object>) _tuple34 = await this.isUnifiedEnabled("transfer", masterAddress, false, query);
-            isUnified = _tuple34.Item1;
-            query = _tuple34.Item2;
+            (isUnified, query) = await this.isUnifiedEnabled("transfer", masterAddress, false, query);
             useSendAsset = ((isUnified == true));
         }
         if ((useSendAsset == true))
@@ -4526,9 +4468,7 @@ public partial class hyperliquid : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple35 = this.handlePublicAddress("fetchTradingFee", parameters);
-        string userAddress = _tuple35.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple35.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchTradingFee", parameters);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "userFees" }, { "user", userAddress } };
         IDictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
@@ -4633,9 +4573,7 @@ public partial class hyperliquid : Exchange
         }
         string userAddress = null;
         IDictionary<string, object> params2 = null;
-        (string?, IDictionary<string, object>) _tuple36 = this.handlePublicAddress("fetchLedger", parameters);
-        userAddress = _tuple36.Item1;
-        params2 = _tuple36.Item2;
+        (userAddress, params2) = this.handlePublicAddress("fetchLedger", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "userNonFundingLedgerUpdates" }, { "user", userAddress } };
         if ((since != null))
         {
@@ -4718,9 +4656,7 @@ public partial class hyperliquid : Exchange
         }
         string userAddress = null;
         IDictionary<string, object> params2 = null;
-        (string?, IDictionary<string, object>) _tuple37 = this.handlePublicAddress("fetchDepositsWithdrawals", parameters);
-        userAddress = _tuple37.Item1;
-        params2 = _tuple37.Item2;
+        (userAddress, params2) = this.handlePublicAddress("fetchDepositsWithdrawals", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "userNonFundingLedgerUpdates" }, { "user", userAddress } };
         if ((since != null))
         {
@@ -4751,8 +4687,7 @@ public partial class hyperliquid : Exchange
         // ]
         //
         List<object> records = this.extractTypeFromDelta(depositLedger);
-        (string?, IDictionary<string, object>) _tuple38 = this.handleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress");
-        string vaultAddressOption = _tuple38.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         if ((vaultAddress == null))
         {
@@ -4797,9 +4732,7 @@ public partial class hyperliquid : Exchange
         }
         string userAddress = null;
         IDictionary<string, object> params2 = null;
-        (string?, IDictionary<string, object>) _tuple39 = this.handlePublicAddress("fetchDepositsWithdrawals", parameters);
-        userAddress = _tuple39.Item1;
-        params2 = _tuple39.Item2;
+        (userAddress, params2) = this.handlePublicAddress("fetchDepositsWithdrawals", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "userNonFundingLedgerUpdates" }, { "user", userAddress } };
         if ((since != null))
         {
@@ -4826,8 +4759,7 @@ public partial class hyperliquid : Exchange
         // ]
         //
         List<object> records = this.extractTypeFromDelta(withdrawalLedger);
-        (string?, IDictionary<string, object>) _tuple40 = this.handleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress");
-        string vaultAddressOption = _tuple40.Item1;
+        (string vaultAddressOption, _) = this.handleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         if ((vaultAddress == null))
         {
@@ -4894,7 +4826,7 @@ public partial class hyperliquid : Exchange
             await this.loadMarkets();
         }
         ccxt.OpenInterests ois = await this.FetchOpenInterests(new List<object>() { symbolValue }, parameters);
-        ccxt.OpenInterest openInterest = ((symbolValue) is string _key42 && (ois).openInterests?.TryGetValue(_key42, out var _item41) == true ? _item41 : default(ccxt.OpenInterest));
+        ccxt.OpenInterest openInterest = ((symbolValue) is string _key4 && (ois).openInterests?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.OpenInterest));
         return openInterest;
     }
 
@@ -4951,9 +4883,7 @@ public partial class hyperliquid : Exchange
         {
             market = this.market(symbol);
         }
-        (string?, IDictionary<string, object>) _tuple43 = this.handlePublicAddress("fetchFundingHistory", parameters);
-        string userAddress = _tuple43.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple43.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchFundingHistory", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "user", userAddress }, { "type", "userFunding" } };
         if ((since != null))
         {
@@ -5190,9 +5120,7 @@ public partial class hyperliquid : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Int64? requestNonce = ((((nonce == null))) ? this.incrementingNonce() : nonce);
-        (string?, IDictionary<string, object>) _tuple44 = this.handleOptionStringAndParams(parameters, "createOrder", "vaultAddress");
-        string vaultAddressOption = _tuple44.Item1;
-        IDictionary<string, object> paramsVault = _tuple44.Item2;
+        (string vaultAddressOption, IDictionary<string, object> paramsVault) = this.handleOptionStringAndParams(parameters, "createOrder", "vaultAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Dictionary<string, object> signature = this.signL1Action(action, (requestNonce ?? 0L), vaultAddress);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "action", action }, { "nonce", requestNonce }, { "signature", signature } };
@@ -5388,7 +5316,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<List<object>> fetchApprovedBuilders(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string userAddress = ((this.handlePublicAddress("fetchApprovedBuilders", parameters)).Item1 is { Length: > 0 } _text45 ? _text45 : null);
+        string userAddress = ccxt.BaseExchange.SafeStringValue((this.handlePublicAddress("fetchApprovedBuilders", parameters)).Item1);
         IDictionary<string, object> paramsPublicAddress = ((this.handlePublicAddress("fetchApprovedBuilders", parameters)).Item2 ?? new Dictionary<string, object>() {});
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "approvedBuilders" }, { "user", userAddress } };
         //
@@ -5459,7 +5387,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<List<object>> fetchStakingDelegations(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string userAddress = ((this.handlePublicAddress("fetchStakingDelegations", parameters)).Item1 is { Length: > 0 } _text46 ? _text46 : null);
+        string userAddress = ccxt.BaseExchange.SafeStringValue((this.handlePublicAddress("fetchStakingDelegations", parameters)).Item1);
         IDictionary<string, object> paramsPublicAddress = ((this.handlePublicAddress("fetchStakingDelegations", parameters)).Item2 ?? new Dictionary<string, object>() {});
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "delegations" }, { "user", userAddress } };
         //
@@ -5486,7 +5414,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<Dictionary<string, object>> fetchStakingSummary(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string userAddress = ((this.handlePublicAddress("fetchStakingSummary", parameters)).Item1 is { Length: > 0 } _text47 ? _text47 : null);
+        string userAddress = ccxt.BaseExchange.SafeStringValue((this.handlePublicAddress("fetchStakingSummary", parameters)).Item1);
         IDictionary<string, object> paramsPublicAddress = ((this.handlePublicAddress("fetchStakingSummary", parameters)).Item2 ?? new Dictionary<string, object>() {});
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "delegatorSummary" }, { "user", userAddress } };
         Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
@@ -5513,7 +5441,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<List<object>> fetchStakingHistory(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string userAddress = ((this.handlePublicAddress("fetchStakingHistory", parameters)).Item1 is { Length: > 0 } _text48 ? _text48 : null);
+        string userAddress = ccxt.BaseExchange.SafeStringValue((this.handlePublicAddress("fetchStakingHistory", parameters)).Item1);
         IDictionary<string, object> paramsPublicAddress = ((this.handlePublicAddress("fetchStakingHistory", parameters)).Item2 ?? new Dictionary<string, object>() {});
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "delegatorHistory" }, { "user", userAddress } };
         //
@@ -5546,7 +5474,7 @@ public partial class hyperliquid : Exchange
     public async virtual Task<List<object>> fetchStakingRewards(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string userAddress = ((this.handlePublicAddress("fetchStakingRewards", parameters)).Item1 is { Length: > 0 } _text49 ? _text49 : null);
+        string userAddress = ccxt.BaseExchange.SafeStringValue((this.handlePublicAddress("fetchStakingRewards", parameters)).Item1);
         IDictionary<string, object> paramsPublicAddress = ((this.handlePublicAddress("fetchStakingRewards", parameters)).Item2 ?? new Dictionary<string, object>() {});
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "delegatorRewards" }, { "user", userAddress } };
         //
@@ -5573,9 +5501,7 @@ public partial class hyperliquid : Exchange
     public async override Task<List<ccxt.Account>> FetchAccounts(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple50 = this.handlePublicAddress("fetchAccounts", parameters);
-        string userAddress = _tuple50.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple50.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchAccounts", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "subAccounts" }, { "user", userAddress } };
         //
         //     [
@@ -5762,9 +5688,7 @@ public partial class hyperliquid : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple51 = this.handlePublicAddress("fetchBorrowInterest", parameters);
-        string userAddress = _tuple51.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple51.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchBorrowInterest", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "borrowLendUserState" }, { "user", userAddress } };
         IDictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
@@ -5870,12 +5794,8 @@ public partial class hyperliquid : Exchange
 
     public virtual (string?, IDictionary<string, object>) handlePublicAddress(string methodName, IDictionary<string, object> parameters)
     {
-        (string?, IDictionary<string, object>) _tuple52 = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
-        string userAux = _tuple52.Item1;
-        IDictionary<string, object> paramsUser = _tuple52.Item2;
-        (string?, IDictionary<string, object>) _tuple53 = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
-        string user = _tuple53.Item1;
-        IDictionary<string, object> paramsAddress = _tuple53.Item2;
+        (string userAux, IDictionary<string, object> paramsUser) = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
+        (string user, IDictionary<string, object> paramsAddress) = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
         if ((((user != null)) && ((user != ""))))
         {
             return (user, paramsAddress);
@@ -6038,9 +5958,7 @@ public partial class hyperliquid : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> market = this.market(symbol);
-        (string?, IDictionary<string, object>) _tuple54 = this.handleOptionStringAndParams2(parameters, "createOrder", "vaultAddress", "subAccountAddress");
-        string vaultAddressOption = _tuple54.Item1;
-        IDictionary<string, object> params2 = _tuple54.Item2;
+        (string vaultAddressOption, IDictionary<string, object> params2) = this.handleOptionStringAndParams2(parameters, "createOrder", "vaultAddress", "subAccountAddress");
         string vaultAddress = this.formatVaultAddress(vaultAddressOption);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         Dictionary<string, object> order = new Dictionary<string, object>() { { "symbol", symbolValue }, { "type", type }, { "side", side }, { "amount", amount }, { "price", price }, { "params", this.omit(params2, "expiresAfter") } };
@@ -6071,9 +5989,9 @@ public partial class hyperliquid : Exchange
     public virtual List<object> infoList(object response)
     {
         IList<object> result = new List<object>() {};
-        if (response is IList<object> _rows55)
+        if (response is IList<object> _rows5)
         {
-            result = _rows55;
+            result = _rows5;
         }
         return (result)?.ToList();
     }

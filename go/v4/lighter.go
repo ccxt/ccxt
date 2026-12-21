@@ -207,6 +207,9 @@ func (this *Lighter) Describe() map[string]any {
 					"recentTrades": map[string]any{
 						"cost": 1,
 					},
+					"trades": map[string]any{
+						"cost": 1,
+					},
 					// transaction
 					"blockTxs": map[string]any{
 						"cost": 1,
@@ -497,19 +500,87 @@ func (this *Lighter) Describe() map[string]any {
 			"default": map[string]any{
 				"sandbox": true,
 				"createOrder": map[string]any{
+					"marginMode":                 false,
+					"triggerPrice":               false,
+					"triggerPriceType":           nil,
+					"triggerDirection":           false,
+					"stopLossPrice":              false,
+					"takeProfitPrice":            false,
+					"attachedStopLossTakeProfit": nil,
 					"timeInForce": map[string]any{
+						// the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+						// only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+						"GTC": false,
 						"IOC": true,
-						"FOK": true,
+						"FOK": false,
 						"PO":  true,
 						"GTD": false,
 					},
+					"hedged":                 false,
 					"leverage":               false,
-					"marketBuyRequiresPrice": false,
+					"marketBuyRequiresPrice": true,
 					"marketBuyByCost":        false,
 					"selfTradePrevention":    false,
 					"trailing":               false,
 					"iceberg":                false,
 				},
+				"createOrders": nil,
+				"fetchMyTrades": map[string]any{
+					"marginMode":     false,
+					"limit":          100,
+					"daysBack":       nil,
+					"untilDays":      nil,
+					"symbolRequired": false,
+				},
+				"fetchOrder": nil,
+				"fetchOpenOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          nil,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOrders": nil,
+				"fetchClosedOrders": map[string]any{
+					"marginMode":       false,
+					"limit":            100,
+					"daysBack":         nil,
+					"daysBackCanceled": nil,
+					"untilDays":        nil,
+					"trigger":          false,
+					"trailing":         false,
+					"symbolRequired":   true,
+				},
+				"fetchOHLCV": map[string]any{
+					"limit": nil,
+				},
+			},
+			"spot": map[string]any{
+				"extends": "default",
+			},
+			"forPerps": map[string]any{
+				"extends": "default",
+				"createOrder": map[string]any{
+					"triggerPrice":    true,
+					"stopLossPrice":   true,
+					"takeProfitPrice": true,
+					"attachedStopLossTakeProfit": map[string]any{
+						"triggerPriceType": map[string]any{
+							"last":  false,
+							"mark":  false,
+							"index": false,
+						},
+						"triggerPrice": true,
+						"type":         true,
+						"price":        true,
+					},
+				},
+			},
+			"swap": map[string]any{
+				"linear": map[string]any{
+					"extends": "forPerps",
+				},
+				"inverse": nil,
 			},
 		},
 	})
@@ -529,7 +600,7 @@ func (this *Lighter) LoadAccountAsync(chainId *int64, privateKey *string, apiKey
 	go this.loadAccountBody(ch, chainId, privateKey, apiKeyIndex, accountIndex, optionalArgs...)
 	return ch
 }
-func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId *int64, privateKey *string, apiKeyIndex string, accountIndex string, optionalArgs ...any) any {
+func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId *int64, privateKey *string, apiKeyIndex string, accountIndex string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -550,7 +621,7 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 	if signer != nil {
 		v3, _ := signer.(LighterSigner)
 		ch <- AsyncResult[LighterSigner]{Value: v3}
-		return nil
+		return
 	}
 	slot4, _ := this.HandleOptionStringAndParams(params, "loadAccount", "libraryPath")
 	var libraryPath *string = slot4
@@ -567,7 +638,7 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 		})
 		v5, _ := signer.(LighterSigner)
 		ch <- AsyncResult[LighterSigner]{Value: v5}
-		return nil
+		return
 	}
 	var privateKeyIsSet bool = (this.PrivateKey != "")
 	if ((privateKeyIsSet) && (apiKeyIndex != "")) && (accountIndex != "") {
@@ -593,11 +664,10 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 			panic(r3.Err)
 		}
 		ch <- AsyncResult[LighterSigner]{Value: res}
-		return nil
+		return
 	}
 	v6, _ := signer.(LighterSigner)
 	ch <- AsyncResult[LighterSigner]{Value: v6}
-	return nil
 }
 
 func (this *Lighter) SetAuthEntry(accIdx string, keyIdx string, entry map[string]any) {
@@ -671,7 +741,7 @@ func (this *Lighter) PreLoadLighterLibraryAsync(optionalArgs ...any) <-chan Asyn
 	go this.preLoadLighterLibraryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -710,7 +780,7 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	cachedSigner, _ := dict4["signer"].(map[string]any)
 	if cachedSigner != nil {
 		ch <- AsyncResult[bool]{Value: true}
-		return nil
+		return
 	}
 	r1 := <-this.LoadAccountAsync(this.SafeInteger(this.Options, "chainId"), this.GetLighterPrivateKey(*strAccountIndex, *strApiKeyIndex), *strApiKeyIndex, *strAccountIndex)
 	if r1.Err != nil {
@@ -723,7 +793,6 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	}
 	var loaded bool = (signer != nil)
 	ch <- AsyncResult[bool]{Value: loaded}
-	return nil
 }
 
 func (this *Lighter) HandleApiKeyIndex(params map[string]any, methodName1 string, optionName1 string, optionName2 string, optionalArgs ...any) (int64, map[string]any) {
@@ -744,7 +813,7 @@ func (this *Lighter) HandleAccountIndexAsync(params map[string]any, methodName1 
 	go this.handleAccountIndexBody(ch, params, methodName1, optionName1, optionName2, optionalArgs...)
 	return ch
 }
-func (this *Lighter) handleAccountIndexBody(ch chan AsyncResult[MapPair[int64]], params map[string]any, methodName1 string, optionName1 string, optionName2 string, optionalArgs ...any) any {
+func (this *Lighter) handleAccountIndexBody(ch chan AsyncResult[MapPair[int64]], params map[string]any, methodName1 string, optionName1 string, optionName2 string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var defaultValue *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -805,7 +874,6 @@ func (this *Lighter) handleAccountIndexBody(ch chan AsyncResult[MapPair[int64]],
 		}
 	}
 	ch <- AsyncResult[MapPair[int64]]{Value: MapPair[int64]{V: this.ParseToInt(accountIndex), P: paramsAccountIndex}}
-	return nil
 }
 
 func (this *Lighter) CreateSubAccountAsync(name string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -813,7 +881,7 @@ func (this *Lighter) CreateSubAccountAsync(name string, optionalArgs ...any) <-c
 	go this.createSubAccountBody(ch, name, optionalArgs...)
 	return ch
 }
-func (this *Lighter) createSubAccountBody(ch chan AsyncResult[map[string]any], name string, optionalArgs ...any) any {
+func (this *Lighter) createSubAccountBody(ch chan AsyncResult[map[string]any], name string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -855,7 +923,6 @@ func (this *Lighter) createSubAccountBody(ch chan AsyncResult[map[string]any], n
 		panic(r3.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r3.Value}
-	return nil
 }
 
 func (this *Lighter) CreateAuth(optionalArgs ...any) *string {
@@ -984,18 +1051,18 @@ func (this *Lighter) HandleBuilderFeeApprovalAsync(accountIndex int64, apiKeyInd
 	go this.handleBuilderFeeApprovalBody(ch, accountIndex, apiKeyIndex)
 	return ch
 }
-func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], accountIndex int64, apiKeyIndex int64) any {
+func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], accountIndex int64, apiKeyIndex int64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var buildFee *bool = this.SafeBool(this.Options, "builderFee", true)
 	if !(buildFee != nil && *buildFee) {
 		ch <- AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	var approvedBuilderFee *bool = this.SafeBool(this.Options, "approvedBuilderFee", false)
 	if approvedBuilderFee != nil && *approvedBuilderFee {
 		ch <- AsyncResult[bool]{Value: true}
-		return nil
+		return
 	}
 	var standardTier bool = false
 	var caughtErr1 any
@@ -1031,10 +1098,9 @@ func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], acc
 	}
 	if standardTier {
 		ch <- AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	ch <- AsyncResult[bool]{Value: true}
-	return nil
 }
 
 func (this *Lighter) CheckIfStandardTierAsync(accountIndex int64) <-chan AsyncResult[bool] {
@@ -1042,7 +1108,7 @@ func (this *Lighter) CheckIfStandardTierAsync(accountIndex int64) <-chan AsyncRe
 	go this.checkIfStandardTierBody(ch, accountIndex)
 	return ch
 }
-func (this *Lighter) checkIfStandardTierBody(ch chan AsyncResult[bool], accountIndex int64) any {
+func (this *Lighter) checkIfStandardTierBody(ch chan AsyncResult[bool], accountIndex int64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	dict1, _ := SafeMapGet(this.Options, "tiersForAccountIndexes").(map[string]any)
@@ -1055,7 +1121,7 @@ func (this *Lighter) checkIfStandardTierBody(ch chan AsyncResult[bool], accountI
 	if isStandardTier != nil {
 		var cachedIsStandard bool = (isStandardTier != nil && *isStandardTier)
 		ch <- AsyncResult[bool]{Value: cachedIsStandard}
-		return nil
+		return
 	}
 	r := <-this.PrivateGetAccountLimits(map[string]any{
 		"account_index": accountIndex,
@@ -1084,7 +1150,6 @@ func (this *Lighter) checkIfStandardTierBody(ch chan AsyncResult[bool], accountI
 	tiersForAccountIndexes[*accountIndexStr] = isStandard
 	this.Options.Store("tiersForAccountIndexes", tiersForAccountIndexes)
 	ch <- AsyncResult[bool]{Value: isStandard}
-	return nil
 }
 
 func (this *Lighter) ApproveBuilderFeeAsync(builder int64, takerFeeRate int64, makerFeeRate int64, accountIndex int64, apiKeyIndex int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -1092,7 +1157,7 @@ func (this *Lighter) ApproveBuilderFeeAsync(builder int64, takerFeeRate int64, m
 	go this.approveBuilderFeeBody(ch, builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex, optionalArgs...)
 	return ch
 }
-func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], builder int64, takerFeeRate int64, makerFeeRate int64, accountIndex int64, apiKeyIndex int64, optionalArgs ...any) any {
+func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], builder int64, takerFeeRate int64, makerFeeRate int64, accountIndex int64, apiKeyIndex int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1139,7 +1204,6 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 	}
 	var response map[string]any = r2.Value
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 func (this *Lighter) ChangeApiKeyAsync(optionalArgs ...any) <-chan AsyncResult[LighterSigner] {
@@ -1147,7 +1211,7 @@ func (this *Lighter) ChangeApiKeyAsync(optionalArgs ...any) <-chan AsyncResult[L
 	go this.changeApiKeyBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[LighterSigner], optionalArgs ...any) any {
+func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[LighterSigner], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1221,7 +1285,6 @@ func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[LighterSigner], option
 		panic(r3.Err)
 	}
 	ch <- AsyncResult[LighterSigner]{Value: signer}
-	return nil
 }
 
 func (this *Lighter) SetSandboxMode(enable bool) {
@@ -1254,7 +1317,7 @@ func (this *Lighter) CreateOrderRequest(symbol string, typeVar *string, side *st
 	 * @param {string} type 'market' or 'limit'
 	 * @param {string} side 'buy' or 'sell'
 	 * @param {float} amount how much you want to trade in units of the base currency
-	 * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+	 * @param {float} price order price in units of the quote currency, required for both limit and market orders
 	 * @param {object} [params] extra parameters specific to the exchange API endpoint
 	 * @param {int} [params.nonce] nonce for the account
 	 * @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1366,9 +1429,21 @@ func (this *Lighter) CreateOrderRequest(symbol string, typeVar *string, side *st
 	} else {
 		amountStr = this.AmountToPrecision(&symbol, amount)
 	}
-	request["order_expiry"] = orderExpiry
-	request["order_type"] = orderTypeNum
-	request["time_in_force"] = timeInForceNum
+	if orderExpiry != nil {
+		request["order_expiry"] = *orderExpiry
+	} else {
+		request["order_expiry"] = nil
+	}
+	if orderTypeNum != nil {
+		request["order_type"] = *orderTypeNum
+	} else {
+		request["order_type"] = nil
+	}
+	if timeInForceNum != nil {
+		request["time_in_force"] = *timeInForceNum
+	} else {
+		request["time_in_force"] = nil
+	}
 	b16 := (reduceOnly)
 	var tern17 int64
 	if b16 != nil && *b16 {
@@ -1434,7 +1509,7 @@ func (this *Lighter) FetchNonceAsync(accountIndex *int64, apiKeyIndex *int64, op
 	go this.fetchNonceBody(ch, accountIndex, apiKeyIndex, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex *int64, apiKeyIndex *int64, optionalArgs ...any) any {
+func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex *int64, apiKeyIndex *int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1444,19 +1519,19 @@ func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex *in
 	_, ok1 := params["nonce"]
 	if ok1 {
 		ch <- AsyncResult[int64]{Value: this.ParseToInt(this.SafeInteger(params, "nonce"))}
-		return nil
+		return
 	}
 	var nonceInOptions *int64 = this.SafeInteger(this.Options, "nonce")
 	if nonceInOptions != nil {
 		ch <- AsyncResult[int64]{Value: this.ParseToInt(nonceInOptions)}
-		return nil
+		return
 	}
 	// avoid skipNonce for l1 operations
 	slot2, _ := this.HandleOptionBoolAndParams(params, "fetchNonce", "skipNonce", true)
 	var skipNonce bool = slot2
 	if skipNonce {
 		ch <- AsyncResult[int64]{Value: this.Milliseconds()}
-		return nil
+		return
 	}
 	r := <-this.PublicGetNextNonce(map[string]any{
 		"account_index": accountIndex,
@@ -1467,7 +1542,6 @@ func (this *Lighter) fetchNonceBody(ch chan AsyncResult[int64], accountIndex *in
 	}
 	var response map[string]any = r.Value
 	ch <- AsyncResult[int64]{Value: this.ParseToInt(this.SafeInteger(response, "nonce"))}
-	return nil
 }
 
 func (this *Lighter) SignAndCreateOrderAsync(method string, symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
@@ -1475,7 +1549,7 @@ func (this *Lighter) SignAndCreateOrderAsync(method string, symbol string, typeV
 	go this.signAndCreateOrderBody(ch, method, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any], method string, symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) any {
+func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any], method string, symbol string, typeVar string, side string, amount *float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1585,7 +1659,6 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 		txInfo = *this.SafeString(destr7, 1, "")
 	}
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList([]any{txType, txInfo, order})}
-	return nil
 }
 
 /**
@@ -1596,7 +1669,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} price order price in units of the quote currency, required for both limit and market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
  * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -1613,7 +1686,7 @@ func (this *Lighter) CreateOrderAsync(symbol string, typeVar string, side string
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Lighter) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1644,7 +1717,6 @@ func (this *Lighter) createOrderBody(ch chan AsyncResult[Order], symbol string, 
 	// }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, this.DeepExtend(response, order)), market)}
-	return nil
 }
 
 /**
@@ -1667,7 +1739,7 @@ func (this *Lighter) EditOrderAsync(id string, symbol string, typeVar string, si
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1747,7 +1819,6 @@ func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol
 	}
 	var response map[string]any = r4.Value
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -1763,7 +1834,7 @@ func (this *Lighter) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[St
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+func (this *Lighter) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1794,7 +1865,6 @@ func (this *Lighter) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs .
 		"url":     nil,
 		"info":    response,
 	})}
-	return nil
 }
 
 /**
@@ -1810,7 +1880,7 @@ func (this *Lighter) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Lighter) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1827,7 +1897,6 @@ func (this *Lighter) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...
 	//     }
 	//
 	ch <- AsyncResult[*int64]{Value: this.SafeTimestamp(response, "timestamp")}
-	return nil
 }
 
 /**
@@ -1843,7 +1912,7 @@ func (this *Lighter) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2063,7 +2132,6 @@ func (this *Lighter) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 		})
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 /**
@@ -2079,7 +2147,7 @@ func (this *Lighter) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Lighter) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2117,7 +2185,6 @@ func (this *Lighter) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 		data = []any{}
 	}
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(data)}
-	return nil
 }
 
 func (this *Lighter) ParseCurrency(rawCurrency any) map[string]any {
@@ -2171,7 +2238,7 @@ func (this *Lighter) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2229,7 +2296,6 @@ func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	//
 	var result map[string]any = this.ParseOrderBook(response, market["symbol"], nil, "bids", "asks", "price", "remaining_base_amount")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(result)}
-	return nil
 }
 
 func (this *Lighter) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -2343,7 +2409,7 @@ func (this *Lighter) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Lighter) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2426,7 +2492,6 @@ func (this *Lighter) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 		dict1 = map[string]any{}
 	}
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(dict1, market)}
-	return nil
 }
 
 /**
@@ -2443,7 +2508,7 @@ func (this *Lighter) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Lighter) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2470,7 +2535,6 @@ func (this *Lighter) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	}
 	var tickers []any = this.ArrayConcat(spotTickers, swapTickers)
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbolsNormalized))}
-	return nil
 }
 
 func (this *Lighter) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -2511,7 +2575,7 @@ func (this *Lighter) FetchOHLCVAsync(symbol string, timeframe *string, since *in
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Lighter) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Lighter) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -2604,7 +2668,6 @@ func (this *Lighter) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		ohlcvs = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Lighter) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
@@ -2654,7 +2717,7 @@ func (this *Lighter) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Lighter) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2692,7 +2755,6 @@ func (this *Lighter) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fundin
 		}
 	}
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(result, symbols))}
-	return nil
 }
 
 /**
@@ -2711,7 +2773,7 @@ func (this *Lighter) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[B
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Lighter) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2824,7 +2886,6 @@ func (this *Lighter) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 		}
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(result))}
-	return nil
 }
 
 /**
@@ -2843,7 +2904,7 @@ func (this *Lighter) FetchPositionAsync(symbol string, optionalArgs ...any) <-ch
 	go this.fetchPositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
+func (this *Lighter) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2857,7 +2918,6 @@ func (this *Lighter) fetchPositionBody(ch chan AsyncResult[Position], symbol str
 		row1 = positions[0]
 	}
 	ch <- AsyncResult[Position]{Value: row1}
-	return nil
 }
 
 /**
@@ -2876,7 +2936,7 @@ func (this *Lighter) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Lighter) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2961,7 +3021,6 @@ func (this *Lighter) fetchPositionsBody(ch chan AsyncResult[[]Position], optiona
 		}
 	}
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(allPositions, symbols))}
-	return nil
 }
 
 func (this *Lighter) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -3071,7 +3130,7 @@ func (this *Lighter) FetchAccountsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchAccountsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) any {
+func (this *Lighter) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3129,7 +3188,6 @@ func (this *Lighter) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalA
 	//
 	accounts, _ := response["accounts"].([]any)
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(this.ParseAccounts(accounts, paramsAccountIndex))}
-	return nil
 }
 
 func (this *Lighter) ParseAccount(account map[string]any) map[string]any {
@@ -3191,7 +3249,7 @@ func (this *Lighter) FetchOpenOrdersAsync(symbol *string, since *int64, limit *i
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Lighter) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Lighter) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3273,7 +3331,6 @@ func (this *Lighter) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *s
 	//
 	data, _ := response["orders"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3293,7 +3350,7 @@ func (this *Lighter) FetchClosedOrdersAsync(symbol *string, since *int64, limit 
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Lighter) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Lighter) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3379,7 +3436,6 @@ func (this *Lighter) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	//
 	data, _ := response["orders"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 func (this *Lighter) ParseOrder(order map[string]any, optionalArgs ...any) Order {
@@ -3602,7 +3658,7 @@ func (this *Lighter) TransferAsync(code string, amount float64, fromAccount stri
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3688,7 +3744,6 @@ func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	}
 	var response map[string]any = r4.Value
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(response)}
-	return nil
 }
 
 /**
@@ -3709,7 +3764,7 @@ func (this *Lighter) FetchTransfersAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchTransfersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) any {
+func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3729,7 +3784,7 @@ func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	r2 := <-this.HandleAccountIndexAsync(paramsPaginate, "fetchTransfers", "accountIndex", "account_index")
 	if r2.Err != nil {
@@ -3791,11 +3846,10 @@ func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 	}
 	var first map[string]any = dict2
 	if (first != nil) && (cursor != nil) {
-		first["cursor"] = cursor
+		first["cursor"] = *cursor
 		rows[0] = first
 	}
 	ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(this.ParseTransfers(rows, currency, since, limit, paramsApiKeyIndex))}
-	return nil
 }
 
 func (this *Lighter) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
@@ -3854,7 +3908,7 @@ func (this *Lighter) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3874,7 +3928,7 @@ func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(r1.Value)}
-		return nil
+		return
 	}
 	address, paramsAddress := this.HandleOptionStringAndParams2(paramsPaginate, "fetchDeposits", "address", "l1_address")
 	if address == nil {
@@ -3935,11 +3989,10 @@ func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	}
 	var first map[string]any = dict2
 	if (first != nil) && (cursor != nil) {
-		first["cursor"] = cursor
+		first["cursor"] = *cursor
 		data[0] = first
 	}
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
-	return nil
 }
 
 /**
@@ -3960,7 +4013,7 @@ func (this *Lighter) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3974,7 +4027,7 @@ func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(r.Value)}
-		return nil
+		return
 	}
 	r1 := <-this.HandleAccountIndexAsync(paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index")
 	if r1.Err != nil {
@@ -4037,11 +4090,10 @@ func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	}
 	var first map[string]any = dict2
 	if (first != nil) && (cursor != nil) {
-		first["cursor"] = cursor
+		first["cursor"] = *cursor
 		data[0] = first
 	}
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
-	return nil
 }
 
 func (this *Lighter) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -4130,7 +4182,7 @@ func (this *Lighter) WithdrawAsync(code string, amount float64, address string, 
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4197,7 +4249,6 @@ func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string,
 	}
 	var response map[string]any = r4.Value
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response)}
-	return nil
 }
 
 /**
@@ -4216,7 +4267,7 @@ func (this *Lighter) FetchTradesAsync(symbol string, since *int64, limit *int64,
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Lighter) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Lighter) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -4264,7 +4315,6 @@ func (this *Lighter) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 	//
 	trades, _ := response["trades"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -4286,7 +4336,7 @@ func (this *Lighter) FetchMyTradesAsync(symbol *string, since *int64, limit *int
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -4305,7 +4355,7 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(r1.Value)}
-		return nil
+		return
 	}
 	r2 := <-this.HandleAccountIndexAsync(paramsPaginate, "fetchMyTrades", "accountIndex", "account_index")
 	if r2.Err != nil {
@@ -4313,13 +4363,6 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	}
 	var accountIndex int64 = r2.Value.V
 	var paramsAccountIndex map[string]any = r2.Value.P
-	apiKeyIndex, paramsApiKeyIndex := this.HandleApiKeyIndex(paramsAccountIndex, "fetchMyTrades", "apiKeyIndex", "api_key_index")
-	var strAccountIndex *string = this.NumberToString(accountIndex)
-	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
-	r3 := <-this.LoadAccountAsync(this.SafeInteger(this.Options, "chainId"), this.GetLighterPrivateKey(*strAccountIndex, *strApiKeyIndex), *strApiKeyIndex, *strAccountIndex, paramsApiKeyIndex)
-	if r3.Err != nil {
-		panic(r3.Err)
-	}
 	var request map[string]any = map[string]any{
 		"sort_by":       "timestamp",
 		"limit":         100,
@@ -4328,22 +4371,27 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	if limit != nil {
 		request["limit"] = min(*limit, 100)
 	}
-	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsApiKeyIndex, "fetchMyTrades", "until", "from")
+	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, []string{"apiKeyIndex", "api_key_index"})
+	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsOmitted, "fetchMyTrades", "until", "from")
 	until, _ := destr1[0].(*int64)
 	paramsUntil, _ := destr1[1].(map[string]any)
 	if until != nil {
-		request["from"] = until
+		if until != nil {
+			request["from"] = *until
+		} else {
+			request["from"] = nil
+		}
 	}
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
 		request["market_id"] = market["id"]
 	}
-	r4 := <-this.PrivateGetTrades(this.Extend(request, paramsUntil))
-	if r4.Err != nil {
-		panic(r4.Err)
+	r3 := <-this.PublicGetTrades(this.Extend(request, paramsUntil))
+	if r3.Err != nil {
+		panic(r3.Err)
 	}
-	var response map[string]any = r4.Value
+	var response map[string]any = r3.Value
 	//
 	//     {
 	//         "code": 200,
@@ -4386,12 +4434,11 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 		var trade map[string]any = v3
 		trade["account_index"] = accountIndex
 		if (i == 0) && (nextCursor != nil) {
-			trade["next_cursor"] = nextCursor
+			trade["next_cursor"] = *nextCursor
 		}
 		data[i] = trade
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit, paramsUntil))}
-	return nil
 }
 
 func (this *Lighter) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -4506,7 +4553,7 @@ func (this *Lighter) SetLeverageAsync(leverage int64, optionalArgs ...any) <-cha
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Lighter) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Lighter) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4523,7 +4570,6 @@ func (this *Lighter) setLeverageBody(ch chan AsyncResult[map[string]any], levera
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4543,7 +4589,7 @@ func (this *Lighter) SetMarginModeAsync(marginMode string, optionalArgs ...any) 
 	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Lighter) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
+func (this *Lighter) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4560,7 +4606,6 @@ func (this *Lighter) setMarginModeBody(ch chan AsyncResult[map[string]any], marg
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 func (this *Lighter) ModifyLeverageAndMarginModeAsync(leverage int64, marginMode string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
@@ -4568,7 +4613,7 @@ func (this *Lighter) ModifyLeverageAndMarginModeAsync(leverage int64, marginMode
 	go this.modifyLeverageAndMarginModeBody(ch, leverage, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Lighter) modifyLeverageAndMarginModeBody(ch chan AsyncResult[map[string]any], leverage int64, marginMode string, optionalArgs ...any) any {
+func (this *Lighter) modifyLeverageAndMarginModeBody(ch chan AsyncResult[map[string]any], leverage int64, marginMode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4638,7 +4683,6 @@ func (this *Lighter) modifyLeverageAndMarginModeBody(ch chan AsyncResult[map[str
 		panic(r4.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r4.Value}
-	return nil
 }
 
 func (this *Lighter) SignAndCancelOrderAsync(method string, id string, optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
@@ -4646,7 +4690,7 @@ func (this *Lighter) SignAndCancelOrderAsync(method string, id string, optionalA
 	go this.signAndCancelOrderBody(ch, method, id, optionalArgs...)
 	return ch
 }
-func (this *Lighter) signAndCancelOrderBody(ch chan AsyncResult[[]map[string]any], method string, id string, optionalArgs ...any) any {
+func (this *Lighter) signAndCancelOrderBody(ch chan AsyncResult[[]map[string]any], method string, id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4701,7 +4745,6 @@ func (this *Lighter) signAndCancelOrderBody(ch chan AsyncResult[[]map[string]any
 	var txType uint8 = v3
 	var txInfo string = *this.SafeString(destr2, 1, "")
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList([]any{txType, txInfo})}
-	return nil
 }
 
 /**
@@ -4720,7 +4763,7 @@ func (this *Lighter) CancelOrderAsync(id string, optionalArgs ...any) <-chan Asy
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Lighter) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Lighter) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4742,7 +4785,6 @@ func (this *Lighter) cancelOrderBody(ch chan AsyncResult[Order], id string, opti
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 func (this *Lighter) SignAndCancelAllOrdersAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
@@ -4750,7 +4792,7 @@ func (this *Lighter) SignAndCancelAllOrdersAsync(method string, optionalArgs ...
 	go this.signAndCancelAllOrdersBody(ch, method, optionalArgs...)
 	return ch
 }
-func (this *Lighter) signAndCancelAllOrdersBody(ch chan AsyncResult[[]map[string]any], method string, optionalArgs ...any) any {
+func (this *Lighter) signAndCancelAllOrdersBody(ch chan AsyncResult[[]map[string]any], method string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4797,7 +4839,6 @@ func (this *Lighter) signAndCancelAllOrdersBody(ch chan AsyncResult[[]map[string
 	var txType uint8 = v3
 	var txInfo string = *this.SafeString(destr2, 1, "")
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList([]any{txType, txInfo})}
-	return nil
 }
 
 /**
@@ -4815,7 +4856,7 @@ func (this *Lighter) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lighter) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Lighter) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4836,7 +4877,6 @@ func (this *Lighter) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders([]any{response}))}
-	return nil
 }
 
 /**
@@ -4852,7 +4892,7 @@ func (this *Lighter) CancelAllOrdersAfterAsync(timeout int64, optionalArgs ...an
 	go this.cancelAllOrdersAfterBody(ch, timeout, optionalArgs...)
 	return ch
 }
-func (this *Lighter) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], input1 int64, optionalArgs ...any) any {
+func (this *Lighter) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], input1 int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	timeout := &input1
@@ -4917,7 +4957,6 @@ func (this *Lighter) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any
 	}
 	var response map[string]any = r4.Value
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4934,7 +4973,7 @@ func (this *Lighter) AddMarginAsync(symbol string, amount float64, optionalArgs 
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Lighter) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4946,7 +4985,6 @@ func (this *Lighter) addMarginBody(ch chan AsyncResult[MarginModification], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4963,7 +5001,7 @@ func (this *Lighter) ReduceMarginAsync(symbol string, amount float64, optionalAr
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Lighter) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4975,7 +5013,6 @@ func (this *Lighter) reduceMarginBody(ch chan AsyncResult[MarginModification], s
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4994,7 +5031,7 @@ func (this *Lighter) SetMarginAsync(symbol string, amount float64, optionalArgs 
 	go this.setMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Lighter) setMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Lighter) setMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5058,7 +5095,6 @@ func (this *Lighter) setMarginBody(ch chan AsyncResult[MarginModification], symb
 	}
 	var response map[string]any = r4.Value
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.ParseMarginModification(response, market))}
-	return nil
 }
 
 func (this *Lighter) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
@@ -5208,7 +5244,7 @@ func (this *Lighter) FetchNonce(accountIndex int64, apiKeyIndex int64, options .
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} price order price in units of the quote currency, required for both limit and market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
  * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number

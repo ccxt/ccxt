@@ -3219,7 +3219,7 @@ class bullish extends Exchange {
         }
         if ($method === 'GET') {
             $query = $this->urlencode($request);
-            if (strlen($query) > 0) {
+            if (mb_strlen($query) > 0) {
                 $url .= '?' . $query;
             }
         }

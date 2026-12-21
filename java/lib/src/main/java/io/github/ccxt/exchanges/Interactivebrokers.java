@@ -42,22 +42,18 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#signIn
      * @description obtains a live session token via the oauth 1.0a diffie-hellman exchange and opens the brokerage session, must be called prior to using other authenticated methods (called automatically by authenticate)
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/authentication/oauth-1-0-a/req-live-session-token
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Object> signIn(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signInCore(parameters));
+    public CompletableFuture<Object> signIn(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.signInCore(params));
     }
 
-    private Object signInCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> signInCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "useGateway", false))) {
-            return (this.ibkrGatewaySignIn(parameters)).join();
+            return (this.ibkrGatewaySignIn(params)).join();
         }
         String encryptionPemPath = this.safeString(this.options, "encryptionPemPath", "");
         String dhParamPemPath = this.safeString(this.options, "dhParamPemPath", "");
@@ -77,7 +73,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         BigInteger dhChallenge = this.modPow(((this.options) == null ? null : (this.options).get("dhGen")), dhRandom, dhPrime);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("diffie_hellman_challenge", this.intToBase16(dhChallenge));
-        Map<String, Object> response = (this.webapiPostV1ApiOauthLiveSessionToken(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.webapiPostV1ApiOauthLiveSessionToken(this.extend(request, params))).join();
         //
         //     {
         //         "diffie_hellman_response": "1d9c...",
@@ -103,19 +99,15 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#authenticate
      * @description signs in when there is no live session token yet or the current one is about to expire
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {string} the live session token
      */
-    public CompletableFuture<String> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<String> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private String authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.ibkrIsAuthenticated())) {
             return this.safeString(this.options, "liveSessionToken");
         }
@@ -137,7 +129,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         }
         (this.options).put("signInInProgress", true);
         try {
-            (this.signIn(parameters)).join();
+            (this.signIn(params)).join();
         } catch (Throwable _ex0) {
             Throwable e = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
             (this.options).put("signInInProgress", false);
@@ -148,10 +140,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrIsAuthenticated
      * @description true when the current session can be used without signing in again, with options.useGateway the gateway session was confirmed authenticated within options.gatewayAuthCheckInterval ms, otherwise the oauth live session token is fresh
-     * @ignore
      * @returns {boolean} whether the current session can be used
      */
     public Boolean ibkrIsAuthenticated() {
@@ -169,22 +158,18 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewaySignIn
      * @description checks that the client portal gateway session is authenticated (taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the iserver/auth/status response
      */
-    public CompletableFuture<Map<String, Object>> ibkrGatewaySignIn(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrGatewaySignInCore(parameters));
+    public CompletableFuture<Map<String, Object>> ibkrGatewaySignIn(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.ibkrGatewaySignInCore(params));
     }
 
-    private Map<String, Object> ibkrGatewaySignInCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(parameters)).join();
+    private Map<String, Object> ibkrGatewaySignInCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(params)).join();
         //
         //     {
         //         "authenticated": true,
@@ -203,7 +188,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         Boolean openOnStart = this.safeBool(this.options, "gatewayReauthenticate", true);
         if (((((!(Boolean.TRUE.equals(authenticated))) && (!(Boolean.TRUE.equals(established))))) && (Boolean.TRUE.equals(openOnStart)))) {
             // the first sign in of this instance opens the brokerage session right away
-            response = (this.ibkrGatewayRegainSession(parameters)).join();
+            response = (this.ibkrGatewayRegainSession(params)).join();
             authenticated = this.safeBool(response, "authenticated", false);
             if (!(Boolean.TRUE.equals(authenticated))) {
                 String gatewayUrl = this.safeString(this.options, "gatewayUrl");
@@ -225,7 +210,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 String regainDatetime = (((((regainTime) != null))) ? (regainTime) : (""));
                 throw new AuthenticationError(((((this.id + " the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ") + regainDatetime) + " (options.autoRegainSession), ") + this.json(response)));
             }
-            response = (this.ibkrGatewayRegainSession(parameters)).join();
+            response = (this.ibkrGatewayRegainSession(params)).join();
             authenticated = this.safeBool(response, "authenticated", false);
             if (!(Boolean.TRUE.equals(authenticated))) {
                 // try again options.autoRegainSession seconds later
@@ -246,27 +231,23 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayRegainSession
      * @description opens the brokerage session of the client portal gateway with POST iserver/auth/ssodh/init (taking it over from any other login with the same username) and polls iserver/auth/status until it is authenticated
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the last iserver/auth/status response
      */
-    public CompletableFuture<Map<String, Object>> ibkrGatewayRegainSession(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrGatewayRegainSessionCore(parameters));
+    public CompletableFuture<Map<String, Object>> ibkrGatewayRegainSession(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.ibkrGatewayRegainSessionCore(params));
     }
 
-    private Map<String, Object> ibkrGatewayRegainSessionCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> ibkrGatewayRegainSessionCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object initRequest = ((this.options) == null ? null : (this.options).get("signInInitRequest"));
         (this.webapiPostV1ApiIserverAuthSsodhInit(initRequest)).join();
         Long retries = this.safeInteger(this.options, "gatewayReauthenticateRetries", 5L);
         Long retryDelay = this.safeInteger(this.options, "gatewayReauthenticateDelay", 1000L);
         for (int i = 0; i < java.util.Objects.requireNonNullElse(retries, 0L).intValue(); i++) {
             (this.sleep(retryDelay)).join();
-            Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(parameters)).join();
+            Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(params)).join();
             if (((Boolean.TRUE.equals(this.safeBool(response, "authenticated", false))) || ((((i) >= ((java.util.Objects.requireNonNullElse(retries, 0L).longValue() - 1L))))))) {
                 return response;
             }
@@ -275,10 +256,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayRegainDelay
      * @description options.autoRegainSession in milliseconds, 0 when the lost brokerage session must not be taken back
-     * @ignore
      * @returns {int} the delay in milliseconds
      */
     public Long ibkrGatewayRegainDelay() {
@@ -290,10 +268,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayOnSessionLost
      * @description marks the brokerage session as lost and schedules taking it back, see options.autoRegainSession
-     * @ignore
      * @returns {int} the timestamp when the session was found lost
      */
     public Long ibkrGatewayOnSessionLost() {
@@ -310,10 +285,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayScheduleRegain
      * @description schedules taking the lost brokerage session back options.autoRegainSession seconds after it was lost, so it is regained even when no private calls are made, the synchronous python and php versions take it back on the next private call instead
-     * @ignore
      * @returns {boolean} true if it was scheduled
      */
     public Boolean ibkrGatewayScheduleRegain() {
@@ -340,10 +312,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayRegainLoop
      * @description takes the lost brokerage session back, rescheduled every options.autoRegainSession seconds until it succeeds, stops when it is set to 0 or the instance is closed
-     * @ignore
      * @returns {undefined}
      */
     public CompletableFuture<Object> ibkrGatewayRegainLoop() {
@@ -377,10 +346,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayStartKeepAlive
      * @description schedules the keep-alive loop once, see options.gatewayKeepAlive
-     * @ignore
      * @returns {boolean} true if the loop is running
      */
     public Boolean ibkrGatewayStartKeepAlive() {
@@ -403,10 +369,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayKeepAlive
      * @description keeps the client portal gateway session alive with POST /tickle every options.gatewayKeepAliveInterval ms and tracks its authentication status, stops when options.gatewayKeepAlive is set to false or the instance is closed
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
      * @returns {undefined}
      */
@@ -461,10 +424,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrHasFreshSessionToken
      * @description true when a live session token is set and is not about to expire
-     * @ignore
      * @returns {boolean} whether the current live session token can be used
      */
     public Boolean ibkrHasFreshSessionToken() {
@@ -482,21 +442,17 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#loadAccountId
      * @description returns the account id from params, options, or the first account returned by fetchAccounts
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] the account id to use
      * @returns {Array} the account id and the params without accountId
      */
-    public CompletableFuture<Pair<String, Map<String, Object>>> loadAccountId(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadAccountIdCore(parameters));
+    public CompletableFuture<Pair<String, Map<String, Object>>> loadAccountId(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadAccountIdCore(params));
     }
 
-    private Pair<String, Map<String, Object>> loadAccountIdCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "loadAccountId", "accountId", null);
+    private Pair<String, Map<String, Object>> loadAccountIdCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "loadAccountId", "accountId", null);
         String accountIdFromParams = _arr0.first();
         Map<String, Object> query = _arr0.second();
         String accountId = accountIdFromParams;
@@ -511,26 +467,22 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked ('used') amounts from the open orders of the current brokerage session
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-portfolio-ledger
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] the account id, defaults to options["accountId"] or the selected account
      * @param {boolean} [params.positions] add the holdings of options.fetchBalance.positionAssetClasses (crypto by default) as balances, default true
      * @param {boolean} [params.openOrders] compute the locked ('used') amounts from the open orders, default true
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> accountQuery = _arr0.second();
         Map<String, Object> accountParams = this.extend(new HashMap<String, Object>(), accountQuery);
@@ -587,14 +539,14 @@ public class Interactivebrokers extends InteractivebrokersApi {
         balanceResponse.put("ledger", response);
         Long index = 1L;
         if (Boolean.TRUE.equals(withPositions)) {
-            (balanceResponse).put("positions", this.safeList(results, index, (List<Object>) null));
+            (balanceResponse).put("positions", this.safeList(results, index, null));
             index = Long.valueOf((java.util.Objects.requireNonNullElse(index, 0L).longValue() + 1L));
         }
         if (Boolean.TRUE.equals(withOpenOrders)) {
             // the 'orders' key is present only when the open orders were fetched, then the currencies without open orders get used = 0
-            (balanceResponse).put("orders", this.safeList(results, index, (List<Object>) null));
+            (balanceResponse).put("orders", this.safeList(results, index, null));
         }
-        return this.parseBalance(balanceResponse);
+        return new Balances(this.parseBalance(balanceResponse));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -606,8 +558,8 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //     }
         //
         Map<String, Object> ledger = this.safeDict(response, "ledger", response);
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "positions", new ArrayList<Object>()));
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "positions", new ArrayList<Object>());
+        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         // cash, from the ledger
@@ -617,7 +569,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             if (java.util.Objects.equals(currencyId, "BASE")) {
                 continue;
             }
-            Map<String, Object> balance = this.safeDict(ledger, currencyId, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(ledger, currencyId, null);
             if (((balance) == null)) {
                 continue;
             }
@@ -628,7 +580,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         }
         // holdings, from the positions
         Object balanceOptions = ((this.options) == null ? null : (this.options).get("fetchBalance"));
-        List<Object> positionAssetClasses = (List<Object>) (Object) (this.safeList(balanceOptions, "positionAssetClasses", new ArrayList<Object>(Arrays.asList("CRYPTO"))));
+        List<Object> positionAssetClasses = this.safeList(balanceOptions, "positionAssetClasses", new ArrayList<Object>(Arrays.asList("CRYPTO")));
         for (int i2 = 0; i2 < (int) ((long) (positions).size()); i2++) {
             Map<String, Object> position = (Map<String, Object>) (((positions) == null || (i2) < 0 || (i2) >= (positions).size() ? null : (positions).get(i2)));
             // portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
@@ -712,10 +664,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrBalanceCode
      * @description resolves the currency code of a position held as a balance, BTC for the BTC crypto, AAPL for the AAPL shares
-     * @ignore
      * @param {object} position a raw position from portfolio2/{accountId}/positions
      * @returns {string|undefined} the currency code
      */
@@ -740,10 +689,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#beforeClose
      * @description stops the client portal gateway keep-alive and session-regain loops when close () is called, otherwise the scheduled tickles keep the event loop alive after close ()
-     * @ignore
      * @returns {undefined}
      */
     public Object beforeClose() {
@@ -752,20 +698,18 @@ public class Interactivebrokers extends InteractivebrokersApi {
         return null;
     }
 
-    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, parameters));
+    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, params));
     }
 
-    private Object loadMarketsCore(Object reload, Map<String, Object> parameters) {
+    private Object loadMarketsCore(Object reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
-        return (super.loadMarkets((Boolean) (reload), parameters)).join();
+        return (super.loadMarkets((Boolean) (reload), params)).join();
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMarkets
      * @description retrieves data on the market types of options.fetchMarkets.types: stocks of options.fetchMarkets.exchanges.STK, crypto of options.fetchMarkets.cryptoSpotSymbols, fx pairs of options.fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner (as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures (scanned) and CME and CFE crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols (as future, e.g. BTC/USD:USD-261127) and cfds of options.fetchMarkets.cfdExchanges (as swap, e.g. AAPL/USD:USD), bonds of options.fetchMarkets.bondSymbols are loaded only with 'bond' in options.fetchMarkets.types (as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
@@ -775,37 +719,35 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-currency-pairs
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-instrument-definition
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> types = (List<Object>) (Object) (this.safeList(options, "types", new ArrayList<Object>()));
+        List<Object> types = this.safeList(options, "types", new ArrayList<Object>());
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
         if (this.inArray("stock", types)) {
-            (promises).add(this.fetchStockMarkets(parameters));
+            (promises).add(this.fetchStockMarkets(params));
         }
         if (this.inArray("crypto", types)) {
-            (promises).add(this.fetchCryptoMarkets(parameters));
+            (promises).add(this.fetchCryptoMarkets(params));
         }
         if (this.inArray("forex", types)) {
-            (promises).add(this.fetchForexMarkets(parameters));
+            (promises).add(this.fetchForexMarkets(params));
         }
         if (((this.inArray("swap", types)) || (this.inArray("future", types)))) {
             // the swaps and the futures come from the same scans and requests
-            (promises).add(this.fetchFuturesAndSwapMarkets(parameters));
+            (promises).add(this.fetchFuturesAndSwapMarkets(params));
         }
         if (this.inArray("cfd", types)) {
-            (promises).add(this.fetchCfdMarkets(parameters));
+            (promises).add(this.fetchCfdMarkets(params));
         }
         if (this.inArray("bond", types)) {
-            (promises).add(this.fetchBondMarkets(parameters));
+            (promises).add(this.fetchBondMarkets(params));
         }
         List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> markets = this.arraysConcat(results);
@@ -813,10 +755,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrDisambiguateContractSymbols
      * @description gives a unique symbol to the contract markets that share a symbol with an earlier market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD (ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
-     * @ignore
      * @param {object[]} markets parsed markets
      * @returns {object[]} the markets with unique symbols
      */
@@ -873,7 +812,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         }
         Long chunkSize = 330L;
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
-        List<String> chunk = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> chunk = new ArrayList<String>();
         for (int k = 0; k < java.util.Objects.requireNonNullElse(numDetails, 0L).intValue(); k++) {
             String detailId = this.safeString(detailIds, k, "");
             (chunk).add(detailId);
@@ -882,7 +821,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 Map<String, Object> secdefRequest = new HashMap<String, Object>();
                 secdefRequest.put("conids", String.join(",", chunk));
                 (promises).add(this.marketsEndpointCall(secdefRequest, "webapiGetV1ApiTrsrvSecdef", new HashMap<String, Object>()));
-                chunk = (List<String>) (Object) (new ArrayList<Object>());
+                chunk = new ArrayList<String>();
             }
         }
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
@@ -902,37 +841,37 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //     }
         //
         for (int i = 0; i < (int) ((long) (responses).size()); i++) {
-            List<Object> secdefs = (List<Object>) (Object) (this.safeList(((responses) == null || (i) < 0 || (i) >= (responses).size() ? null : (responses).get(i)), "secdef", new ArrayList<Object>()));
+            List<Object> secdefs = this.safeList(((responses) == null || (i) < 0 || (i) >= (responses).size() ? null : (responses).get(i)), "secdef", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (secdefs).size()); j++) {
                 Map<String, Object> secdef = (Map<String, Object>) (((secdefs) == null || (j) < 0 || (j) >= (secdefs).size() ? null : (secdefs).get(j)));
-                Map<String, Object> entry = this.safeDict(plainEntries, this.safeString(secdef, "conid", ""), (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(plainEntries, this.safeString(secdef, "conid", ""), null);
                 (entries).add(this.extend(entry, secdef));
             }
         }
         return entries;
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchForexMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchForexMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchForexMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchForexMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchForexMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchForexMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> forexCurrencies = (List<Object>) (Object) (this.safeList(options, "forexCurrencies", new ArrayList<Object>()));
+        List<Object> forexCurrencies = this.safeList(options, "forexCurrencies", new ArrayList<Object>());
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (forexCurrencies).size()); i++) {
             String fxCurrency = this.safeString(forexCurrencies, i, "");
             Map<String, Object> pairsRequest = new HashMap<String, Object>();
             pairsRequest.put("currency", fxCurrency);
-            (promises).add(this.marketsEndpointCall(this.extend(pairsRequest, parameters), "webapiGetV1ApiIserverCurrencyPairs", new HashMap<String, Object>()));
+            (promises).add(this.marketsEndpointCall(this.extend(pairsRequest, params), "webapiGetV1ApiIserverCurrencyPairs", new HashMap<String, Object>()));
         }
         List<Object> fxResults = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i2 = 0; i2 < (int) ((long) (fxResults).size()); i2++) {
             Object pairsResponse = ((fxResults) == null || (i2) < 0 || (i2) >= (fxResults).size() ? null : (fxResults).get(i2));
             String fxCurrency2 = this.safeString(forexCurrencies, i2);
-            List<Object> pairs = (List<Object>) (Object) (this.safeList(pairsResponse, fxCurrency2, new ArrayList<Object>()));
+            List<Object> pairs = this.safeList(pairsResponse, fxCurrency2, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (pairs).size()); j++) {
                 Map<String, Object> pair = this.safeDict(pairs, j, new HashMap<String, Object>());
                 String conid = this.safeString(pair, "conid");
@@ -945,30 +884,30 @@ public class Interactivebrokers extends InteractivebrokersApi {
         return (List<MarketInterface>) (Object) (this.parseMarkets(detailMarkets));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchCryptoMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCryptoMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchCryptoMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCryptoMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchCryptoMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchCryptoMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> cryptoSpotSymbols = (List<Object>) (Object) (this.safeList(options, "cryptoSpotSymbols", new ArrayList<Object>()));
+        List<Object> cryptoSpotSymbols = this.safeList(options, "cryptoSpotSymbols", new ArrayList<Object>());
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (cryptoSpotSymbols).size()); i++) {
             String cryptoSymbol = this.safeString(cryptoSpotSymbols, i, "");
             Map<String, Object> searchRequest = new HashMap<String, Object>();
             searchRequest.put("symbol", cryptoSymbol);
             searchRequest.put("secType", "CRYPTO");
-            (promises).add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new ArrayList<Object>()));
+            (promises).add(this.marketsEndpointCall(this.extend(searchRequest, params), "webapiPostV1ApiIserverSecdefSearch", new ArrayList<Object>()));
         }
         List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<String> neededSecTypes = new ArrayList<String>(Arrays.asList("CRYPTO"));
         for (int i2 = 0; i2 < (int) ((long) (results).size()); i2++) {
-            List<Object> result = (List<Object>) (Object) (this.safeList(results, i2, new ArrayList<Object>()));
+            List<Object> result = this.safeList(results, i2, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (result).size()); j++) {
                 Object entry = ((result) == null || (j) < 0 || (j) >= (result).size() ? null : (result).get(j));
-                List<Object> sections = (List<Object>) (Object) (this.safeList(entry, "sections", new ArrayList<Object>()));
+                List<Object> sections = this.safeList(entry, "sections", new ArrayList<Object>());
                 for (int k = 0; k < (int) ((long) (sections).size()); k++) {
                     String secType = this.safeString(((sections) == null || (k) < 0 || (k) >= (sections).size() ? null : (sections).get(k)), "secType");
                     if (this.inArray(secType, neededSecTypes)) {
@@ -985,10 +924,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCoinbaseDerivativesSymbols
      * @description discovers the coinbase derivatives (COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
-     * @ignore
      * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
      * @returns {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
      */
@@ -998,7 +934,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
 
     private List<String> fetchCoinbaseDerivativesSymbolsCore() {
         List<String> scanTypes = new ArrayList<String>(Arrays.asList("MOST_ACTIVE", "NOT_YET_TRADED_TODAY"));
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         // the scans are run one by one, the scanner rejects concurrent requests
         for (int i = 0; i < (int) ((long) (scanTypes).size()); i++) {
             if (((i) != (0L))) {
@@ -1028,7 +964,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             //         "scan_data_column_name": "Volume"
             //     }
             //
-            List<Object> contracts = (List<Object>) (Object) (this.safeList(response, "contracts", new ArrayList<Object>()));
+            List<Object> contracts = this.safeList(response, "contracts", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (contracts).size()); j++) {
                 Object contract = ((contracts) == null || (j) < 0 || (j) >= (contracts).size() ? null : (contracts).get(j));
                 String listingExchange = this.safeString(contract, "listing_exchange");
@@ -1042,30 +978,25 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchFuturesAndSwapMarkets
      * @description retrieves the coinbase derivatives (COINDERIV) perp-style futures (as swaps) and dated futures, whose symbols are discovered with the market scanner, together with the CME and CFE dated crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in options.fetchMarkets.types and the futures with 'future'
-     * @ignore
      * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchFuturesAndSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFuturesAndSwapMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchFuturesAndSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFuturesAndSwapMarketsCore(params));
     }
 
-    private Object fetchFuturesAndSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchFuturesAndSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> types = (List<Object>) (Object) (this.safeList(options, "types", new ArrayList<Object>()));
+        List<Object> types = this.safeList(options, "types", new ArrayList<Object>());
         Map<String, Object> cryptoCmeFutureSymbols = this.safeDict(options, "cryptoCmeFutureSymbols", new HashMap<String, Object>());
         Map<String, Object> cryptoCboeFutureSymbols = this.safeDict(options, "cryptoCboeFutureSymbols", new HashMap<String, Object>());
         List<String> coinbaseDerivSymbols = (this.fetchCoinbaseDerivativesSymbols()).join();
         List<String> cmeSymbols = new ArrayList<String>((cryptoCmeFutureSymbols).keySet());
         List<String> cfeSymbols = new ArrayList<String>((cryptoCboeFutureSymbols).keySet());
         List<String> targetSymbols = (List<String>) (Object) (this.arraysConcat(new ArrayList<Object>(Arrays.asList(coinbaseDerivSymbols, cmeSymbols, cfeSymbols))));
-        List<String> symbols = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> symbols = new ArrayList<String>();
         Long targetSymbolsLength = Long.valueOf((long) (targetSymbols).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(targetSymbolsLength, 0L).intValue(); i++) {
             String targetSymbol = this.safeString(targetSymbols, i, "");
@@ -1076,7 +1007,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         String joined = String.join(",", symbols);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbols", joined);
-        Object response = (this.marketsEndpointCall(this.extend(request, parameters), "webapiGetV1ApiTrsrvFutures", new HashMap<String, Object>())).join();
+        Object response = (this.marketsEndpointCall(this.extend(request, params), "webapiGetV1ApiTrsrvFutures", new HashMap<String, Object>())).join();
         //
         //     {
         //         "MBT": [
@@ -1096,7 +1027,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //
         Map<String, Object> entries = new HashMap<String, Object>();
         for (int i2 = 0; i2 < (int) ((long) (symbols).size()); i2++) {
-            List<Object> contracts = (List<Object>) (Object) (this.safeList(response, ((symbols) == null || (i2) < 0 || (i2) >= (symbols).size() ? null : (symbols).get(i2)), new ArrayList<Object>()));
+            List<Object> contracts = this.safeList(response, ((symbols) == null || (i2) < 0 || (i2) >= (symbols).size() ? null : (symbols).get(i2)), new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (contracts).size()); j++) {
                 Object contract = ((contracts) == null || (j) < 0 || (j) >= (contracts).size() ? null : (contracts).get(j));
                 String conid = this.safeString(contract, "conid");
@@ -1113,7 +1044,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         for (int i3 = 0; i3 < (int) ((long) (details).size()); i3++) {
             String venue = this.safeString(((details) == null || (i3) < 0 || (i3) >= (details).size() ? null : (details).get(i3)), "listingExchange");
             if (this.inArray(venue, allowedVenues)) {
-                (detailMarkets).add(this.safeDict(details, i3, (Map<String, Object>) null));
+                (detailMarkets).add(this.safeDict(details, i3, null));
             }
         }
         List<Object> markets = this.parseMarkets(detailMarkets);
@@ -1129,27 +1060,22 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 (result).add(market);
             }
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCfdMarkets
      * @description retrieves the cfd contracts listed on options.fetchMarkets.cfdExchanges
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchCfdMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCfdMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchCfdMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCfdMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchCfdMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchCfdMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> cfdExchanges = (List<Object>) (Object) (this.safeList(options, "cfdExchanges", new ArrayList<Object>()));
+        List<Object> cfdExchanges = this.safeList(options, "cfdExchanges", new ArrayList<Object>());
         List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (cfdExchanges).size()); i++) {
             Map<String, Object> request = new HashMap<String, Object>();
@@ -1159,7 +1085,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         }
         List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i2 = 0; i2 < (int) ((long) (responses).size()); i2++) {
-            List<Object> cfds = (List<Object>) (Object) (this.safeList(responses, i2, new ArrayList<Object>()));
+            List<Object> cfds = this.safeList(responses, i2, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (cfds).size()); j++) {
                 Object cfd = ((cfds) == null || (j) < 0 || (j) >= (cfds).size() ? null : (cfds).get(j));
                 String conid = this.safeString(cfd, "conid");
@@ -1175,7 +1101,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             for (int j2 = 0; j2 < java.util.Objects.requireNonNullElse(detailMarketsLength, 0L).intValue(); j2++) {
                 String listingExchange = this.safeString(((detailMarkets) == null || (j2) < 0 || (j2) >= (detailMarkets).size() ? null : (detailMarkets).get(j2)), "listingExchange", "");
                 if (java.util.Objects.equals(listingExchange, cfdExchange)) {
-                    (result).add(this.safeDict(detailMarkets, j2, (Map<String, Object>) null));
+                    (result).add(this.safeDict(detailMarkets, j2, null));
                 }
             }
         }
@@ -1183,32 +1109,27 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchBondMarkets
      * @description retrieves the bonds of the issuers of options.fetchMarkets.bondSymbols, narrowed by options.fetchMarkets.bondFilters
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-info-and-rules
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchBondMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBondMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchBondMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBondMarketsCore(params));
     }
 
-    private Object fetchBondMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchBondMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
-        List<Object> bondSymbols = (List<Object>) (Object) (this.safeList(options, "bondSymbols", new ArrayList<Object>()));
+        List<Object> bondSymbols = this.safeList(options, "bondSymbols", new ArrayList<Object>());
         Map<String, Object> bondFilters = this.safeDict(options, "bondFilters", new HashMap<String, Object>());
         List<CompletableFuture<?>> searchPromises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (bondSymbols).size()); i++) {
             Map<String, Object> searchRequest = new HashMap<String, Object>();
             searchRequest.put("symbol", this.safeString(bondSymbols, i, ""));
             searchRequest.put("secType", "BOND");
-            (searchPromises).add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new ArrayList<Object>()));
+            (searchPromises).add(this.marketsEndpointCall(this.extend(searchRequest, params), "webapiPostV1ApiIserverSecdefSearch", new ArrayList<Object>()));
         }
         List<Object> searchResults = (CompletableFuture.allOf(searchPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(searchPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
@@ -1222,9 +1143,9 @@ public class Interactivebrokers extends InteractivebrokersApi {
         Long filterPartsLength = Long.valueOf((long) (filterParts).size());
         List<CompletableFuture<?>> contractPromises = new ArrayList<CompletableFuture<?>>();
         for (int i3 = 0; i3 < (int) ((long) (searchResults).size()); i3++) {
-            List<Object> searchResult = (List<Object>) (Object) (this.safeList(searchResults, i3, new ArrayList<Object>()));
+            List<Object> searchResult = this.safeList(searchResults, i3, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (searchResult).size()); j++) {
-                List<Object> issuers = (List<Object>) (Object) (this.safeList(((searchResult) == null || (j) < 0 || (j) >= (searchResult).size() ? null : (searchResult).get(j)), "issuers", new ArrayList<Object>()));
+                List<Object> issuers = this.safeList(((searchResult) == null || (j) < 0 || (j) >= (searchResult).size() ? null : (searchResult).get(j)), "issuers", new ArrayList<Object>());
                 for (int k = 0; k < (int) ((long) (issuers).size()); k++) {
                     Map<String, Object> contractsRequest = new HashMap<String, Object>();
                     contractsRequest.put("sectype", "BOND");
@@ -1491,7 +1412,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //  ]
         //
         for (int i4 = 0; i4 < (int) ((long) (contractResults).size()); i4++) {
-            List<Object> contracts = (List<Object>) (Object) (this.safeList(contractResults, i4, new ArrayList<Object>()));
+            List<Object> contracts = this.safeList(contractResults, i4, new ArrayList<Object>());
             for (int j2 = 0; j2 < (int) ((long) (contracts).size()); j2++) {
                 Object contract = ((contracts) == null || (j2) < 0 || (j2) >= (contracts).size() ? null : (contracts).get(j2));
                 String conid = this.safeString(contract, "conid");
@@ -1523,25 +1444,25 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (seen).put(symbol, true);
             (result).add(market);
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchStockMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStockMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchStockMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStockMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchStockMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchStockMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> entries = new HashMap<String, Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         Map<String, Object> exchangesDict = this.safeDict(options, "exchanges", new HashMap<String, Object>());
-        List<Object> stockExchanges = (List<Object>) (Object) (this.safeList(exchangesDict, "STK", new ArrayList<Object>()));
+        List<Object> stockExchanges = this.safeList(exchangesDict, "STK", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (stockExchanges).size()); j++) {
             String exchange = this.safeString(stockExchanges, j, "");
             Map<String, Object> stockRequest = new HashMap<String, Object>();
             stockRequest.put("exchange", exchange);
             stockRequest.put("assetClass", "STK");
-            List<Object> stocks = (List<Object>) (Object) ((this.marketsEndpointCall(this.extend(stockRequest, parameters), "webapiGetV1ApiTrsrvAllConids", new ArrayList<Object>())).join());
+            List<Object> stocks = (List<Object>) (Object) ((this.marketsEndpointCall(this.extend(stockRequest, params), "webapiGetV1ApiTrsrvAllConids", new ArrayList<Object>())).join());
             //
             //     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
             //
@@ -1958,7 +1879,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         String id = this.safeString(market, "conid");
         String quoteId = this.safeString(market, "currency");
         String quote = this.safeCurrencyCode(quoteId, null);
-        List<Object> incrementRules = (List<Object>) (Object) (this.safeList(market, "incrementRules", new ArrayList<Object>()));
+        List<Object> incrementRules = this.safeList(market, "incrementRules", new ArrayList<Object>());
         Map<String, Object> firstRule = this.safeDict(incrementRules, 0L, new HashMap<String, Object>());
         String incrementTickSize = this.safeString(firstRule, "increment");
         String amountPrecision = null;
@@ -2102,21 +2023,17 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchTickers
      * @description fetches price tickers for multiple markets, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified symbols of the markets to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.fields] comma-separated snapshot field ids, max 50
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) == null)) {
             throw new ArgumentsRequired((this.id + " fetchTickers() requires a symbols argument"));
         }
@@ -2125,7 +2042,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, "fetchTickers", "fields", null));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "fetchTickers", "fields", null));
         Object fields = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         List<String> fieldsList = (List<String>) (Object) (this.safeStringList(new ArrayList<Object>(Arrays.asList(fields)), new ArrayList<Object>(Arrays.asList(0L))));
@@ -2153,28 +2070,24 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //         }
         //     ]
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrFetchSnapshot
      * @description fetches a market data snapshot, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified market symbols
      * @param {string} fields comma-separated snapshot field ids
      * @param {string[]} readyFields the snapshot is ready once every item has at least one of these fields
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} the raw snapshot items
      */
-    public CompletableFuture<List<Object>> ibkrFetchSnapshot(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrFetchSnapshotCore(symbols, fields, readyFields, parameters));
+    public CompletableFuture<List<Object>> ibkrFetchSnapshot(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.ibkrFetchSnapshotCore(symbols, fields, readyFields, params));
     }
 
-    private List<Object> ibkrFetchSnapshotCore(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<String> conids = (List<String>) (Object) (new ArrayList<Object>());
+    private List<Object> ibkrFetchSnapshotCore(List<String> symbols, String fields, List<String> readyFields, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<String> conids = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
             Map<String, Object> market = this.market(((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i)));
             (conids).add(this.safeString(market, "id", ""));
@@ -2186,7 +2099,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         request.put("conids", String.join(",", conids));
         request.put("fields", fields);
         for (int i2 = 0; i2 <= java.util.Objects.requireNonNullElse(retries, 0L).intValue(); i2++) {
-            List<Object> response = (this.webapiGetV1ApiIserverMarketdataSnapshot(this.extend(request, parameters))).join();
+            List<Object> response = (this.webapiGetV1ApiIserverMarketdataSnapshot(this.extend(request, params))).join();
             if (((Boolean.TRUE.equals(this.ibkrSnapshotReady(response, readyFields))) || ((((retries) != null && ((i2) >= (retries).longValue())))))) {
                 return response;
             }
@@ -2220,21 +2133,17 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified symbols of the markets to fetch the bids and asks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.fields] comma-separated snapshot field ids, default '84,85,86,88'
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) == null)) {
             throw new ArgumentsRequired((this.id + " fetchBidsAsks() requires a symbols argument"));
         }
@@ -2243,30 +2152,26 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        String fields = this.safeString(parameters, "fields", "84,85,86,88");
-        Map<String, Object> query = this.omit(parameters, "fields");
+        String fields = this.safeString(params, "fields", "84,85,86,88");
+        Map<String, Object> query = this.omit(params, "fields");
         List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, fields, new ArrayList<String>(Arrays.asList("84", "86")), query)).join();
         //
         //     [ { "84": "82836.00", "85": "0.00018171", "86": "82843.75", "88": "0.27167244", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchLastPrices
      * @description fetches the last price for multiple markets
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified symbols of the markets to fetch the last prices for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [last price structures]{@link https://docs.ccxt.com/?id=last-price-structure}
      */
-    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, parameters)).thenApply(LastPrices::new);
+    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, params));
     }
 
-    private Object fetchLastPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LastPrices fetchLastPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) == null)) {
             throw new ArgumentsRequired((this.id + " fetchLastPrices() requires a symbols argument"));
         }
@@ -2275,11 +2180,11 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "31", new ArrayList<String>(Arrays.asList("31")), parameters)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "31", new ArrayList<String>(Arrays.asList("31")), params)).join();
         //
         //     [ { "31": "82838.50", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
-        return this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>());
+        return new LastPrices(this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseLastPrice(Map<String, Object> entry, Map<String, Object> market) {
@@ -2297,20 +2202,16 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMarkPrices
      * @description fetches the mark price for multiple markets
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified symbols of the markets to fetch the mark prices for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, params));
     }
 
-    private Object fetchMarkPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchMarkPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMarkPrices() requires a symbols argument"));
         }
@@ -2319,28 +2220,24 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "7635", new ArrayList<String>(Arrays.asList("7635")), parameters)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "7635", new ArrayList<String>(Arrays.asList("7635")), params)).join();
         //
         //     [ { "7635": "82840.25", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOpenInterests
      * @description retrieves the open interest of multiple futures or swap markets
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
      * @param {string[]} symbols unified symbols of the markets to fetch the open interest for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenInterests() requires a symbols argument"));
         }
@@ -2356,11 +2253,11 @@ public class Interactivebrokers extends InteractivebrokersApi {
             }
         }
         // 7697 futures open interest, 7638 option open interest, 31 last price for the open interest value
-        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "31,7697,7638", new ArrayList<String>(Arrays.asList("7697", "7638")), parameters)).join();
+        List<Object> response = (this.ibkrFetchSnapshot(symbolsNormalized, "31,7697,7638", new ArrayList<String>(Arrays.asList("7697", "7638")), params)).join();
         //
         //     [ { "31": "82838.50", "7697": "12345", "conidEx": "770561201", "_updated": 1791449398940, "conid": 770561201 } ]
         //
-        return this.parseOpenInterests((List<Object>) (Object) (this.toArray(response)), symbolsNormalized);
+        return new OpenInterests(this.parseOpenInterests(this.toArray(response), symbolsNormalized));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -2385,21 +2282,17 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchStatus
      * @description the status of the brokerage session, 'ok' when authenticated and connected
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(parameters)).join();
+        Map<String, Object> response = (this.webapiPostV1ApiIserverAuthStatus(params)).join();
         //
         //     {
         //         "authenticated": true,
@@ -2420,7 +2313,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     public String ibkrParseValue(String value) {
@@ -2507,26 +2400,20 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-history
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch, max 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.outsideRth] include data outside regular trading hours
      * @param {string} [params.source] 'Last', 'Bid_Ask' or 'Midpoint'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2557,7 +2444,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             }
         }
         (request).put("period", this.ibkrPeriod(duration, requestLimit));
-        Map<String, Object> response = (this.webapiGetV1ApiIserverMarketdataHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.webapiGetV1ApiIserverMarketdataHistory(this.extend(request, params))).join();
         //
         //     {
         //         "points": 99,
@@ -2568,8 +2455,8 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //         ...
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public String ibkrPeriod(Long duration, Long limit) {
@@ -2604,22 +2491,18 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
-     * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // as required by IBKR, iserver/accounts must be called at least once before any other trading endpoint
-        List<Object> portfolioAccounts = (this.fetchPortfolioAccounts(parameters)).join();
+        List<Object> portfolioAccounts = (this.fetchPortfolioAccounts(params)).join();
         Map<String, Object> accountsById = this.indexBy(portfolioAccounts, "accountId");
         List<String> accountIds = new ArrayList<String>((accountsById).keySet());
         Long length = Long.valueOf((long) (accountIds).size());
@@ -2637,7 +2520,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         for (int i = 0; i < (int) ((long) (portfolioAccounts).size()); i++) {
             (accounts).add(this.parseAccount(this.extend(new HashMap<String, Object>(), ((portfolioAccounts) == null || (i) < 0 || (i) >= (portfolioAccounts).size() ? null : (portfolioAccounts).get(i)))));
         }
-        return accounts;
+        return BaseExchange.toArray(accounts, Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -2667,21 +2550,17 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchServiceAccounts
      * @description fetch the accounts the user has trading access to, must be called before modifying an order or querying open orders
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/get-brokerage-accounts
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> fetchServiceAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchServiceAccountsCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchServiceAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchServiceAccountsCore(params));
     }
 
-    private Map<String, Object> fetchServiceAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.webapiGetV1ApiIserverAccounts(parameters)).join();
+    private Map<String, Object> fetchServiceAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.webapiGetV1ApiIserverAccounts(params)).join();
         //
         //    {
         //        "accounts": [
@@ -2759,24 +2638,20 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchPortfolioAccounts
      * @description fetch the accounts for which the user can view position and account information
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-subaccounts
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
      * @returns {object[]} the raw response from the exchange
      */
-    public CompletableFuture<List<Object>> fetchPortfolioAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPortfolioAccountsCore(parameters));
+    public CompletableFuture<List<Object>> fetchPortfolioAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPortfolioAccountsCore(params));
     }
 
-    private List<Object> fetchPortfolioAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchPortfolioAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts"));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts"));
         Object method = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (java.util.Objects.equals(method, "privateGetPortfolioSubaccounts")) {
@@ -2824,28 +2699,24 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#switchToAccount
      * @description switch the active account (for users with multiple accounts)
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/set-active-account
-     * @ignore
      * @param {string} accountId the account id to switch to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> switchToAccount(String accountId, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.switchToAccountCore(accountId, parameters));
+    public CompletableFuture<Map<String, Object>> switchToAccount(String accountId, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.switchToAccountCore(accountId, params));
     }
 
-    private Map<String, Object> switchToAccountCore(String accountId, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> switchToAccountCore(String accountId, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((accountId) == null)) {
             throw new ArgumentsRequired((this.id + " switchToAccount() requires an accountId argument"));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("acctId", accountId);
         (this.authenticate(new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.webapiPostV1ApiIserverAccount(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.webapiPostV1ApiIserverAccount(this.extend(request, params))).join();
         //
         //     {
         //         "set": true,
@@ -2859,17 +2730,13 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#createOrder
      * @description create a trade order, order reply prompts are confirmed automatically when options.createOrder.autoConfirmOrderReplies is true
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/submit-new-order
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/confirm-order-reply
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] the stop price, creates a STP (market) or STP LMT (limit) order
      * @param {float} [params.trailingAmount] the trailing offset in quote currency, creates a TRAIL or TRAILLMT order
      * @param {float} [params.trailingPercent] the trailing offset in percent, creates a TRAIL or TRAILLMT order
@@ -2877,20 +2744,19 @@ public class Interactivebrokers extends InteractivebrokersApi {
      * @param {string} [params.clientOrderId] a unique id for the order, sent as cOID
      * @param {boolean} [params.outsideRTH] allow the order to execute outside regular trading hours
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> paramsWithoutAccoundId = _arr0.second();
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
@@ -2903,20 +2769,20 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //
         //     [ { "order_id": "1370093239", "order_status": "PreSubmitted", "encrypt_message": "1" } ]
         //
-        return this.parseOrder(result, market);
+        return new Order(this.parseOrder(result, market));
     }
 
-    public CompletableFuture<Map<String, Object>> createTestOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createTestOrderCore(symbol, type, side, amount, price, parameters));
+    public CompletableFuture<Map<String, Object>> createTestOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createTestOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Map<String, Object> createTestOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> createTestOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> paramsWithoutAccoundId = _arr0.second();
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
@@ -2940,32 +2806,27 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#createOrderRequest
      * @description builds a single order ticket for createOrder and editOrder
-     * @ignore
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the order ticket
      */
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         Boolean isMarket = (java.util.Objects.equals(type, "market"));
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        String trailingAmount = this.safeString(parameters, "trailingAmount");
-        String trailingPercent = this.safeString(parameters, "trailingPercent");
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "cOID");
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        String trailingAmount = this.safeString(params, "trailingAmount");
+        String trailingPercent = this.safeString(params, "trailingPercent");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "cOID");
         String assetClass = this.safeString(((market) == null ? null : (market).get("info")), "assetClass");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("conid", this.parseToInt(((market) == null ? null : (market).get("id"))));
         request.put("side", (side).toUpperCase());
         // a market order with params['cost'] is sent by cost (cashQty) without a quantity
-        String cost = this.safeString2(parameters, "cost", "cashQty");
+        String cost = this.safeString2(params, "cost", "cashQty");
         Boolean isMarketByCost = ((Boolean.TRUE.equals(isMarket)) && ((((cost) != null))));
         if (!(Boolean.TRUE.equals(isMarketByCost))) {
             (request).put("quantity", this.parseNumber(this.amountToPrecision(symbol, amount)));
@@ -3011,13 +2872,13 @@ public class Interactivebrokers extends InteractivebrokersApi {
         if (java.util.Objects.equals(assetClass, "CRYPTO")) {
             defaultTimeInForce = ((Boolean.TRUE.equals(isMarket)) ? ("IOC") : ("GTC"));
         }
-        String timeInForce = this.safeStringUpper2(parameters, "timeInForce", "tif", defaultTimeInForce);
+        String timeInForce = this.safeStringUpper2(params, "timeInForce", "tif", defaultTimeInForce);
         (request).put("tif", timeInForce);
         if (((clientOrderId) == null)) {
             clientOrderId = ("ccxt" + this.uuid22());
         }
         (request).put("cOID", clientOrderId);
-        Map<String, Object> query = this.omit(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "trailingAmount", "trailingPercent", "clientOrderId", "cOID", "timeInForce", "tif", "cost", "cashQty")));
+        Map<String, Object> query = this.omit(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "trailingAmount", "trailingPercent", "clientOrderId", "cOID", "timeInForce", "tif", "cost", "cashQty")));
         List<String> queryKeys = new ArrayList<String>((query).keySet());
         for (int i = 0; i < (int) ((long) (queryKeys).size()); i++) {
             String key = ((queryKeys) == null || (i) < 0 || (i) >= (queryKeys).size() ? null : (queryKeys).get(i));
@@ -3027,10 +2888,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrHandleOrderReplies
      * @description confirms order reply prompts until the order is accepted, or throws InvalidOrder when options.createOrder.autoConfirmOrderReplies is false
-     * @ignore
      * @param {object} response the order submission response
      * @param {string} methodName the calling method name
      * @returns {object} the accepted order entry
@@ -3090,25 +2948,20 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#editOrder
      * @description edit a trade order
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/modify-open-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} [amount] how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint, see createOrder
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((amount) == null)) {
             throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument"));
         }
@@ -3117,7 +2970,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, query);
@@ -3131,35 +2984,29 @@ public class Interactivebrokers extends InteractivebrokersApi {
         (order).put("side", side);
         (order).put("amount", amount);
         (order).put("price", price);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#cancelOrder
      * @description cancels an open order
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/cancel-open-order
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3169,50 +3016,45 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //
         //     { "msg": "Request was submitted", "order_id": 123456789, "conid": 265598, "account": "U1234567" }
         //
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOrder
      * @description fetches information on an order made by the user, only orders of the current brokerage session are available
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-order-status
      * @param {string} id the order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Map<String, Object> response = (this.ibkrFetchOrderStatus(id, parameters)).join();
+        Map<String, Object> response = (this.ibkrFetchOrderStatus(id, params)).join();
         if (((response) == null)) {
             throw new NullResponse((this.id + " fetchOrder() returned empty response"));
         }
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), market));
     }
 
-    public CompletableFuture<Map<String, Object>> ibkrFetchOrderStatus(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.ibkrFetchOrderStatusCore(id, parameters));
+    public CompletableFuture<Map<String, Object>> ibkrFetchOrderStatus(String id, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.ibkrFetchOrderStatusCore(id, params));
     }
 
-    private Map<String, Object> ibkrFetchOrderStatusCore(String id, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> ibkrFetchOrderStatusCore(String id, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
         try {
-            return (this.webapiGetV1ApiIserverAccountOrderStatusOrderId(this.extend(request, parameters))).join();
+            return (this.webapiGetV1ApiIserverAccountOrderStatusOrderId(this.extend(request, params))).join();
         } catch (Throwable _ex0) {
             Throwable ex = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
             if ((((Object) (ex)) instanceof InvalidProxySettings)) {
@@ -3233,131 +3075,97 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOrders
      * @description fetches information on multiple orders of the current brokerage session
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.filters] a single exchange-side status filter, e.g. 'filled'
      * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> orders = (this.fetchLiveOrdersRaw(parameters)).join();
+        List<Object> orders = (this.fetchLiveOrdersRaw(params)).join();
         List<Object> parsed = this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
-        return this.filterBySymbolSinceLimit(parsed, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(parsed, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOpenOrders
      * @description fetch all unfilled currently open orders of the current brokerage session
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
      * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatusFilter("open", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatusFilter("open", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchClosedOrders
      * @description fetches information on multiple filled orders of the current brokerage session
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
      * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatusFilter("closed", symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatusFilter("closed", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCanceledOrders
      * @description fetches information on multiple canceled orders of the current brokerage session
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
      * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatusFilter("canceled", symbol, since, limit, parameters)).join();
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatusFilter("canceled", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCanceledAndClosedOrders
      * @description fetches information on multiple filled and canceled orders of the current brokerage session
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
      * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> orders = (this.fetchLiveOrdersRaw(parameters)).join();
+        List<Object> orders = (this.fetchLiveOrdersRaw(params)).join();
         List<Object> parsed = this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (parsed).size()); i++) {
@@ -3366,64 +3174,52 @@ public class Interactivebrokers extends InteractivebrokersApi {
                 (result).add(((parsed) == null || (i) < 0 || (i) >= (parsed).size() ? null : (parsed).get(i)));
             }
         }
-        return this.filterBySymbolSinceLimit(result, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(result, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOrdersByStatusFilter
      * @description fetches the live orders, then keeps only the orders with the given unified status, the exchange-side filters are not used by default: a comma-separated list of them returns no orders and each filter has its own cached list
-     * @ignore
      * @param {string} status unified order status to keep, 'open', 'closed' or 'canceled'
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrdersByStatusFilter(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusFilterCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByStatusFilter(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusFilterCore(status, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStatusFilterCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStatusFilterCore(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> orders = (this.fetchLiveOrdersRaw(parameters)).join();
+        List<Object> orders = (this.fetchLiveOrdersRaw(params)).join();
         List<Object> parsed = this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
-        List<Object> filtered = (List<Object>) (Object) (this.filterBy(parsed, "status", status));
-        return this.filterBySymbolSinceLimit(filtered, symbol, since, limit, false);
+        List<Object> filtered = this.filterBy(parsed, "status", status);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(filtered, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchLiveOrdersRaw
      * @description fetches the raw live orders of the current brokerage session, refreshes the cached order list first (options.fetchOrders.force) and retries once when the request only starts the order subscription
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} the raw orders
      */
-    public CompletableFuture<List<Object>> fetchLiveOrdersRaw(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLiveOrdersRawCore(parameters));
+    public CompletableFuture<List<Object>> fetchLiveOrdersRaw(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLiveOrdersRawCore(params));
     }
 
-    private List<Object> fetchLiveOrdersRawCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchLiveOrdersRawCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Object options = ((this.options) == null ? null : (this.options).get("fetchOrders"));
         Long retryDelay = this.safeInteger(options, "retryDelay", 500L);
-        Boolean force = this.safeBool(parameters, "force", this.safeBool(options, "force", true));
-        Map<String, Object> query = this.omit(parameters, "force");
+        Boolean force = this.safeBool(params, "force", this.safeBool(options, "force", true));
+        Map<String, Object> query = this.omit(params, "force");
         if (Boolean.TRUE.equals(force)) {
             // the order list is cached and misses the orders created after it was built,
             // force = true clears the cache and returns an empty list, the next request returns the fresh list
@@ -3477,7 +3273,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //        "snapshot": true
         //    }
         //
-        return (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        return this.safeList(response, "orders", new ArrayList<Object>());
     }
 
     public String parseOrderStatus(String status) {
@@ -3598,32 +3394,26 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMyTrades
      * @description fetch all trades made by the user, over the last days (max 7) via iserver/account/trades, or for crypto markets (which iserver/account/trades does not return) via pa/transactions
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-trade-history
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
      * @param {string} [symbol] unified market symbol, required for crypto markets
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.days] number of days to fetch, max 7 for iserver/account/trades, default 90 for pa/transactions
      * @param {string} [params.method] 'privateGetIserverAccountTrades' or 'privatePostPaTransactions', default is 'privatePostPaTransactions' for crypto markets and 'privateGetIserverAccountTrades' otherwise
      * @param {string} [params.currency] pa/transactions only, the currency to display the amounts in, default 'USD'
      * @param {string} [params.accountId] pa/transactions only, the account id, defaults to options["accountId"]
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -3631,20 +3421,20 @@ public class Interactivebrokers extends InteractivebrokersApi {
         String defaultMethod = "privateGetIserverAccountTrades";
         if (((symbol) != null)) {
             Map<String, Object> symbolMarket = this.market(symbol);
-            Map<String, Object> symbolInfo = this.safeDict(symbolMarket, "info", (Map<String, Object>) null);
+            Map<String, Object> symbolInfo = this.safeDict(symbolMarket, "info", null);
             String assetClass = this.safeString(symbolInfo, "assetClass");
             if (java.util.Objects.equals(assetClass, "CRYPTO")) {
                 defaultMethod = "privatePostPaTransactions";
             }
         }
-        String method = this.safeString(parameters, "method", defaultMethod);
-        Map<String, Object> query = this.omit(parameters, "method");
+        String method = this.safeString(params, "method", defaultMethod);
+        Map<String, Object> query = this.omit(params, "method");
         if (java.util.Objects.equals(method, "privatePostPaTransactions")) {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"));
             }
             Map<String, Object> txMarket = this.market(symbol);
-            return (this.fetchMyTradesFromTransactions(txMarket, since, limit, query)).join();
+            return BaseExchange.toArray((this.fetchMyTradesFromTransactions(txMarket, since, limit, query)).join(), Trade.class, Trade::new);
         }
         Long days = this.safeInteger(options, "days", 7L);
         if (((since) != null)) {
@@ -3676,32 +3466,25 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //         }
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMyTradesFromTransactions
      * @description fetches the trades of a single market via pa/transactions, used for crypto markets as iserver/account/trades does not return them
-     * @ignore
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
      * @param {object} market the market to fetch the trades for
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTradesFromTransactions(Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesFromTransactionsCore(market, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTradesFromTransactions(Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesFromTransactionsCore(market, since, limit, params));
     }
 
-    private Object fetchMyTradesFromTransactionsCore(Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesFromTransactionsCore(Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((market) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"));
         }
         Object options = ((this.options) == null ? null : (this.options).get("fetchMyTrades"));
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> accountQuery = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionAndParams(accountQuery, "fetchMyTrades", "currency", this.safeString(options, "transactionsCurrency", "USD")));
@@ -3744,8 +3527,8 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //         ]
         //     }
         //
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(response, "transactions", new ArrayList<Object>()));
-        return this.parseTrades(transactions, market, since, limit, new HashMap<String, Object>());
+        List<Object> transactions = this.safeList(response, "transactions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(transactions, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Long parseTransactionDate(String date) {
@@ -3847,7 +3630,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
             side = "sell";
         }
         String commission = this.safeString(trade, "commission");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((commission) != null)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("cost", commission);
@@ -3872,26 +3655,21 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchPositions
      * @description fetch all open positions
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3920,31 +3698,26 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //         }
         //     ]
         //
-        return this.parsePositions(response, symbols, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(response, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchPositionsForSymbol
      * @description fetch the open positions of a single market
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-position-by-conid
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, params));
     }
 
-    private Object fetchPositionsForSymbolCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsForSymbolCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticate(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(parameters)).join();
+        Pair<String, Map<String, Object>> _arr0 = (this.loadAccountId(params)).join();
         String accountId = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3970,7 +3743,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         //         }
         //     ]
         //
-        return this.parsePositionsForSymbol(response, market);
+        return BaseExchange.toArray(this.parsePositionsForSymbol(response, market), Position.class, Position::new);
     }
 
     public List<Object> parsePositionsForSymbol(Object response, Map<String, Object> market) {
@@ -4038,16 +3811,16 @@ public class Interactivebrokers extends InteractivebrokersApi {
         return ((encoded) == null ? null : (encoded).substring(Math.min(2, (encoded).length())));
     }
 
-    public String ibkrBaseString(String method, String url, Map<String, Object> parameters, String prepend) {
+    public String ibkrBaseString(String method, String url, Map<String, Object> params, String prepend) {
         if (prepend == null) { prepend = ""; }
-        String query = this.rawencode(this.keysort(parameters));
+        String query = this.rawencode(this.keysort(params));
         return (((((prepend + method) + "&") + this.ibkrEncrypt(url)) + "&") + this.ibkrEncrypt(query));
     }
 
-    public String ibkrAuthHeader(Map<String, Object> parameters) {
-        Map<String, Object> sorted = this.keysort(parameters);
+    public String ibkrAuthHeader(Map<String, Object> params) {
+        Map<String, Object> sorted = this.keysort(params);
         List<String> keys = new ArrayList<String>((sorted).keySet());
-        List<String> parts = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> parts = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
             String value = this.safeString(sorted, key, "");
@@ -4067,22 +3840,19 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrImplodePath
      * @description replaces the ':name' path parameters of the webapi endpoints with the matching values of params
-     * @ignore
      * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
      * @param {object} params the request params, the path params are read from here
      * @returns {string} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders'
      */
-    public String ibkrImplodePath(String path, Map<String, Object> parameters) {
+    public String ibkrImplodePath(String path, Map<String, Object> params) {
         List<String> segments = new ArrayList<String>(Arrays.asList((path).split(java.util.regex.Pattern.quote("/"), -1)));
-        List<String> imploded = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> imploded = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (segments).size()); i++) {
             String segment = ((segments) == null || (i) < 0 || (i) >= (segments).size() ? null : (segments).get(i));
             if (((segment) != null && (segment).startsWith(":"))) {
                 String name = ((segment) == null ? null : (segment).substring(Math.min(1, (segment).length())));
-                String value = this.safeString(parameters, name, segment);
+                String value = this.safeString(params, name, segment);
                 (imploded).add(value);
             } else {
                 (imploded).add(segment);
@@ -4092,16 +3862,13 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrPathParams
      * @description the names of the ':name' path parameters of a webapi endpoint
-     * @ignore
      * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
      * @returns {string[]} the names of the path params, e.g. [ 'accountId' ]
      */
     public List<String> ibkrPathParams(String path) {
         List<String> segments = new ArrayList<String>(Arrays.asList((path).split(java.util.regex.Pattern.quote("/"), -1)));
-        List<String> pathParams = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> pathParams = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (segments).size()); i++) {
             String segment = ((segments) == null || (i) < 0 || (i) >= (segments).size() ? null : (segments).get(i));
             if (((segment) != null && (segment).startsWith(":"))) {
@@ -4112,10 +3879,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayBaseUrl
      * @description maps an api.ibkr.com base url to the client portal gateway url, e.g. 'https://api.ibkr.com/v1/api/' -> 'https://localhost:5000/v1/api/'
-     * @ignore
      * @param {string} baseUrl the configured api url
      * @param {string} gatewayUrl options.gatewayUrl
      * @returns {string} the gateway base url
@@ -4134,10 +3898,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrCheckOauthCredentials
      * @description throws an AuthenticationError when the oauth 1.0a credentials (apiKey, secret and options.consumer_key) are missing, requiredCredentials can not be used for this, because the client portal gateway mode needs no credentials
-     * @ignore
      * @returns {boolean} true if the oauth credentials are set
      */
     public Boolean ibkrCheckOauthCredentials() {
@@ -4155,10 +3916,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrIsGatewayRequest
      * @description tells whether a request is routed to the client portal gateway instead of the oauth api
-     * @ignore
      * @param {string} path the endpoint path
      * @returns {boolean} true if the request is sent to the client portal gateway
      */
@@ -4173,20 +3931,20 @@ public class Interactivebrokers extends InteractivebrokersApi {
         return ((Boolean.TRUE.equals(useGatewayOption)) || ((((((!(Boolean.TRUE.equals(hasLiveSessionToken))) && (!(Boolean.TRUE.equals(oauthConfigured))))) && (!(Boolean.TRUE.equals(isLiveSessionTokenRequest)))))));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String implodedPath = this.ibkrImplodePath(path, (Map<String, Object>) (Object) (parameters));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String implodedPath = this.ibkrImplodePath(path, (Map<String, Object>) (Object) (params));
         String apiBase = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiBase, "");
         String baseUrl = (apiUrl + implodedPath);
         String url = baseUrl;
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.ibkrPathParams(path)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.ibkrPathParams(path)));
         Boolean hasQuery = (((long) (new ArrayList<String>((query).keySet())).size()) > (0L));
         Boolean isGetOrDelete = (((java.util.Objects.equals(method, "GET"))) || ((java.util.Objects.equals(method, "DELETE"))));
         String requestBody = null;
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         Boolean isLiveSessionTokenRequest = ((path) != null && (path).endsWith("v1/api/oauth/live_session_token"));
         if (Boolean.TRUE.equals(this.ibkrIsGatewayRequest(path))) {
             // the client portal gateway holds the authenticated session, requests are sent unsigned
@@ -4262,10 +4020,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrIsAuthRequest
      * @description tells whether the endpoint is used by signIn () itself, so it must not trigger authenticate ()
-     * @ignore
      * @param {string} path the endpoint path
      * @returns {boolean} true for the session/authentication endpoints
      */
@@ -4274,14 +4029,14 @@ public class Interactivebrokers extends InteractivebrokersApi {
         return this.inArray(path, authPaths);
     }
 
-    public CompletableFuture<Object> request(String path, List<String> api, Object method, Object parameters, Map<String, Object> config) {
-        return BaseExchange.supplyAsync(() -> this.requestCore(path, api, method, parameters, config));
+    public CompletableFuture<Object> request(String path, List<String> api, Object method, Object params, Map<String, Object> config) {
+        return BaseExchange.supplyAsync(() -> this.requestCore(path, api, method, params, config));
     }
 
-    private Object requestCore(String path, List<String> api, Object method, Object parameters, Map<String, Object> config) {
+    private Object requestCore(String path, List<String> api, Object method, Object params, Map<String, Object> config) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (config == null) { config = new HashMap<String, Object>(); }
         // every non-auth call renews an expired live session token (or re-checks the gateway session) first,
         // so methods that do not call authenticate () themselves never send a stale token
@@ -4302,7 +4057,7 @@ public class Interactivebrokers extends InteractivebrokersApi {
         Long retryDelay = this.safeInteger(options, "retryDelay", 1000L);
         for (int i = 0; i <= java.util.Objects.requireNonNullElse(retries, 0L).intValue(); i++) {
             try {
-                return (this.fetch2(path, api, (String) (method), parameters, config)).join();
+                return (this.fetch2(path, api, (String) (method), params, config)).join();
             } catch (Throwable _ex0) {
                 Throwable e = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
                 String message = this.exceptionMessage(e, false);

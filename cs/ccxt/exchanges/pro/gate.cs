@@ -13,7 +13,7 @@ public partial class gate : ccxt.gate
 
     public virtual Dictionary<string, object> describeData()
     {
-        return new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "cancelAllOrdersWs", true }, { "cancelOrderWs", true }, { "createMarketBuyOrderWithCostWs", true }, { "createMarketOrderWs", true }, { "createMarketOrderWithCostWs", false }, { "createMarketSellOrderWithCostWs", false }, { "createOrderWs", true }, { "createOrdersWs", true }, { "createPostOnlyOrderWs", true }, { "createReduceOnlyOrderWs", true }, { "createStopLimitOrderWs", true }, { "createStopLossOrderWs", true }, { "createStopMarketOrderWs", false }, { "createStopOrderWs", true }, { "createTakeProfitOrderWs", true }, { "createTriggerOrderWs", true }, { "editOrderWs", true }, { "fetchOrderWs", true }, { "fetchOrdersWs", false }, { "fetchOpenOrdersWs", true }, { "fetchClosedOrdersWs", true }, { "watchOrderBook", true }, { "watchBidsAsks", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchBalance", true }, { "watchOrders", true }, { "watchLiquidations", false }, { "watchLiquidationsForSymbols", false }, { "watchMyLiquidations", true }, { "watchMyLiquidationsForSymbols", true }, { "watchPositions", true }, { "unWatchTicker", true }, { "unWatchTickers", true }, { "unWatchBidsAsks", true }, { "unWatchOHLCV", true }, { "unWatchOHLCVForSymbols", false }, { "unWatchOrderBook", true }, { "unWatchOrderBookForSymbols", false }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true }, { "unWatchMyTrades", false }, { "unWatchOrders", false }, { "unWatchPositions", false }, { "unWatchMarkPrices", false }, { "unWatchMarkPrice", false } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", "wss://ws.gate.io/v4" }, { "spot", "wss://api.gateio.ws/ws/v4/" }, { "swap", new Dictionary<string, object>() { { "usdt", "wss://fx-ws.gateio.ws/v4/ws/usdt" }, { "btc", "wss://fx-ws.gateio.ws/v4/ws/btc" } } }, { "future", new Dictionary<string, object>() { { "usdt", "wss://fx-ws.gateio.ws/v4/ws/delivery/usdt" }, { "btc", "wss://fx-ws.gateio.ws/v4/ws/delivery/btc" } } }, { "option", new Dictionary<string, object>() { { "usdt", "wss://op-ws.gateio.live/v4/ws/usdt" }, { "btc", "wss://op-ws.gateio.live/v4/ws/btc" } } } } }, { "test", new Dictionary<string, object>() { { "swap", new Dictionary<string, object>() { { "usdt", "wss://ws-testnet.gate.com/v4/ws/futures/usdt" }, { "btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/btc" } } }, { "future", new Dictionary<string, object>() { { "usdt", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/usdt" }, { "btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/btc" } } }, { "option", new Dictionary<string, object>() { { "usdt", "wss://ws-testnet.gate.com/v4/ws/options/usdt" }, { "btc", "wss://ws-testnet.gate.com/v4/ws/options/btc" } } } } } } }, { "options", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "options", new Dictionary<string, object>() { { "headers", new Dictionary<string, object>() { { "X-Gate-Size-Decimal", "1" } } } } } } }, { "tradesLimit", 1000 }, { "OHLCVLimit", 1000 }, { "watchTradesSubscriptions", new Dictionary<string, object>() {} }, { "watchTickerSubscriptions", new Dictionary<string, object>() {} }, { "watchOrderBookSubscriptions", new Dictionary<string, object>() {} }, { "watchTicker", new Dictionary<string, object>() { { "name", "tickers" } } }, { "watchOrderBook", new Dictionary<string, object>() { { "snapshotDelay", 10 }, { "snapshotMaxRetries", 3 }, { "checksum", true } } }, { "watchBalance", new Dictionary<string, object>() { { "settle", "usdt" }, { "spot", "spot.balances" } } }, { "watchPositions", new Dictionary<string, object>() { { "fetchPositionsSnapshot", true }, { "awaitPositionsSnapshot", true } } } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "1", typeof(BadRequest) }, { "2", typeof(BadRequest) }, { "4", typeof(AuthenticationError) }, { "6", typeof(AuthenticationError) }, { "11", typeof(AuthenticationError) } } }, { "broad", new Dictionary<string, object>() {} } } } } } };
+        return new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "cancelAllOrdersWs", true }, { "cancelOrderWs", true }, { "createMarketBuyOrderWithCostWs", true }, { "createMarketOrderWs", true }, { "createMarketOrderWithCostWs", false }, { "createMarketSellOrderWithCostWs", false }, { "createOrderWs", true }, { "createOrdersWs", true }, { "createPostOnlyOrderWs", true }, { "createReduceOnlyOrderWs", true }, { "createStopLimitOrderWs", true }, { "createStopLossOrderWs", true }, { "createStopMarketOrderWs", false }, { "createStopOrderWs", true }, { "createTakeProfitOrderWs", true }, { "createTriggerOrderWs", true }, { "editOrderWs", true }, { "fetchOrderWs", true }, { "fetchOrdersWs", false }, { "fetchOpenOrdersWs", true }, { "fetchClosedOrdersWs", true }, { "watchOrderBook", true }, { "watchBidsAsks", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchBalance", true }, { "watchOrders", true }, { "watchLiquidations", false }, { "watchLiquidationsForSymbols", false }, { "watchMyLiquidations", true }, { "watchMyLiquidationsForSymbols", true }, { "watchPositions", true }, { "unWatchTicker", true }, { "unWatchTickers", true }, { "unWatchBidsAsks", true }, { "unWatchOHLCV", true }, { "unWatchOHLCVForSymbols", false }, { "unWatchOrderBook", true }, { "unWatchOrderBookForSymbols", false }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true }, { "unWatchMyTrades", false }, { "unWatchOrders", false }, { "unWatchPositions", false }, { "unWatchMarkPrices", false }, { "unWatchMarkPrice", false } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", "wss://ws.gate.io/v4" }, { "stockWs", "wss://api.gateio.ws/ws/crossex/public" }, { "spot", "wss://api.gateio.ws/ws/v4/" }, { "swap", new Dictionary<string, object>() { { "usdt", "wss://fx-ws.gateio.ws/v4/ws/usdt" }, { "btc", "wss://fx-ws.gateio.ws/v4/ws/btc" } } }, { "future", new Dictionary<string, object>() { { "usdt", "wss://fx-ws.gateio.ws/v4/ws/delivery/usdt" }, { "btc", "wss://fx-ws.gateio.ws/v4/ws/delivery/btc" } } }, { "option", new Dictionary<string, object>() { { "usdt", "wss://op-ws.gateio.live/v4/ws/usdt" }, { "btc", "wss://op-ws.gateio.live/v4/ws/btc" } } } } }, { "test", new Dictionary<string, object>() { { "swap", new Dictionary<string, object>() { { "usdt", "wss://ws-testnet.gate.com/v4/ws/futures/usdt" }, { "btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/btc" } } }, { "future", new Dictionary<string, object>() { { "usdt", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/usdt" }, { "btc", "wss://fx-ws-testnet.gateio.ws/v4/ws/delivery/btc" } } }, { "option", new Dictionary<string, object>() { { "usdt", "wss://ws-testnet.gate.com/v4/ws/options/usdt" }, { "btc", "wss://ws-testnet.gate.com/v4/ws/options/btc" } } } } } } }, { "options", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "options", new Dictionary<string, object>() { { "headers", new Dictionary<string, object>() { { "X-Gate-Size-Decimal", "1" } } } } } } }, { "tradesLimit", 1000 }, { "OHLCVLimit", 1000 }, { "watchTradesSubscriptions", new Dictionary<string, object>() {} }, { "watchTickerSubscriptions", new Dictionary<string, object>() {} }, { "watchOrderBookSubscriptions", new Dictionary<string, object>() {} }, { "watchTicker", new Dictionary<string, object>() { { "name", "tickers" } } }, { "watchOrderBook", new Dictionary<string, object>() { { "snapshotDelay", 10 }, { "snapshotMaxRetries", 3 }, { "checksum", true } } }, { "watchBalance", new Dictionary<string, object>() { { "settle", "usdt" }, { "spot", "spot.balances" } } }, { "watchPositions", new Dictionary<string, object>() { { "fetchPositionsSnapshot", true }, { "awaitPositionsSnapshot", true } } } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "1", typeof(BadRequest) }, { "2", typeof(BadRequest) }, { "4", typeof(AuthenticationError) }, { "6", typeof(AuthenticationError) }, { "11", typeof(AuthenticationError) } } }, { "broad", new Dictionary<string, object>() {} } } } } } };
     }
 
     /**
@@ -130,17 +130,11 @@ public partial class gate : ccxt.gate
         bool? trigger = this.safeBool2(parameters, "stop", "trigger");
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_cancel_cp");
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "cancelAllOrdersWs", "channel", channel);
-        string channelOption = _tuple1.Item1;
-        IDictionary<string, object> paramsChannel = _tuple1.Item2;
+        (string channelOption, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "cancelAllOrdersWs", "channel", channel);
         string url = this.getUrlByMarket(market);
         Dictionary<string, object> paramsOmitted = this.omit(paramsChannel, new List<object>() { "stop", "trigger" });
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple2[1]);
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple3 = ((((type == "spot"))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
-        IDictionary<string, object> request = _tuple3.Item1;
-        IDictionary<string, object> requestParams = _tuple3.Item2;
+        (string type, IDictionary<string, object> query) = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted);
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = ((((type == "spot"))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
         await this.authenticate(url, messageType);
         IList<object> rawOrders = await this.requestPrivate<IList<object>>(url, this.extend(request, requestParams), channelOption);
         return this.parseOrders(rawOrders, market);
@@ -176,12 +170,8 @@ public partial class gate : ccxt.gate
         }
         bool? trigger = this.safeBoolN(parameters, new List<object>() { "is_stop_order", "stop", "trigger" }, false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "is_stop_order", "stop", "trigger" });
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted);
-        string type = ((string)_tuple4[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple4[1]);
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple5 = (((((type == "spot") || (type == "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
-        IDictionary<string, object> request = _tuple5.Item1;
-        IDictionary<string, object> requestParams = _tuple5.Item2;
+        (string type, IDictionary<string, object> query) = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted);
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = (((((type == "spot") || (type == "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_cancel");
         string url = this.getUrlByMarket(market);
@@ -254,9 +244,7 @@ public partial class gate : ccxt.gate
         {
             market = this.market(symbol);
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple6 = this.fetchOrderRequest(id, symbol, parameters);
-        IDictionary<string, object> request = _tuple6.Item1;
-        IDictionary<string, object> requestParams = _tuple6.Item2;
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = this.fetchOrderRequest(id, symbol, parameters);
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_status");
         string url = this.getUrlByMarket(market);
@@ -331,9 +319,7 @@ public partial class gate : ccxt.gate
                 throw new NotSupported((this.id + " fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets"));
             }
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple7 = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
-        IDictionary<string, object> request = _tuple7.Item1;
-        IDictionary<string, object> requestParams = _tuple7.Item2;
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
         Dictionary<string, object> newRequest = this.omit(request, new List<object>() { "settle" });
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_list");
@@ -377,9 +363,7 @@ public partial class gate : ccxt.gate
         {
             intervalDefault = "50";
         }
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", intervalDefault);
-        string interval = _tuple8.Item1;
-        IDictionary<string, object> query = _tuple8.Item2;
+        (string interval, IDictionary<string, object> query) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", intervalDefault);
         string messageType = this.getTypeByMarket(market);
         string messageHash = (("orderbook" + ":") + symbolValue);
         // max 100 atm, max 50 for options
@@ -454,9 +438,7 @@ public partial class gate : ccxt.gate
             intervalDefault = "50";
         }
         string interval = intervalDefault;
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", interval);
-        string intervalOption = _tuple9.Item1;
-        IDictionary<string, object> paramsInterval = _tuple9.Item2;
+        (string intervalOption, IDictionary<string, object> paramsInterval) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", interval);
         string messageType = this.getTypeByMarket(market);
         Int64? limitParam = this.safeInteger(paramsInterval, "limit");
         Int64 defaultLimit = (((((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))) ? 50L : 100L);
@@ -759,6 +741,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#watchTicker
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -778,12 +761,13 @@ public partial class gate : ccxt.gate
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         parameters["callerMethodName"] = "watchTicker";
         ccxt.Tickers result = await this.WatchTickers(new List<object>() { symbolValue }, parameters);
-        return ((symbolValue) is string _key11 && (result).tickers?.TryGetValue(_key11, out var _item10) == true ? _item10 : default(ccxt.Ticker));
+        return ((symbolValue) is string _key2 && (result).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
     }
 
     /**
     * @method
     * @name gate#watchTickers
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -801,6 +785,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#unWatchTicker
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -818,6 +803,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#unWatchTickers
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -858,6 +844,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#watchBidsAsks
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -875,6 +862,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#unWatchBidsAsks
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
     * @description unWatches best bid & ask for symbols
@@ -917,18 +905,15 @@ public partial class gate : ccxt.gate
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple12 = this.handleParamString(parameters, "callerMethodName", callerMethodName);
-        string callerMethodNameOption = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple12[1]);
+        (string callerMethodNameOption, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", callerMethodName);
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
-        string messageType = this.getTypeByMarket(market);
-        IList<object> marketIds = this.marketIds(symbolsNormalized);
-        (string?, IDictionary<string, object>) _tuple13 = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, "method", "");
-        string channelName = _tuple13.Item1;
-        IDictionary<string, object> paramsMethod = _tuple13.Item2;
+        bool stock = this.isGateStock(market);
+        List<object> marketIds = this.wsMarketIds(symbolsNormalized, stock);
+        (string channelName, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, "method", "");
         string url = this.getUrlByMarket(market);
-        string channel = ((messageType + ".") + channelName);
+        string stockChannel = ((((channelName == "book_ticker"))) ? "order_book_1" : "ticker");
+        string channel = (((stock)) ? stockChannel : (((this.getTypeByMarket(market) + ".") + channelName)));
         if ((callerMethodNameOption == null))
         {
             throw new ArgumentsRequired((this.id + " requires a callerMethodName argument"));
@@ -985,13 +970,12 @@ public partial class gate : ccxt.gate
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
-        string messageType = this.getTypeByMarket(market);
-        IList<object> marketIds = this.marketIds(symbolsNormalized);
-        (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(parameters, callerMethodName, "method", "");
-        string channelName = _tuple14.Item1;
-        IDictionary<string, object> paramsMethod = _tuple14.Item2;
+        bool stock = this.isGateStock(market);
+        List<object> marketIds = this.wsMarketIds(symbolsNormalized, stock);
+        (string channelName, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, callerMethodName, "method", "");
         string url = this.getUrlByMarket(market);
-        string channel = ((messageType + ".") + channelName);
+        string stockChannel = ((((channelName == "book_ticker"))) ? "order_book_1" : "ticker");
+        string channel = (((stock)) ? stockChannel : (((this.getTypeByMarket(market) + ".") + channelName)));
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
         for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
@@ -1089,7 +1073,7 @@ public partial class gate : ccxt.gate
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        IList<object> marketIds = this.marketIds(symbolsNormalized);
+        List<object> marketIds = this.wsMarketIds(symbolsNormalized, false);
         Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".trades");
@@ -1127,7 +1111,7 @@ public partial class gate : ccxt.gate
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        IList<object> marketIds = this.marketIds(symbolsNormalized);
+        List<object> marketIds = this.wsMarketIds(symbolsNormalized, false);
         Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".trades");
@@ -1194,7 +1178,7 @@ public partial class gate : ccxt.gate
         for (int i = 0; i < ((parsedTrades)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsedTrades[i];
-            string symbol = (trade.symbol is { Length: > 0 } _text15 ? _text15 : "");
+            string symbol = (trade.symbol is { Length: > 0 } _text3 ? _text3 : "");
             string hash = ("trades:" + symbol);
             if (!(((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))))
             {
@@ -1217,6 +1201,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#watchOHLCV
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
     * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
     * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1241,11 +1226,15 @@ public partial class gate : ccxt.gate
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string marketId = this.safeString(market, "id", "");
         string interval = this.safeString(this.timeframes, timeframe, timeframe);
-        string messageType = this.getTypeByMarket(market);
-        string channel = (messageType + ".candlesticks");
+        bool stock = this.isGateStock(market);
+        if ((stock && !(this.inArray(interval, new List<object>() { "1m", "5m", "15m", "30m", "1h", "4h", "1d" }))))
+        {
+            throw new NotSupported(((this.id + " unsupported stock timeframe ") + timeframe));
+        }
+        string channel = (((stock)) ? (("kline_" + interval)) : ((this.getTypeByMarket(market) + ".candlesticks")));
+        List<object> payload = (((stock)) ? new List<object>() { this.stockWsId(market) } : new List<object>() { interval, marketId });
         string messageHash = ((("candles:" + interval) + ":") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         string url = this.getUrlByMarket(market);
-        List<object> payload = new List<object>() { interval, marketId };
         ccxt.pro.ArrayCacheByTimestamp ohlcv = await this.subscribePublic<ccxt.pro.ArrayCacheByTimestamp>(url, messageHash, payload, channel, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
@@ -1258,6 +1247,7 @@ public partial class gate : ccxt.gate
     /**
     * @method
     * @name gate#unWatchOHLCV
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
     * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
     * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
     * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1279,13 +1269,18 @@ public partial class gate : ccxt.gate
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string marketId = this.safeString(market, "id", "");
         string interval = this.safeString(this.timeframes, timeframe, timeframe);
-        string messageType = this.getTypeByMarket(market);
-        string channel = (messageType + ".candlesticks");
+        bool stock = this.isGateStock(market);
+        if ((stock && !(this.inArray(interval, new List<object>() { "1m", "5m", "15m", "30m", "1h", "4h", "1d" }))))
+        {
+            throw new NotSupported(((this.id + " unsupported stock timeframe ") + timeframe));
+        }
+        string channel = (((stock)) ? (("kline_" + interval)) : ((this.getTypeByMarket(market) + ".candlesticks")));
+        List<object> payload = (((stock)) ? new List<object>() { this.stockWsId(market) } : new List<object>() { interval, marketId });
         string subMessageHash = ((("candles:" + interval) + ":") + symbolValue);
         string messageHash = ((("unsubscribe:candles:" + interval) + ":") + symbolValue);
         string url = this.getUrlByMarket(market);
         Int64 requestId = this.requestId();
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "id", requestId }, { "time", this.seconds() }, { "channel", channel }, { "event", "unsubscribe" }, { "payload", new List<object>() { interval, marketId } } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "id", requestId }, { "time", this.seconds() }, { "channel", channel }, { "event", "unsubscribe" }, { "payload", payload } };
         // mirrors the subscription shape base cleanCache() expects for ohlcv
         // (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
         // cache entry is dropped when the unsubscribe is acknowledged;
@@ -1370,14 +1365,14 @@ public partial class gate : ccxt.gate
             {
                 continue;
             }
-            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : new Dictionary<string, object>() {});
+            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key5 && this.ohlcvs?.TryGetValue(_key5, out var _item4) == true ? _item4 : new Dictionary<string, object>() {});
             if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                this.ohlcvs[symbol] = ((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : new Dictionary<string, object>() {});
-                ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                this.ohlcvs[symbol] = ((symbol) is string _key7 && this.ohlcvs?.TryGetValue(_key7, out var _item6) == true ? _item6 : new Dictionary<string, object>() {});
+                ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key25 && ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)?.TryGetValue(_key25, out var _item24) == true && _item24 is ccxt.pro.ArrayCacheByTimestamp _found26 ? _found26 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key13 && ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : null)?.TryGetValue(_key13, out var _item12) == true && _item12 is ccxt.pro.ArrayCacheByTimestamp _found14 ? _found14 : null);
             stored.append(parsed);
         }
         List<object> keys = new List<object>(marketIds.Keys);
@@ -1389,10 +1384,10 @@ public partial class gate : ccxt.gate
             if ((interval != null))
             {
                 string hash = (((("candles" + ":") + interval) + ":") + symbol);
-                IDictionary<string, object> byTimeframe = ((symbol) is string _key28 && this.ohlcvs?.TryGetValue(_key28, out var _item27) == true ? _item27 : new Dictionary<string, object>() {});
+                IDictionary<string, object> byTimeframe = ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : new Dictionary<string, object>() {});
                 if ((byTimeframe != null && interval != null && byTimeframe.ContainsKey(interval)))
                 {
-                    ccxt.pro.ArrayCacheByTimestamp symbolOhlcv = ((interval) is string _key32 && ((symbol) is string _key30 && this.ohlcvs?.TryGetValue(_key30, out var _item29) == true ? _item29 : null)?.TryGetValue(_key32, out var _item31) == true && _item31 is ccxt.pro.ArrayCacheByTimestamp _found33 ? _found33 : null);
+                    ccxt.pro.ArrayCacheByTimestamp symbolOhlcv = ((interval) is string _key20 && ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : null)?.TryGetValue(_key20, out var _item19) == true && _item19 is ccxt.pro.ArrayCacheByTimestamp _found21 ? _found21 : null);
                     client.resolve(symbolOhlcv, hash);
                 }
                 else
@@ -1431,12 +1426,12 @@ public partial class gate : ccxt.gate
             market = this.market(symbol);
             marketId = this.safeString(market, "id", "");
         }
-        IList<object> _tuple34 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        string type = ((string)_tuple34[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple34[1]);
-        IList<object> _tuple35 = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType);
-        string subType = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple35[1]);
+        if ((this.isGateStock(market) || (this.safeBool(parameters, "stock", false) == true)))
+        {
+            throw new NotSupported((this.id + " watchMyTrades does not support native stocks"));
+        }
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType);
         string messageType = this.getSupportedMapping(type, new Dictionary<string, object>() { { "spot", "spot" }, { "margin", "spot" }, { "future", "futures" }, { "swap", "futures" }, { "option", "options" } });
         string channel = (messageType + ".usertrades");
         string messageHash = "myTrades";
@@ -1499,7 +1494,7 @@ public partial class gate : ccxt.gate
         {
             ccxt.Trade trade = parsed[i];
             cachedTrades.append(ccxt.BaseExchange.FromTrade(trade));
-            string symbol = (trade.symbol is { Length: > 0 } _text36 ? _text36 : null);
+            string symbol = (trade.symbol is { Length: > 0 } _text22 ? _text22 : null);
             if ((symbol != null))
             {
                 marketIds[symbol] = true;
@@ -1533,12 +1528,12 @@ public partial class gate : ccxt.gate
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple37 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple37[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple37[1]);
-        IList<object> _tuple38 = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType);
-        string subType = ((string)_tuple38[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple38[1]);
+        if ((this.safeBool(parameters, "stock", false) == true))
+        {
+            throw new NotSupported((this.id + " watchBalance does not support native stocks"));
+        }
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         bool requiresUid = ((type != "spot"));
@@ -1672,9 +1667,11 @@ public partial class gate : ccxt.gate
         {
             market = this.getMarketFromSymbols(symbolsNormalized);
         }
-        IList<object> _tuple39 = this.handleMarketTypeAndParams("watchPositions", market, parameters);
-        string marketType = ((string)_tuple39[0]);
-        IDictionary<string, object> marketQuery = ((IDictionary<string, object>)_tuple39[1]);
+        if ((this.isGateStock(market) || (this.safeBool(parameters, "stock", false) == true)))
+        {
+            throw new NotSupported((this.id + " watchPositions does not support native stocks"));
+        }
+        (string marketType, IDictionary<string, object> marketQuery) = this.handleMarketTypeAndParams("watchPositions", market, parameters);
         IDictionary<string, object> query = marketQuery;
         string type = marketType;
         string messageHash = "swap:positions";
@@ -1697,9 +1694,7 @@ public partial class gate : ccxt.gate
         }
         string channel = (typeId + ".positions");
         string subType = null;
-        IList<object> _tuple40 = this.handleSubTypeAndParams("watchPositions", market, query);
-        subType = ((string)_tuple40[0]);
-        query = ((IDictionary<string, object>)_tuple40[1]);
+        (subType, query) = this.handleSubTypeAndParams("watchPositions", market, query);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         WebSocketClient client = this.client(url);
@@ -1848,10 +1843,10 @@ public partial class gate : ccxt.gate
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, (type + ":positions"));
@@ -1892,14 +1887,14 @@ public partial class gate : ccxt.gate
         }
         string type = null;
         IDictionary<string, object> query = null;
-        IList<object> _tuple41 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        type = ((string)_tuple41[0]);
-        query = ((IDictionary<string, object>)_tuple41[1]);
+        if ((this.isGateStock(market) || (this.safeBool(parameters, "stock", false) == true)))
+        {
+            throw new NotSupported((this.id + " watchOrders does not support native stocks"));
+        }
+        (type, query) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
         string typeId = this.getSupportedMapping(type, new Dictionary<string, object>() { { "spot", "spot" }, { "margin", "spot" }, { "future", "futures" }, { "swap", "futures" }, { "option", "options" } });
         bool? isTrigger = false;
-        IList<object> _tuple42 = this.handleParamBool2(query, "trigger", "stop", false);
-        isTrigger = ((bool?)_tuple42[0]);
-        query = ((IDictionary<string, object>)_tuple42[1]);
+        (isTrigger, query) = this.handleParamBool2(query, "trigger", "stop", false);
         if ((((isTrigger == true)) && ((typeId == "options"))))
         {
             throw new NotSupported((this.id + " watchOrders() does not support trigger orders for options, see https://github.com/ccxt/ccxt/issues/27202"));
@@ -1928,9 +1923,7 @@ public partial class gate : ccxt.gate
             }
         }
         string subType = null;
-        IList<object> _tuple43 = this.handleSubTypeAndParams("watchOrders", market, query);
-        subType = ((string)_tuple43[0]);
-        query = ((IDictionary<string, object>)_tuple43[1]);
+        (subType, query) = this.handleSubTypeAndParams("watchOrders", market, query);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         // uid required for non spot markets
@@ -2017,7 +2010,7 @@ public partial class gate : ccxt.gate
             }
             else if ((eventVar == "finish"))
             {
-                string status = ((parsedOrders[i]).status is { Length: > 0 } _text44 ? _text44 : null);
+                string status = ((parsedOrders[i]).status is { Length: > 0 } _text23 ? _text23 : null);
                 if ((status == null))
                 {
                     string left = this.safeString(info, "left");
@@ -2086,14 +2079,14 @@ public partial class gate : ccxt.gate
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
         string type = null;
         IDictionary<string, object> query = null;
-        IList<object> _tuple45 = this.handleMarketTypeAndParams("watchMyLiquidationsForSymbols", market, parameters);
-        type = ((string)_tuple45[0]);
-        query = ((IDictionary<string, object>)_tuple45[1]);
+        if ((this.isGateStock(market) || (this.safeBool(parameters, "stock", false) == true)))
+        {
+            throw new NotSupported((this.id + " watchMyLiquidationsForSymbols does not support native stocks"));
+        }
+        (type, query) = this.handleMarketTypeAndParams("watchMyLiquidationsForSymbols", market, parameters);
         string typeId = this.getSupportedMapping(type, new Dictionary<string, object>() { { "future", "futures" }, { "swap", "futures" }, { "option", "options" } });
         string subType = null;
-        IList<object> _tuple46 = this.handleSubTypeAndParams("watchMyLiquidationsForSymbols", market, query);
-        subType = ((string)_tuple46[0]);
-        query = ((IDictionary<string, object>)_tuple46[1]);
+        (subType, query) = this.handleSubTypeAndParams("watchMyLiquidationsForSymbols", market, query);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         List<object> payload = new List<object>();
@@ -2189,7 +2182,7 @@ public partial class gate : ccxt.gate
             string symbol = this.safeString(liquidation, "symbol");
             if ((symbol != null))
             {
-                List<ccxt.Liquidation> symbolLiquidations = (symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item47) == true ? _item47 : new List<ccxt.Liquidation>());
+                List<ccxt.Liquidation> symbolLiquidations = (symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item24) == true ? _item24 : new List<ccxt.Liquidation>());
                 symbolLiquidations.Add(new ccxt.Liquidation(liquidation));
                 liquidationsBySymbol[symbol] = symbolLiquidations;
             }
@@ -2198,7 +2191,7 @@ public partial class gate : ccxt.gate
         for (int i = 0; i < (symbols).Count; i++)
         {
             string symbol = ((string)symbols[i]);
-            client.resolve((symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item48) == true ? _item48 : default(List<ccxt.Liquidation>)), ("myLiquidations::" + symbol));
+            client.resolve((symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item25) == true ? _item25 : default(List<ccxt.Liquidation>)), ("myLiquidations::" + symbol));
         }
         Int64 numNewLiquidations = (newLiquidations).Count;
         if ((numNewLiquidations > 0L))
@@ -2440,6 +2433,99 @@ public partial class gate : ccxt.gate
         }
     }
 
+    /**
+    * @ignore
+    * @description route public CrossEx updates and acknowledgments by the full stock identifier
+    * @see https://www.gate.com/docs/developers/crossex/ws/en/
+    */
+    public virtual void handleStockMessage(WebSocketClient client, IDictionary<string, object> message)
+    {
+        string eventVar = this.safeString(message, "event");
+        string channel = this.safeString(message, "channel", "");
+        bool candle = (channel).StartsWith("kline_");
+        string interval = this.safeString(new List<object>((channel).Split(new string[] { "_" }, StringSplitOptions.None)), 1, "");
+        IDictionary<string, object> result = this.safeDict(message, "result", new Dictionary<string, object>() {});
+        bool failed = (((this.safeDict(message, "error") != null)) || ((this.safeString(result, "status") == "fail")));
+        string marketId = this.safeString(result, "s", "");
+        List<object> ids = this.safeList(message, "payload", new List<object>() { marketId });
+        // CrossEx echoes the payload instead of the request id on unsubscribe.
+        for (int i = 0; i < (ids).Count; i++)
+        {
+            string stockId = this.safeString(ids, i, "");
+            string ticker = this.safeString(new List<object>((stockId).Split(new string[] { "_" }, StringSplitOptions.None)), 2);
+            Dictionary<string, object> market = this.safeMarket(ticker, null, null, "spot");
+            if ((!(this.isGateStock(market)) || ((this.stockWsId(market) != stockId))))
+            {
+                continue;
+            }
+            string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+            bool bidAsk = (channel == "order_book_1");
+            string prefix = (((bidAsk)) ? "bidask" : "ticker");
+            if (candle)
+            {
+                prefix = ("candles:" + interval);
+            }
+            string hash = ((prefix + ":") + symbol);
+            if (failed)
+            {
+                // CrossEx refusals have no request id. Only reject the named subscription.
+                string failedHash = ((((eventVar == "unsubscribe"))) ? (("unsubscribe:" + hash)) : hash);
+                if ((!(((client.subscriptions != null && failedHash != null && client.subscriptions.ContainsKey(failedHash)))) && !(((client.futures != null && failedHash != null && client.futures.ContainsKey(failedHash))))))
+                {
+                    continue;
+                }
+                if ((client.subscriptions != null && failedHash != null && client.subscriptions.ContainsKey(failedHash)))
+                {
+                    client.subscriptions.Remove(failedHash);
+                }
+                client.reject(new ExchangeError(this.json(message)), failedHash);
+                continue;
+            }
+            if ((eventVar == "unsubscribe"))
+            {
+                string unsubHash = ("unsubscribe:" + hash);
+                IDictionary<string, object> subscription = this.safeDict(client.subscriptions, unsubHash);
+                this.cleanUnsubscription(client, hash, unsubHash);
+                this.cleanCache(subscription);
+            }
+            else if ((eventVar == "update"))
+            {
+                if (candle)
+                {
+                    IDictionary<string, object> byTimeframe = ((symbol) is string _key27 && this.ohlcvs?.TryGetValue(_key27, out var _item26) == true ? _item26 : new Dictionary<string, object>() {});
+                    if (!(((byTimeframe != null && interval != null && byTimeframe.ContainsKey(interval)))))
+                    {
+                        Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
+                        this.ohlcvs[symbol] = byTimeframe;
+                        ((symbol) is string _key29 && this.ohlcvs?.TryGetValue(_key29, out var _item28) == true ? _item28 : null)[interval] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                    }
+                    ccxt.pro.ArrayCacheByTimestamp cache = ((interval) is string _key33 && ((symbol) is string _key31 && this.ohlcvs?.TryGetValue(_key31, out var _item30) == true ? _item30 : null)?.TryGetValue(_key33, out var _item32) == true && _item32 is ccxt.pro.ArrayCacheByTimestamp _found34 ? _found34 : null);
+                    cache.append(new List<object>() { this.safeInteger(result, "t"), this.safeNumber(result, "o"), this.safeNumber(result, "h"), this.safeNumber(result, "l"), this.safeNumber(result, "c"), this.safeNumber(result, "v") });
+                    client.resolve(cache, hash);
+                }
+                else
+                {
+                    Int64? timestamp = this.safeInteger(result, "ts");
+                    List<object> bids = this.safeList(result, "b", new List<object>() {});
+                    List<object> asks = this.safeList(result, "a", new List<object>() {});
+                    List<object> bid = this.safeList(bids, 0, new List<object>() {});
+                    List<object> ask = this.safeList(asks, 0, new List<object>() {});
+                    ccxt.Ticker parsed = this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "open", this.safeString(result, "o") }, { "high", this.safeString(result, "h") }, { "low", this.safeString(result, "l") }, { "last", this.safeString(result, "lp") }, { "bid", this.safeString(bid, 0, this.safeString(result, "bp")) }, { "ask", this.safeString(ask, 0, this.safeString(result, "ap")) }, { "info", result } }, market);
+                    Dictionary<string, object> _payload35 = ccxt.BaseExchange.FromTicker(parsed);
+                    if (bidAsk)
+                    {
+                        this.bidsasks[symbol] = _payload35;
+                    }
+                    else
+                    {
+                        this.tickers[symbol] = _payload35;
+                    }
+                    client.resolve(_payload35, hash);
+                }
+            }
+        }
+    }
+
     public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -2531,6 +2617,11 @@ public partial class gate : ccxt.gate
         //        ]
         //    }
         //
+        if ((client.url == this.safeString(this.urlsApi, "stockWs")))
+        {
+            this.handleStockMessage(client, message);
+            return;
+        }
         if ((this.handleErrorMessage(client, message) == true))
         {
             return;
@@ -2586,13 +2677,59 @@ public partial class gate : ccxt.gate
         }
     }
 
+    /**
+    * @ignore
+    * @description CrossEx uses the USDT suffix even when prices are in the native listing currency
+    */
+    public virtual string stockWsId(IDictionary<string, object> market)
+    {
+        IDictionary<string, object> info = this.safeDict(market, "info", new Dictionary<string, object>() {});
+        string exchangeCode = this.safeStringUpper(info, "exchange", "");
+        if (!(this.inArray(exchangeCode, new List<object>() { "US", "HK", "KR", "JP" })))
+        {
+            throw new NotSupported(((this.id + " CrossEx does not support ") + exchangeCode));
+        }
+        string product = this.safeStringUpper(market, "product", "STOCK");
+        string marketId = this.safeString(market, "id", "");
+        return (((((exchangeCode + "_") + product) + "_") + marketId) + "_USDT");
+    }
+
+    /**
+    * @ignore
+    * @description a single subscription cannot span the spot and CrossEx sockets
+    */
+    public virtual List<object> wsMarketIds(IList<object> symbols, bool stock)
+    {
+        List<object> ids = new List<object>();
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+        {
+            Dictionary<string, object> market = this.market(((string)symbols[i]));
+            if ((this.isGateStock(market) != stock))
+            {
+                throw new NotSupported((this.id + " use a separate stock ticker, bid/ask or OHLCV subscription"));
+            }
+            string marketId = (((stock)) ? this.stockWsId(market) : this.safeString(market, "id", ""));
+            ids.Add(marketId);
+        }
+        return ids;
+    }
+
     public virtual string getUrlByMarket(IDictionary<string, object> market)
     {
+        if (this.isGateStock(market))
+        {
+            string url = this.safeString(this.urlsApi, "stockWs");
+            if ((url == null))
+            {
+                throw new NotSupported((this.id + " stock streams are unavailable in sandbox mode"));
+            }
+            return url;
+        }
         string marketType = this.safeString(market, "type");
         if ((this.safeBool(market, "contract", false) == true))
         {
             string settleKey = ((((this.safeBool(market, "linear", false) == true))) ? "usdt" : "btc");
-            string contractUrl = this.safeString(((marketType) is string _key50 && this.urlsApiSections?.TryGetValue(_key50, out var _item49) == true ? _item49 : null), settleKey, "");
+            string contractUrl = this.safeString(((marketType) is string _key37 && this.urlsApiSections?.TryGetValue(_key37, out var _item36) == true ? _item36 : null), settleKey, "");
             return contractUrl;
         }
         string spotUrl = this.safeString(this.urlsApi, marketType, "");
@@ -2601,6 +2738,10 @@ public partial class gate : ccxt.gate
 
     public virtual string getTypeByMarket(IDictionary<string, object> market)
     {
+        if (this.isGateStock(market))
+        {
+            throw new NotSupported((this.id + " only ticker, bid/ask and OHLCV streams support native stocks"));
+        }
         if ((this.safeBool(market, "spot", false) == true))
         {
             return "spot";
@@ -2621,7 +2762,7 @@ public partial class gate : ccxt.gate
         if ((((type == "swap")) || ((type == "future"))))
         {
             string settleKey = (((isInverse == true)) ? "btc" : "usdt");
-            return this.safeString(((type) is string _key52 && this.urlsApiSections?.TryGetValue(_key52, out var _item51) == true ? _item51 : null), settleKey);
+            return this.safeString(((type) is string _key39 && this.urlsApiSections?.TryGetValue(_key39, out var _item38) == true ? _item38 : null), settleKey);
         }
         else
         {

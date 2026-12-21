@@ -1852,9 +1852,7 @@ public partial class limitless : PredictionExchange
             maker = this.walletAddress;
         }
         IDictionary<string, object> paramsValue = parameters;
-        IList<object> _tuple1 = this.handleOptionAndParams(paramsValue, "createOrder", "maker", maker);
-        maker = ((string)_tuple1[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple1[1]);
+        (maker, paramsValue) = this.handleOptionStringAndParams(paramsValue, "createOrder", "maker", maker);
         try
         {
             this.checkAddress(maker);
@@ -1873,9 +1871,7 @@ public partial class limitless : PredictionExchange
         {
             signer = embeddedAddress;
         }
-        IList<object> _tuple2 = this.handleOptionAndParams(paramsValue, "createOrder", "signer", signer);
-        signer = ((string)_tuple2[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple2[1]);
+        (signer, paramsValue) = this.handleOptionStringAndParams(paramsValue, "createOrder", "signer", signer);
         try
         {
             this.checkAddress(signer);
@@ -1885,9 +1881,7 @@ public partial class limitless : PredictionExchange
             throw new InvalidAddress((this.id + " createOrder requires a valid signer address. Set the \"signer\" parameter to a valid address or set the \"walletAddress\" property in the constructor options."));
         }
         string taker = this.safeString(this.options, "nullAddress", "0x0000000000000000000000000000000000000000");
-        IList<object> _tuple3 = this.handleOptionAndParams(paramsValue, "createOrder", "taker", taker);
-        taker = ((string)_tuple3[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple3[1]);
+        (taker, paramsValue) = this.handleOptionStringAndParams(paramsValue, "createOrder", "taker", taker);
         try
         {
             this.checkAddress(taker);
@@ -1903,9 +1897,9 @@ public partial class limitless : PredictionExchange
         IDictionary<string, object> rank = this.safeDict(accountInfo, "rank");
         // signatureType: 0 = EOA, 2 = smart-wallet (the embedded owner signs on behalf of the safe)
         Int64? signatureType = ((isSmartWallet) ? 2L : 0L);
-        IList<object> _tuple4 = this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType);
-        signatureType = this.parseToInt(_tuple4[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple4[1]);
+        (object, IDictionary<string, object>) _tuple1 = this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType);
+        signatureType = this.parseToInt(_tuple1.Item1);
+        paramsValue = _tuple1.Item2;
         Dictionary<string, object> signRequest = new Dictionary<string, object>() { { "salt", nonce }, { "maker", maker }, { "signer", signer }, { "taker", taker }, { "tokenId", (outcomeObj != null && outcomeObj.ContainsKey("outcomeId") ? outcomeObj["outcomeId"] : null) }, { "nonce", 0 }, { "feeRateBps", this.safeInteger(rank, "feeRateBps", 0) }, { "side", sideValue }, { "signatureType", signatureType } };
         // the contract expects expiration as a uint256; non-zero values are rejected by the API (GTC orders use 0)
         Int64? expirationInt = this.safeInteger(paramsValue, "expiration");
@@ -1924,9 +1918,7 @@ public partial class limitless : PredictionExchange
         string takerAmount = null;
         bool isMarket = (type == "market");
         bool? postOnly = false;
-        IList<object> _tuple5 = this.handlePostOnly(isMarket, false, paramsValue);
-        postOnly = ((bool?)_tuple5[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple5[1]);
+        (postOnly, paramsValue) = this.handlePostOnly(isMarket, false, paramsValue);
         string timeInForce = this.safeString(paramsValue, "timeInForce");
         paramsValue = this.omit(paramsValue, "timeInForce");
         if ((timeInForce == null))
@@ -1937,9 +1929,7 @@ public partial class limitless : PredictionExchange
         if ((isMarket && ((side == "buy"))))
         {
             bool? createMarketBuyOrderRequiresPrice = true;
-            (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            createMarketBuyOrderRequiresPrice = _tuple6.Item1;
-            paramsValue = _tuple6.Item2;
+            (createMarketBuyOrderRequiresPrice, paramsValue) = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber(paramsValue, "cost");
             paramsValue = this.omit(paramsValue, "cost");
             if ((createMarketBuyOrderRequiresPrice == true))
@@ -2234,9 +2224,7 @@ public partial class limitless : PredictionExchange
         IDictionary<string, object> paramsValue = parameters;
         if ((outcome != null))
         {
-            (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(paramsValue, "cancelAllOrders", "warnOnCancelAllOrdersWithOutcome", true);
-            bool? warn = _tuple7.Item1;
-            IDictionary<string, object> paramsWarn = _tuple7.Item2;
+            (bool? warn, IDictionary<string, object> paramsWarn) = this.handleOptionBoolAndParams(paramsValue, "cancelAllOrders", "warnOnCancelAllOrdersWithOutcome", true);
             paramsValue = paramsWarn;
             if ((warn == true))
             {
@@ -2285,9 +2273,7 @@ public partial class limitless : PredictionExchange
             outcomeSymbol = this.safeString(outcomeObj, "outcome");
         }
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple8.Item1;
-        IDictionary<string, object> paramsValue = _tuple8.Item2;
+        (bool? paginate, IDictionary<string, object> paramsValue) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             Dictionary<string, object> paramsCursor = this.omit(paramsValue, "paginate");
@@ -2828,9 +2814,9 @@ public partial class limitless : PredictionExchange
     {
         List<object> rows = new List<object>();
         IList<object> items = new List<object>() {};
-        if (response is IList<object> _rows9)
+        if (response is IList<object> _rows2)
         {
-            items = _rows9;
+            items = _rows2;
         }
         for (int i = 0; i < ((items)?.Count ?? 0); i++)
         {
@@ -2986,7 +2972,7 @@ public partial class limitless : PredictionExchange
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string apiGroup = ((string)api[0]);
-        string baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("limitless", out var _item10) == true ? _item10 : null));
+        string baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("limitless", out var _item3) == true ? _item3 : null));
         string url = ("/" + this.implodeParams(path, parameters));
         Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string querystring = this.urlencodeWithArrayRepeat(query);

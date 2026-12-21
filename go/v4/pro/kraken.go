@@ -133,9 +133,7 @@ func (this *Kraken) Describe() map[string]any {
 	})
 }
 
-func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string, request map[string]any, orderParams map[string]any, amount *float64, optionalArgs ...any) (map[string]any, map[string]any) {
-	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+func (this *Kraken) BuildOrderParamsWs(method string, symbol string, typeVar string, orderParams map[string]any, price *float64, params map[string]any) map[string]any {
 	var isLimitOrder bool = strings.HasSuffix(typeVar, "limit") // supporting limit, stop-loss-limit, take-profit-limit, etc
 	if isLimitOrder {
 		if price == nil {
@@ -150,7 +148,7 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 	}
 	var clientOrderId *string = this.SafeString(paramsPostOnly, "clientOrderId")
 	if clientOrderId != nil {
-		orderParams["cl_ord_id"] = clientOrderId
+		orderParams["cl_ord_id"] = *clientOrderId
 	}
 	var cost *string = this.SafeString(paramsPostOnly, "cost")
 	if cost != nil {
@@ -210,7 +208,7 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 		}
 		var timeInForce *string = this.SafeStringLower(paramsPostOnly, "timeInForce")
 		if timeInForce != nil {
-			orderParams["time_in_force"] = timeInForce
+			orderParams["time_in_force"] = *timeInForce
 		}
 		var triggers map[string]any = map[string]any{}
 		var conditional map[string]any = map[string]any{}
@@ -246,7 +244,11 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 				}
 			}
 		} else if (((isTrailingAmountOrder) || (isTrailingPercentOrder)) || (isTrailingLimitAmountOrder)) || (isTrailingLimitPercentOrder) {
-			triggers["price_type"] = priceType
+			if priceType != nil {
+				triggers["price_type"] = *priceType
+			} else {
+				triggers["price_type"] = nil
+			}
 			if (!(isLimitOrder)) && ((isTrailingAmountOrder) || (isTrailingPercentOrder)) {
 				orderParams["order_type"] = "trailing-stop"
 				if isTrailingAmountOrder {
@@ -256,7 +258,11 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 				}
 			} else {
 				// trailing limit orders are not conventionally supported because the static limit_price_type param is not available for trailing-stop-limit orders
-				orderParams["limit_price_type"] = priceType
+				if priceType != nil {
+					orderParams["limit_price_type"] = *priceType
+				} else {
+					orderParams["limit_price_type"] = nil
+				}
 				orderParams["order_type"] = "trailing-stop-limit"
 				if isTrailingLimitAmountOrder {
 					triggers["price"] = this.ParseToNumeric(trailingLimitAmountString)
@@ -283,7 +289,11 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 				orderParams["trigger_price"] = this.ParseToNumeric(this.PriceToPrecision(&symbol, takeProfitPrice))
 			}
 		} else if (((isTrailingAmountOrder) || (isTrailingPercentOrder)) || (isTrailingLimitAmountOrder)) || (isTrailingLimitPercentOrder) {
-			orderParams["trigger_price_type"] = priceType
+			if priceType != nil {
+				orderParams["trigger_price_type"] = *priceType
+			} else {
+				orderParams["trigger_price_type"] = nil
+			}
 			if (!(isLimitOrder)) && ((isTrailingAmountOrder) || (isTrailingPercentOrder)) {
 				if isTrailingAmountOrder {
 					orderParams["trigger_price"] = this.ParseToNumeric(trailingAmountString)
@@ -291,7 +301,11 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 					orderParams["trigger_price"] = this.ParseToNumeric(trailingPercentString)
 				}
 			} else {
-				orderParams["limit_price_type"] = priceType
+				if priceType != nil {
+					orderParams["limit_price_type"] = *priceType
+				} else {
+					orderParams["limit_price_type"] = nil
+				}
 				if isTrailingLimitAmountOrder {
 					orderParams["trigger_price"] = this.ParseToNumeric(trailingLimitAmountString)
 				} else {
@@ -300,18 +314,11 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 			}
 		}
 	}
-	var isCreateOrder bool = (method == "createOrderWs")
-	var paramsCreate map[string]any = paramsPostOnly
-	if isCreateOrder {
-		paramsCreate = this.OmitDict(paramsPostOnly, []string{"reduceOnly", "timeInForce"})
+	var exchangeParams map[string]any = this.OmitDict(paramsPostOnly, []string{"clientOrderId", "cost", "postOnly", "reduceOnly", "timeInForce", "stopLossPrice", "takeProfitPrice", "offset", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"})
+	if (isPresetStopLoss) || (isPresetTakeProfit) {
+		exchangeParams = this.OmitDict(exchangeParams, []string{"stopLoss", "takeProfit"})
 	}
-	var paramsPreset map[string]any = paramsCreate
-	if (isCreateOrder) && ((isPresetStopLoss) || (isPresetTakeProfit)) {
-		paramsPreset = this.OmitDict(paramsCreate, []string{"stopLoss", "takeProfit"})
-	}
-	var paramsOmitted map[string]any = this.OmitDict(paramsPreset, []string{"clientOrderId", "cost", "offset", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"})
-	request["params"] = orderParams
-	return request, paramsOmitted
+	return this.DeepExtend(orderParams, exchangeParams)
 }
 
 /**
@@ -332,7 +339,7 @@ func (this *Kraken) CreateOrderWsAsync(symbol string, typeVar string, side strin
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -361,16 +368,14 @@ func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symb
 	}
 	var request map[string]any = map[string]any{
 		"method": "add_order",
-		"params": orderParams,
+		"params": this.BuildOrderParamsWs("createOrderWs", symbol, typeVar, orderParams, price, params),
 		"req_id": requestId,
 	}
-	requestValue, paramsValue := this.OrderRequestWs("createOrderWs", symbol, typeVar, request, orderParams, &amount, price, params)
-	r2 := <-this.Watch(url, messageHash, this.Extend(requestValue, paramsValue), messageHash)
+	r2 := <-this.Watch(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Kraken) HandleCreateEditOrder(client ccxt.ClientInterface, message map[string]any) {
@@ -428,7 +433,7 @@ func (this *Kraken) EditOrderWsAsync(id string, symbol string, typeVar string, s
 	go this.editOrderWsBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Kraken) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Kraken) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var amount *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -455,16 +460,14 @@ func (this *Kraken) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 	}
 	var request map[string]any = map[string]any{
 		"method": "amend_order",
-		"params": orderParams,
+		"params": this.BuildOrderParamsWs("editOrderWs", symbol, typeVar, orderParams, price, params),
 		"req_id": requestId,
 	}
-	requestValue, paramsValue := this.OrderRequestWs("editOrderWs", symbol, typeVar, request, orderParams, amount, price, params)
-	r2 := <-this.Watch(url, messageHash, this.Extend(requestValue, paramsValue), messageHash)
+	r2 := <-this.Watch(url, messageHash, request, messageHash)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(r2.Value)}
-	return nil
 }
 
 /**
@@ -482,7 +485,7 @@ func (this *Kraken) CancelOrdersWsAsync(ids []string, optionalArgs ...any) <-cha
 	go this.cancelOrdersWsBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Kraken) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) any {
+func (this *Kraken) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -517,7 +520,6 @@ func (this *Kraken) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], i
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r2.Value)}
-	return nil
 }
 
 /**
@@ -535,7 +537,7 @@ func (this *Kraken) CancelOrderWsAsync(id string, optionalArgs ...any) <-chan cc
 	go this.cancelOrderWsBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Kraken) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) any {
+func (this *Kraken) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -570,7 +572,6 @@ func (this *Kraken) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Kraken) HandleCancelOrder(client ccxt.ClientInterface, message map[string]any) {
@@ -604,7 +605,7 @@ func (this *Kraken) CancelAllOrdersWsAsync(optionalArgs ...any) <-chan ccxt.Asyn
 	go this.cancelAllOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Kraken) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -638,7 +639,6 @@ func (this *Kraken) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order]
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r2.Value)}
-	return nil
 }
 
 func (this *Kraken) HandleCancelAllOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -844,7 +844,7 @@ func (this *Kraken) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Kraken) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -859,7 +859,6 @@ func (this *Kraken) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 	}
 	var tickers map[string]ccxt.Ticker = r1.Value
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: tickers[symbolValue]}
-	return nil
 }
 
 /**
@@ -876,7 +875,7 @@ func (this *Kraken) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Kraken) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -899,10 +898,9 @@ func (this *Kraken) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 			result[*tickerSymbol] = ccxt.TickerFromMap(ticker)
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: result}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -919,7 +917,7 @@ func (this *Kraken) WatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Kraken) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -943,10 +941,9 @@ func (this *Kraken) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 			result[*tickerSymbol] = ccxt.TickerFromMap(ticker)
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: result}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -965,7 +962,7 @@ func (this *Kraken) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Kraken) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -976,7 +973,6 @@ func (this *Kraken) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -995,7 +991,7 @@ func (this *Kraken) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...an
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *Kraken) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1015,7 +1011,6 @@ func (this *Kraken) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Tr
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1032,7 +1027,7 @@ func (this *Kraken) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kraken) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kraken) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1041,7 +1036,6 @@ func (this *Kraken) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1058,7 +1052,7 @@ func (this *Kraken) UnWatchTradesForSymbolsAsync(symbols []string, optionalArgs 
 	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kraken) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Kraken) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1090,7 +1084,6 @@ func (this *Kraken) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 /**
@@ -1108,7 +1101,7 @@ func (this *Kraken) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Kraken) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1118,7 +1111,6 @@ func (this *Kraken) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1136,7 +1128,7 @@ func (this *Kraken) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ..
 	go this.watchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
+func (this *Kraken) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1144,7 +1136,7 @@ func (this *Kraken) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 	var requiredParams map[string]any = map[string]any{}
 	if limit != nil {
 		if this.InArray(limit, []int64{10, 25, 100, 500, 1000}) {
-			requiredParams["depth"] = limit // default 10, valid options 10, 25, 100, 500, 1000
+			requiredParams["depth"] = *limit // default 10, valid options 10, 25, 100, 500, 1000
 		} else {
 			panic(ccxt.NotSupported(this.Id + " watchOrderBook accepts limit values of 10, 25, 100, 500 and 1000 only"))
 		}
@@ -1158,7 +1150,6 @@ func (this *Kraken) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 	v1, _ := r.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -1178,7 +1169,7 @@ func (this *Kraken) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Kraken) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1220,7 +1211,6 @@ func (this *Kraken) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1238,7 +1228,7 @@ func (this *Kraken) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Kraken) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Kraken) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1272,7 +1262,6 @@ func (this *Kraken) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Kraken) LoadMarketsAsync(reload bool, params map[string]any) <-chan ccxt.AsyncResult[map[string]any] {
@@ -1280,7 +1269,7 @@ func (this *Kraken) LoadMarketsAsync(reload bool, params map[string]any) <-chan 
 	go this.loadMarketsBody(ch, reload, params)
 	return ch
 }
-func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], reload bool, params map[string]any) any {
+func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], reload bool, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -1308,7 +1297,6 @@ func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], re
 		this.Options.Store("marketsByWsName", marketsByWsName)
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: markets}
-	return nil
 }
 
 func (this *Kraken) Ping(client ccxt.ClientInterface) any {
@@ -1329,10 +1317,10 @@ func (this *Kraken) HandlePong(client ccxt.ClientInterface, message map[string]a
 
 func (this *Kraken) WatchHeartbeatAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
 	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
-	go this.watchHeartbeatBody(ch, optionalArgs...)
+	go this.watchHeartbeatBody(ch)
 	return ch
 }
-func (this *Kraken) watchHeartbeatBody(ch chan ccxt.AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Kraken) watchHeartbeatBody(ch chan ccxt.AsyncResult[map[string]any]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1348,7 +1336,6 @@ func (this *Kraken) watchHeartbeatBody(ch chan ccxt.AsyncResult[map[string]any],
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Kraken) HandleHeartbeat(client ccxt.ClientInterface, message map[string]any) {
@@ -1572,7 +1559,7 @@ func (this *Kraken) FormatNumber(data string) string {
 	var decimals *string = this.SafeString(parts, 1, "")
 	var joinedResult string = *integer + *decimals
 	for strings.HasPrefix(joinedResult, "0") {
-		joinedResult = joinedResult[1:]
+		joinedResult = joinedResult[min(1, len(joinedResult)):]
 	}
 	return joinedResult
 }
@@ -1612,7 +1599,7 @@ func (this *Kraken) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1648,7 +1635,7 @@ func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 			}
 			subscription = client.SubscriptionDict(authenticated)
 			ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(subscription, "token")}
-			return nil
+			return
 		}
 		var future *ccxt.Future = client.ReusableFuture(messageHash)
 		var caughtErr3 any
@@ -1701,10 +1688,9 @@ func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 			panic(r2.Err)
 		}
 		ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(client.SubscriptionDict(authenticated), "token")}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(subscription, "token")}
-	return nil
 }
 
 func (this *Kraken) WatchPrivateAsync(name string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]any] {
@@ -1712,7 +1698,7 @@ func (this *Kraken) WatchPrivateAsync(name string, optionalArgs ...any) <-chan c
 	go this.watchPrivateBody(ch, name, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], name string, optionalArgs ...any) any {
+func (this *Kraken) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], name string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1761,7 +1747,6 @@ func (this *Kraken) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], name strin
 		limitResolved = result.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]any]{Value: this.FilterBySymbolSinceLimit(result, symbolResolved, since, limitResolved, true)}
-	return nil
 }
 
 /**
@@ -1780,7 +1765,7 @@ func (this *Kraken) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Kraken) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1793,7 +1778,6 @@ func (this *Kraken) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(r.Value)}
-	return nil
 }
 
 func (this *Kraken) HandleMyTrades(client ccxt.ClientInterface, message map[string]any, optionalArgs ...any) {
@@ -1947,7 +1931,7 @@ func (this *Kraken) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Kraken) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1961,7 +1945,6 @@ func (this *Kraken) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r.Value)}
-	return nil
 }
 
 func (this *Kraken) HandleOrders(client ccxt.ClientInterface, message map[string]any, optionalArgs ...any) {
@@ -2145,7 +2128,7 @@ func (this *Kraken) WatchMultiHelperAsync(unifiedName string, channelName string
 	go this.watchMultiHelperBody(ch, unifiedName, channelName, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchMultiHelperBody(ch chan ccxt.AsyncResult[any], unifiedName string, channelName string, optionalArgs ...any) any {
+func (this *Kraken) watchMultiHelperBody(ch chan ccxt.AsyncResult[any], unifiedName string, channelName string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -2159,7 +2142,7 @@ func (this *Kraken) watchMultiHelperBody(ch chan ccxt.AsyncResult[any], unifiedN
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	if symbolsNormalized == nil {
 		ch <- ccxt.AsyncResult[any]{Value: nil}
-		return nil
+		return
 	}
 	var messageHashes []string = []string{}
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
@@ -2189,7 +2172,6 @@ func (this *Kraken) watchMultiHelperBody(ch chan ccxt.AsyncResult[any], unifiedN
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -2205,7 +2187,7 @@ func (this *Kraken) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kraken) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Kraken) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2237,7 +2219,6 @@ func (this *Kraken) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Kraken) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -2288,7 +2269,11 @@ func (this *Kraken) HandleBalance(client ccxt.ClientInterface, message map[strin
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
 		var eq *string = this.SafeString(data[i], "balance")
-		account["total"] = eq
+		if eq != nil {
+			account["total"] = *eq
+		} else {
+			account["total"] = nil
+		}
 		balance[*code] = account
 	}
 	this.Balance.Store(typeVar, this.SafeBalance(balance))
