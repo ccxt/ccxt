@@ -3,7 +3,6 @@ using System.Text;
 namespace ccxt;
 
 using System;
-using System.Buffers;
 using System.Net.WebSockets;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -738,11 +737,10 @@ public partial class BaseExchange
             Exception readerError = null;
             var readerTask = Task.Run(async () =>
             {
-                byte[] buffer = null;
                 MemoryStream memory = null;
                 try
                 {
-                    buffer = ArrayPool<byte>.Shared.Rent(ReceiveBufferSize);
+                    var buffer = new byte[ReceiveBufferSize];
                     var segment = new ArraySegment<byte>(buffer, 0, ReceiveBufferSize);
                     while (webSocket.State == WebSocketState.Open)
                     {
@@ -820,10 +818,6 @@ public partial class BaseExchange
                 }
                 finally
                 {
-                    if (buffer != null)
-                    {
-                        ArrayPool<byte>.Shared.Return(buffer);
-                    }
                     memory?.Dispose();
                     lock (inboundLock)
                     {
