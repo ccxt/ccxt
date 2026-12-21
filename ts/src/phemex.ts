@@ -1419,10 +1419,10 @@ export default class phemex extends Exchange {
      * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-kline
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] *USDT settled/ linear swaps only* end time in ms
+     * @param {int} [params.until] end time in ms (or params.to); explicit since/until ranges must not exceed 2000 candles
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -1436,45 +1436,41 @@ export default class phemex extends Exchange {
             'resolution': this.safeString (this.timeframes, timeframe, timeframe),
         };
         const until = this.safeInteger2 (params, 'until', 'to');
-        const paramsOmitted: Dict = this.omit (params, [ 'until' ]);
+        const paramsOmitted: Dict = this.omit (params, [ 'until', 'to' ]);
         const marketSettle = this.safeString (market, 'settle');
         const isStableSettled = (marketSettle === 'USDT') || (marketSettle === 'USDC');
-        const usesSpecialFromToEndpoint = (((this.safeBool (market, 'linear', false)) || isStableSettled)) && ((since !== undefined) || (until !== undefined));
+        const usesFromToEndpoint = (since !== undefined) || (until !== undefined);
         let maxLimit = 1000;
-        if (usesSpecialFromToEndpoint) {
+        if (usesFromToEndpoint) {
             maxLimit = 2000;
         }
         const limitResolved = (limit === undefined) ? maxLimit : Math.min (limit, maxLimit);
         request['limit'] = limitResolved;
-        let sinceSeconds: Int = undefined;
-        if ((market['linear']) || isStableSettled) {
-            if ((until !== undefined) || (since !== undefined)) {
-                const candleDuration = this.parseTimeframe (timeframe);
-                if (since !== undefined) {
-                    const fromSeconds = this.parseToInt (Math.round (since / 1000));
-                    sinceSeconds = fromSeconds;
-                    request['from'] = fromSeconds;
-                    if (until !== undefined) {
-                        request['to'] = Math.round (until / 1000);
-                    } else {
-                        // when since is defined 'to' is mandatory
-                        const now = this.seconds ();
-                        const to = this.parseToInt (this.parseToInt (fromSeconds) + (maxLimit * candleDuration));
-                        request['to'] = (to > now) ? now : to;
-                    }
-                } else if (until !== undefined) {
-                    // when 'to' is defined since is mandatory
-                    const untilSeconds = this.parseToInt (Math.round (until / 1000));
-                    sinceSeconds = untilSeconds - (maxLimit * candleDuration);
-                    request['from'] = sinceSeconds;
-                    request['to'] = untilSeconds;
+        if (usesFromToEndpoint) {
+            const candleDuration = this.parseTimeframe (timeframe);
+            if (since !== undefined) {
+                const fromSeconds = this.parseToInt (Math.round (since / 1000));
+                request['from'] = fromSeconds;
+                if (until !== undefined) {
+                    request['to'] = Math.round (until / 1000);
+                } else {
+                    // when since is defined 'to' is mandatory
+                    const now = this.seconds ();
+                    const to = this.parseToInt (this.sum (fromSeconds, maxLimit * candleDuration));
+                    request['to'] = (to > now) ? now : to;
                 }
-                const listResponse = await this.publicGetMdV2KlineList (this.extend (request, paramsOmitted));
-                const listData = this.safeDict (listResponse, 'data', {});
-                const listRows = this.safeList (listData, 'rows', []) as List;
-                // the from/to endpoint works in seconds and the parser receives that value
-                return this.parseOHLCVs (listRows, market, timeframe, sinceSeconds, userLimit);
+            } else if (until !== undefined) {
+                // when 'to' is defined 'from' is mandatory
+                const untilSeconds = this.parseToInt (Math.round (until / 1000));
+                request['from'] = untilSeconds - (maxLimit * candleDuration);
+                request['to'] = untilSeconds;
             }
+            const listResponse = await this.publicGetMdV2KlineList (this.extend (request, paramsOmitted));
+            const listData = this.safeDict (listResponse, 'data', {});
+            const listRows = this.safeList (listData, 'rows', []) as List;
+            return this.parseOHLCVs (listRows, market, timeframe, since, userLimit);
+        }
+        if ((market['linear']) || isStableSettled) {
             const lastResponse = await this.publicGetMdV2KlineLast (this.extend (request, paramsOmitted));
             const lastData = this.safeDict (lastResponse, 'data', {});
             const lastRows = this.safeList (lastData, 'rows', []) as List;
