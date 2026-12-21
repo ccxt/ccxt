@@ -345,6 +345,84 @@
                     null,
                     1
                 ]
+            },
+            {
+                "description": "spot aggregate trades with since and until",
+                "method": "fetchTrades",
+                "url": "https://sapi.asterdex.com/api/v3/aggTrades?symbol=BTCUSDT&limit=3&startTime=1796613660000&endTime=1796614860000",
+                "input": [
+                    "BTC/USDT",
+                    1796613660000,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ]
+            },
+            {
+                "description": "spot aggregate trades with until only",
+                "method": "fetchTrades",
+                "url": "https://sapi.asterdex.com/api/v3/aggTrades?symbol=BTCUSDT&limit=3&endTime=1796614860000",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ]
+            },
+            {
+                "description": "spot aggregate trades with fromId only",
+                "method": "fetchTrades",
+                "url": "https://sapi.asterdex.com/api/v3/aggTrades?symbol=BTCUSDT&limit=3&fromId=4375820",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    3,
+                    {
+                        "fromId": 4375820
+                    }
+                ]
+            },
+            {
+                "description": "swap aggregate trades with since and until",
+                "method": "fetchTrades",
+                "url": "https://fapi.asterdex.com/fapi/v3/aggTrades?symbol=BTCUSDT&limit=3&startTime=1796613660000&endTime=1796614860000",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796613660000,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ]
+            },
+            {
+                "description": "swap aggregate trades with until only",
+                "method": "fetchTrades",
+                "url": "https://fapi.asterdex.com/fapi/v3/aggTrades?symbol=BTCUSDT&limit=3&endTime=1796614860000",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ]
+            },
+            {
+                "description": "swap aggregate trades with fromId only",
+                "method": "fetchTrades",
+                "url": "https://fapi.asterdex.com/fapi/v3/aggTrades?symbol=BTCUSDT&limit=3&fromId=90463808",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    3,
+                    {
+                        "fromId": 90463808
+                    }
+                ]
             }
         ],
         "fetchMyTrades": [
@@ -398,6 +476,32 @@
                     "BTC/USDT:USDT",
                     null,
                     1
+                ]
+            },
+            {
+                "description": "first rates in the time range",
+                "method": "fetchFundingRateHistory",
+                "url": "https://fapi.asterdex.com/fapi/v3/fundingRate?symbol=BTCUSDT&startTime=1796364000000&limit=2&endTime=1796450400000",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796364000000,
+                    2,
+                    {
+                        "until": 1796450400000
+                    }
+                ]
+            },
+            {
+                "description": "last rates before until",
+                "method": "fetchFundingRateHistory",
+                "url": "https://fapi.asterdex.com/fapi/v3/fundingRate?symbol=BTCUSDT&limit=1000&endTime=1796450400000&startTime=1796364000000",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796450400000
+                    }
                 ]
             }
         ],
