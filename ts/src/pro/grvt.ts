@@ -1003,12 +1003,14 @@ export default class grvt extends grvtRest {
                                 // watchers await the message hashes recorded at subscribe time;
                                 // a multi-symbol subscribe shares one id across its raw hashes,
                                 // so reject the shared message hashes once
-                                const messageHashes = this.safeList (subscription, 'messageHashes', []);
-                                for (let j = 0; j < messageHashes.length; j++) {
-                                    const messageHash = this.safeString (messageHashes, j, '');
-                                    // Rejecting an already settled or repeated hash would fail the next watch.
-                                    if (messageHash in client.futures) {
-                                        client.reject (e, messageHash);
+                                const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
+                                if (messageHashes !== undefined) {
+                                    for (let j = 0; j < messageHashes.length; j++) {
+                                        const messageHash = messageHashes[j];
+                                        // Rejecting an already settled or repeated hash would fail the next watch.
+                                        if (messageHash in client.futures) {
+                                            client.reject (e, messageHash);
+                                        }
                                     }
                                 }
                                 handled = true;
