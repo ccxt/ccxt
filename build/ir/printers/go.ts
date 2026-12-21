@@ -6011,9 +6011,9 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
             return [argAt(0, '*string', 'nil'), argAt(1, 'any', 'nil')];
         }
         if (mName === 'rlpEncodeList') return [argAt(0, '[]any', 'nil')];
-        if (mName === 'buildOHLCVC') {
-            return [argAt(0, '[]any', 'nil'), argAt(1, 'string', '"1m"'), argAt(2, 'int64', '0'), argAt(3, 'int64', '2147483647')];
-        }
+    }
+    if (mName === 'buildOHLCVC') {
+        return [argAt(0, '[]any', 'nil'), argAt(1, 'string', '"1m"'), argAt(2, 'int64', '0'), argAt(3, 'int64', '2147483647')];
     }
     if (mName === 'isLeveragedCurrency') {
         return [argAt(0, 'string', '""'), argAt(1, 'bool', 'false'), argAt(2, 'map[string]any', 'nil')];

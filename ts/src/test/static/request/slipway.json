@@ -1,0 +1,256 @@
+{
+    "exchange": "slipway",
+    "skipKeys": [],
+    "disabledPHP": true,
+    "outputType": "json",
+    "walletAddress": "slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+    "privateKey": "143e108e29ad5aafa635c7c30e24bb2c97222f5d62c9aa428824b0d7ad3fa0a4",
+    "options": {
+        "chainInfo": {
+            "chain_id": "slipway-1",
+            "fee": {
+                "denom": "uusdc",
+                "amount": "800",
+                "gas_limit": "160000"
+            }
+        },
+        "signerAccount": {
+            "address": "slip12l8n45xr450dypmezslcvluzu2h3a376hxmx7n",
+            "account_number": "42",
+            "sequence": "7"
+        }
+    },
+    "methods": {
+        "fetchMarkets": [
+            {
+                "description": "markets",
+                "method": "fetchMarkets",
+                "url": "https://api.slipway.exchange/v1/markets",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchCurrencies": [
+            {
+                "description": "currencies come from the markets list",
+                "method": "fetchCurrencies",
+                "url": "https://api.slipway.exchange/v1/markets",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "order book",
+                "method": "fetchOrderBook",
+                "url": "https://api.slipway.exchange/v1/book?market=2",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "candles are built from recent trades",
+                "method": "fetchOHLCV",
+                "url": "https://api.slipway.exchange/v1/trades?market=2",
+                "input": [
+                    "OSMO/USDC",
+                    "1m"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "recent batch trades",
+                "method": "fetchTrades",
+                "url": "https://api.slipway.exchange/v1/trades?market=2",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "ticker reads the markets first",
+                "method": "fetchTicker",
+                "url": "https://api.slipway.exchange/v1/markets",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "balances of the owner (walletAddress)",
+                "method": "fetchBalance",
+                "url": "https://api.slipway.exchange/v1/balances?address=slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "open orders in one market",
+                "method": "fetchOpenOrders",
+                "url": "https://api.slipway.exchange/v1/orders?owner=slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft&market=2",
+                "input": [
+                    "OSMO/USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "one order by id",
+                "method": "fetchOrder",
+                "url": "https://api.slipway.exchange/v1/order?id=57",
+                "input": [
+                    "57"
+                ],
+                "output": null
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "fills in one market",
+                "method": "fetchMyTrades",
+                "url": "https://api.slipway.exchange/v1/fills?owner=slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft&market=2&limit=20",
+                "input": [
+                    "OSMO/USDC",
+                    null,
+                    20
+                ],
+                "output": null
+            }
+        ],
+        "fetchOrderTrades": [
+            {
+                "description": "fills of one order",
+                "method": "fetchOrderTrades",
+                "url": "https://api.slipway.exchange/v1/fills?owner=slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft&market=2&order=57",
+                "input": [
+                    "57",
+                    "OSMO/USDC"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTradingFees": [
+            {
+                "description": "fee tier of the owner",
+                "method": "fetchTradingFees",
+                "url": "https://api.slipway.exchange/v1/fees?address=slip1x95966phvn9umegxpzhwmpfxytaaga7f9907ft",
+                "input": [],
+                "output": null
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "limit buy by a bot key for its owner: MsgPlaceOrder inside MsgExec, the owner pays the network fee",
+                "method": "createOrder",
+                "url": "https://api.slipway.exchange/v1/broadcast",
+                "input": [
+                    "OSMO/USDC",
+                    "limit",
+                    "buy",
+                    5,
+                    1.02
+                ],
+                "output": {
+                    "tx_bytes": "CroBCrcBCh0vY29zbW9zLmF1dGh6LnYxYmV0YTEuTXNnRXhlYxKVAQorc2xpcDEybDhuNDV4cjQ1MGR5cG1lenNsY3ZsdXp1MmgzYTM3Nmh4bXg3bhJmCiIvc2xpcHdheS5leGNoYW5nZS52MS5Nc2dQbGFjZU9yZGVyEkAKK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQQAhgBIgQxLjAyKgc1MDAwMDAwEpMBClAKRgofL2Nvc21vcy5jcnlwdG8uc2VjcDI1NmsxLlB1YktleRIjCiEDltzHYrZbgOI0+KVmZUTm/XJJ7e1ReYPhp3ObtDemxSMSBAoCCAEYBxI/CgwKBXV1c2RjEgM4MDAQgOIJIitzbGlwMXg5NTk2NnBodm45dW1lZ3hwemh3bXBmeHl0YWFnYTdmOTkwN2Z0GkDKWi7ogNaTdphZN+HA7IhFCEGOEvPSFQY4Fds90VaYYjPUHZsyOa0Q/GqxVJ7yu3Hq0D+ify8NRCNpPZGCs817"
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            },
+            {
+                "description": "limit sell in another market, 2.5 tokens",
+                "method": "createOrder",
+                "url": "https://api.slipway.exchange/v1/broadcast",
+                "input": [
+                    "ATOM/USDC",
+                    "limit",
+                    "sell",
+                    2.5,
+                    1.3
+                ],
+                "output": {
+                    "tx_bytes": "CrkBCrYBCh0vY29zbW9zLmF1dGh6LnYxYmV0YTEuTXNnRXhlYxKUAQorc2xpcDEybDhuNDV4cjQ1MGR5cG1lenNsY3ZsdXp1MmgzYTM3Nmh4bXg3bhJlCiIvc2xpcHdheS5leGNoYW5nZS52MS5Nc2dQbGFjZU9yZGVyEj8KK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQQARgCIgMxLjMqBzI1MDAwMDASkwEKUApGCh8vY29zbW9zLmNyeXB0by5zZWNwMjU2azEuUHViS2V5EiMKIQOW3MditluA4jT4pWZlROb9cknt7VF5g+Gnc5u0N6bFIxIECgIIARgHEj8KDAoFdXVzZGMSAzgwMBCA4gkiK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQaQJRWx80M2AYpL55M2ow9IJAp/VtOqDRmvo2TbX0eA7FPCbVAUIIjw3fVFyI/nFDKSSzRac/zHw9YZtxo9XpGcrc="
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            },
+            {
+                "description": "market sell: an immediate order at last price minus 5%",
+                "method": "createOrder",
+                "url": "https://api.slipway.exchange/v1/broadcast",
+                "input": [
+                    "OSMO/USDC",
+                    "market",
+                    "sell",
+                    1.5
+                ],
+                "output": {
+                    "tx_bytes": "Cr0BCroBCh0vY29zbW9zLmF1dGh6LnYxYmV0YTEuTXNnRXhlYxKYAQorc2xpcDEybDhuNDV4cjQ1MGR5cG1lenNsY3ZsdXp1MmgzYTM3Nmh4bXg3bhJpCiIvc2xpcHdheS5leGNoYW5nZS52MS5Nc2dQbGFjZU9yZGVyEkMKK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQQAhgCIgUwLjM5OSoHMTUwMDAwMDABEpMBClAKRgofL2Nvc21vcy5jcnlwdG8uc2VjcDI1NmsxLlB1YktleRIjCiEDltzHYrZbgOI0+KVmZUTm/XJJ7e1ReYPhp3ObtDemxSMSBAoCCAEYBxI/CgwKBXV1c2RjEgM4MDAQgOIJIitzbGlwMXg5NTk2NnBodm45dW1lZ3hwemh3bXBmeHl0YWFnYTdmOTkwN2Z0GkD5jzF+gK5XXGedlDbrvBdh8ABEpnlEJ7Ixx2rdadIozTrdlyO630J/KxIfyVAMRjMD9YwLZiHs81c9L5XLq3gD"
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            },
+            {
+                "description": "limit buy with timeInForce IOC: an immediate order",
+                "method": "createOrder",
+                "url": "https://api.slipway.exchange/v1/broadcast",
+                "input": [
+                    "OSMO/USDC",
+                    "limit",
+                    "buy",
+                    2,
+                    1,
+                    {
+                        "timeInForce": "IOC"
+                    }
+                ],
+                "output": {
+                    "tx_bytes": "CrkBCrYBCh0vY29zbW9zLmF1dGh6LnYxYmV0YTEuTXNnRXhlYxKUAQorc2xpcDEybDhuNDV4cjQ1MGR5cG1lenNsY3ZsdXp1MmgzYTM3Nmh4bXg3bhJlCiIvc2xpcHdheS5leGNoYW5nZS52MS5Nc2dQbGFjZU9yZGVyEj8KK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQQAhgBIgExKgcyMDAwMDAwMAESkwEKUApGCh8vY29zbW9zLmNyeXB0by5zZWNwMjU2azEuUHViS2V5EiMKIQOW3MditluA4jT4pWZlROb9cknt7VF5g+Gnc5u0N6bFIxIECgIIARgHEj8KDAoFdXVzZGMSAzgwMBCA4gkiK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQaQI6z1w46Rvpjr+k5ZVRBMzubk+BTZqPP90101AsiBsFadwdDVJVXu8ZLGUejkfDB4GnryjWMUVpBF6aGLGB+Npw="
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel by a bot key for its owner",
+                "method": "cancelOrder",
+                "url": "https://api.slipway.exchange/v1/broadcast",
+                "input": [
+                    "57",
+                    "OSMO/USDC"
+                ],
+                "output": {
+                    "tx_bytes": "CqoBCqcBCh0vY29zbW9zLmF1dGh6LnYxYmV0YTEuTXNnRXhlYxKFAQorc2xpcDEybDhuNDV4cjQ1MGR5cG1lenNsY3ZsdXp1MmgzYTM3Nmh4bXg3bhJWCiMvc2xpcHdheS5leGNoYW5nZS52MS5Nc2dDYW5jZWxPcmRlchIvCitzbGlwMXg5NTk2NnBodm45dW1lZ3hwemh3bXBmeHl0YWFnYTdmOTkwN2Z0EDkSkwEKUApGCh8vY29zbW9zLmNyeXB0by5zZWNwMjU2azEuUHViS2V5EiMKIQOW3MditluA4jT4pWZlROb9cknt7VF5g+Gnc5u0N6bFIxIECgIIARgHEj8KDAoFdXVzZGMSAzgwMBCA4gkiK3NsaXAxeDk1OTY2cGh2bjl1bWVneHB6aHdtcGZ4eXRhYWdhN2Y5OTA3ZnQaQAulwxAk4O2ZQG/3v0sO5bNXDf6ufXvIUDyydik/StenfhjQNxaiHmUo0oL6kzYIimR/BacOAIt1Cv9r1A/zPUk="
+                },
+                "disabledCS": true,
+                "disabledGO": true,
+                "disabledPHP": true,
+                "disabledJava": true,
+                "disabledRS": true
+            }
+        ]
+    }
+}

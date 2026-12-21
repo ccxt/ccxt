@@ -142,6 +142,7 @@ import phemex from  './src/phemex.js'
 import poloniex from  './src/poloniex.js'
 import polymarket from  './src/polymarket.js'
 import revolutx from  './src/revolutx.js'
+import slipway from  './src/slipway.js'
 import tokocrypto from  './src/tokocrypto.js'
 import toobit from  './src/toobit.js'
 import upbit from  './src/upbit.js'
@@ -341,6 +342,7 @@ const exchanges = {
     'poloniex':               poloniex,
     'polymarket':             polymarket,
     'revolutx':               revolutx,
+    'slipway':                slipway,
     'tokocrypto':             tokocrypto,
     'toobit':                 toobit,
     'upbit':                  upbit,
@@ -721,6 +723,7 @@ export {
     poloniex,
     polymarket,
     revolutx,
+    slipway,
     tokocrypto,
     toobit,
     upbit,
