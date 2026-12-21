@@ -1512,7 +1512,6 @@ export class BaseExchange {
                 return this.setMarkets (marketsFromCache, currenciesFromCache);
             }
         }
-        let currencies: Currencies | undefined = undefined;
         // only call if exchange API provides endpoint (true), thus avoid emulated versions ('emulated')
         const fetchCurrencies = this.has['fetchCurrencies'] === true;
         const currencies = fetchCurrencies ? await this.fetchCurrencies () : undefined;
