@@ -1107,6 +1107,7 @@ public partial class hyperliquid : Exchange
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1122,7 +1123,7 @@ public partial class hyperliquid : Exchange
         string marketId = this.coinToMarketId(name);
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         List<object> bidAsk = this.safeList(ticker, "impactPxs");
-        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "timestamp", null }, { "datetime", null }, { "previousClose", this.safeNumber(ticker, "prevDayPx") }, { "close", this.safeNumber(ticker, "midPx") }, { "last", this.safeNumber(ticker, "price") }, { "bid", this.safeNumber(bidAsk, 0) }, { "ask", this.safeNumber(bidAsk, 1) }, { "quoteVolume", this.safeNumber(ticker, "dayNtlVlm") }, { "info", ticker } }, marketResolved);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "timestamp", null }, { "datetime", null }, { "previousClose", this.safeNumber(ticker, "prevDayPx") }, { "close", this.safeNumber(ticker, "midPx") }, { "last", this.safeNumber(ticker, "price") }, { "bid", this.safeNumber(bidAsk, 0) }, { "ask", this.safeNumber(bidAsk, 1) }, { "baseVolume", this.safeNumber(ticker, "dayBaseVlm") }, { "quoteVolume", this.safeNumber(ticker, "dayNtlVlm") }, { "markPrice", this.safeNumber(ticker, "markPx") }, { "indexPrice", this.safeNumber(ticker, "oraclePx") }, { "info", ticker } }, marketResolved);
     }
 
     /**
