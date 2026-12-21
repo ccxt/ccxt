@@ -163,7 +163,6 @@
         "unWatchTicker": [
             {
                 "description": "inverse swap ticker unsubscribe acknowledged by request id",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USD:BTC"
                 ],
@@ -199,7 +198,6 @@
         "unWatchTickers": [
             {
                 "description": "inverse swap and spot tickers unsubscribe in one request, deribit acknowledges both channels in one message",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     [
                         "BTC/USD:BTC",
@@ -240,7 +238,6 @@
         "unWatchBidsAsks": [
             {
                 "description": "inverse swap and spot quote channels unsubscribe in one request",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     [
                         "BTC/USD:BTC",
@@ -400,7 +397,6 @@
         "unWatchTrades": [
             {
                 "description": "inverse swap trades unsubscribe acknowledged by request id",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USD:BTC"
                 ],
@@ -436,7 +432,6 @@
         "unWatchTradesForSymbols": [
             {
                 "description": "inverse swap and spot trades unsubscribe in one request, deribit acknowledges both channels in one message",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     [
                         "BTC/USD:BTC",
@@ -683,7 +678,6 @@
         "unWatchOrderBook": [
             {
                 "description": "inverse swap orderbook unsubscribe acknowledged by request id",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USD:BTC"
                 ],
@@ -719,7 +713,6 @@
         "unWatchOrderBookForSymbols": [
             {
                 "description": "inverse swap and spot orderbooks unsubscribe in one request, deribit acknowledges both channels in one message",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     [
                         "BTC/USD:BTC",
@@ -760,7 +753,6 @@
         "unWatchOHLCV": [
             {
                 "description": "inverse swap 1m candles unsubscribe acknowledged by request id",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USD:BTC",
                     "1m"
@@ -797,7 +789,6 @@
         "unWatchOHLCVForSymbols": [
             {
                 "description": "inverse swap 1m and spot 5m candles unsubscribe in one request",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "disabledPHP": "the php __call camelCase to snake_case fallback splits only on [a-z0-9][A-Z], so unWatchOHLCVForSymbols is looked up as un_watch_ohlcvfor_symbols instead of the transpiled un_watch_ohlcv_for_symbols - pre-existing harness limitation, no other ws fixture covers *OHLCVForSymbols",
                 "input": [
                     [
@@ -845,7 +836,6 @@
         "unWatchMyTrades": [
             {
                 "description": "user trades unsubscribe without a preceding watch, authentication reply with redacted tokens then the acknowledgement by request id",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [],
                 "url": "wss://www.deribit.com/ws/api/v2",
                 "messages": [
@@ -913,7 +903,6 @@
         "unWatchOrders": [
             {
                 "description": "user orders unsubscribe without a preceding watch, authentication reply with redacted tokens then the acknowledgement by request id",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [],
                 "url": "wss://www.deribit.com/ws/api/v2",
                 "messages": [
