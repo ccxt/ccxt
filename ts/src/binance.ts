@@ -1376,6 +1376,7 @@ export default class binance extends Exchange {
                         // 'option', // does not allow CORS, enable outside of the browser only
                     ],
                     'loadAllOptions': false,
+                    'showPermissionSets': false, // this might mostly be used by entities who facilitate compliance trading for their clients, however regular traders might never need that info and set it to false, as it will reduce unnecessary RAM & storage waste
                 },
                 'fetchCurrencies': true, // this is a private call and it requires API keys // todo: reorganize
                 // 'fetchTradesMethod': 'publicGetAggTrades', // publicGetTrades, publicGetHistoricalTrades, eapiPublicGetTrades
@@ -3480,7 +3481,12 @@ export default class binance extends Exchange {
         for (let i = 0; i < fetchMarkets.length; i++) {
             const marketType = this.safeString (fetchMarkets, i, '');
             if (marketType === 'spot') {
-                promisesRaw.push (this.publicGetExchangeInfo (params));
+                const request: Dict = {};
+                const showPermissionSets: Bool = this.handleOption ('fetchMarkets', 'showPermissionSets');
+                if (showPermissionSets === false) {
+                    request['showPermissionSets'] = false;
+                }
+                promisesRaw.push (this.publicGetExchangeInfo (this.extend (request, params)));
                 if ((fetchMargins) && this.checkRequiredCredentials (false) && (!isDemoEnv)) {
                     marginPromises.push (this.sapiGetMarginAllPairs (params));
                     marginPromises.push (this.sapiGetMarginIsolatedAllPairs (params));
