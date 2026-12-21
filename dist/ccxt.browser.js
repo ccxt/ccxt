@@ -403896,7 +403896,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                         'trailing': false,
                         'leverage': false,
                         'marketBuyByCost': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'selfTradePrevention': false,
                         'iceberg': false
                     },
@@ -405919,7 +405919,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -424438,6 +424438,10 @@ class krakenfutures extends _abstract_krakenfutures_js__rspack_import_0/* ["defa
                     symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry);
                 }
             }
+            // tradeable stays true on contracts that already stopped trading
+            const suspended = this.safeBool(market, 'suspended', false);
+            const expired = this.safeBool(market, 'isExpired', false);
+            const active = this.safeBool(market, 'tradeable') === true && !suspended && !expired;
             result.push({
                 'id': id,
                 'symbol': symbol,
@@ -424454,7 +424458,7 @@ class krakenfutures extends _abstract_krakenfutures_js__rspack_import_0/* ["defa
                 'future': future,
                 'option': false,
                 'index': index,
-                'active': this.safeBool(market, 'tradeable'),
+                'active': active,
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,
