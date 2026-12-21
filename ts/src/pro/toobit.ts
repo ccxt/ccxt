@@ -1,7 +1,7 @@
 //  ---------------------------------------------------------------------------
 
 import toobitRest from '../toobit.js';
-import { ArgumentsRequired, AuthenticationError, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
+import { ArgumentsRequired, AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import type { Int, Str, Bool, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Dictionary, List, Market, Strings, Tickers, BalanceAccount, Balances, Position, Fee } from '../base/types.js';
 import Client from '../base/ws/Client.js';
@@ -243,9 +243,9 @@ export default class toobit extends toobitRest {
      * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<boolean> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
@@ -256,9 +256,9 @@ export default class toobit extends toobitRest {
      * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
      * @param {string[]} symbols unified symbols of the markets to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<boolean> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -270,11 +270,13 @@ export default class toobit extends toobitRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             subHashes.push ('trade::' + symbolsNormalized[i]);
         }
+        const marketIds = this.marketIds (symbolsNormalized);
         const subscription: Dict = {
             'topic': 'trades',
             'symbols': symbolsNormalized,
+            'subHashes': subHashes,
         };
-        return await this.unSubscribePublic ('trade', symbolsNormalized, subHashes, subscription, params);
+        return await this.unSubscribePublic ('trade', marketIds.join (','), subscription, params);
     }
 
     /**
@@ -283,35 +285,57 @@ export default class toobit extends toobitRest {
      * @name toobit#unSubscribePublic
      * @description sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
      * @param {string} rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
-     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
-     * @param {string[]} subHashes the message hashes the watch method subscribed with, one per symbol
-     * @param {object} subscription the cache to clean, see cleanCache
+     * @param {string} symbolValue comma-separated market ids
+     * @param {object} subscription watch hashes and cache keys to clean after sending
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    async unSubscribePublic (rawTopic: string, symbols: string[], subHashes: string[], subscription: Dict, params: Dict = {}): Promise<any> {
-        const url = this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
+    async unSubscribePublic (rawTopic: string, symbolValue: string, subscription: Dict, params: Dict = {}): Promise<boolean> {
+        const url = (this.urls['api']['ws']['common'] as string) + '/quote/ws/v1';
         const client = this.client (url);
-        const marketIds = this.marketIds (symbols);
-        const symbolValue = marketIds.join (',');
+        const subHashes: string[] = this.safeList (subscription, 'subHashes', []);
+        let subscribed = false;
+        for (let i = 0; i < subHashes.length; i++) {
+            const subHash = this.safeString (subHashes, i, '');
+            if (subHash in client.subscriptions) {
+                subscribed = true;
+                break;
+            }
+        }
         const request: Dict = {
             'symbol': symbolValue,
             'topic': rawTopic,
             'event': 'cancel',
         };
-        try {
-            await client.send (this.extend (request, params));
-        } catch (e) {
-            // the socket is not open (yet), so a queued subscribe has not gone out either -
-            // keep the subscriptions instead of letting that subscribe stream unwatched
-            throw new NetworkError (this.id + ' could not unsubscribe from ' + rawTopic + ', the websocket connection is not open');
+        const message = this.extend (request, params);
+        if (subscribed) {
+            // Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+            await this.sendWsMessage (url, message);
+        } else {
+            // A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+            try {
+                await client.send (message);
+            } catch (e) {
+                return true;
+            }
         }
-        // toobit does not acknowledge a cancel request, it just stops streaming the topic,
-        // so the subscriptions are cleaned up as soon as the request is sent
-        this.cleanCache (subscription);
         for (let i = 0; i < subHashes.length; i++) {
-            const subHash = subHashes[i];
+            const subHash = this.safeString (subHashes, i, '');
             this.cleanUnsubscription (client, subHash, 'unsubscribe::' + subHash);
+        }
+        if ((rawTopic === 'depth') || (rawTopic === 'diffDepth')) {
+            // Both book channels share the cache for a symbol.
+            const otherChannel = (rawTopic === 'depth') ? 'diffDepth' : 'depth';
+            const symbols: string[] = this.safeList (subscription, 'symbols', []);
+            for (let i = 0; i < symbols.length; i++) {
+                const symbol = this.safeString (symbols, i, '');
+                const otherHash = 'orderBook::' + symbol + '::' + otherChannel;
+                if (!(otherHash in client.subscriptions)) {
+                    this.cleanCache ({ 'topic': 'orderbook', 'symbols': [ symbol ] });
+                }
+            }
+        } else {
+            this.cleanCache (subscription);
         }
         return true;
     }
@@ -444,9 +468,9 @@ export default class toobit extends toobitRest {
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {string} timeframe the length of time each candle represents
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<boolean> {
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
 
@@ -458,9 +482,9 @@ export default class toobit extends toobitRest {
      * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
      * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<boolean> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -485,11 +509,16 @@ export default class toobit extends toobitRest {
             subHashes.push ('ohlcv::' + symbolStr + '::' + unifiedTimeframe);
             cleanedPairs.push ([ symbol, unifiedTimeframe ]);
         }
+        if (selectedTimeframe === undefined) {
+            throw new ArgumentsRequired (this.id + ' unWatchOHLCVForSymbols() requires at least one symbol and timeframe');
+        }
+        const marketIds = this.marketIds (symbols);
         const subscription: Dict = {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': cleanedPairs,
+            'subHashes': subHashes,
         };
-        return await this.unSubscribePublic ('kline_' + selectedTimeframe, symbols, subHashes, subscription, params);
+        return await this.unSubscribePublic ('kline_' + selectedTimeframe, marketIds.join (','), subscription, params);
     }
 
     handleOHLCV (client: Client, message: Dict): void {
@@ -631,9 +660,9 @@ export default class toobit extends toobitRest {
      * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<boolean> {
         return await this.unWatchTickers ([ symbol ], params);
     }
 
@@ -645,9 +674,9 @@ export default class toobit extends toobitRest {
      * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
      * @param {string[]} symbols unified symbols of the markets to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -659,11 +688,13 @@ export default class toobit extends toobitRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             subHashes.push ('ticker::' + symbolsNormalized[i]);
         }
+        const marketIds = this.marketIds (symbolsNormalized);
         const subscription: Dict = {
             'topic': 'ticker',
             'symbols': symbolsNormalized,
+            'subHashes': subHashes,
         };
-        return await this.unSubscribePublic ('realtimes', symbolsNormalized, subHashes, subscription, params);
+        return await this.unSubscribePublic ('realtimes', marketIds.join (','), subscription, params);
     }
 
     handleTickers (client: Client, message: Dict): void {
@@ -794,9 +825,9 @@ export default class toobit extends toobitRest {
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<boolean> {
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
 
@@ -811,9 +842,9 @@ export default class toobit extends toobitRest {
      * @param {string[]} symbols unified symbols of the markets to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
-     * @returns {boolean} true once the cancel request has been sent (toobit does not acknowledge it)
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<boolean> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -826,11 +857,13 @@ export default class toobit extends toobitRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             subHashes.push ('orderBook::' + symbolsNormalized[i] + '::' + channel);
         }
+        const marketIds = this.marketIds (symbolsNormalized);
         const subscription: Dict = {
             'topic': 'orderbook',
             'symbols': symbolsNormalized,
+            'subHashes': subHashes,
         };
-        return await this.unSubscribePublic (channel, symbolsNormalized, subHashes, subscription, paramsChannel);
+        return await this.unSubscribePublic (channel, marketIds.join (','), subscription, paramsChannel);
     }
 
     handleOrderBook (client: Client, message: Dict): void {

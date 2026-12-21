@@ -320,6 +320,25 @@
                     }
                 ],
                 "parsedResponse": true
+            },
+            {
+                "description": "swap diff depth unsubscribe uses the requested channel as the topic",
+                "input": [
+                    "BTC/USDT:USDT",
+                    {
+                        "channel": "diffDepth"
+                    }
+                ],
+                "url": "wss://stream.toobit.com/quote/ws/v1",
+                "messages": [],
+                "sentMessages": [
+                    {
+                        "symbol": "BTC-SWAP-USDT",
+                        "topic": "diffDepth",
+                        "event": "cancel"
+                    }
+                ],
+                "parsedResponse": true
             }
         ],
         "unWatchOrderBookForSymbols": [
