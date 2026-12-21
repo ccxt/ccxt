@@ -107,12 +107,6 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
 async function helperFetchOHLCVVolumeNotional (exchange: Exchange, skippedProperties: object, symbol: string) {
     const method = 'fetchOHLCV';
     // compare one closed 1d candle to ticker quoteVolume when the volume unit is declared
-    const features = exchange.featureValue (symbol, 'fetchOHLCV');
-    const volumeUnit = exchange.safeString (features, 'volume');
-    const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
-    if (!exchange.inArray (volumeUnit, allowedVolumeUnits)) {
-        return true;
-    }
     if (exchange.has['fetchTicker'] !== true) {
         return true;
     }
@@ -120,6 +114,18 @@ async function helperFetchOHLCVVolumeNotional (exchange: Exchange, skippedProper
         return true;
     }
     const market = exchange.market (symbol);
+    // the Rust test harness exposes features but not featureValue
+    let methods = exchange.safeDict (exchange.features, market['type']);
+    const subType = exchange.safeString (market, 'subType');
+    if (subType !== undefined) {
+        methods = exchange.safeDict (methods, subType);
+    }
+    const features = exchange.safeDict (methods, method);
+    const volumeUnit = exchange.safeString (features, 'volume');
+    const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
+    if (!exchange.inArray (volumeUnit, allowedVolumeUnits)) {
+        return true;
+    }
     // inverse tickers report quoteVolume in the base coin, so it is not comparable with the candle notional
     if (market['inverse']) {
         return true;
