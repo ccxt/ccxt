@@ -1630,14 +1630,34 @@ public partial class aster : ccxt.aster
         if (((((fetchPositionsSnapshot == true)) && ((awaitPositionsSnapshot == true))) && ((cache == null))))
         {
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future("fetchPositionsSnapshot"));
+            if (this.newUpdates)
+            {
+                // the snapshot rows are returned here, so the next call counts later pushes only
+                snapshot.getLimit(null, null);
+            }
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
         IList<object> newPositions = await this.watchMultiple<IList<object>>(url, messageHashes, null, new List<object>() { type });
-        if (this.newUpdates)
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        ccxt.pro.ArrayCache positionsCache = this.positions;
+        if ((this.newUpdates && ((positionsCache != null))))
         {
-            return ccxt.BaseExchange.ToPositionList(newPositions);
+            if (this.isEmpty(newPositions))
+            {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return ccxt.BaseExchange.ToPositionList(newPositions);
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Int64? newRowsCount = positionsCache.getLimit(null, null);
+            List<object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            IList<object> symbolRows = ((IList<object>)this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true));
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true));
     }
 
     public virtual void setPositionsCache(WebSocketClient client)

@@ -281,7 +281,7 @@ class hyperliquid extends hyperliquid$1["default"] {
                         'trailing': false,
                         'leverage': false,
                         'marketBuyByCost': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'selfTradePrevention': false,
                         'iceberg': false,
                     },
@@ -1553,6 +1553,7 @@ class hyperliquid extends hyperliquid$1["default"] {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1577,7 +1578,10 @@ class hyperliquid extends hyperliquid$1["default"] {
             'last': this.safeNumber(ticker, 'price'),
             'bid': this.safeNumber(bidAsk, 0),
             'ask': this.safeNumber(bidAsk, 1),
+            'baseVolume': this.safeNumber(ticker, 'dayBaseVlm'),
             'quoteVolume': this.safeNumber(ticker, 'dayNtlVlm'),
+            'markPrice': this.safeNumber(ticker, 'markPx'),
+            'indexPrice': this.safeNumber(ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved);
     }
@@ -2212,7 +2216,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only

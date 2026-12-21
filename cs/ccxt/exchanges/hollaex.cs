@@ -211,9 +211,15 @@ public partial class hollaex : Exchange
             string networkId = ((string)networkIds[j]);
             IDictionary<string, object> networkEntry = this.safeDict(rawNetworks, networkId);
             string networkCode = this.networkIdToCode(networkId, code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            double? networkFee = null;
+            if ((this.safeString(networkEntry, "symbol") == id))
+            {
+                networkFee = this.safeNumber(networkEntry, "value");
+            }
             if ((networkCode != null))
             {
-                networks[networkCode] = new Dictionary<string, object>() { { "id", networkId }, { "network", networkCode }, { "active", this.safeBool(networkEntry, "active") }, { "deposit", null }, { "withdraw", null }, { "fee", this.safeNumber(networkEntry, "value") }, { "precision", null }, { "limits", new Dictionary<string, object>() { { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "info", networkEntry } };
+                networks[networkCode] = new Dictionary<string, object>() { { "id", networkId }, { "network", networkCode }, { "active", this.safeBool(networkEntry, "active") }, { "deposit", null }, { "withdraw", null }, { "fee", networkFee }, { "precision", null }, { "limits", new Dictionary<string, object>() { { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "info", networkEntry } };
             }
         }
         return this.safeCurrencyStructure(new Dictionary<string, object>() { { "id", id }, { "numericId", this.safeInteger(rawCurrency, "id") }, { "code", code }, { "info", rawCurrency }, { "name", this.safeString(rawCurrency, "fullname") }, { "active", this.safeBool(rawCurrency, "active") }, { "deposit", this.safeBool(rawCurrency, "allow_deposit") }, { "withdraw", this.safeBool(rawCurrency, "allow_withdrawal") }, { "fee", this.safeNumber(rawCurrency, "withdrawal_fee") }, { "precision", this.safeNumber(rawCurrency, "increment_unit") }, { "limits", new Dictionary<string, object>() { { "amount", new Dictionary<string, object>() { { "min", this.safeNumber(rawCurrency, "min") }, { "max", this.safeNumber(rawCurrency, "max") } } }, { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", this.safeNumber(withdrawalLimits, 0) } } } } }, { "networks", networks }, { "type", type } });
@@ -1656,7 +1662,11 @@ public partial class hollaex : Exchange
                     throw new ArgumentsRequired((this.id + " requires a networkCode argument"));
                 }
                 string networkCodeUpper = (networkCode).ToUpper();
-                double? withdrawalFee = this.safeNumber(value, "value");
+                double? withdrawalFee = null;
+                if ((currencyId == this.safeString(fee, "symbol")))
+                {
+                    withdrawalFee = this.safeNumber(value, "value");
+                }
                 networks[networkCodeUpper] = new Dictionary<string, object>() { { "deposit", null }, { "withdraw", withdrawalFee } };
             }
         }

@@ -8,7 +8,7 @@ import (
 )
 
 func TestDecodeBydfi(t *testing.T) {
-	ex := new(BaseExchange)
+	ex := new(BydfiExchange)
 	// Check the former protojson map types as well as presence and oneof semantics.
 	for _, tc := range []struct {
 		decode     func(any) map[string]any
@@ -45,7 +45,7 @@ func TestDecodeBydfiMalformed(t *testing.T) {
 					t.Errorf("%x: expected a protobuf decoding error", wire)
 				}
 			}()
-			new(BaseExchange).DecodeBydfiContract(wire)
+			new(BydfiExchange).DecodeBydfiContract(wire)
 		}()
 	}
 }

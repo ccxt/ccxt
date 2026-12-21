@@ -3448,7 +3448,11 @@ class binance extends \ccxt\async\binance {
                 ));
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                $delayParams = $paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                $delayParams = $this->extend($paramsOmitted, array(
+                    'type' => $type,
+                ));
                 if ($isStock) {
                     $delayParams = $this->extend($paramsOmitted, array(
                         'type' => 'stock',
@@ -3456,6 +3460,7 @@ class binance extends \ccxt\async\binance {
                     ));
                 } elseif ($isPortfolioMargin) {
                     $delayParams = $this->extend($paramsOmitted, array(
+                        'type' => $type,
                         'portfolioMargin' => true,
                     ));
                 }
@@ -3576,14 +3581,17 @@ class binance extends \ccxt\async\binance {
             $refreshRateKey = 'stockListenKeyRefreshRate';
         }
         $listenKeyRefreshRate = $this->safe_integer($this->options, $refreshRateKey, 1200000);
-        $delayParams = $paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        $delayParams = $this->extend($paramsOmitted, array(
+            'type' => $type,
+        ));
         if ($isStock) {
-            // params had type omitted above - restore it so the next cycle routes back here
             $delayParams = $this->extend($paramsOmitted, array(
                 'type' => 'stock',
             ));
         } elseif ($isPortfolioMargin) {
             $delayParams = $this->extend($paramsOmitted, array(
+                'type' => $type,
                 'portfolioMargin' => true,
             ));
         }

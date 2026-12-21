@@ -72,6 +72,7 @@ class gate extends gate$1["default"] {
             'urls': {
                 'api': {
                     'ws': 'wss://ws.gate.io/v4',
+                    'stockWs': 'wss://api.gateio.ws/ws/crossex/public',
                     'spot': 'wss://api.gateio.ws/ws/v4/',
                     'swap': {
                         'usdt': 'wss://fx-ws.gateio.ws/v4/ws/usdt',
@@ -771,6 +772,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#watchTicker
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -792,6 +794,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#watchTickers
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -806,6 +809,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#unWatchTicker
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -820,6 +824,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#unWatchTickers
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -855,6 +860,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#watchBidsAsks
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -869,6 +875,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#unWatchBidsAsks
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
      * @description unWatches best bid & ask for symbols
@@ -906,11 +913,12 @@ class gate extends gate$1["default"] {
         const [callerMethodNameOption, paramsCallerMethodName] = this.handleParamString(params, 'callerMethodName', callerMethodName);
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const market = this.market(symbolsNormalized[0]);
-        const messageType = this.getTypeByMarket(market);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const stock = this.isGateStock(market);
+        const marketIds = this.wsMarketIds(symbolsNormalized, stock);
         const [channelName, paramsMethod] = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, 'method', '');
         const url = this.getUrlByMarket(market);
-        const channel = messageType + '.' + channelName;
+        const stockChannel = (channelName === 'book_ticker') ? 'order_book_1' : 'ticker';
+        const channel = (stock) ? stockChannel : (this.getTypeByMarket(market) + '.' + channelName);
         if (callerMethodNameOption === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' requires a callerMethodName argument');
         }
@@ -957,11 +965,12 @@ class gate extends gate$1["default"] {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const market = this.market(symbolsNormalized[0]);
-        const messageType = this.getTypeByMarket(market);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const stock = this.isGateStock(market);
+        const marketIds = this.wsMarketIds(symbolsNormalized, stock);
         const [channelName, paramsMethod] = this.handleOptionStringAndParams(params, callerMethodName, 'method', '');
         const url = this.getUrlByMarket(market);
-        const channel = messageType + '.' + channelName;
+        const stockChannel = (channelName === 'book_ticker') ? 'order_book_1' : 'ticker';
+        const channel = (stock) ? stockChannel : (this.getTypeByMarket(market) + '.' + channelName);
         const subMessageHashes = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
@@ -1042,7 +1051,7 @@ class gate extends gate$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const marketIds = this.wsMarketIds(symbolsNormalized, false);
         const market = this.market(symbolsNormalized[0]);
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.trades';
@@ -1074,7 +1083,7 @@ class gate extends gate$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const marketIds = this.wsMarketIds(symbolsNormalized, false);
         const market = this.market(symbolsNormalized[0]);
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.trades';
@@ -1151,6 +1160,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#watchOHLCV
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1171,11 +1181,14 @@ class gate extends gate$1["default"] {
         const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageType = this.getTypeByMarket(market);
-        const channel = messageType + '.candlesticks';
+        const stock = this.isGateStock(market);
+        if (stock && !this.inArray(interval, ['1m', '5m', '15m', '30m', '1h', '4h', '1d'])) {
+            throw new errors.NotSupported(this.id + ' unsupported stock timeframe ' + timeframe);
+        }
+        const channel = (stock) ? ('kline_' + interval) : (this.getTypeByMarket(market) + '.candlesticks');
+        const payload = (stock) ? [this.stockWsId(market)] : [interval, marketId];
         const messageHash = 'candles:' + interval + ':' + market['symbol'];
         const url = this.getUrlByMarket(market);
-        const payload = [interval, marketId];
         const ohlcv = await this.subscribePublic(url, messageHash, payload, channel, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -1186,6 +1199,7 @@ class gate extends gate$1["default"] {
     /**
      * @method
      * @name gate#unWatchOHLCV
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1203,8 +1217,12 @@ class gate extends gate$1["default"] {
         const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageType = this.getTypeByMarket(market);
-        const channel = messageType + '.candlesticks';
+        const stock = this.isGateStock(market);
+        if (stock && !this.inArray(interval, ['1m', '5m', '15m', '30m', '1h', '4h', '1d'])) {
+            throw new errors.NotSupported(this.id + ' unsupported stock timeframe ' + timeframe);
+        }
+        const channel = (stock) ? ('kline_' + interval) : (this.getTypeByMarket(market) + '.candlesticks');
+        const payload = (stock) ? [this.stockWsId(market)] : [interval, marketId];
         const subMessageHash = 'candles:' + interval + ':' + symbolValue;
         const messageHash = 'unsubscribe:candles:' + interval + ':' + symbolValue;
         const url = this.getUrlByMarket(market);
@@ -1214,7 +1232,7 @@ class gate extends gate$1["default"] {
             'time': this.seconds(),
             'channel': channel,
             'event': 'unsubscribe',
-            'payload': [interval, marketId],
+            'payload': payload,
         };
         // mirrors the subscription shape base cleanCache() expects for ohlcv
         // (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
@@ -1356,6 +1374,9 @@ class gate extends gate$1["default"] {
             market = this.market(symbol);
             marketId = this.safeString(market, 'id', '');
         }
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new errors.NotSupported(this.id + ' watchMyTrades does not support native stocks');
+        }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchMyTrades', market, paramsMarketType);
         const messageType = this.getSupportedMapping(type, {
@@ -1446,6 +1467,9 @@ class gate extends gate$1["default"] {
     async watchBalance(params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
+        }
+        if (this.safeBool(params, 'stock', false)) {
+            throw new errors.NotSupported(this.id + ' watchBalance does not support native stocks');
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchBalance', undefined, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchBalance', undefined, paramsMarketType);
@@ -1582,6 +1606,9 @@ class gate extends gate$1["default"] {
         const payload = ['!' + 'all'];
         if (!this.isEmpty(symbolsNormalized)) {
             market = this.getMarketFromSymbols(symbolsNormalized);
+        }
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new errors.NotSupported(this.id + ' watchPositions does not support native stocks');
         }
         const [marketType, marketQuery] = this.handleMarketTypeAndParams('watchPositions', market, params);
         let query = marketQuery;
@@ -1770,6 +1797,9 @@ class gate extends gate$1["default"] {
         }
         let type = undefined;
         let query = undefined;
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new errors.NotSupported(this.id + ' watchOrders does not support native stocks');
+        }
         [type, query] = this.handleMarketTypeAndParams('watchOrders', market, params);
         const typeId = this.getSupportedMapping(type, {
             'spot': 'spot',
@@ -1941,6 +1971,9 @@ class gate extends gate$1["default"] {
         const market = this.getMarketFromSymbols(symbolsNormalized);
         let type = undefined;
         let query = undefined;
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new errors.NotSupported(this.id + ' watchMyLiquidationsForSymbols does not support native stocks');
+        }
         [type, query] = this.handleMarketTypeAndParams('watchMyLiquidationsForSymbols', market, params);
         const typeId = this.getSupportedMapping(type, {
             'future': 'futures',
@@ -2269,6 +2302,101 @@ class gate extends gate$1["default"] {
             }
         }
     }
+    /**
+     * @ignore
+     * @description route public CrossEx updates and acknowledgments by the full stock identifier
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/
+     */
+    handleStockMessage(client, message) {
+        const event = this.safeString(message, 'event');
+        const channel = this.safeString(message, 'channel', '');
+        const candle = channel.startsWith('kline_');
+        const interval = this.safeString(channel.split('_'), 1, '');
+        const result = this.safeDict(message, 'result', {});
+        const failed = (this.safeDict(message, 'error') !== undefined) || (this.safeString(result, 'status') === 'fail');
+        const marketId = this.safeString(result, 's', '');
+        const ids = this.safeList(message, 'payload', [marketId]);
+        // CrossEx echoes the payload instead of the request id on unsubscribe.
+        for (let i = 0; i < ids.length; i++) {
+            const stockId = this.safeString(ids, i, '');
+            const ticker = this.safeString(stockId.split('_'), 2);
+            const market = this.safeMarket(ticker, undefined, undefined, 'spot');
+            if (!this.isGateStock(market) || (this.stockWsId(market) !== stockId)) {
+                continue;
+            }
+            const symbol = market['symbol'];
+            const bidAsk = channel === 'order_book_1';
+            let prefix = (bidAsk) ? 'bidask' : 'ticker';
+            if (candle) {
+                prefix = 'candles:' + interval;
+            }
+            const hash = prefix + ':' + symbol;
+            if (failed) {
+                // CrossEx refusals have no request id. Only reject the named subscription.
+                const failedHash = (event === 'unsubscribe') ? ('unsubscribe:' + hash) : hash;
+                if (!(failedHash in client.subscriptions) && !(failedHash in client.futures)) {
+                    continue;
+                }
+                if (failedHash in client.subscriptions) {
+                    delete client.subscriptions[failedHash];
+                }
+                client.reject(new errors.ExchangeError(this.json(message)), failedHash);
+                continue;
+            }
+            if (event === 'unsubscribe') {
+                const unsubHash = 'unsubscribe:' + hash;
+                const subscription = this.safeDict(client.subscriptions, unsubHash);
+                this.cleanUnsubscription(client, hash, unsubHash);
+                this.cleanCache(subscription);
+            }
+            else if (event === 'update') {
+                if (candle) {
+                    const byTimeframe = this.safeDict(this.ohlcvs, symbol, {});
+                    if (!(interval in byTimeframe)) {
+                        const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                        this.ohlcvs[symbol] = byTimeframe;
+                        this.ohlcvs[symbol][interval] = new Cache.ArrayCacheByTimestamp(limit);
+                    }
+                    const cache = this.ohlcvs[symbol][interval];
+                    cache.append([
+                        this.safeInteger(result, 't'),
+                        this.safeNumber(result, 'o'),
+                        this.safeNumber(result, 'h'),
+                        this.safeNumber(result, 'l'),
+                        this.safeNumber(result, 'c'),
+                        this.safeNumber(result, 'v'),
+                    ]);
+                    client.resolve(cache, hash);
+                }
+                else {
+                    const timestamp = this.safeInteger(result, 'ts');
+                    const bids = this.safeList(result, 'b', []);
+                    const asks = this.safeList(result, 'a', []);
+                    const bid = this.safeList(bids, 0, []);
+                    const ask = this.safeList(asks, 0, []);
+                    const parsed = this.safeTicker({
+                        'symbol': symbol,
+                        'timestamp': timestamp,
+                        'datetime': this.iso8601(timestamp),
+                        'open': this.safeString(result, 'o'),
+                        'high': this.safeString(result, 'h'),
+                        'low': this.safeString(result, 'l'),
+                        'last': this.safeString(result, 'lp'),
+                        'bid': this.safeString(bid, 0, this.safeString(result, 'bp')),
+                        'ask': this.safeString(ask, 0, this.safeString(result, 'ap')),
+                        'info': result,
+                    }, market);
+                    if (bidAsk) {
+                        this.bidsasks[symbol] = parsed;
+                    }
+                    else {
+                        this.tickers[symbol] = parsed;
+                    }
+                    client.resolve(parsed, hash);
+                }
+            }
+        }
+    }
     handleMessage(client, message) {
         //
         // subscribe
@@ -2359,6 +2487,10 @@ class gate extends gate$1["default"] {
         //        ]
         //    }
         //
+        if (client.url === this.safeString(this.urls['api'], 'stockWs')) {
+            this.handleStockMessage(client, message);
+            return;
+        }
         if (this.handleErrorMessage(client, message) === true) {
             return;
         }
@@ -2416,7 +2548,44 @@ class gate extends gate$1["default"] {
             }
         }
     }
+    /**
+     * @ignore
+     * @description CrossEx uses the USDT suffix even when prices are in the native listing currency
+     */
+    stockWsId(market) {
+        const info = this.safeDict(market, 'info', {});
+        const exchangeCode = this.safeStringUpper(info, 'exchange', '');
+        if (!this.inArray(exchangeCode, ['US', 'HK', 'KR', 'JP'])) {
+            throw new errors.NotSupported(this.id + ' CrossEx does not support ' + exchangeCode);
+        }
+        const product = this.safeStringUpper(market, 'product', 'STOCK');
+        const marketId = this.safeString(market, 'id', '');
+        return exchangeCode + '_' + product + '_' + marketId + '_USDT';
+    }
+    /**
+     * @ignore
+     * @description a single subscription cannot span the spot and CrossEx sockets
+     */
+    wsMarketIds(symbols, stock) {
+        const ids = [];
+        for (let i = 0; i < symbols.length; i++) {
+            const market = this.market(symbols[i]);
+            if (this.isGateStock(market) !== stock) {
+                throw new errors.NotSupported(this.id + ' use a separate stock ticker, bid/ask or OHLCV subscription');
+            }
+            const marketId = (stock) ? this.stockWsId(market) : this.safeString(market, 'id', '');
+            ids.push(marketId);
+        }
+        return ids;
+    }
     getUrlByMarket(market) {
+        if (this.isGateStock(market)) {
+            const url = this.safeString(this.urls['api'], 'stockWs');
+            if (url === undefined) {
+                throw new errors.NotSupported(this.id + ' stock streams are unavailable in sandbox mode');
+            }
+            return url;
+        }
         const marketType = this.safeString(market, 'type');
         if (this.safeBool(market, 'contract', false)) {
             const settleKey = (this.safeBool(market, 'linear', false)) ? 'usdt' : 'btc';
@@ -2427,6 +2596,9 @@ class gate extends gate$1["default"] {
         return spotUrl;
     }
     getTypeByMarket(market) {
+        if (this.isGateStock(market)) {
+            throw new errors.NotSupported(this.id + ' only ticker, bid/ask and OHLCV streams support native stocks');
+        }
         if (this.safeBool(market, 'spot', false)) {
             return 'spot';
         }

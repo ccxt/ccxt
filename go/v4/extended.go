@@ -9,7 +9,7 @@ import (
 )
 
 type Extended struct {
-	Exchange
+	StarknetExchange
 }
 
 func newExtended() *Extended {

@@ -65,121 +65,6 @@ __all__ = [
 # -----------------------------------------------------------------------------
 
 
-# MEXC PushDataV3ApiWrapper: field number -> string key or (key, type).
-# The wrapper has one body; all messages nested inside a body are repeated.
-_MEXC_LEVEL = {1: 'price', 2: 'quantity'}
-_MEXC_DEPTH = {1: ('asks', _MEXC_LEVEL), 2: ('bids', _MEXC_LEVEL), 3: 'eventType', 4: 'version'}
-_MEXC_DEALS = {1: ('deals', {**_MEXC_LEVEL, 3: ('tradeType', 'int32'), 4: ('time', 'int64')}), 2: 'eventType'}
-_MEXC_BOOK = {1: 'bidPrice', 2: 'bidQuantity', 3: 'askPrice', 4: 'askQuantity'}
-_MEXC_MINI = {
-    1: 'symbol', 2: 'price', 3: 'rate', 4: 'zonedRate', 5: 'high', 6: 'low', 7: 'volume', 8: 'quantity',
-    9: 'lastCloseRate', 10: 'lastCloseZonedRate', 11: 'lastCloseHigh', 12: 'lastCloseLow',
-}
-_MEXC_ORDERS = {
-    1: 'id', 2: 'clientId', 3: 'price', 4: 'quantity', 5: 'amount', 6: 'avgPrice', 7: ('orderType', 'int32'),
-    8: ('tradeType', 'int32'), 9: ('isMaker', 'bool'), 10: 'remainAmount', 11: 'remainQuantity',
-    12: 'lastDealQuantity', 13: 'cumulativeQuantity', 14: 'cumulativeAmount', 15: ('status', 'int32'),
-    16: ('createTime', 'int64'), 17: 'market', 18: ('triggerType', 'int32'), 19: 'triggerPrice',
-    20: ('state', 'int32'), 21: 'ocoId', 22: 'routeFactor', 23: 'symbolId', 24: 'marketId',
-    25: 'marketCurrencyId', 26: 'currencyId',
-}
-_MEXC_PUSH = {
-    1: 'channel', 3: 'symbol', 4: 'symbolId', 5: ('createTime', 'int64'), 6: ('sendTime', 'int64'),
-    301: ('publicDeals', _MEXC_DEALS),
-    302: ('publicIncreaseDepths', _MEXC_DEPTH),
-    303: ('publicLimitDepths', _MEXC_DEPTH),
-    304: ('privateOrders', _MEXC_ORDERS),
-    305: ('publicBookTicker', _MEXC_BOOK),
-    306: ('privateDeals', {
-        1: 'price', 2: 'quantity', 3: 'amount', 4: ('tradeType', 'int32'), 5: ('isMaker', 'bool'),
-        6: ('isSelfTrade', 'bool'), 7: 'tradeId', 8: 'clientOrderId', 9: 'orderId', 10: 'feeAmount',
-        11: 'feeCurrency', 12: ('time', 'int64'),
-    }),
-    307: ('privateAccount', {
-        1: 'vcoinName', 2: 'coinId', 3: 'balanceAmount', 4: 'balanceAmountChange',
-        5: 'frozenAmount', 6: 'frozenAmountChange', 7: 'type', 8: ('time', 'int64'),
-    }),
-    308: ('publicSpotKline', {
-        1: 'interval', 2: ('windowStart', 'int64'), 3: 'openingPrice', 4: 'closingPrice', 5: 'highestPrice',
-        6: 'lowestPrice', 7: 'volume', 8: 'amount', 9: ('windowEnd', 'int64'),
-    }),
-    309: ('publicMiniTicker', _MEXC_MINI),
-    310: ('publicMiniTickers', {1: ('items', _MEXC_MINI)}),
-    311: ('publicBookTickerBatch', {1: ('items', _MEXC_BOOK)}),
-    312: ('publicIncreaseDepthsBatch', {1: ('items', _MEXC_DEPTH), 2: 'eventType'}),
-    313: ('publicAggreDepths', {**_MEXC_DEPTH, 4: 'fromVersion', 5: 'toVersion'}),
-    314: ('publicAggreDeals', _MEXC_DEALS),
-    315: ('publicAggreBookTicker', _MEXC_BOOK),
-}
-
-
-def _mexc_varint(data, pos):
-    value = 0
-    for shift in range(0, 64, 7):
-        if pos == len(data):
-            break
-        byte = data[pos]
-        pos += 1
-        value |= (byte & 0x7f) << shift
-        if byte < 0x80 and value < 1 << 64:
-            return value, pos
-    raise ValueError('Invalid MEXC protobuf varint')
-
-
-def _decode_mexc_message(data, fields, result):
-    pos = 0
-    body = None
-    while pos < len(data):
-        tag, pos = _mexc_varint(data, pos)
-        number, wire = divmod(tag, 8)
-        if not 0 < number < 1 << 29:
-            raise ValueError('Invalid MEXC protobuf field number')
-        field = fields.get(number)
-        key, kind = field if isinstance(field, tuple) else (field, 'string')
-        if wire == 0:
-            value, pos = _mexc_varint(data, pos)
-            if kind == 'int64':
-                if value >= 1 << 63:
-                    value -= 1 << 64
-            elif kind == 'int32':
-                value = (value & 0x7fffffff) - (value & 0x80000000)
-            elif kind == 'bool':
-                value = bool(value)
-            else:
-                continue
-        elif wire in (1, 2, 5):
-            if wire == 2:
-                size, pos = _mexc_varint(data, pos)
-            else:
-                size = 8 if wire == 1 else 4
-            start, pos = pos, pos + size
-            if pos > len(data):
-                raise ValueError('Truncated MEXC protobuf field')
-            if wire != 2 or key is None:
-                continue
-            if isinstance(kind, dict):
-                if fields is _MEXC_PUSH:
-                    if body is not None and body != key:
-                        del result[body]
-                    body = key
-                    _decode_mexc_message(data[start:pos], kind, result.setdefault(key, {}))
-                else:
-                    result.setdefault(key, []).append(_decode_mexc_message(data[start:pos], kind, {}))
-                continue
-            if kind != 'string':
-                continue
-            value = str(data[start:pos], 'utf-8')
-        else:
-            raise ValueError('Invalid MEXC protobuf wire type')
-        # Match MessageToDict: int64s are strings, and only optional scalars retain defaults.
-        optional = (fields is _MEXC_PUSH and number != 1) or (fields is _MEXC_ORDERS and (number == 12 or number >= 17))
-        if value or optional:
-            result[key] = str(value) if kind == 'int64' else value
-        else:
-            result.pop(key, None)
-    return result
-
-
 class BaseExchange(SyncExchange):
     synchronous = False
     streaming = {
@@ -566,7 +451,7 @@ class BaseExchange(SyncExchange):
         self.open()  # ensure self.asyncio_loop is set
         self.clients = self.clients or {}
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
-        if url not in self.clients:
+        if url not in self.clients or self.clients[url].error:
             on_message = self.route_message
             on_error = self.on_error
             on_close = self.on_close
@@ -655,10 +540,12 @@ class BaseExchange(SyncExchange):
             # todo: decouple signing from subscriptions
             options = self.safe_value(self.options, 'ws')
             cost = self.safe_value(options, 'cost', 1)
-            if message:
+            if message and not fut.cancelled() and fut.exception() is None:
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
+                    if client.error or self.clients.get(url) is not client:
+                        return
                     try:
                         await client.send(message)
                     except ConnectionError as e:
@@ -698,10 +585,12 @@ class BaseExchange(SyncExchange):
             # todo: decouple signing from subscriptions
             options = self.safe_value(self.options, 'ws')
             cost = self.safe_value(options, 'cost', 1)
-            if message:
+            if message and not fut.cancelled() and fut.exception() is None:
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
+                    if client.error or self.clients.get(url) is not client:
+                        return
                     try:
                         await client.send(message)
                     except ConnectionError as e:
@@ -715,6 +604,27 @@ class BaseExchange(SyncExchange):
 
         return future
 
+    async def send_ws_message(self, url, message):
+        self.open()
+        backoff_delay = self.ws_dial_delay(url)
+        client = self.client(url)
+        _, _, socksProxy = self.check_ws_proxy_settings()
+        selected_session = self.get_socks_proxy_session(socksProxy) if socksProxy else self.session
+        connected = client.connected if client.connected.done() \
+            else asyncio.ensure_future(client.connect(selected_session, backoff_delay))
+
+        # Let earlier watch callbacks queue their sends first, even on an open connection.
+        ready = asyncio.Event()
+        connected.add_done_callback(lambda _: ready.set())
+        await ready.wait()
+        connected.result()
+        if self.enableRateLimit:
+            options = self.safe_value(self.options, 'ws')
+            await client.throttle(self.safe_value(options, 'cost', 1))
+        if client.error or self.clients.get(url) is not client:
+            raise ConnectionError('Cannot Send Message: Connection closed before send')
+        await client.send(message)
+
     def on_connected(self, client, message=None):
         # for user hooks
         # print('Connected to', client.url)
@@ -724,6 +634,10 @@ class BaseExchange(SyncExchange):
             del self.ws_dial_backoff[client.url]
 
     def on_error(self, client, error):
+        if self.clients.get(client.url) is not client:
+            return
+        if client.error:
+            del self.clients[client.url]
         # only genuine dial failures feed the per-url exponential backoff so
         # that fresh clients against a dead endpoint do not hammer it at
         # full rate, first dials used to bypass the reconnect backoff
@@ -734,8 +648,6 @@ class BaseExchange(SyncExchange):
         # producing test timeouts instead of noise reduction.
         # Retry-After from the failed handshake response sets the floor
         if not getattr(client, 'dial_failed', False):
-            if client.url in self.clients and self.clients[client.url].error:
-                del self.clients[client.url]
             return
         client.dial_failed = False
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
@@ -749,8 +661,6 @@ class BaseExchange(SyncExchange):
             'attempts': attempts,
             'until': self.milliseconds() + int(delay * 1000),
         }
-        if client.url in self.clients and self.clients[client.url].error:
-            del self.clients[client.url]
 
     def ws_dial_delay(self, url):
         # seconds to wait before the next dial to the given url, 0 when clear
@@ -774,9 +684,8 @@ class BaseExchange(SyncExchange):
 
     async def close_ws_clients(self):
         if self.clients:
-            await asyncio.wait([asyncio.create_task(client.close()) for client in self.clients.values()], return_when=asyncio.ALL_COMPLETED)
-            for url in self.clients.copy():
-                del self.clients[url]
+            clients, self.clients = self.clients, {}
+            await asyncio.wait([asyncio.create_task(client.close()) for client in clients.values()], return_when=asyncio.ALL_COMPLETED)
 
     async def load_order_book(self, client, messageHash, symbol, limit=None, params={}):
         if symbol not in self.orderbooks:
@@ -814,28 +723,6 @@ class BaseExchange(SyncExchange):
         if self.clients.get(client.url) is client:
             del self.clients[client.url]
         self.orderbooks[symbol] = self.order_book()  # clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753
-
-    def decode_bydfi_spot(self, data):
-        try:
-            from google.protobuf.json_format import MessageToDict
-        except ImportError:
-            raise NotSupported(self.id + ' requires protobuf to decode messages, install it with `pip install "protobuf==5.29.5"`')
-        from ccxt.protobuf.bydfi_pb2 import PushDataV3ApiWrapper
-        return MessageToDict(PushDataV3ApiWrapper.FromString(data))
-
-    def decode_bydfi_contract(self, data):
-        try:
-            from google.protobuf.json_format import MessageToDict
-        except ImportError:
-            raise NotSupported(self.id + ' requires protobuf to decode messages, install it with `pip install "protobuf==5.29.5"`')
-        from ccxt.protobuf.bydfi_contract_pb2 import ContractWrapper
-        return MessageToDict(ContractWrapper.FromString(data))
-
-    def decode_proto_msg(self, data):
-        return _decode_mexc_message(memoryview(data), _MEXC_PUSH, {})
-
-    async def load_dydx_protos(self):
-        return
 
     # ########################################################################
     # ########################################################################

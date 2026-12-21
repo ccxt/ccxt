@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------------
 
 import { Dict, List } from '../base/types.js';
-import { BydfiExchange as _Exchange } from '../base/BydfiExchange.js';
+import { BydfiExchange as _Exchange } from '../base/exchanges/BydfiExchange.js';
 
 abstract class Exchange extends _Exchange {
     spotPrivateGetKycStatus (params = {}): Promise<Dict> {

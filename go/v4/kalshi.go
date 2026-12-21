@@ -1486,7 +1486,10 @@ func (this *Kalshi) Sign(path string, optionalArgs ...any) map[string]any {
 }
 
 func (this *Kalshi) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
-	if (code >= 400) && (response != nil) {
+	if response == nil {
+		return nil
+	}
+	if code >= 400 {
 		object1, _ := response.(map[string]any)
 		errorVar, _ := object1["error"].(map[string]any)
 		var errorCode *string = this.SafeString(errorVar, "code", this.SafeString(response, "code"))

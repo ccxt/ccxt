@@ -728,12 +728,17 @@ class blofin extends blofin$1["default"] {
         const arg = this.safeDict(message, 'arg');
         const channelName = this.safeString(arg, 'channel');
         const data = this.safeList(message, 'data');
+        const newPositions = [];
         for (let i = 0; i < data.length; i++) {
             const position = this.parsePosition(this.safeDict(data, i, {}));
+            newPositions.push(position);
             cache.append(position);
             if (channelName !== undefined) {
                 client.resolve([position], channelName + ':' + this.safeString(position, 'symbol', ''));
             }
+        }
+        if (channelName !== undefined) {
+            client.resolve(newPositions, channelName);
         }
     }
     /**

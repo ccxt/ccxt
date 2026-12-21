@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	j "encoding/json"
@@ -22,9 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
-	starkfelt "github.com/NethermindEth/juno/core/felt"
+	"github.com/ccxt/ccxt/go/v4/base/exchanges"
 	"golang.org/x/net/proxy"
 )
 
@@ -625,7 +623,7 @@ func (this *BaseExchange) Log(args ...any) {
 }
 
 func (this *BaseExchange) ConvertToBigInt(data any) *string {
-	bigValue := parseStarknetBigInt(data)
+	bigValue := exchanges.ParseStarknetBigInt(data)
 	if bigValue == nil {
 		return nil
 	}
@@ -826,9 +824,9 @@ func (r *dhDerReader) readInt() string {
 
 // ModPow returns (base ^ exponent) mod modulus; arguments may be *big.Int, integers, decimal or 0x-prefixed hex strings, result is a decimal string (same form as ConvertToBigInt)
 func (this *BaseExchange) ModPow(base any, exponent any, modulus any) any {
-	b := parseStarknetBigInt(base)
-	e := parseStarknetBigInt(exponent)
-	m := parseStarknetBigInt(modulus)
+	b := exchanges.ParseStarknetBigInt(base)
+	e := exchanges.ParseStarknetBigInt(exponent)
+	m := exchanges.ParseStarknetBigInt(modulus)
 	if b == nil || e == nil || m == nil || m.Sign() == 0 {
 		panic(ExchangeError(this.Id + " modPow() invalid arguments"))
 	}
@@ -837,7 +835,7 @@ func (this *BaseExchange) ModPow(base any, exponent any, modulus any) any {
 
 // BigToBytes returns big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
 func (this *BaseExchange) BigToBytes(value any) []byte {
-	v := parseStarknetBigInt(value)
+	v := exchanges.ParseStarknetBigInt(value)
 	if v == nil {
 		panic(ExchangeError(this.Id + " bigToBytes() invalid value"))
 	}
@@ -1787,167 +1785,6 @@ func (this *BaseExchange) Unique(obj any) []any {
 	return uniqueList
 }
 
-func (this *BaseExchange) RetrieveStarkAccount(sig any, account any, hash any) any {
-	return nil // to do
-}
-
-func (this *BaseExchange) StarknetEncodeStructuredData(a any, b any, c any, d any) any {
-	return nil // to do
-}
-
-func (this *BaseExchange) StarknetSign(a any, b any) any {
-	return nil // to do
-}
-
-func (this *BaseExchange) ExtendedStarknetSign(a any, b any) any {
-	msgHash := parseStarknetBigInt(a)
-	privateKey := parseStarknetBigInt(b)
-	if msgHash == nil || privateKey == nil {
-		panic(AuthenticationError(this.Id + " extendedStarknetSign() invalid msgHash or privateKey"))
-	}
-	r, s, err := starknetSign(msgHash, privateKey)
-	if err != nil {
-		panic(AuthenticationError(this.Id + " extendedStarknetSign() failed: " + err.Error()))
-	}
-	return this.Json([]any{r.String(), s.String()})
-}
-
-func (this *BaseExchange) ExtendedStarknetGetSelectorFromName(a string) string {
-	return starknetGetSelectorFromName(a).String()
-}
-
-func (this *BaseExchange) ExtendedStarknetComputePoseidonHashOnElements(values []any) string {
-	if values == nil {
-		panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() requires an array"))
-	}
-	felts := make([]*starkfelt.Felt, 0, len(values))
-	for _, value := range values {
-		bigValue := parseStarknetBigInt(value)
-		if bigValue == nil {
-			panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() invalid felt value"))
-		}
-		felts = append(felts, new(starkfelt.Felt).SetBigInt(bigValue))
-	}
-	hash := starknetPoseidonArray(felts...)
-	return hash.BigInt(new(big.Int)).String()
-}
-
-func parseStarknetBigInt(value any) *big.Int {
-	switch v := derefScalar(value).(type) {
-	case nil:
-		return nil
-	case *big.Int:
-		return new(big.Int).Set(v)
-	case big.Int:
-		return new(big.Int).Set(&v)
-	case string:
-		text := strings.TrimSpace(v)
-		if text == "" {
-			return nil
-		}
-		base := 10
-		if strings.HasPrefix(text, "0x") || strings.HasPrefix(text, "0X") {
-			base = 16
-			text = text[2:]
-		}
-		result := new(big.Int)
-		if _, ok := result.SetString(text, base); ok {
-			return result
-		}
-	case int:
-		return big.NewInt(int64(v))
-	case int8:
-		return big.NewInt(int64(v))
-	case int16:
-		return big.NewInt(int64(v))
-	case int32:
-		return big.NewInt(int64(v))
-	case int64:
-		return big.NewInt(v)
-	case uint:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint8:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint16:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint32:
-		return new(big.Int).SetUint64(uint64(v))
-	case uint64:
-		return new(big.Int).SetUint64(v)
-	case float32:
-		return big.NewInt(int64(v))
-	case float64:
-		return big.NewInt(int64(v))
-	}
-	return nil
-}
-
-func (this *BaseExchange) GetZKContractSignatureObjAsync(seed any, params any) <-chan AsyncResult[string] {
-	ch := make(chan AsyncResult[string])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		ch <- AsyncResult[string]{Err: Exception("Apex currently does not support create order in Go language")}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) GetZKTransferSignatureObjAsync(seed any, params any) <-chan AsyncResult[string] {
-	ch := make(chan AsyncResult[string])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		ch <- AsyncResult[string]{Err: Exception("Apex currently does not support transfer asset in Go language")}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) LoadDydxProtosAsync() <-chan AsyncResult[bool] {
-	ch := make(chan AsyncResult[bool])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		ch <- AsyncResult[bool]{Err: Exception("Dydx currently does not support transfer asset in Go language")}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) ToDydxLong(numStr any) any {
-	return nil
-}
-
-func (this *BaseExchange) RetrieveDydxCredentials(entropy any) any {
-	return nil
-}
-
-func (this *BaseExchange) EncodeDydxTxForSimulation(
-	message any,
-	memo any,
-	sequence any,
-	publicKey any) any {
-	return nil
-}
-
-func (this *BaseExchange) EncodeDydxTxForSigning(
-	message any,
-	memo any,
-	chainId any,
-	account any,
-	authenticators any,
-	fee any) (string, map[string]any) {
-	return "", nil
-}
-
-func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
-	return nil
-}
-
 func (this *BaseExchange) ExtendExchangeOptions(options2 any) {
 	options := options2.(map[string]any)
 	SafeMapReplace(this.Options, this.Extend(SafeMapToMap(this.Options), options))
@@ -2060,6 +1897,41 @@ func (this *BaseExchange) callEndpointAsync(endpointName string, args ...any) <-
 // the unexported callEndpointAsync
 func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-chan AsyncResult[any] {
 	return this.callEndpointAsync(endpointName, args...)
+}
+
+// SendWsMessageAsync waits for the write without registering a subscription or waiting for a reply.
+func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		client := this.Client(url)
+		if client == nil {
+			ch <- AsyncResult[any]{Err: NetworkError(this.Id + " could not create a WebSocket client")}
+			return
+		}
+		connected, err := client.ConnectWithBackoff(func() int {
+			return this.CalculateWsBackoffDelay(client.GetUrl())
+		})
+		if err == nil {
+			err = (<-connected.Await()).Err
+		}
+		if err == nil && this.EnableRateLimit && client.Throttle != nil {
+			options := SafeValue(this.Options, "ws", map[string]any{})
+			cost := SafeValue(options, "cost", 1)
+			switch throttle := client.Throttle.(type) {
+			case *Throttler:
+				<-throttle.Throttle(cost)
+			case func(any) error:
+				err = throttle(cost)
+			}
+		}
+		if err == nil {
+			err = (<-client.SendAsync(message)).Err
+		}
+		ch <- AsyncResult[any]{Err: err}
+	}()
+	return ch
 }
 
 // returns a future (implemented as a channel) that will be resolved by client.Resolve(data, messageHash)
@@ -2733,198 +2605,6 @@ func (this *BaseExchange) IsBinaryMessage(message any) bool {
 		return true
 	}
 	return false
-}
-
-// MEXC PushDataV3ApiWrapper. Keys are protobuf field numbers; only the
-// wrapper's body is a oneof. Optional scalars retain explicit zero values.
-type mexcProtoFields map[uint64]struct {
-	name string
-	kind int
-	sub  mexcProtoFields
-}
-
-const (
-	pbString = iota + 1
-	pbOptString
-	pbInt32
-	pbOptInt32
-	pbInt64
-	pbOptInt64
-	pbBool
-	pbList
-	pbBody
-)
-
-var (
-	mexcLevel  = mexcProtoFields{1: {"price", pbString, nil}, 2: {"quantity", pbString, nil}}
-	mexcDepths = mexcProtoFields{
-		1: {"asks", pbList, mexcLevel}, 2: {"bids", pbList, mexcLevel},
-		3: {"eventType", pbString, nil}, 4: {"version", pbString, nil},
-	}
-	mexcDeals = mexcProtoFields{
-		1: {"deals", pbList, mexcProtoFields{
-			1: {"price", pbString, nil}, 2: {"quantity", pbString, nil},
-			3: {"tradeType", pbInt32, nil}, 4: {"time", pbInt64, nil},
-		}},
-		2: {"eventType", pbString, nil},
-	}
-	mexcBookTicker = mexcProtoFields{
-		1: {"bidPrice", pbString, nil}, 2: {"bidQuantity", pbString, nil},
-		3: {"askPrice", pbString, nil}, 4: {"askQuantity", pbString, nil},
-	}
-	mexcMiniTicker = mexcProtoFields{
-		1: {"symbol", pbString, nil}, 2: {"price", pbString, nil}, 3: {"rate", pbString, nil},
-		4: {"zonedRate", pbString, nil}, 5: {"high", pbString, nil}, 6: {"low", pbString, nil},
-		7: {"volume", pbString, nil}, 8: {"quantity", pbString, nil},
-		9: {"lastCloseRate", pbString, nil}, 10: {"lastCloseZonedRate", pbString, nil},
-		11: {"lastCloseHigh", pbString, nil}, 12: {"lastCloseLow", pbString, nil},
-	}
-	mexcPushData = mexcProtoFields{
-		1: {"channel", pbString, nil}, 3: {"symbol", pbOptString, nil}, 4: {"symbolId", pbOptString, nil},
-		5: {"createTime", pbOptInt64, nil}, 6: {"sendTime", pbOptInt64, nil},
-		301: {"publicDeals", pbBody, mexcDeals},
-		302: {"publicIncreaseDepths", pbBody, mexcDepths},
-		303: {"publicLimitDepths", pbBody, mexcDepths},
-		304: {"privateOrders", pbBody, mexcProtoFields{
-			1: {"id", pbString, nil}, 2: {"clientId", pbString, nil}, 3: {"price", pbString, nil},
-			4: {"quantity", pbString, nil}, 5: {"amount", pbString, nil}, 6: {"avgPrice", pbString, nil},
-			7: {"orderType", pbInt32, nil}, 8: {"tradeType", pbInt32, nil}, 9: {"isMaker", pbBool, nil},
-			10: {"remainAmount", pbString, nil}, 11: {"remainQuantity", pbString, nil},
-			12: {"lastDealQuantity", pbOptString, nil}, 13: {"cumulativeQuantity", pbString, nil},
-			14: {"cumulativeAmount", pbString, nil}, 15: {"status", pbInt32, nil}, 16: {"createTime", pbInt64, nil},
-			17: {"market", pbOptString, nil}, 18: {"triggerType", pbOptInt32, nil},
-			19: {"triggerPrice", pbOptString, nil}, 20: {"state", pbOptInt32, nil}, 21: {"ocoId", pbOptString, nil},
-			22: {"routeFactor", pbOptString, nil}, 23: {"symbolId", pbOptString, nil}, 24: {"marketId", pbOptString, nil},
-			25: {"marketCurrencyId", pbOptString, nil}, 26: {"currencyId", pbOptString, nil},
-		}},
-		305: {"publicBookTicker", pbBody, mexcBookTicker},
-		306: {"privateDeals", pbBody, mexcProtoFields{
-			1: {"price", pbString, nil}, 2: {"quantity", pbString, nil}, 3: {"amount", pbString, nil},
-			4: {"tradeType", pbInt32, nil}, 5: {"isMaker", pbBool, nil}, 6: {"isSelfTrade", pbBool, nil},
-			7: {"tradeId", pbString, nil}, 8: {"clientOrderId", pbString, nil}, 9: {"orderId", pbString, nil},
-			10: {"feeAmount", pbString, nil}, 11: {"feeCurrency", pbString, nil}, 12: {"time", pbInt64, nil},
-		}},
-		307: {"privateAccount", pbBody, mexcProtoFields{
-			1: {"vcoinName", pbString, nil}, 2: {"coinId", pbString, nil}, 3: {"balanceAmount", pbString, nil},
-			4: {"balanceAmountChange", pbString, nil}, 5: {"frozenAmount", pbString, nil},
-			6: {"frozenAmountChange", pbString, nil}, 7: {"type", pbString, nil}, 8: {"time", pbInt64, nil},
-		}},
-		308: {"publicSpotKline", pbBody, mexcProtoFields{
-			1: {"interval", pbString, nil}, 2: {"windowStart", pbInt64, nil}, 3: {"openingPrice", pbString, nil},
-			4: {"closingPrice", pbString, nil}, 5: {"highestPrice", pbString, nil}, 6: {"lowestPrice", pbString, nil},
-			7: {"volume", pbString, nil}, 8: {"amount", pbString, nil}, 9: {"windowEnd", pbInt64, nil},
-		}},
-		309: {"publicMiniTicker", pbBody, mexcMiniTicker},
-		310: {"publicMiniTickers", pbBody, mexcProtoFields{1: {"items", pbList, mexcMiniTicker}}},
-		311: {"publicBookTickerBatch", pbBody, mexcProtoFields{1: {"items", pbList, mexcBookTicker}}},
-		312: {"publicIncreaseDepthsBatch", pbBody, mexcProtoFields{
-			1: {"items", pbList, mexcDepths}, 2: {"eventType", pbString, nil},
-		}},
-		313: {"publicAggreDepths", pbBody, mexcProtoFields{
-			1: {"asks", pbList, mexcLevel}, 2: {"bids", pbList, mexcLevel}, 3: {"eventType", pbString, nil},
-			4: {"fromVersion", pbString, nil}, 5: {"toVersion", pbString, nil},
-		}},
-		314: {"publicAggreDeals", pbBody, mexcDeals},
-		315: {"publicAggreBookTicker", pbBody, mexcBookTicker},
-	}
-)
-
-type mexcProtoReader []byte
-
-func (r *mexcProtoReader) varint() uint64 {
-	v, n := binary.Uvarint(*r)
-	if n <= 0 {
-		panic("failed to unmarshal proto message: invalid varint")
-	}
-	*r = (*r)[n:]
-	return v
-}
-
-func (r *mexcProtoReader) take(n uint64) mexcProtoReader {
-	if n > uint64(len(*r)) {
-		panic("failed to unmarshal proto message: truncated field")
-	}
-	b := (*r)[:n]
-	*r = (*r)[n:]
-	return b
-}
-
-// Match the old protojson -> JSON map: decimal strings for int64, float64
-// for int32, and omitted defaults unless a scalar has explicit presence.
-func (r mexcProtoReader) decode(fields mexcProtoFields, dst map[string]any) map[string]any {
-	if dst == nil {
-		dst = make(map[string]any)
-	}
-	var body string
-	for len(r) > 0 {
-		tag := r.varint()
-		if tag < 8 || tag > math.MaxUint32 {
-			panic("failed to unmarshal proto message: invalid tag")
-		}
-		f := fields[tag>>3]
-		var value any
-		switch tag & 7 {
-		case 0:
-			n := r.varint()
-			switch f.kind {
-			case pbInt32, pbOptInt32:
-				if int32(n) != 0 || f.kind == pbOptInt32 {
-					value = float64(int32(n))
-				}
-			case pbInt64, pbOptInt64:
-				if n != 0 || f.kind == pbOptInt64 {
-					value = strconv.FormatInt(int64(n), 10)
-				}
-			case pbBool:
-				if n != 0 {
-					value = true
-				}
-			default:
-				continue
-			}
-		case 2:
-			b := r.take(r.varint())
-			switch f.kind {
-			case pbString, pbOptString:
-				if !utf8.Valid(b) {
-					panic("failed to unmarshal proto message: invalid UTF-8")
-				}
-				if len(b) != 0 || f.kind == pbOptString {
-					value = string(b)
-				}
-			case pbList:
-				items, _ := dst[f.name].([]any)
-				value = append(items, b.decode(f.sub, nil))
-			case pbBody:
-				if body != "" && body != f.name {
-					delete(dst, body)
-				}
-				body = f.name
-				previous, _ := dst[body].(map[string]any)
-				value = b.decode(f.sub, previous)
-			default:
-				continue
-			}
-		case 1:
-			r.take(8)
-			continue
-		case 5:
-			r.take(4)
-			continue
-		default:
-			panic("failed to unmarshal proto message: invalid wire type")
-		}
-		if value == nil {
-			delete(dst, f.name)
-		} else {
-			dst[f.name] = value
-		}
-	}
-	return dst
-}
-
-func (this *BaseExchange) DecodeProtoMsg(message any) map[string]any {
-	return mexcProtoReader(message.([]byte)).decode(mexcPushData, nil)
 }
 
 func (this *BaseExchange) Uuid5(namespace any, name any) string {

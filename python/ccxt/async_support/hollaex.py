@@ -610,6 +610,10 @@ class hollaex(Exchange, ImplicitAPI):
             networkId = networkIds[j]
             networkEntry = self.safe_dict(rawNetworks, networkId)
             networkCode = self.network_id_to_code(networkId, code)
+            # tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            networkFee = None
+            if self.safe_string(networkEntry, 'symbol') == id:
+                networkFee = self.safe_number(networkEntry, 'value')
             if networkCode is not None:
                 networks[networkCode] = {
                     'id': networkId,
@@ -617,7 +621,7 @@ class hollaex(Exchange, ImplicitAPI):
                     'active': self.safe_bool(networkEntry, 'active'),
                     'deposit': None,
                     'withdraw': None,
-                    'fee': self.safe_number(networkEntry, 'value'),
+                    'fee': networkFee,
                     'precision': None,
                     'limits': {
                         'withdraw': {
@@ -2044,7 +2048,9 @@ class hollaex(Exchange, ImplicitAPI):
                 if networkCode is None:
                     raise ArgumentsRequired(self.id + ' requires a networkCode argument')
                 networkCodeUpper = networkCode.upper()  # default to the upper case network code
-                withdrawalFee = self.safe_number(value, 'value')
+                withdrawalFee = None
+                if currencyId == self.safe_string(fee, 'symbol'):
+                    withdrawalFee = self.safe_number(value, 'value')
                 networks[networkCodeUpper] = {
                     'deposit': None,
                     'withdraw': withdrawalFee,

@@ -47,7 +47,7 @@ assert.ok(binance instanceof Exchange && binance.id === 'binance');
 assert.equal(new BinancePro().has.ws, true);
 assert.equal(new Polymarket().id, 'polymarket');
 assert.ok(existsSync(createRequire(import.meta.url).resolve('ccxt/package.json')));
-for (const blocked of ['ccxt/abstract/binance.js', 'ccxt/static_dependencies/dydx-v4-client/helpers.js', 'ccxt/test/tests.init.js', 'ccxt/pro/test/Exchange/test.watchTicker.js']) {
+for (const blocked of ['ccxt/abstract/binance.js', 'ccxt/static_dependencies/zklink/zklink-sdk-web.js', 'ccxt/test/tests.init.js', 'ccxt/pro/test/Exchange/test.watchTicker.js']) {
     await assert.rejects(() => import(blocked), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 }
 console.log('[Exports] All paths and subpath exports valid');

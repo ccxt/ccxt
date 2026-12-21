@@ -6,7 +6,7 @@ public partial class BaseTest
 {
     public void testBydfiProto()
     {
-        var exchange = new ccxt.Exchange(new Dictionary<string, object> { ["id"] = "sampleexchange" });
+        var exchange = new ccxt.BydfiExchange(new Dictionary<string, object> { ["id"] = "sampleexchange" });
         // Explicit zero, int64 precision, and replacement of an earlier oneof body.
         var spot = exchange.decodeBydfiSpot(Convert.FromHexString("2800308180808080808010ea1200f21200"));
         Assert(JToken.DeepEquals(JToken.FromObject(spot), JObject.Parse(

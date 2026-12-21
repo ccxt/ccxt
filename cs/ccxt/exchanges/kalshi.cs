@@ -827,7 +827,11 @@ public partial class kalshi : Exchange
 
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
-        if (((((code >= 400L)) && ((response != null))) && ((response != null))))
+        if ((((response == null)) || ((response == null))))
+        {
+            return null;
+        }
+        if ((code >= 400L))
         {
             IDictionary<string, object> error = this.safeDict(response, "error", new Dictionary<string, object>() {});
             string errorCode = this.safeString(error, "code", this.safeString(response, "code"));

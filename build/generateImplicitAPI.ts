@@ -1166,6 +1166,15 @@ async function editAPIFilesJava(subdir = ''){
 
 //-------------------------------------------------------------------------
 
+const EXCHANGE_BASE_CLASSES: Record<string, string> = {
+    'paradex': 'StarknetExchange',
+    'extended': 'StarknetExchange',
+    'apex': 'ZklinkExchange',
+    'dydx': 'DydxExchange',
+    'bydfi': 'BydfiExchange',
+    'mexc': 'MexcExchange',
+};
+
 function createTypescriptHeader(instance: Exchange, parent: string){
     const exchange = instance.id;
     const basePath = isPrediction ? '../../' : '../';
@@ -1175,22 +1184,14 @@ function createTypescriptHeader(instance: Exchange, parent: string){
     const importType = '';
     let importParent: string;
     if (parent === 'Exchange') {
-        const exchangeBaseClasses: Record<string, string> = {
-            'paradex': 'StarknetExchange',
-            'extended': 'StarknetExchange',
-            'apex': 'ZklinkExchange',
-            'dydx': 'DydxExchange',
-            'mexc': 'MexcExchange',
-            'bydfi': 'BydfiExchange',
-        };
-        const baseClass = !isPrediction ? exchangeBaseClasses[exchange] : undefined;
+        const baseClass = !isPrediction ? EXCHANGE_BASE_CLASSES[exchange] : undefined;
         // prediction-market exchanges extend PredictionExchange (which itself extends Exchange);
-        // exchange-specific JS/TS base classes isolate heavy optional deps out of base Exchange.ts;
+        // exchange-specific base classes under base/exchanges/ isolate optional deps out of Exchange;
         // the abstract class is still named "Exchange" so `import Exchange from abstract` works
         if (isPrediction) {
             importParent = `import { default as _Exchange } from '${basePath}base/PredictionExchange.js';`;
         } else if (baseClass !== undefined) {
-            importParent = `import { ${baseClass} as _Exchange } from '${basePath}base/${baseClass}.js';`;
+            importParent = `import { ${baseClass} as _Exchange } from '${basePath}base/exchanges/${baseClass}.js';`;
         } else {
             importParent = `import { Exchange as _Exchange } from '${basePath}base/Exchange.js';`;
         }
@@ -1207,8 +1208,21 @@ function createTypescriptHeader(instance: Exchange, parent: string){
 function createPhpHeader(instance: Exchange, parent: string){
     const exchange = instance.id;
     // prediction-market exchanges are async-only and flattened: their abstract extends
-    // \ccxt\prediction\PredictionExchange (itself extends the ReactPHP \ccxt\async\Exchange)
-    const phpParent = (parent === 'Exchange' && isPrediction) ? '\\ccxt\\prediction\\PredictionExchange' : '\\ccxt\\' + parent;
+    // \ccxt\prediction\PredictionExchange (itself extends the ReactPHP \ccxt\async\Exchange);
+    // exchange-specific PHP base classes isolate exchange-only helpers out of Exchange.php
+    let phpParent: string;
+    if (parent === 'Exchange') {
+        const baseClass = !isPrediction ? EXCHANGE_BASE_CLASSES[exchange] : undefined;
+        if (isPrediction) {
+            phpParent = '\\ccxt\\prediction\\PredictionExchange';
+        } else if (baseClass !== undefined) {
+            phpParent = `\\ccxt\\base\\exchanges\\${baseClass}`;
+        } else {
+            phpParent = '\\ccxt\\Exchange';
+        }
+    } else {
+        phpParent = '\\ccxt\\' + parent;
+    }
     const phpHeader = `abstract class ${instance.id} extends ${phpParent} {`
     const phpNamespace = isPrediction ? 'ccxt\\abstract\\prediction' : 'ccxt\\abstract';
     const phpPreamble = `<?php
@@ -1233,8 +1247,16 @@ function createPyHeader(instance: Exchange, parent: string){
 
 function createCSharpHeader(exchange: Exchange, parent: string){
     const namespace = isPrediction ? 'namespace ccxt.prediction;' : 'namespace ccxt;'
-    // prediction-market exchanges extend PredictionExchange (itself extends Exchange)
-    const csParent = (parent === 'Exchange' && isPrediction) ? 'PredictionExchange' : parent;
+    // prediction-market exchanges extend PredictionExchange (itself extends Exchange);
+    // exchange-specific base subclasses isolate optional crypto/wire helpers out of Exchange
+    let csParent = parent;
+    if (parent === 'Exchange') {
+        if (isPrediction) {
+            csParent = 'PredictionExchange';
+        } else if (exchange.id in EXCHANGE_BASE_CLASSES) {
+            csParent = EXCHANGE_BASE_CLASSES[exchange.id];
+        }
+    }
     const header = `public partial class ${exchange.id} : ${csParent}\n{\n    public ${exchange.id} (object args = null): base(args) {}\n`;
     storedCSharpMethods[exchange.id] = [ getPreamble(), namespace, '', header];
 }
@@ -1273,10 +1295,16 @@ function createRustHeader(exchange: Exchange, parent: string){
 // -------------------------------------------------------------------------
 
 function createJavaHeader(exchange: Exchange, parent: string){
-    // prediction-market exchanges extend PredictionExchange (itself extends Exchange)
+    // prediction-market exchanges extend PredictionExchange (itself extends Exchange);
+    // exchange-specific Java base classes isolate venue-specific helpers out of BaseExchange
+    const baseClass = (parent === 'Exchange' && !isPrediction) ? EXCHANGE_BASE_CLASSES[exchange.id] : undefined;
     const baseParent = (parent === 'Exchange' && isPrediction) ? 'PredictionExchange' : parent;
-    const capParent = (baseParent === 'Exchange' || baseParent === 'PredictionExchange') ? baseParent : capitalize(baseParent);
-    const parentImport = (baseParent === 'Exchange' || baseParent === 'PredictionExchange') ? `import io.github.ccxt.${capParent}` : `import io.github.ccxt.exchanges.${capParent}` ;
+    const capParent = baseClass !== undefined
+        ? baseClass
+        : ((baseParent === 'Exchange' || baseParent === 'PredictionExchange') ? baseParent : capitalize(baseParent));
+    const parentImport = baseClass !== undefined
+        ? `import io.github.ccxt.base.exchanges.${baseClass}`
+        : ((baseParent === 'Exchange' || baseParent === 'PredictionExchange') ? `import io.github.ccxt.${capParent}` : `import io.github.ccxt.exchanges.${capParent}`);
     const javaPackage = isPrediction ? 'io.github.ccxt.api.prediction' : 'io.github.ccxt.api';
     const namespace = `package ${javaPackage};\n${parentImport};`;
     const constructor = [

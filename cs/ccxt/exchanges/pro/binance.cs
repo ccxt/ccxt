@@ -3287,14 +3287,16 @@ public partial class binance : ccxt.binance
                 this.options[type] = this.extend(options, new Dictionary<string, object>() { { "listenKey", listenKey }, { "lastAuthenticatedTime", time } });
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                IDictionary<string, object> delayParams = paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                IDictionary<string, object> delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", type } });
                 if (isStock)
                 {
                     delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", "stock" }, { "defaultType", "stock" } });
                 }
                 else if ((isPortfolioMargin == true))
                 {
-                    delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "portfolioMargin", true } });
+                    delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", type }, { "portfolioMargin", true } });
                 }
                 this.delay(listenKeyRefreshRate, this.keepAliveListenKey, new object[] { delayParams });
                 // settle the flight: client.resolve () removes the future from
@@ -3435,15 +3437,15 @@ public partial class binance : ccxt.binance
             refreshRateKey = "stockListenKeyRefreshRate";
         }
         Int64? listenKeyRefreshRate = this.safeInteger(this.options, refreshRateKey, 1200000);
-        IDictionary<string, object> delayParams = paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        IDictionary<string, object> delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", type } });
         if (isStock)
         {
-            // params had type omitted above - restore it so the next cycle routes back here
             delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", "stock" } });
         }
         else if ((isPortfolioMargin == true))
         {
-            delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "portfolioMargin", true } });
+            delayParams = this.extend(paramsOmitted, new Dictionary<string, object>() { { "type", type }, { "portfolioMargin", true } });
         }
         for (int i = 0; i < (clients).Count; i++)
         {

@@ -1956,30 +1956,38 @@ pub trait ExchangeBase:
 
     fn safe_market_structure(&self, optional_args: &[Value]) -> Dict {
         let mut market = get_arg(optional_args, 0, Value::Null);
-        let mut cleanStructure: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(33); __m.insert("id".to_string(), Value::Null); __m.insert("lowercaseId".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::Null); __m.insert("quoteId".to_string(), Value::Null); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("index".to_string(), Value::Null); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("subType".to_string(), Value::Null); __m.insert("taker".to_string(), Value::Null); __m.insert("maker".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("amount".to_string(), Value::Null); __m.insert("price".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("marginModes".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cross".to_string(), Value::Null); __m.insert("isolated".to_string(), Value::Null); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::Null); __m };
-        if !matches!(&(market), Value::Null) {
-            let mut result: Dict = self.extend_t(Value::Map(cleanStructure), &[&(market)]);
-            // set undefined swap/future/etc
-            if self.safe_bool_k_opt(&(result), "spot", &[]).unwrap_or(false) {
-                if (self.safe_bool_k_opt(&(result), "contract", &[])).is_none() {
-                    { let __key = ("contract").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "swap", &[])).is_none() {
-                    { let __key = ("swap").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "future", &[])).is_none() {
-                    { let __key = ("future").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "option", &[])).is_none() {
-                    { let __key = ("option").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "index", &[])).is_none() {
-                    { let __key = ("index").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-            }
-            return result;
+        static MARKET_DEFAULTS: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::with_capacity(33); __m.insert("id".to_string(), Value::Null); __m.insert("lowercaseId".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::Null); __m.insert("quoteId".to_string(), Value::Null); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("index".to_string(), Value::Null); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("subType".to_string(), Value::Null); __m.insert("taker".to_string(), Value::Null); __m.insert("maker".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Null); __m.insert("marginModes".to_string(), Value::Null); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::Null); Arc::new(__m) });
+        let cleanStructure = MARKET_DEFAULTS.clone();
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        let mut result: Dict = (if matches!(&(market), Value::Null) { self.extend_t(cleanStructure, &[] as &[Value]) } else { self.extend_t(cleanStructure, &[&(market)]) });
+        if ((matches!(&(market), Value::Null)) || (!((market).as_map().is_some_and(|m| m.contains_key("precision"))))) {
+            { let __key = ("precision").to_string(); let __item = Value::Dict({ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::with_capacity(5); __m.insert("amount".to_string(), Value::Null); __m.insert("price".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); Arc::new(__m) }); DEFAULT.clone() }); Arc::make_mut(&mut result).insert(__key, __item); }
         }
-        return self.extend_t(Value::Map(cleanStructure), &[] as &[Value]);
+        if ((matches!(&(market), Value::Null)) || (!((market).as_map().is_some_and(|m| m.contains_key("limits"))))) {
+            { let __key = ("limits").to_string(); let __item = Value::Dict({ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) }); DEFAULT.clone() }); Arc::make_mut(&mut result).insert(__key, __item); }
+        }
+        if ((matches!(&(market), Value::Null)) || (!((market).as_map().is_some_and(|m| m.contains_key("marginModes"))))) {
+            { let __key = ("marginModes").to_string(); let __item = Value::Dict({ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::new(); __m.insert("cross".to_string(), Value::Null); __m.insert("isolated".to_string(), Value::Null); Arc::new(__m) }); DEFAULT.clone() }); Arc::make_mut(&mut result).insert(__key, __item); }
+        }
+        if self.safe_bool_k_opt(&(result), "spot", &[]).unwrap_or(false) {
+            // The merged structure already contains these keys, so check their types directly.
+            if !(matches!((result).get("contract").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("contract").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("swap").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("swap").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("future").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("future").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("option").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("option").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("index").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("index").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+        }
+        return result;
     }
 
     fn set_markets(&mut self, mut markets: Value, optional_args: &[Value]) -> Value {

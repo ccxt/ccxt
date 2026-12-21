@@ -155,6 +155,17 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
     return defaultVal !== undefined ? { name, type, defaultVal } : { name, type };
 }
 
+const EXCHANGE_SUBCLASS_BASES: Record<string, string> = {
+    dydx: 'DydxExchange',
+    bydfi: 'BydfiExchange',
+    mexc: 'MexcExchange',
+    paradex: 'StarknetExchange',
+    extended: 'StarknetExchange',
+    apex: 'ZklinkExchange',
+};
+
+const EXCHANGE_SUBCLASS_NAMES = new Set<string>(Object.values(EXCHANGE_SUBCLASS_BASES));
+
 let cachedBaseContracts: LoadedBaseContracts | null = null;
 
 export function invalidateBaseContracts(): void {
@@ -171,6 +182,14 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
     const exchangeOnlyReturns = new Map<string, string>();
     const predictionOnlyReturns = new Map<string, string>();
 
+    const exchangeSubclassesDir = path.resolve(cwd, 'cs/ccxt/base/exchanges');
+    const exchangeSubclassFiles = fs.existsSync(exchangeSubclassesDir)
+        ? fs.readdirSync(exchangeSubclassesDir)
+            .filter((f) => f.endsWith('.cs'))
+            .sort()
+            .map((f) => `cs/ccxt/base/exchanges/${f}`)
+        : [];
+
     const baseFiles = [
         'cs/ccxt/base/Exchange.cs',
         ...handWrittenOnly ? [] : ['cs/ccxt/base/Exchange.BaseMethods.cs', 'cs/ccxt/base/Exchange.TradingMethods.cs'],
@@ -186,6 +205,7 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
         'cs/ccxt/base/Exchange.Generic.cs',
         'cs/ccxt/base/Exchange.Lighter.cs',
         'cs/ccxt/ws/Exchange.WsBridge.cs',
+        ...exchangeSubclassFiles,
         ...handWrittenOnly ? [] : ['cs/ccxt/base/PredictionExchange.cs'],
     ];
 
@@ -206,7 +226,8 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
                 curClass = cm[1];
                 continue;
             }
-            if (curClass !== 'BaseExchange' && curClass !== 'Exchange' && curClass !== 'PredictionExchange') {
+            const isExchangeSubclass = EXCHANGE_SUBCLASS_NAMES.has(curClass);
+            if (curClass !== 'BaseExchange' && curClass !== 'Exchange' && curClass !== 'PredictionExchange' && !isExchangeSubclass) {
                 continue;
             }
             if (!/^\s+(?:public\s+|internal\s+\()/.test(line) || /\b(?:class|struct|interface|delegate|static|const)\b/.test(line)) {
@@ -229,9 +250,12 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
             const isAsync = mods.includes('async') || returnType === 'Task' || returnType.startsWith('Task<');
             const isVirtualOrOverride = /\b(?:virtual|override)\b/.test(mods);
             const key = lcFirst(csName);
-            const retMap = curClass === 'PredictionExchange'
-                ? predictionOnlyReturns
-                : (curClass === 'Exchange' ? exchangeOnlyReturns : baseExchangeReturns);
+            let retMap = baseExchangeReturns;
+            if (curClass === 'PredictionExchange') {
+                retMap = predictionOnlyReturns;
+            } else if (curClass === 'Exchange' || isExchangeSubclass) {
+                retMap = exchangeOnlyReturns;
+            }
             if (!retMap.has(key)) {
                 retMap.set(key, returnType);
             }
@@ -243,9 +267,12 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
                 isAsync,
                 params: splitCSharpParamList(paramsRaw).map(parseCSharpParam),
             };
-            const vMap = curClass === 'PredictionExchange'
-                ? predictionOnlyVirtuals
-                : (curClass === 'Exchange' ? exchangeOnlyVirtuals : baseExchangeVirtuals);
+            let vMap = baseExchangeVirtuals;
+            if (curClass === 'PredictionExchange') {
+                vMap = predictionOnlyVirtuals;
+            } else if (curClass === 'Exchange' || isExchangeSubclass) {
+                vMap = exchangeOnlyVirtuals;
+            }
             let arr = vMap.get(key);
             if (!arr) {
                 arr = [];
@@ -1698,7 +1725,7 @@ export class CSharpPrinter implements IRPrinter {
         const parent = cls.superClass;
         const restParent = this.isWs && parent?.endsWith('Rest');
         const venue = restParent ? parent!.slice(0, -4) : parent;
-        if (venue && venue !== 'Exchange' && venue !== 'PredictionExchange' && this.cores) {
+        if (venue && venue !== 'Exchange' && venue !== 'PredictionExchange' && !EXCHANGE_SUBCLASS_NAMES.has(venue) && this.cores) {
             if (venue !== cls.name) this.cores.venueParents[cls.name] = venue;
             const ws = this.isWs && !restParent;
             const key = `${ws}:${this.isPrediction}:${venue}`;
@@ -2290,7 +2317,7 @@ export class CSharpPrinter implements IRPrinter {
     private loadImplicitApiReturns(exchangeId: string, superClass?: string): void {
         this.implicitApiReturns.clear();
         const idsToLoad: string[] = [];
-        if (superClass && superClass !== 'Exchange' && superClass !== 'PredictionExchange') {
+        if (superClass && superClass !== 'Exchange' && superClass !== 'PredictionExchange' && !EXCHANGE_SUBCLASS_NAMES.has(superClass)) {
             const supId = superClass.endsWith('Rest') ? superClass.slice(0, -4) : superClass;
             if (supId !== exchangeId) idsToLoad.push(supId);
         }
@@ -2325,7 +2352,10 @@ export class CSharpPrinter implements IRPrinter {
             const parentCs = parentRaw === 'Exchange' ? 'PredictionExchange' : parentRaw;
             lines.push(`public partial class ${cls.name} : ${parentCs}`);
         } else {
-            const parentCs = cls.superClass ?? 'Exchange';
+            const parentRaw = cls.superClass ?? 'Exchange';
+            const parentCs = parentRaw === 'Exchange'
+                ? (EXCHANGE_SUBCLASS_BASES[cls.name] ?? 'Exchange')
+                : parentRaw;
             lines.push(`public partial class ${cls.name} : ${parentCs}`);
         }
         lines.push('{');
