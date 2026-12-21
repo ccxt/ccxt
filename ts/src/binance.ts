@@ -4147,9 +4147,9 @@ export default class binance extends Exchange {
                 for (let j = 0; j < marketsLength; j++) {
                     const market = marketsList[j];
                     const marketType = this.safeString (market, 'type');
-                    const isLinear = this.safeBool (market, 'linear');
-                    const isActive = this.safeBool (market, 'active');
-                    if ((isLinear === true) && (isActive === true) && ((marketType === 'swap') || (marketType === 'future'))) {
+                    const isLinear = this.safeBool (market, 'linear', false);
+                    const isActive = this.safeBool (market, 'active', false);
+                    if (isLinear && isActive && ((marketType === 'swap') || (marketType === 'future'))) {
                         const settle = this.safeString (market, 'settle');
                         if ((settle !== undefined) && !this.inArray (settle, linearSettles)) {
                             linearSettles.push (settle);

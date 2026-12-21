@@ -3560,7 +3560,8 @@ export default class binance extends binanceRest {
         const marketType = this.safeString (subscription, 'type');
         const result = this.safeDict (message, 'result', {});
         // spot passes no type, so its output is unchanged
-        const parsedBalances = this.parseBalanceCustom (result, (marketType === 'spot') ? undefined : marketType);
+        const balanceType = (marketType === 'spot') ? undefined : marketType;
+        const parsedBalances = this.parseBalanceCustom (result, balanceType);
         client.resolve (parsedBalances, messageHash);
     }
 
