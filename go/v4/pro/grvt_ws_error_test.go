@@ -134,6 +134,32 @@ func TestGrvtHandleErrorMessageRejectsMultiSymbolSubscriptionOnce(t *testing.T) 
 	}
 }
 
+// Repeated selectors share a future. Rejecting it twice would store a stale
+// rejection that immediately fails the next watch, even after resubscribing.
+func TestGrvtHandleErrorMessageDoesNotRetainDuplicateRejection(t *testing.T) {
+	ex := NewGrvt(map[string]any{})
+	client := ex.Client("wss://unused.invalid/ws")
+	client.SubscriptionSet(btcSubscription, map[string]any{
+		"id":            int64(7),
+		"messageHashes": []string{btcMessageHash, btcMessageHash},
+	})
+	future := client.Future(btcMessageHash)
+	if !ex.HandleErrorMessage(client, grvtErrorFrame(7)) {
+		t.Fatal("expected the error frame to be handled")
+	}
+	select {
+	case result := <-future:
+		if result.Err == nil {
+			t.Fatal("expected the matching subscription to be rejected")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("watching future was not rejected")
+	}
+	if rejections := client.GetRejections(); len(rejections) != 0 {
+		t.Fatalf("duplicate rejection would fail the next watch: %v", rejections)
+	}
+}
+
 // TestGrvtHandleErrorMessageIgnoresNonErrorFrames guards the handler's existing
 // contract: a frame without an "error" object is not handled.
 func TestGrvtHandleErrorMessageIgnoresNonErrorFrames(t *testing.T) {

@@ -995,16 +995,21 @@ export default class grvt extends grvtRest {
                     const subscriptionKeys = Object.keys (client.subscriptions);
                     for (let i = 0; i < subscriptionKeys.length; i++) {
                         const subscriptionHash = subscriptionKeys[i];
-                        const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');
+                        const subscription = this.safeDict (client.subscriptions, subscriptionHash);
+                        const subscriptionId = this.safeString (subscription, 'id');
                         if (id === subscriptionId) {
                             if (!handled) {
                                 // the subscription key is the venue's raw selector, while the
                                 // watchers await the message hashes recorded at subscribe time;
                                 // a multi-symbol subscribe shares one id across its raw hashes,
                                 // so reject the shared message hashes once
-                                const messageHashes = this.safeList (client.subscriptions[subscriptionHash], 'messageHashes', []);
+                                const messageHashes = this.safeList (subscription, 'messageHashes', []);
                                 for (let j = 0; j < messageHashes.length; j++) {
-                                    client.reject (e, messageHashes[j]);
+                                    const messageHash = this.safeString (messageHashes, j, '');
+                                    // Rejecting an already settled or repeated hash would fail the next watch.
+                                    if (messageHash in client.futures) {
+                                        client.reject (e, messageHash);
+                                    }
                                 }
                                 handled = true;
                             }
