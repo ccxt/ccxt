@@ -89,7 +89,7 @@ class blofin(Exchange, ImplicitAPI):
                 'fetchFundingRateHistory': True,
                 'fetchFundingRates': False,
                 'fetchGreeks': False,
-                'fetchIndexOHLCV': False,
+                'fetchIndexOHLCV': True,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
                 'fetchL3OrderBook': False,
@@ -102,7 +102,7 @@ class blofin(Exchange, ImplicitAPI):
                 'fetchMarginModes': False,
                 'fetchMarketLeverageTiers': True,
                 'fetchMarkets': True,
-                'fetchMarkOHLCV': False,
+                'fetchMarkOHLCV': True,
                 'fetchMySettlementHistory': False,
                 'fetchMyTrades': True,
                 'fetchOHLCV': True,
@@ -1267,6 +1267,8 @@ class blofin(Exchange, ImplicitAPI):
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://blofin.com/docs#get-candlesticks
+        https://docs.blofin.com/index.html#get-mark-price-candlesticks
+        https://docs.blofin.com/index.html#get-index-candlesticks
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
@@ -1274,14 +1276,13 @@ class blofin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
+        :param str [params.price]: "mark" or "index" for mark price and index price candles
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        paginate = False
-        query = {}
         paginate, query = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, query, 100)
@@ -1298,9 +1299,18 @@ class blofin(Exchange, ImplicitAPI):
         until = self.safe_integer(query, 'until')
         if until is not None:
             request['after'] = until
-            query = self.omit(query, 'until')
-        response = self.publicGetMarketCandles(self.extend(request, query))
-        data = self.safe_list(response, 'data', [])
+        price = self.safe_string(query, 'price')
+        requestParams = self.extend(request, self.omit(query, ['until', 'price']))
+        data = []
+        if price == 'mark':
+            markResponse = self.publicGetMarketMarkPriceCandles(requestParams)
+            data = self.safe_list(markResponse, 'data', [])
+        elif price == 'index':
+            indexResponse = self.publicGetMarketIndexCandles(requestParams)
+            data = self.safe_list(indexResponse, 'data', [])
+        else:
+            response = self.publicGetMarketCandles(requestParams)
+            data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limitResolved)
 
     def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
@@ -3442,6 +3452,7 @@ class blofin(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
             'marginMode': marginMode,
+            'brokerId': self.safe_string(self.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         }
         if clientOrderId is not None:
             request['clientOrderId'] = clientOrderId

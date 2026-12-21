@@ -152,7 +152,7 @@ impl Gemini {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -183,7 +183,7 @@ impl Gemini {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut trades: Option<Cache> = Option::<Cache>::from(self.helper_for_watch_multiple_construct("trades", Some(&(symbols)), &(params)).await);
             let mut first: Option<Dict> = self.safe_dict_or_o((if let Some(__x) = (trades).as_ref() { Value::from(__x) } else { Value::Null }), &(0i64), Value::Null);
@@ -221,7 +221,7 @@ impl Gemini {
         //        "makerSide": "bid"
         //    }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(trade, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(trade, "timestamp");
         let mut id: Option<String> = self.safe_string2_opt(trade, Value::from("event_id"), Value::from("tid"), &[]);
         let mut priceString: Option<String> = self.safe_string_k_opt(trade, "price", &[]);
         let mut amountString: Option<String> = self.safe_string2_opt(trade, Value::from("quantity"), Value::from("amount"), &[]);
@@ -253,7 +253,7 @@ impl Gemini {
         //
         let mut trade: Dict = self.parse_ws_trade(message, None);
         let mut symbol: String = self.safe_string_k_opt(&(trade), "symbol", &[]).unwrap_or_default();
-        let tradesLimit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+        let tradesLimit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
         let mut stored: Option<Cache> = None;
         if self.trades.has(&(symbol)) {
             stored = self.trades.lookup(&(symbol));
@@ -311,7 +311,7 @@ impl Gemini {
         let mut trades: Option<List> = self.safe_list_k_o(message, "trades");
         if (trades).is_some() {
             let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
-            let tradesLimit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let tradesLimit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             if !(self.trades.has(&(symbol))) {
                 { let __key = &(symbol); let __cache = ArrayCache::new(tradesLimit); CacheStore::put(&mut self.trades, __key, __cache); }
             }
@@ -332,7 +332,7 @@ impl Gemini {
     }
 
     pub fn handle_trades_for_multidata(&mut self, client: &ClientHandle, trades: &List, mut timestamp: Option<i64>) {
-        let tradesLimit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+        let tradesLimit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
         let mut storesForSymbols: IndexMap<String, Value> = IndexMap::new();
         {
             let mut i: i64 = 0i64;
@@ -375,7 +375,7 @@ impl Gemini {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -438,7 +438,7 @@ impl Gemini {
         }
         let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), &(symbol), Value::Null);
         if !((symbolOhlcvs).contains_key((timeframe).as_deref().unwrap_or(""))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
             { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
@@ -462,7 +462,7 @@ impl Gemini {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -507,7 +507,7 @@ impl Gemini {
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                     let mut delta: List = (if let Value::Arr(__a) = { let __i = i; if __i >= 0 { (changes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { Arc::clone(__a) } else { List::default() });
-                    let mut bidAsk: Vec<Value> = vec![Value::from(self.safe_number(&(delta), Value::from(1i64), &[]).as_f64()), Value::from(self.safe_number(&(delta), Value::from(2i64), &[]).as_f64())];
+                    let mut bidAsk: Vec<Value> = vec![Value::from(self.safe_number_f64(&(delta), Value::from(1i64))), Value::from(self.safe_number_f64(&(delta), Value::from(2i64)))];
                     if (((self.safe_string_opt(&(delta), &(0i64), &[])).as_deref()) == Some("buy")) {
                         bidsSnapshot.push(Value::Array(bidAsk));
                     } else {
@@ -527,8 +527,8 @@ impl Gemini {
             let mut __first_6 = true;
             while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
                 let mut delta: List = (if let Value::Arr(__a) = { let __i = i; if __i >= 0 { (changes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { Arc::clone(__a) } else { List::default() });
-                let price: Option<f64> = self.safe_number(&(delta), Value::from(1i64), &[]).as_f64();
-                let size: Option<f64> = self.safe_number(&(delta), Value::from(2i64), &[]).as_f64();
+                let price: Option<f64> = self.safe_number_f64(&(delta), Value::from(1i64));
+                let size: Option<f64> = self.safe_number_f64(&(delta), Value::from(2i64));
                 if (((self.safe_string_opt(&(delta), &(0i64), &[])).as_deref()) == Some("buy")) {
                     let mut bids: Side = Side::of((orderbook).book_field("bids"));
                     { (bids).store(price, size); };
@@ -546,7 +546,7 @@ impl Gemini {
     pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut orderbook: Option<Book> = Option::<Book>::from(self.helper_for_watch_multiple_construct("orderbook", Some(&(symbols)), &(params)).await);
             return BookSlot::limit(&mut orderbook);
@@ -555,7 +555,7 @@ impl Gemini {
 
     pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return self.helper_for_watch_multiple_construct("bidsasks", (symbols).as_ref(), &(params)).await;
         }).await?))
@@ -612,12 +612,12 @@ impl Gemini {
             while { if !__first_4 { i += __step_3; } __first_4 = false; i < __end_2 } {
                 let mut entry: Option<Dict> = self.safe_dict_or_o(rawBidAskChanges, &(i), Value::Null);
                 let mut rawSide: Option<String> = self.safe_string_k_opt(&(entry), "side", &[]);
-                let price: Option<f64> = self.safe_number_k(&(entry), "price", &[]).as_f64();
+                let price: Option<f64> = self.safe_number_k_f64(&(entry), "price");
                 let mut sizeString: Option<String> = self.safe_string_k_opt(&(entry), "remaining", &[]);
                 if (Precise::stringEq(&(sizeString), "0")).as_bool().unwrap_or(false) {
                     continue;
                 }
-                let size: Option<f64> = self.parse_number(&(sizeString), &[]).as_f64();
+                let size: Option<f64> = self.parse_number_f64(&(sizeString));
                 if (((rawSide).as_deref()) == Some("bid")) {
                     { let __key = ("bid").to_string(); let __item = Value::from(price); Arc::make_mut(&mut currentBidAsk).insert(__key, __item); }
                     { let __key = ("bidVolume").to_string(); let __item = Value::from(size); Arc::make_mut(&mut currentBidAsk).insert(__key, __item); }
@@ -728,8 +728,8 @@ impl Gemini {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut entry: Option<Dict> = self.safe_dict_or_o(rawOrderBookChanges, &(i), Value::Null);
-                let price: Option<f64> = self.safe_number_k(&(entry), "price", &[]).as_f64();
-                let size: Option<f64> = self.safe_number_k(&(entry), "remaining", &[]).as_f64();
+                let price: Option<f64> = self.safe_number_k_f64(&(entry), "price");
+                let size: Option<f64> = self.safe_number_k_f64(&(entry), "remaining");
                 let mut rawSide: Option<String> = self.safe_string_k_opt(&(entry), "side", &[]);
                 if (((rawSide).as_deref()) == Some("bid")) {
                     { (bids).store(price, size); };
@@ -792,7 +792,7 @@ impl Gemini {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut wsUrl: Option<String> = (KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")).as_text().map(Cow::into_owned);
             if (wsUrl).is_none() {
@@ -873,7 +873,7 @@ impl Gemini {
         //
         let mut messageHash: String = ("orders").to_string();
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut orders: Option<Cache> = (self.orders).clone();
@@ -912,7 +912,7 @@ impl Gemini {
         //         "socket_sequence": 139
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(order, "timestampms", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(order, "timestampms");
         let mut status: Option<String> = self.safe_string_k_opt(order, "type", &[]);
         let mut marketId: Option<String> = self.safe_string_k_opt(order, "symbol", &[]);
         let mut typeId: Option<String> = self.safe_string_k_opt(order, "order_type", &[]);
@@ -927,7 +927,7 @@ impl Gemini {
             timeInForce = ("PO").to_string();
             postOnly = true;
         }
-        return { let __arg_1: Dict = { let mut __m = IndexMap::with_capacity(21); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(order, "order_id", &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(order, "client_order_id", &[]))); __m.insert("info".to_string(), Value::from(order)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(self.parse_ws_order_status((status).as_deref()))); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned))); __m.insert("type".to_string(), Value::from(self.parse_ws_order_type((typeId).as_deref()))); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), Value::from(postOnly)); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(order, "side", &[]))); __m.insert("price".to_string(), Value::from(self.safe_number_k(order, "price", &[]).as_f64())); __m.insert("stopPrice".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(self.safe_number_k(order, "avg_execution_price", &[]).as_f64())); __m.insert("cost".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(self.safe_number_k(order, "original_amount", &[]).as_f64())); __m.insert("filled".to_string(), Value::from(self.safe_number_k(order, "executed_amount", &[]).as_f64())); __m.insert("remaining".to_string(), Value::from(self.safe_number_k(order, "remaining_amount", &[]).as_f64())); __m.insert("fee".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Null); Arc::new(__m) }; self.safe_order(__arg_1, market) };
+        return { let __arg_1: Dict = { let mut __m = IndexMap::with_capacity(21); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(order, "order_id", &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(order, "client_order_id", &[]))); __m.insert("info".to_string(), Value::from(order)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(self.parse_ws_order_status((status).as_deref()))); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned))); __m.insert("type".to_string(), Value::from(self.parse_ws_order_type((typeId).as_deref()))); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), Value::from(postOnly)); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(order, "side", &[]))); __m.insert("price".to_string(), Value::from(self.safe_number_k_f64(order, "price"))); __m.insert("stopPrice".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(self.safe_number_k_f64(order, "avg_execution_price"))); __m.insert("cost".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(self.safe_number_k_f64(order, "original_amount"))); __m.insert("filled".to_string(), Value::from(self.safe_number_k_f64(order, "executed_amount"))); __m.insert("remaining".to_string(), Value::from(self.safe_number_k_f64(order, "remaining_amount"))); __m.insert("fee".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Null); Arc::new(__m) }; self.safe_order(__arg_1, market) };
     }
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
@@ -1006,8 +1006,8 @@ impl Gemini {
         }
         // handle multimarketdata
         if (((type_var).as_str()) == ("update")) {
-            let ts: i64 = self.safe_integer_k(message, "timestampms", &[]).as_i64().unwrap_or(self.milliseconds());
-            let eventId: Option<i64> = self.safe_integer_k(message, "eventId", &[]).as_i64();
+            let ts: i64 = self.safe_integer_k_i64(message, "timestampms").unwrap_or(self.milliseconds());
+            let eventId: Option<i64> = self.safe_integer_k_i64(message, "eventId");
             let mut events: Option<List> = self.safe_list_k_o(message, "events");
             if (events).is_none() {
                 return;

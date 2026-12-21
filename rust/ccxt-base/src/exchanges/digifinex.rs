@@ -233,13 +233,13 @@ impl DerefMut for Digifinex {
 
 impl Digifinex {
     pub fn describe(&self) -> Dict {
-        return self.deep_extend_t(self.super_describe(), &[&({ let mut __m = IndexMap::with_capacity(15); __m.insert("id".to_string(), Value::from("digifinex")); __m.insert("name".to_string(), Value::from("DigiFinex")); __m.insert("countries".to_string(), Value::Arr(Arc::new(vec![Value::from("SG")]))); __m.insert("version".to_string(), Value::from("v3")); __m.insert("rateLimit".to_string(), Value::from(900i64)); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(76); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(true)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("addMargin".to_string(), Value::from(true)); __m.insert("cancelOrder".to_string(), Value::from(true)); __m.insert("cancelOrders".to_string(), Value::from(true)); __m.insert("cancelOrdersForSymbols".to_string(), Value::from(true)); __m.insert("createMarketBuyOrderWithCost".to_string(), Value::from(true)); __m.insert("createMarketOrderWithCost".to_string(), Value::from(false)); __m.insert("createMarketSellOrderWithCost".to_string(), Value::from(false)); __m.insert("createOrder".to_string(), Value::from(true)); __m.insert("createOrders".to_string(), Value::from(true)); __m.insert("createPostOnlyOrder".to_string(), Value::from(true)); __m.insert("createReduceOnlyOrder".to_string(), Value::from(true)); __m.insert("createStopLimitOrder".to_string(), Value::from(false)); __m.insert("createStopMarketOrder".to_string(), Value::from(false)); __m.insert("createStopOrder".to_string(), Value::from(false)); __m.insert("fetchBalance".to_string(), Value::from(true)); __m.insert("fetchBorrowInterest".to_string(), Value::from(true)); __m.insert("fetchBorrowRateHistories".to_string(), Value::from(false)); __m.insert("fetchBorrowRateHistory".to_string(), Value::from(false)); __m.insert("fetchCrossBorrowRate".to_string(), Value::from(true)); __m.insert("fetchCrossBorrowRates".to_string(), Value::from(true)); __m.insert("fetchCurrencies".to_string(), Value::from(true)); __m.insert("fetchDepositAddress".to_string(), Value::from(true)); __m.insert("fetchDepositAddresses".to_string(), Value::from(false)); __m.insert("fetchDepositAddressesByNetwork".to_string(), Value::from(false)); __m.insert("fetchDeposits".to_string(), Value::from(true)); __m.insert("fetchDepositWithdrawFee".to_string(), Value::from("emulated")); __m.insert("fetchDepositWithdrawFees".to_string(), Value::from(true)); __m.insert("fetchFundingHistory".to_string(), Value::from(true)); __m.insert("fetchFundingInterval".to_string(), Value::from(true)); __m.insert("fetchFundingIntervals".to_string(), Value::from(false)); __m.insert("fetchFundingRate".to_string(), Value::from(true)); __m.insert("fetchFundingRateHistory".to_string(), Value::from(true)); __m.insert("fetchFundingRates".to_string(), Value::from(false)); __m.insert("fetchIndexOHLCV".to_string(), Value::from(false)); __m.insert("fetchIsolatedBorrowRate".to_string(), Value::from(false)); __m.insert("fetchIsolatedBorrowRates".to_string(), Value::from(false)); __m.insert("fetchLedger".to_string(), Value::from(true)); __m.insert("fetchLeverage".to_string(), Value::from(false)); __m.insert("fetchLeverageTiers".to_string(), Value::from(true)); __m.insert("fetchMarginMode".to_string(), Value::from(false)); __m.insert("fetchMarketLeverageTiers".to_string(), Value::from(true)); __m.insert("fetchMarkets".to_string(), Value::from(true)); __m.insert("fetchMarkOHLCV".to_string(), Value::from(false)); __m.insert("fetchMyTrades".to_string(), Value::from(true)); __m.insert("fetchOHLCV".to_string(), Value::from(true)); __m.insert("fetchOpenOrders".to_string(), Value::from(true)); __m.insert("fetchOrder".to_string(), Value::from(true)); __m.insert("fetchOrderBook".to_string(), Value::from(true)); __m.insert("fetchOrders".to_string(), Value::from(true)); __m.insert("fetchPosition".to_string(), Value::from(true)); __m.insert("fetchPositionMode".to_string(), Value::from(false)); __m.insert("fetchPositions".to_string(), Value::from(true)); __m.insert("fetchPositionsRisk".to_string(), Value::from(false)); __m.insert("fetchPremiumIndexOHLCV".to_string(), Value::from(false)); __m.insert("fetchStatus".to_string(), Value::from(true)); __m.insert("fetchTicker".to_string(), Value::from(true)); __m.insert("fetchTickers".to_string(), Value::from(true)); __m.insert("fetchTime".to_string(), Value::from(true)); __m.insert("fetchTrades".to_string(), Value::from(true)); __m.insert("fetchTradingFee".to_string(), Value::from(true)); __m.insert("fetchTradingFees".to_string(), Value::from(false)); __m.insert("fetchTransfers".to_string(), Value::from(true)); __m.insert("fetchWithdrawals".to_string(), Value::from(true)); __m.insert("reduceMargin".to_string(), Value::from(true)); __m.insert("setLeverage".to_string(), Value::from(true)); __m.insert("setMargin".to_string(), Value::from(false)); __m.insert("setMarginMode".to_string(), Value::from(true)); __m.insert("setPositionMode".to_string(), Value::from(false)); __m.insert("transfer".to_string(), Value::from(true)); __m.insert("withdraw".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("timeframes".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("1m".to_string(), Value::from("1")); __m.insert("5m".to_string(), Value::from("5")); __m.insert("15m".to_string(), Value::from("15")); __m.insert("30m".to_string(), Value::from("30")); __m.insert("1h".to_string(), Value::from("60")); __m.insert("4h".to_string(), Value::from("240")); __m.insert("12h".to_string(), Value::from("720")); __m.insert("1d".to_string(), Value::from("1D")); __m.insert("1w".to_string(), Value::from("1W")); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/51840849/87443315-01283a00-c5fe-11ea-8628-c2a0feaf07ac.jpg")); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("rest".to_string(), Value::from("https://openapi.digifinex.com")); Arc::new(__m) })); __m.insert("www".to_string(), Value::from("https://www.digifinex.com")); __m.insert("doc".to_string(), Value::Arr(Arc::new(vec![Value::from("https://docs.digifinex.com")]))); __m.insert("fees".to_string(), Value::from("https://digifinex.zendesk.com/hc/en-us/articles/360000328422-Fee-Structure-on-DigiFinex")); __m.insert("referral".to_string(), Value::from("https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp")); Arc::new(__m) })); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(13); __m.insert("{market}/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("kline".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/currencies".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("markets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("order_book".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("ping".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("time".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trades/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("ticker".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("currencies".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(12); __m.insert("public/api_weight".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/candles".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/candles_history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/depth".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/funding_rate".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/funding_rate_history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/instrument".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/instruments".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/ticker".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/tickers".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/time".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(23); __m.insert("{market}/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/mytrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/detail".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/assets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/mytrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/positions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("otc/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/assets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/mytrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("deposit/address".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("deposit/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("withdraw/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("post".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(11); __m.insert("{market}/order/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/batch_new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/position/close".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("withdraw/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("withdraw/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("account/balance".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/positions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/finance_record".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/trading_fee_rate".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/transfer_record".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/funding_fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/history_orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/history_trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/open_orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/order_info".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("post".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(19); __m.insert("account/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/position_mode".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/position_margin".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/batch_cancel_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/batch_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/cancel_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/order_place".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/sponsor_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/close_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/cancel_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/user_center_current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/user_center_history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/expert_current_open_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/add_algo".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/cancel_algo".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/account_available".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/plan_task".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/instrument_list".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("features".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("default".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("sandbox".to_string(), Value::from(false)); __m.insert("createOrder".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(15); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("triggerPrice".to_string(), Value::from(false)); __m.insert("triggerPriceType".to_string(), Value::Null); __m.insert("triggerDirection".to_string(), Value::from(false)); __m.insert("stopLossPrice".to_string(), Value::from(false)); __m.insert("takeProfitPrice".to_string(), Value::from(false)); __m.insert("attachedStopLossTakeProfit".to_string(), Value::Null); __m.insert("timeInForce".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("IOC".to_string(), Value::from(false)); __m.insert("FOK".to_string(), Value::from(false)); __m.insert("PO".to_string(), Value::from(true)); __m.insert("GTD".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("hedged".to_string(), Value::from(false)); __m.insert("selfTradePrevention".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("leverage".to_string(), Value::from(false)); __m.insert("marketBuyByCost".to_string(), Value::from(false)); __m.insert("marketBuyRequiresPrice".to_string(), Value::from(false)); __m.insert("iceberg".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("createOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("max".to_string(), Value::from(10i64)); Arc::new(__m) })); __m.insert("fetchMyTrades".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("limit".to_string(), Value::from(500i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(30i64)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOrder".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("marketType".to_string(), Value::from(true)); __m.insert("symbolRequired".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("fetchOpenOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("limit".to_string(), Value::Null); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("limit".to_string(), Value::from(100i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(30i64)); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchClosedOrders".to_string(), Value::Null); __m.insert("fetchOHLCV".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(500i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("default")); Arc::new(__m) })); __m.insert("forDerivatives".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("extends".to_string(), Value::from("default")); __m.insert("createOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("max".to_string(), Value::from(20i64)); __m.insert("marginMode".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchMyTrades".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::from(100i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(100000i64)); Arc::new(__m) })); __m.insert("fetchOrder".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("marginMode".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOpenOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::from(100i64)); Arc::new(__m) })); __m.insert("fetchOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("daysBack".to_string(), Value::from(100000i64)); Arc::new(__m) })); __m.insert("fetchOHLCV".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(100i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("linear".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("forDerivatives")); Arc::new(__m) })); __m.insert("inverse".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("forDerivatives")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("future".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("trading".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::from(true)); __m.insert("percentage".to_string(), Value::from(true)); __m.insert("maker".to_string(), Value::from(self.parse_number("0.002", &[]).as_f64())); __m.insert("taker".to_string(), Value::from(self.parse_number("0.002", &[]).as_f64())); Arc::new(__m) })); Arc::new(__m) })); __m.insert("precisionMode".to_string(), Value::from(TICK_SIZE)); __m.insert("exceptions".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(48); __m.insert("10001".to_string(), Value::from("BadRequest")); __m.insert("10002".to_string(), Value::from("AuthenticationError")); __m.insert("10003".to_string(), Value::from("AuthenticationError")); __m.insert("10004".to_string(), Value::from("BadRequest")); __m.insert("10005".to_string(), Value::from("DDoSProtection")); __m.insert("10006".to_string(), Value::from("PermissionDenied")); __m.insert("10007".to_string(), Value::from("PermissionDenied")); __m.insert("10008".to_string(), Value::from("InvalidNonce")); __m.insert("10009".to_string(), Value::from("NetworkError")); __m.insert("10011".to_string(), Value::from("AccountSuspended")); __m.insert("20001".to_string(), Value::from("PermissionDenied")); __m.insert("20002".to_string(), Value::from("PermissionDenied")); __m.insert("20003".to_string(), Value::from("InvalidOrder")); __m.insert("20007".to_string(), Value::from("InvalidOrder")); __m.insert("20008".to_string(), Value::from("InvalidOrder")); __m.insert("20009".to_string(), Value::from("InvalidOrder")); __m.insert("20010".to_string(), Value::from("InvalidOrder")); __m.insert("20011".to_string(), Value::from("InsufficientFunds")); __m.insert("20012".to_string(), Value::from("BadRequest")); __m.insert("20013".to_string(), Value::from("InvalidOrder")); __m.insert("20014".to_string(), Value::from("BadRequest")); __m.insert("20015".to_string(), Value::from("BadRequest")); __m.insert("20018".to_string(), Value::from("PermissionDenied")); __m.insert("20019".to_string(), Value::from("BadSymbol")); __m.insert("20020".to_string(), Value::from("DDoSProtection")); __m.insert("50000".to_string(), Value::from("ExchangeError")); __m.insert("20021".to_string(), Value::from("BadRequest")); __m.insert("20022".to_string(), Value::from("BadRequest")); __m.insert("20023".to_string(), Value::from("BadRequest")); __m.insert("20024".to_string(), Value::from("BadRequest")); __m.insert("20025".to_string(), Value::from("BadRequest")); __m.insert("20026".to_string(), Value::from("InsufficientFunds")); __m.insert("20027".to_string(), Value::from("PermissionDenied")); __m.insert("20028".to_string(), Value::from("PermissionDenied")); __m.insert("20029".to_string(), Value::from("PermissionDenied")); __m.insert("20030".to_string(), Value::from("BadRequest")); __m.insert("20032".to_string(), Value::from("PermissionDenied")); __m.insert("20033".to_string(), Value::from("BadRequest")); __m.insert("20034".to_string(), Value::from("PermissionDenied")); __m.insert("20035".to_string(), Value::from("PermissionDenied")); __m.insert("20036".to_string(), Value::from("ExchangeError")); __m.insert("20037".to_string(), Value::from("InvalidAddress")); __m.insert("20038".to_string(), Value::from("InvalidAddress")); __m.insert("20039".to_string(), Value::from("ExchangeError")); __m.insert("20040".to_string(), Value::from("RateLimitExceeded")); __m.insert("20041".to_string(), Value::from("PermissionDenied")); __m.insert("20042".to_string(), Value::from("BadSymbol")); __m.insert("400002".to_string(), Value::from("BadRequest")); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("defaultType".to_string(), Value::from("spot")); __m.insert("types".to_string(), Value::Arr(Arc::new(vec![Value::from("spot"), Value::from("margin"), Value::from("otc")]))); __m.insert("createMarketBuyOrderRequiresPrice".to_string(), Value::from(true)); __m.insert("accountsByType".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("1")); __m.insert("margin".to_string(), Value::from("2")); __m.insert("OTC".to_string(), Value::from("3")); Arc::new(__m) })); __m.insert("networks".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(28); __m.insert("ARBITRUM".to_string(), Value::from("Arbitrum")); __m.insert("AVALANCEC".to_string(), Value::from("AVAX-CCHAIN")); __m.insert("AVALANCEX".to_string(), Value::from("AVAX-XCHAIN")); __m.insert("BEP20".to_string(), Value::from("BEP20")); __m.insert("CARDANO".to_string(), Value::from("Cardano")); __m.insert("CELO".to_string(), Value::from("Celo")); __m.insert("CHILIZ".to_string(), Value::from("Chiliz")); __m.insert("COSMOS".to_string(), Value::from("COSMOS")); __m.insert("CRC20".to_string(), Value::from("Crypto.com")); __m.insert("DOGECOIN".to_string(), Value::from("DogeChain")); __m.insert("ERC20".to_string(), Value::from("ERC20")); __m.insert("ETHW".to_string(), Value::from("ETHW")); __m.insert("IOTA".to_string(), Value::from("MIOTA")); __m.insert("KLAYTN".to_string(), Value::from("KLAY")); __m.insert("METIS".to_string(), Value::from("MetisDAO")); __m.insert("MOONBEAM".to_string(), Value::from("GLMR")); __m.insert("MOONRIVER".to_string(), Value::from("Moonriver")); __m.insert("OPTIMISM".to_string(), Value::from("OPETH")); __m.insert("POLYGON".to_string(), Value::from("Polygon")); __m.insert("MATIC".to_string(), Value::from("Polygon")); __m.insert("RIPPLE".to_string(), Value::from("XRP")); __m.insert("SOL".to_string(), Value::from("SOL")); __m.insert("XLM".to_string(), Value::from("Stella")); __m.insert("TERRACLASSIC".to_string(), Value::from("TerraClassic")); __m.insert("TERRA".to_string(), Value::from("Terra")); __m.insert("TON".to_string(), Value::from("Ton")); __m.insert("TRC20".to_string(), Value::from("TRC20")); __m.insert("VECHAIN".to_string(), Value::from("Vechain")); Arc::new(__m) })); __m.insert("networksById".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("TRC20".to_string(), Value::from("TRC20")); __m.insert("TRX".to_string(), Value::from("TRC20")); __m.insert("BEP20".to_string(), Value::from("BEP20")); __m.insert("BSC".to_string(), Value::from("BEP20")); __m.insert("ERC20".to_string(), Value::from("ERC20")); __m.insert("ETH".to_string(), Value::from("ERC20")); __m.insert("Polygon".to_string(), Value::from("POLYGON")); __m.insert("Crypto.com".to_string(), Value::from("CRC20")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("commonCurrencies".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("BHT".to_string(), Value::from("Black House Test")); __m.insert("EPS".to_string(), Value::from("Epanus")); __m.insert("FREE".to_string(), Value::from("FreeRossDAO")); __m.insert("MBN".to_string(), Value::from("Mobilian Coin")); __m.insert("TEL".to_string(), Value::from("TEL666")); Arc::new(__m) })); Arc::new(__m) })]);
+        return self.deep_extend_t(self.super_describe(), &[&({ let mut __m = IndexMap::with_capacity(15); __m.insert("id".to_string(), Value::from("digifinex")); __m.insert("name".to_string(), Value::from("DigiFinex")); __m.insert("countries".to_string(), Value::Arr(Arc::new(vec![Value::from("SG")]))); __m.insert("version".to_string(), Value::from("v3")); __m.insert("rateLimit".to_string(), Value::from(900i64)); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(76); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(true)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("addMargin".to_string(), Value::from(true)); __m.insert("cancelOrder".to_string(), Value::from(true)); __m.insert("cancelOrders".to_string(), Value::from(true)); __m.insert("cancelOrdersForSymbols".to_string(), Value::from(true)); __m.insert("createMarketBuyOrderWithCost".to_string(), Value::from(true)); __m.insert("createMarketOrderWithCost".to_string(), Value::from(false)); __m.insert("createMarketSellOrderWithCost".to_string(), Value::from(false)); __m.insert("createOrder".to_string(), Value::from(true)); __m.insert("createOrders".to_string(), Value::from(true)); __m.insert("createPostOnlyOrder".to_string(), Value::from(true)); __m.insert("createReduceOnlyOrder".to_string(), Value::from(true)); __m.insert("createStopLimitOrder".to_string(), Value::from(false)); __m.insert("createStopMarketOrder".to_string(), Value::from(false)); __m.insert("createStopOrder".to_string(), Value::from(false)); __m.insert("fetchBalance".to_string(), Value::from(true)); __m.insert("fetchBorrowInterest".to_string(), Value::from(true)); __m.insert("fetchBorrowRateHistories".to_string(), Value::from(false)); __m.insert("fetchBorrowRateHistory".to_string(), Value::from(false)); __m.insert("fetchCrossBorrowRate".to_string(), Value::from(true)); __m.insert("fetchCrossBorrowRates".to_string(), Value::from(true)); __m.insert("fetchCurrencies".to_string(), Value::from(true)); __m.insert("fetchDepositAddress".to_string(), Value::from(true)); __m.insert("fetchDepositAddresses".to_string(), Value::from(false)); __m.insert("fetchDepositAddressesByNetwork".to_string(), Value::from(false)); __m.insert("fetchDeposits".to_string(), Value::from(true)); __m.insert("fetchDepositWithdrawFee".to_string(), Value::from("emulated")); __m.insert("fetchDepositWithdrawFees".to_string(), Value::from(true)); __m.insert("fetchFundingHistory".to_string(), Value::from(true)); __m.insert("fetchFundingInterval".to_string(), Value::from(true)); __m.insert("fetchFundingIntervals".to_string(), Value::from(false)); __m.insert("fetchFundingRate".to_string(), Value::from(true)); __m.insert("fetchFundingRateHistory".to_string(), Value::from(true)); __m.insert("fetchFundingRates".to_string(), Value::from(false)); __m.insert("fetchIndexOHLCV".to_string(), Value::from(false)); __m.insert("fetchIsolatedBorrowRate".to_string(), Value::from(false)); __m.insert("fetchIsolatedBorrowRates".to_string(), Value::from(false)); __m.insert("fetchLedger".to_string(), Value::from(true)); __m.insert("fetchLeverage".to_string(), Value::from(false)); __m.insert("fetchLeverageTiers".to_string(), Value::from(true)); __m.insert("fetchMarginMode".to_string(), Value::from(false)); __m.insert("fetchMarketLeverageTiers".to_string(), Value::from(true)); __m.insert("fetchMarkets".to_string(), Value::from(true)); __m.insert("fetchMarkOHLCV".to_string(), Value::from(false)); __m.insert("fetchMyTrades".to_string(), Value::from(true)); __m.insert("fetchOHLCV".to_string(), Value::from(true)); __m.insert("fetchOpenOrders".to_string(), Value::from(true)); __m.insert("fetchOrder".to_string(), Value::from(true)); __m.insert("fetchOrderBook".to_string(), Value::from(true)); __m.insert("fetchOrders".to_string(), Value::from(true)); __m.insert("fetchPosition".to_string(), Value::from(true)); __m.insert("fetchPositionMode".to_string(), Value::from(false)); __m.insert("fetchPositions".to_string(), Value::from(true)); __m.insert("fetchPositionsRisk".to_string(), Value::from(false)); __m.insert("fetchPremiumIndexOHLCV".to_string(), Value::from(false)); __m.insert("fetchStatus".to_string(), Value::from(true)); __m.insert("fetchTicker".to_string(), Value::from(true)); __m.insert("fetchTickers".to_string(), Value::from(true)); __m.insert("fetchTime".to_string(), Value::from(true)); __m.insert("fetchTrades".to_string(), Value::from(true)); __m.insert("fetchTradingFee".to_string(), Value::from(true)); __m.insert("fetchTradingFees".to_string(), Value::from(false)); __m.insert("fetchTransfers".to_string(), Value::from(true)); __m.insert("fetchWithdrawals".to_string(), Value::from(true)); __m.insert("reduceMargin".to_string(), Value::from(true)); __m.insert("setLeverage".to_string(), Value::from(true)); __m.insert("setMargin".to_string(), Value::from(false)); __m.insert("setMarginMode".to_string(), Value::from(true)); __m.insert("setPositionMode".to_string(), Value::from(false)); __m.insert("transfer".to_string(), Value::from(true)); __m.insert("withdraw".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("timeframes".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("1m".to_string(), Value::from("1")); __m.insert("5m".to_string(), Value::from("5")); __m.insert("15m".to_string(), Value::from("15")); __m.insert("30m".to_string(), Value::from("30")); __m.insert("1h".to_string(), Value::from("60")); __m.insert("4h".to_string(), Value::from("240")); __m.insert("12h".to_string(), Value::from("720")); __m.insert("1d".to_string(), Value::from("1D")); __m.insert("1w".to_string(), Value::from("1W")); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/51840849/87443315-01283a00-c5fe-11ea-8628-c2a0feaf07ac.jpg")); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("rest".to_string(), Value::from("https://openapi.digifinex.com")); Arc::new(__m) })); __m.insert("www".to_string(), Value::from("https://www.digifinex.com")); __m.insert("doc".to_string(), Value::Arr(Arc::new(vec![Value::from("https://docs.digifinex.com")]))); __m.insert("fees".to_string(), Value::from("https://digifinex.zendesk.com/hc/en-us/articles/360000328422-Fee-Structure-on-DigiFinex")); __m.insert("referral".to_string(), Value::from("https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp")); Arc::new(__m) })); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(13); __m.insert("{market}/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("kline".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/currencies".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("markets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("order_book".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("ping".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("time".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trades/symbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("ticker".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("currencies".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(12); __m.insert("public/api_weight".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/candles".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/candles_history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/depth".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/funding_rate".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/funding_rate_history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/instrument".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/instruments".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/ticker".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/tickers".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/time".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("public/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(23); __m.insert("{market}/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/mytrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/detail".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/assets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/mytrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/positions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("otc/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/assets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/financelog".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/mytrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("deposit/address".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("deposit/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("withdraw/history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("post".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(11); __m.insert("{market}/order/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("{market}/order/batch_new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/order/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("margin/position/close".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/order/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("withdraw/new".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("withdraw/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("account/balance".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/positions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/finance_record".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/trading_fee_rate".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/transfer_record".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/funding_fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/history_orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/history_trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/open_orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/order_info".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("post".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(19); __m.insert("account/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/position_mode".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("account/position_margin".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/batch_cancel_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/batch_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/cancel_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("trade/order_place".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/sponsor_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/close_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/cancel_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/user_center_current".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/user_center_history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/expert_current_open_order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/add_algo".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/cancel_algo".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/account_available".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/plan_task".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("follow/instrument_list".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("features".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("default".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("sandbox".to_string(), Value::from(false)); __m.insert("createOrder".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(15); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("triggerPrice".to_string(), Value::from(false)); __m.insert("triggerPriceType".to_string(), Value::Null); __m.insert("triggerDirection".to_string(), Value::from(false)); __m.insert("stopLossPrice".to_string(), Value::from(false)); __m.insert("takeProfitPrice".to_string(), Value::from(false)); __m.insert("attachedStopLossTakeProfit".to_string(), Value::Null); __m.insert("timeInForce".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("IOC".to_string(), Value::from(false)); __m.insert("FOK".to_string(), Value::from(false)); __m.insert("PO".to_string(), Value::from(true)); __m.insert("GTD".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("hedged".to_string(), Value::from(false)); __m.insert("selfTradePrevention".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("leverage".to_string(), Value::from(false)); __m.insert("marketBuyByCost".to_string(), Value::from(false)); __m.insert("marketBuyRequiresPrice".to_string(), Value::from(false)); __m.insert("iceberg".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("createOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("max".to_string(), Value::from(10i64)); Arc::new(__m) })); __m.insert("fetchMyTrades".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("limit".to_string(), Value::from(500i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(30i64)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOrder".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("marketType".to_string(), Value::from(true)); __m.insert("symbolRequired".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("fetchOpenOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("limit".to_string(), Value::Null); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("marginMode".to_string(), Value::from(true)); __m.insert("limit".to_string(), Value::from(100i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(30i64)); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchClosedOrders".to_string(), Value::Null); __m.insert("fetchOHLCV".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(500i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("default")); Arc::new(__m) })); __m.insert("forDerivatives".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("extends".to_string(), Value::from("default")); __m.insert("createOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("max".to_string(), Value::from(20i64)); __m.insert("marginMode".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchMyTrades".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::from(100i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(100000i64)); Arc::new(__m) })); __m.insert("fetchOrder".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("marginMode".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOpenOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::from(100i64)); Arc::new(__m) })); __m.insert("fetchOrders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("daysBack".to_string(), Value::from(100000i64)); Arc::new(__m) })); __m.insert("fetchOHLCV".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(100i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("linear".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("forDerivatives")); Arc::new(__m) })); __m.insert("inverse".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("forDerivatives")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("future".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("trading".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::from(true)); __m.insert("percentage".to_string(), Value::from(true)); __m.insert("maker".to_string(), Value::from(self.parse_number_f64("0.002"))); __m.insert("taker".to_string(), Value::from(self.parse_number_f64("0.002"))); Arc::new(__m) })); Arc::new(__m) })); __m.insert("precisionMode".to_string(), Value::from(TICK_SIZE)); __m.insert("exceptions".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(48); __m.insert("10001".to_string(), Value::from("BadRequest")); __m.insert("10002".to_string(), Value::from("AuthenticationError")); __m.insert("10003".to_string(), Value::from("AuthenticationError")); __m.insert("10004".to_string(), Value::from("BadRequest")); __m.insert("10005".to_string(), Value::from("DDoSProtection")); __m.insert("10006".to_string(), Value::from("PermissionDenied")); __m.insert("10007".to_string(), Value::from("PermissionDenied")); __m.insert("10008".to_string(), Value::from("InvalidNonce")); __m.insert("10009".to_string(), Value::from("NetworkError")); __m.insert("10011".to_string(), Value::from("AccountSuspended")); __m.insert("20001".to_string(), Value::from("PermissionDenied")); __m.insert("20002".to_string(), Value::from("PermissionDenied")); __m.insert("20003".to_string(), Value::from("InvalidOrder")); __m.insert("20007".to_string(), Value::from("InvalidOrder")); __m.insert("20008".to_string(), Value::from("InvalidOrder")); __m.insert("20009".to_string(), Value::from("InvalidOrder")); __m.insert("20010".to_string(), Value::from("InvalidOrder")); __m.insert("20011".to_string(), Value::from("InsufficientFunds")); __m.insert("20012".to_string(), Value::from("BadRequest")); __m.insert("20013".to_string(), Value::from("InvalidOrder")); __m.insert("20014".to_string(), Value::from("BadRequest")); __m.insert("20015".to_string(), Value::from("BadRequest")); __m.insert("20018".to_string(), Value::from("PermissionDenied")); __m.insert("20019".to_string(), Value::from("BadSymbol")); __m.insert("20020".to_string(), Value::from("DDoSProtection")); __m.insert("50000".to_string(), Value::from("ExchangeError")); __m.insert("20021".to_string(), Value::from("BadRequest")); __m.insert("20022".to_string(), Value::from("BadRequest")); __m.insert("20023".to_string(), Value::from("BadRequest")); __m.insert("20024".to_string(), Value::from("BadRequest")); __m.insert("20025".to_string(), Value::from("BadRequest")); __m.insert("20026".to_string(), Value::from("InsufficientFunds")); __m.insert("20027".to_string(), Value::from("PermissionDenied")); __m.insert("20028".to_string(), Value::from("PermissionDenied")); __m.insert("20029".to_string(), Value::from("PermissionDenied")); __m.insert("20030".to_string(), Value::from("BadRequest")); __m.insert("20032".to_string(), Value::from("PermissionDenied")); __m.insert("20033".to_string(), Value::from("BadRequest")); __m.insert("20034".to_string(), Value::from("PermissionDenied")); __m.insert("20035".to_string(), Value::from("PermissionDenied")); __m.insert("20036".to_string(), Value::from("ExchangeError")); __m.insert("20037".to_string(), Value::from("InvalidAddress")); __m.insert("20038".to_string(), Value::from("InvalidAddress")); __m.insert("20039".to_string(), Value::from("ExchangeError")); __m.insert("20040".to_string(), Value::from("RateLimitExceeded")); __m.insert("20041".to_string(), Value::from("PermissionDenied")); __m.insert("20042".to_string(), Value::from("BadSymbol")); __m.insert("400002".to_string(), Value::from("BadRequest")); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("defaultType".to_string(), Value::from("spot")); __m.insert("types".to_string(), Value::Arr(Arc::new(vec![Value::from("spot"), Value::from("margin"), Value::from("otc")]))); __m.insert("createMarketBuyOrderRequiresPrice".to_string(), Value::from(true)); __m.insert("accountsByType".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("1")); __m.insert("margin".to_string(), Value::from("2")); __m.insert("OTC".to_string(), Value::from("3")); Arc::new(__m) })); __m.insert("networks".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(28); __m.insert("ARBITRUM".to_string(), Value::from("Arbitrum")); __m.insert("AVALANCEC".to_string(), Value::from("AVAX-CCHAIN")); __m.insert("AVALANCEX".to_string(), Value::from("AVAX-XCHAIN")); __m.insert("BEP20".to_string(), Value::from("BEP20")); __m.insert("CARDANO".to_string(), Value::from("Cardano")); __m.insert("CELO".to_string(), Value::from("Celo")); __m.insert("CHILIZ".to_string(), Value::from("Chiliz")); __m.insert("COSMOS".to_string(), Value::from("COSMOS")); __m.insert("CRC20".to_string(), Value::from("Crypto.com")); __m.insert("DOGECOIN".to_string(), Value::from("DogeChain")); __m.insert("ERC20".to_string(), Value::from("ERC20")); __m.insert("ETHW".to_string(), Value::from("ETHW")); __m.insert("IOTA".to_string(), Value::from("MIOTA")); __m.insert("KLAYTN".to_string(), Value::from("KLAY")); __m.insert("METIS".to_string(), Value::from("MetisDAO")); __m.insert("MOONBEAM".to_string(), Value::from("GLMR")); __m.insert("MOONRIVER".to_string(), Value::from("Moonriver")); __m.insert("OPTIMISM".to_string(), Value::from("OPETH")); __m.insert("POLYGON".to_string(), Value::from("Polygon")); __m.insert("MATIC".to_string(), Value::from("Polygon")); __m.insert("RIPPLE".to_string(), Value::from("XRP")); __m.insert("SOL".to_string(), Value::from("SOL")); __m.insert("XLM".to_string(), Value::from("Stella")); __m.insert("TERRACLASSIC".to_string(), Value::from("TerraClassic")); __m.insert("TERRA".to_string(), Value::from("Terra")); __m.insert("TON".to_string(), Value::from("Ton")); __m.insert("TRC20".to_string(), Value::from("TRC20")); __m.insert("VECHAIN".to_string(), Value::from("Vechain")); Arc::new(__m) })); __m.insert("networksById".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("TRC20".to_string(), Value::from("TRC20")); __m.insert("TRX".to_string(), Value::from("TRC20")); __m.insert("BEP20".to_string(), Value::from("BEP20")); __m.insert("BSC".to_string(), Value::from("BEP20")); __m.insert("ERC20".to_string(), Value::from("ERC20")); __m.insert("ETH".to_string(), Value::from("ERC20")); __m.insert("Polygon".to_string(), Value::from("POLYGON")); __m.insert("Crypto.com".to_string(), Value::from("CRC20")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("commonCurrencies".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("BHT".to_string(), Value::from("Black House Test")); __m.insert("EPS".to_string(), Value::from("Epanus")); __m.insert("FREE".to_string(), Value::from("FreeRossDAO")); __m.insert("MBN".to_string(), Value::from("Mobilian Coin")); __m.insert("TEL".to_string(), Value::from("TEL666")); Arc::new(__m) })); Arc::new(__m) })]);
     }
 
     pub async fn fetch_currencies(&mut self, params: impl Into<Params> + Send) -> Result<Currencies> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_spot_get_currencies".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_currencies", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "data":[
@@ -305,7 +305,7 @@ impl Digifinex {
                             let mut networkId: Option<String> = self.safe_string2_opt(&(networkEntry), Value::from("chain"), Value::from("currency"), &[]);
                             let mut networkCode: Option<String> = self.network_id_to_code((networkId).as_deref(), (code).as_deref());
                             if (networkCode).is_some() {
-                                { let __key = (networkCode).as_deref().unwrap_or("").to_string(); let __item = Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("id".to_string(), Value::from(networkId)); __m.insert("network".to_string(), Value::from((networkCode).as_deref())); __m.insert("active".to_string(), Value::Null); __m.insert("deposit".to_string(), Value::from(((self.safe_integer_k(&(networkEntry), "deposit_status", &[]).as_i64()) == Some(1i64)))); __m.insert("withdraw".to_string(), Value::from(((self.safe_integer_k(&(networkEntry), "withdraw_status", &[]).as_i64()) == Some(1i64)))); __m.insert("fee".to_string(), Value::from(self.safe_number_k(&(networkEntry), "min_withdraw_fee", &[]).as_f64())); __m.insert("precision".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(&(networkEntry), "min_withdraw_amount", &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("deposit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(&(networkEntry), "min_deposit_amount", &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("info".to_string(), (if let Some(__d) = networkEntry { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) }); networks.insert(__key, __item); }
+                                { let __key = (networkCode).as_deref().unwrap_or("").to_string(); let __item = Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("id".to_string(), Value::from(networkId)); __m.insert("network".to_string(), Value::from((networkCode).as_deref())); __m.insert("active".to_string(), Value::Null); __m.insert("deposit".to_string(), Value::from(((self.safe_integer_k_i64(&(networkEntry), "deposit_status")) == Some(1i64)))); __m.insert("withdraw".to_string(), Value::from(((self.safe_integer_k_i64(&(networkEntry), "withdraw_status")) == Some(1i64)))); __m.insert("fee".to_string(), Value::from(self.safe_number_k_f64(&(networkEntry), "min_withdraw_fee"))); __m.insert("precision".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(&(networkEntry), "min_withdraw_amount"))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("deposit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(&(networkEntry), "min_deposit_amount"))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("info".to_string(), (if let Some(__d) = networkEntry { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) }); networks.insert(__key, __item); }
                             }
                         }
                     }
@@ -321,7 +321,7 @@ impl Digifinex {
     }
 
     pub async fn fetch_markets(&mut self, params: impl Into<Params> + Send) -> Result<Vec<Market>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut options: Dict = self.safe_dict_k_t(&(self.options), "fetchMarkets");
             let mut method: String = { let __d: &str = "fetch_markets_v2"; self.safe_string_k_opt(&(options), "method", &[&__d]).unwrap_or_default() };
@@ -430,7 +430,7 @@ impl Digifinex {
                 // const status = this.safeString (market, 'status');
                 // const active = (status === 'TRADING');
                 //
-                let isAllowedRaw: i64 = self.safe_integer_k(market, "is_allow", &[]).as_i64().unwrap_or(1i64);
+                let isAllowedRaw: i64 = self.safe_integer_k_i64(market, "is_allow").unwrap_or(1i64);
                 let mut isTradingSwap: bool = false;
                 let mut type_var: String = ((if (((defaultType).as_deref()) == Some("margin")) { "margin" } else { "spot" })).to_string();
                 let spot: bool = (settle).is_none();
@@ -450,14 +450,14 @@ impl Digifinex {
                     }
                 }
                 let isActive: bool = ((isTradingSwap) || ((((isAllowedRaw) != (0i64)))));
-                result.push(Value::Dict({ let mut __m = IndexMap::with_capacity(27); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::from(settle)); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::from(settleId)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("spot".to_string(), Value::from(spot)); __m.insert("margin".to_string(), (if let Some(__b) = margin { Value::Bool(__b) } else { Value::Null })); __m.insert("swap".to_string(), Value::from(swap)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::from(isActive)); __m.insert("contract".to_string(), Value::from(swap)); __m.insert("linear".to_string(), (if let Some(__b) = isLinear { Value::Bool(__b) } else { Value::Null })); __m.insert("inverse".to_string(), (if let Some(__b) = isInverse { Value::Bool(__b) } else { Value::Null })); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k(market, "contract_value", &[]).as_f64())); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "amount_precision", &[]))])), &[]).as_f64())); __m.insert("price".to_string(), Value::from(self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "price_precision", &[]))])), &[]).as_f64())); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number2(market, Value::from("minimum_amount"), Value::from("min_order_amount"), &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(market, "tick_size", &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(market, "minimum_value", &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(market)); Arc::new(__m) }));
+                result.push(Value::Dict({ let mut __m = IndexMap::with_capacity(27); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::from(settle)); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::from(settleId)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("spot".to_string(), Value::from(spot)); __m.insert("margin".to_string(), (if let Some(__b) = margin { Value::Bool(__b) } else { Value::Null })); __m.insert("swap".to_string(), Value::from(swap)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::from(isActive)); __m.insert("contract".to_string(), Value::from(swap)); __m.insert("linear".to_string(), (if let Some(__b) = isLinear { Value::Bool(__b) } else { Value::Null })); __m.insert("inverse".to_string(), (if let Some(__b) = isInverse { Value::Bool(__b) } else { Value::Null })); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k_f64(market, "contract_value"))); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "amount_precision", &[]))]))))); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "price_precision", &[]))]))))); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number2_f64(market, Value::from("minimum_amount"), Value::from("min_order_amount")))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(market, "tick_size"))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(market, "minimum_value"))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(market)); Arc::new(__m) }));
             }
         }
         return Arc::new(result);
     }
 
     pub async fn fetch_markets_v1(&mut self, params: &Dict) -> List {
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::from(params); self.call_method(Value::Str("public_spot_get_markets".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::from(params); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_markets", __a0).await }).unwrap_or_default();
         //
         //     {
         //         "data": [
@@ -494,7 +494,7 @@ impl Digifinex {
                 if (((base).is_none()) || ((quote).is_none())) {
                     continue;
                 }
-                result.push(Value::Dict({ let mut __m = IndexMap::with_capacity(26); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")))); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::from("spot")); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("price".to_string(), Value::from(self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "price_precision", &[]))])), &[]).as_f64())); __m.insert("amount".to_string(), Value::from(self.parse_number(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "volume_precision", &[]))])), &[]).as_f64())); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(market, "min_volume", &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(market, "min_amount", &[]).as_f64())); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("info".to_string(), Value::from(market)); Arc::new(__m) }));
+                result.push(Value::Dict({ let mut __m = IndexMap::with_capacity(26); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")))); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::from("spot")); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "price_precision", &[]))]))))); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(self.parse_precision(&[Value::from(self.safe_string_k_opt(market, "volume_precision", &[]))]))))); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(market, "min_volume"))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(market, "min_amount"))); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("info".to_string(), Value::from(market)); Arc::new(__m) }));
             }
         }
         return Arc::new(result);
@@ -550,7 +550,7 @@ impl Digifinex {
     }
 
     pub async fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -610,11 +610,11 @@ impl Digifinex {
 
     pub async fn fetch_balance_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_margin_assets".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_assets", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_spot_assets".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_spot_assets", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_get_account_balance".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_balance", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchBalance() not support this market type")));
         }
@@ -624,7 +624,7 @@ impl Digifinex {
     pub async fn fetch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -643,7 +643,7 @@ impl Digifinex {
                 { let __key = ("symbol").to_string(); let __item = Value::from(((market).id).as_deref()); request.insert(__key, __item); }
             }
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(query)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if (((marketType).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_swap_get_public_depth".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_spot_get_order_book".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if (((marketType).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_depth", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_order_book", __a0).await } })).unwrap_or_default();
             //
             // spot
             //
@@ -686,10 +686,10 @@ impl Digifinex {
             let mut orderBook: Option<Dict> = None;
             if (((marketType).as_deref()) == Some("swap")) {
                 orderBook = Some(self.safe_dict_k_t(&(response), "data"));
-                timestamp = self.safe_integer_k(&(orderBook), "timestamp", &[]).as_i64();
+                timestamp = self.safe_integer_k_i64(&(orderBook), "timestamp");
             } else {
                 orderBook = Some(Arc::clone(&(response)));
-                timestamp = self.safe_timestamp_k(&(response), "date", &[]).as_i64();
+                timestamp = self.safe_timestamp_k_i64(&(response), "date");
             }
             return Value::Dict(self.parse_order_book((if let Some(__d) = orderBook { Value::Dict(__d) } else { Value::Null }), Value::from(((market).symbol).as_str()), &[Value::from(timestamp)]));
         }).await?))
@@ -697,7 +697,7 @@ impl Digifinex {
 
     pub async fn fetch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -713,7 +713,7 @@ impl Digifinex {
             let mut paramsMarketType: Dict = __d1_2;
             let mut request: IndexMap<String, Value> = IndexMap::new();
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(paramsMarketType)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if (((type_var).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_swap_get_public_tickers".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_spot_get_ticker".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if (((type_var).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_tickers", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_ticker", __a0).await } })).unwrap_or_default();
             //
             // spot
             //
@@ -764,7 +764,7 @@ impl Digifinex {
             //
             let mut result: IndexMap<String, Value> = IndexMap::new();
             let mut tickers: List = self.safe_list2_t(&(response), Value::from("ticker"), Value::from("data"));
-            let date: Option<i64> = self.safe_integer_k(&(response), "date", &[]).as_i64();
+            let date: Option<i64> = self.safe_integer_k_i64(&(response), "date");
             {
                 let mut i: i64 = 0i64;
                 let __end_3: i64 = ((tickers).len() as i64);
@@ -785,7 +785,7 @@ impl Digifinex {
 
     pub async fn fetch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -799,7 +799,7 @@ impl Digifinex {
                 { let __key = ("symbol").to_string(); let __item = Value::from(((market).id).as_deref()); request.insert(__key, __item); }
             }
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(params)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if isSwap { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_swap_get_public_ticker".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_spot_get_ticker".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if isSwap { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_ticker", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_ticker", __a0).await } })).unwrap_or_default();
             //
             // spot
             //
@@ -845,7 +845,7 @@ impl Digifinex {
             //         }
             //     }
             //
-            let date: Option<i64> = self.safe_integer_k(&(response), "date", &[]).as_i64();
+            let date: Option<i64> = self.safe_integer_k_i64(&(response), "date");
             let mut tickers: List = self.safe_list_k_t(&(response), "ticker");
             let mut firstTicker: Dict = self.safe_dict_or(&(tickers), &(0i64), Value::Null);
             if !(isSwap) {
@@ -896,7 +896,7 @@ impl Digifinex {
         //         "timestamp": 1663221614998
         //     }
         //
-        let indexPrice: Option<f64> = self.safe_number_k(ticker, "index_price", &[]).as_f64();
+        let indexPrice: Option<f64> = self.safe_number_k_f64(ticker, "index_price");
         let mut marketType: Option<String> = Some(("spot").to_string());
         if (indexPrice).is_some() {
             marketType = Some(("contract").to_string());
@@ -904,9 +904,9 @@ impl Digifinex {
         let mut marketId: Option<String> = self.safe_string_upper2_opt(ticker, Value::from("symbol"), Value::from("instrument_id"), &[]);
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[Value::Null, Value::from((marketType).as_deref())]).as_text().map(Cow::into_owned);
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[Value::Null, Value::from(marketType)]);
-        let mut timestamp: Option<i64> = self.safe_timestamp_k(ticker, "date", &[]).as_i64();
+        let mut timestamp: Option<i64> = self.safe_timestamp_k_i64(ticker, "date");
         if (marketResolved).swap {
-            timestamp = self.safe_integer_k(ticker, "timestamp", &[]).as_i64();
+            timestamp = self.safe_integer_k_i64(ticker, "timestamp");
         }
         let mut last: Option<String> = self.safe_string_k_opt(ticker, "last", &[]);
         let mut percentage: Option<String> = self.safe_string2_opt(ticker, Value::from("change"), Value::from("price_change_percent"), &[]);
@@ -990,12 +990,12 @@ impl Digifinex {
             marketIdResolved = marketId;
         }
         let mut marketResolved: Market = self.safe_market((marketIdResolved).as_deref(), market, &[]);
-        let mut timestamp: Option<i64> = self.safe_timestamp2(&(trade), Value::from("date"), Value::from("timestamp"), &[]).as_i64();
+        let mut timestamp: Option<i64> = self.safe_timestamp2_i64(&(trade), Value::from("date"), Value::from("timestamp"));
         let mut side: Option<String> = self.safe_string2_opt(&(trade), Value::from("type"), Value::from("side"), &[]);
         let mut type_var: Option<String> = None;
         let mut takerOrMaker: Option<String> = None;
         if ((((marketResolved).market_type).as_str()) == ("swap")) {
-            timestamp = self.safe_integer_k(&(trade), "trade_time", &[]).as_i64();
+            timestamp = self.safe_integer_k_i64(&(trade), "trade_time");
             let mut orderType: Option<String> = self.safe_string_k_opt(&(trade), "order_type", &[]);
             let mut tradeRole: Option<String> = self.safe_string_k_opt(&(trade), "match_role", &[]);
             let mut direction: Option<String> = self.safe_string_k_opt(&(trade), "direction", &[]);
@@ -1055,30 +1055,30 @@ impl Digifinex {
     }
 
     pub async fn fetch_time(&mut self, params: impl Into<Params> + Send) -> Result<Option<i64>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_spot_get_time".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_time", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "server_time": 1589873762,
             //         "code": 0
             //     }
             //
-            return Value::from(self.safe_timestamp_k(&(response), "server_time", &[]).as_i64());
+            return Value::from(self.safe_timestamp_k_i64(&(response), "server_time"));
         }).await?))
     }
 
     pub async fn fetch_status(&mut self, params: impl Into<Params> + Send) -> Result<Status> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_spot_get_ping".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_ping", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "msg": "pong",
             //         "code": 0
             //     }
             //
-            let code: Option<i64> = self.safe_integer_k(&(response), "code", &[]).as_i64();
+            let code: Option<i64> = self.safe_integer_k_i64(&(response), "code");
             let mut status: Option<String> = Some(("maintenance").to_string());
             if ((code) == Some(0i64)) {
                 status = Some(("ok").to_string());
@@ -1091,7 +1091,7 @@ impl Digifinex {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1112,7 +1112,7 @@ impl Digifinex {
                 { let __key = ("symbol").to_string(); let __item = Value::from(((market).id).as_deref()); request.insert(__key, __item); }
             }
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(params)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if isSwap { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_swap_get_public_trades".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("public_spot_get_trades".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if isSwap { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_trades", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_trades", __a0).await } })).unwrap_or_default();
             //
             // spot
             //
@@ -1173,9 +1173,9 @@ impl Digifinex {
         //     ]
         //
         if self.safe_bool_k_opt(market, "swap", &[]).unwrap_or(false) {
-            return Some(Arc::new(vec![Value::from(self.safe_integer(&(ohlcv), &(0i64), &[]).as_i64()), Value::from(self.safe_number(&(ohlcv), Value::from(1i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(2i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(3i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(4i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(5i64), &[]).as_f64())]));
+            return Some(Arc::new(vec![Value::from(self.safe_integer_i64(&(ohlcv), &(0i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(1i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(2i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(3i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(4i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(5i64)))]));
         } else {
-            return Some(Arc::new(vec![Value::from(self.safe_timestamp(&(ohlcv), Value::from(0i64), &[]).as_i64()), Value::from(self.safe_number(&(ohlcv), Value::from(5i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(3i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(4i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(2i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(1i64), &[]).as_f64())]));
+            return Some(Arc::new(vec![Value::from(self.safe_timestamp_i64(&(ohlcv), Value::from(0i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(5i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(3i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(4i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(2i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(1i64)))]));
         }
         Some(List::default())
     }
@@ -1189,7 +1189,7 @@ impl Digifinex {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1203,11 +1203,11 @@ impl Digifinex {
                 if (limit).is_some() {
                     { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(100i64)); request.insert(__key, __item); }
                 }
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_swap_get_public_candles".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_candles", __a0).await }).unwrap_or_default();
                 let mut data: Dict = self.safe_dict_k_t(&(response), "data");
                 candles = Some(self.safe_list_k_t(&(data), "candles"));
             } else {
-                let until: Option<i64> = self.safe_integer_k(&(params), "until", &[]).as_i64();
+                let until: Option<i64> = self.safe_integer_k_i64(&(params), "until");
                 { let __key = ("symbol").to_string(); let __item = Value::from(((market).id).as_deref()); request.insert(__key, __item); }
                 { let __key = ("period").to_string(); let __item = Value::from({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() }); request.insert(__key, __item); }
                 let duration: i64 = self.parse_timeframe(&(timeframe));
@@ -1234,7 +1234,7 @@ impl Digifinex {
                     }
                 }
                 let mut paramsOmitted: Dict = self.omit_t(params, &["until"], &[]);
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("public_spot_get_kline".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_kline", __a0).await }).unwrap_or_default();
                 candles = Some(self.safe_list_k_t(&(response), "data"));
             }
             //
@@ -1274,7 +1274,7 @@ impl Digifinex {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1314,17 +1314,17 @@ impl Digifinex {
 
     pub async fn submit_order(&mut self, request: &Dict, mut isSwap: bool, mut isMargin: bool) -> Dict {
         if isSwap {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(request); self.call_method(Value::Str("private_swap_post_trade_order_place".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(request); self.call_method_owned_as::<crate::value::Dict>("private_swap_post_trade_order_place", __a0).await }).unwrap_or_default();
         }
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(request); self.call_method(Value::Str("private_spot_post_margin_order_new".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(request); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_margin_order_new", __a0).await }).unwrap_or_default();
         }
-        return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(request); self.call_method(Value::Str("private_spot_post_spot_order_new".into()), &[&__a0]).await }).unwrap_or_default();
+        return ({ let __a0 = Value::from(request); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_spot_order_new", __a0).await }).unwrap_or_default();
     }
 
     pub async fn create_orders(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1347,8 +1347,8 @@ impl Digifinex {
                     }
                     let mut type_var: Option<String> = self.safe_string_k_opt(&(rawOrder), "type", &[]);
                     let mut side: Option<String> = self.safe_string_k_opt(&(rawOrder), "side", &[]);
-                    let amount: Option<f64> = self.safe_number_k(&(rawOrder), "amount", &[]).as_f64();
-                    let price: Option<f64> = self.safe_number_k(&(rawOrder), "price", &[]).as_f64();
+                    let amount: Option<f64> = self.safe_number_k_f64(&(rawOrder), "amount");
+                    let price: Option<f64> = self.safe_number_k_f64(&(rawOrder), "price");
                     let mut orderParams: Dict = self.safe_dict_k_t(&(rawOrder), "params");
                     let mut marginResult: (Option<String>, Dict) = self.handle_margin_mode_and_params("createOrders", &(orderParams), None);
                     let mut currentMarginMode: Option<String> = (marginResult).0.clone();
@@ -1367,13 +1367,13 @@ impl Digifinex {
             let mut request: IndexMap<String, Value> = IndexMap::new();
             let mut data: Option<List> = None;
             if (market).swap {
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Arr(ordersRequests); self.call_method(Value::Str("private_swap_post_trade_batch_order".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Arr(ordersRequests); self.call_method_owned_as::<crate::value::Dict>("private_swap_post_trade_batch_order", __a0).await }).unwrap_or_default();
                 data = Some(self.safe_list_k_t(&(response), "data"));
             } else {
                 { let __key = ("market").to_string(); let __item = Value::from((if (marginMode).is_some() { "margin" } else { "spot" })); request.insert(__key, __item); }
                 { let __key = ("symbol").to_string(); let __item = Value::from(((market).id).as_deref()); request.insert(__key, __item); }
                 { let __key = ("list").to_string(); let __item = self.json(Value::Arr(ordersRequests)); request.insert(__key, __item); }
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Map(request); self.call_method(Value::Str("private_spot_post_market_order_batch_new".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Map(request); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_market_order_batch_new", __a0).await }).unwrap_or_default();
                 data = Some(self.safe_list_k_t(&(response), "order_ids"));
             }
             //
@@ -1408,8 +1408,8 @@ impl Digifinex {
                     let mut individualOrder: IndexMap<String, Value> = IndexMap::new();
                     { let __key = ("order_id").to_string(); let __item = Value::from(self.safe_string_opt(&(data), &(i), &[])); individualOrder.insert(__key, __item); }
                     { let __key = ("instrument_id").to_string(); let __item = Value::from(((market).id).as_deref()); individualOrder.insert(__key, __item); }
-                    { let __key = ("amount").to_string(); let __item = Value::from(self.safe_number_k(&(rawOrder), "amount", &[]).as_f64()); individualOrder.insert(__key, __item); }
-                    { let __key = ("price").to_string(); let __item = Value::from(self.safe_number_k(&(rawOrder), "price", &[]).as_f64()); individualOrder.insert(__key, __item); }
+                    { let __key = ("amount").to_string(); let __item = Value::from(self.safe_number_k_f64(&(rawOrder), "amount")); individualOrder.insert(__key, __item); }
+                    { let __key = ("price").to_string(); let __item = Value::from(self.safe_number_k_f64(&(rawOrder), "price")); individualOrder.insert(__key, __item); }
                     result.push(Value::Map(individualOrder));
                 }
             }
@@ -1507,7 +1507,7 @@ impl Digifinex {
             }
             paramsRequest = Some(self.omit_t(&(paramsRequiresPrice), Value::Arr(keysToOmit), &[]));
             if isMarketBuy {
-                let cost: Option<f64> = self.safe_number_k(&(paramsRequiresPrice), "cost", &[]).as_f64();
+                let cost: Option<f64> = self.safe_number_k_f64(&(paramsRequiresPrice), "cost");
                 if (cost).is_some() {
                     quantity = self.cost_to_precision(symbol, &(cost));
                 } else if ((createMarketBuyOrderRequiresPrice) == Some(true)) {
@@ -1516,7 +1516,7 @@ impl Digifinex {
                     } else {
                         let mut amountString: Option<String> = self.number_to_string(&(amount));
                         let mut priceString: Option<String> = self.number_to_string(&(price));
-                        let costRequest: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringMul(&(amountString), &(priceString)) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                        let costRequest: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringMul(&(amountString), &(priceString)) { Some(__s.into_owned()) } else { None })));
                         quantity = self.cost_to_precision(symbol, &(costRequest));
                     }
                 } else {
@@ -1540,7 +1540,7 @@ impl Digifinex {
     pub async fn create_market_buy_order_with_cost(&mut self, symbol: &str, cost: f64, params: impl Into<Params> + Send) -> Result<Order> {
         let mut symbol: String = symbol.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1557,7 +1557,7 @@ impl Digifinex {
     pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1623,11 +1623,11 @@ impl Digifinex {
 
     pub async fn cancel_order_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_post_margin_order_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_margin_order_cancel", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_post_spot_order_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_spot_order_cancel", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_post_trade_cancel_order".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_post_trade_cancel_order", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrder() not support this market type")));
         }
@@ -1664,7 +1664,7 @@ impl Digifinex {
     pub async fn cancel_orders(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1695,7 +1695,7 @@ impl Digifinex {
                 return IntoRaw::into_raw(self.cancel_orders_for_symbols(<Vec<CancellationRequest> as FromRaw>::from_raw(Value::Arr(orders)), Params::from(Value::Dict(paramsOmitted))).await);
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("market".to_string(), Value::from(marketType)); __m.insert("order_id".to_string(), Value::from({ let __a: &[Value] = (ids).as_slice(); let __sep: &str = ","; let mut __parts: Vec<String> = Vec::with_capacity(__a.len()); for __v in __a.iter() { if matches!(__v, Value::Null) { __parts.push(String::new()); } else if let Some(__s) = __v.as_str() { __parts.push(__s.to_string()); } else { __parts.push(__v.to_string()); } } __parts.join(__sep) })); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_spot_post_spot_order_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_spot_order_cancel", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -1714,7 +1714,7 @@ impl Digifinex {
 
     pub async fn cancel_orders_for_symbols(&mut self, orders: Vec<CancellationRequest>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1767,7 +1767,7 @@ impl Digifinex {
                         ordersRequests.push(Value::Dict({ let mut __m = IndexMap::new(); __m.insert("instrument_id".to_string(), Value::from(marketId)); __m.insert("order_id".to_string(), Value::from(orderId)); Arc::new(__m) }));
                     }
                 }
-                let mut swapResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Array(ordersRequests); self.call_method(Value::Str("private_swap_post_trade_batch_cancel_order".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut swapResponse: Dict = ({ let __a0 = Value::Array(ordersRequests); self.call_method_owned_as::<crate::value::Dict>("private_swap_post_trade_batch_cancel_order", __a0).await }).unwrap_or_default();
                 //
                 //     {
                 //         "code": 0,
@@ -1798,7 +1798,7 @@ impl Digifinex {
             let mut requestType: Option<String> = (__d0_10).as_text().map(Cow::into_owned);
             let mut paramsRequest: Dict = __d1_11;
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("market".to_string(), Value::from(requestType)); __m.insert("order_id".to_string(), Value::from({ let __a: &[Value] = (ids).as_slice(); let __sep: &str = ","; let mut __parts: Vec<String> = Vec::with_capacity(__a.len()); for __v in __a.iter() { if matches!(__v, Value::Null) { __parts.push(String::new()); } else if let Some(__s) = __v.as_str() { __parts.push(__s.to_string()); } else { __parts.push(__v.to_string()); } } __parts.join(__sep) })); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsRequest)])); self.call_method(Value::Str("private_spot_post_spot_order_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsRequest)])); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_spot_order_cancel", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -1896,7 +1896,7 @@ impl Digifinex {
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned);
         let mut marketResolved: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
         if ((((marketResolved).market_type).as_str()) == ("swap")) {
-            let orderType: Option<i64> = self.safe_integer_k(order, "order_type", &[]).as_i64();
+            let orderType: Option<i64> = self.safe_integer_k_i64(order, "order_type");
             if (orderType).is_some() {
                 if ((((((((((orderType) == Some(9i64))) || (((orderType) == Some(10i64))))) || (((orderType) == Some(11i64))))) || (((orderType) == Some(12i64))))) || (((orderType) == Some(15i64)))) {
                     timeInForce = Some(("FOK").to_string());
@@ -1925,11 +1925,11 @@ impl Digifinex {
                 side = Some(("buy").to_string());
                 reduceOnly = Some(true);
             }
-            timestamp = self.safe_integer_k(order, "insert_time", &[]).as_i64();
-            lastTradeTimestamp = self.safe_integer_k(order, "time_stamp", &[]).as_i64();
+            timestamp = self.safe_integer_k_i64(order, "insert_time");
+            lastTradeTimestamp = self.safe_integer_k_i64(order, "time_stamp");
         } else {
-            timestamp = self.safe_timestamp_k(order, "created_date", &[]).as_i64();
-            lastTradeTimestamp = self.safe_timestamp_k(order, "finished_date", &[]).as_i64();
+            timestamp = self.safe_timestamp_k_i64(order, "created_date");
+            lastTradeTimestamp = self.safe_timestamp_k_i64(order, "finished_date");
             if (sideRaw).is_some() {
                 let mut parts: List = { let __t: &str = (sideRaw).as_deref().unwrap_or(""); let __s: &str = "_"; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
                 let numParts: i64 = ((parts).len() as i64);
@@ -1941,7 +1941,7 @@ impl Digifinex {
                 }
             }
         }
-        return Some(self.safe_order({ let mut __m = IndexMap::with_capacity(22); __m.insert("info".to_string(), Value::from(order)); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(order, Value::from("order_id"), Value::from("data"), &[]))); __m.insert("clientOrderId".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.safe_number_k(order, "price", &[]).as_f64())); __m.insert("triggerPrice".to_string(), Value::Null); __m.insert("reduceOnly".to_string(), (if let Some(__b) = reduceOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("amount".to_string(), Value::from(self.safe_number2(order, Value::from("amount"), Value::from("size"), &[]).as_f64())); __m.insert("filled".to_string(), Value::from(self.safe_number2(order, Value::from("executed_amount"), Value::from("filled_qty"), &[]).as_f64())); __m.insert("remaining".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(self.safe_number2(order, Value::from("avg_price"), Value::from("price_avg"), &[]).as_f64())); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string2_opt(order, Value::from("status"), Value::from("state"), &[]); self.parse_order_status(__ca0.as_deref()) })); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_number_k(order, "fee", &[]).as_f64())); Arc::new(__m) })); __m.insert("trades".to_string(), Value::Null); Arc::new(__m) }, Some(&(marketResolved))));
+        return Some(self.safe_order({ let mut __m = IndexMap::with_capacity(22); __m.insert("info".to_string(), Value::from(order)); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(order, Value::from("order_id"), Value::from("data"), &[]))); __m.insert("clientOrderId".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.safe_number_k_f64(order, "price"))); __m.insert("triggerPrice".to_string(), Value::Null); __m.insert("reduceOnly".to_string(), (if let Some(__b) = reduceOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("amount".to_string(), Value::from(self.safe_number2_f64(order, Value::from("amount"), Value::from("size")))); __m.insert("filled".to_string(), Value::from(self.safe_number2_f64(order, Value::from("executed_amount"), Value::from("filled_qty")))); __m.insert("remaining".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(self.safe_number2_f64(order, Value::from("avg_price"), Value::from("price_avg")))); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string2_opt(order, Value::from("status"), Value::from("state"), &[]); self.parse_order_status(__ca0.as_deref()) })); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_number_k_f64(order, "fee"))); Arc::new(__m) })); __m.insert("trades".to_string(), Value::Null); Arc::new(__m) }, Some(&(marketResolved))));
     }
 
     pub fn parse_order(&self, order: &Dict, market: Option<&Market>) -> Dict {
@@ -1952,7 +1952,7 @@ impl Digifinex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2046,11 +2046,11 @@ impl Digifinex {
 
     pub async fn fetch_open_orders_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_margin_order_current".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_order_current", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_spot_order_current".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_spot_order_current", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_get_trade_open_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_trade_open_orders", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrders() not support this market type")));
         }
@@ -2061,7 +2061,7 @@ impl Digifinex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2157,11 +2157,11 @@ impl Digifinex {
 
     pub async fn fetch_orders_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_margin_order_history".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_order_history", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_spot_order_history".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_spot_order_history", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_get_trade_history_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_trade_history_orders", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrders() not support this market type")));
         }
@@ -2171,7 +2171,7 @@ impl Digifinex {
     pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2255,11 +2255,11 @@ impl Digifinex {
 
     pub async fn fetch_order_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_margin_order".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_order", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_spot_order".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_spot_order", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_get_trade_order_info".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_trade_order_info", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrder() not support this market type")));
         }
@@ -2270,7 +2270,7 @@ impl Digifinex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2364,11 +2364,11 @@ impl Digifinex {
 
     pub async fn fetch_my_trades_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_margin_mytrades".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_mytrades", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_spot_mytrades".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_spot_mytrades", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_get_trade_history_trades".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_trade_history_trades", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMyTrades() not support this market type")));
         }
@@ -2406,11 +2406,11 @@ impl Digifinex {
         let mut currencyId: Option<String> = self.safe_string2_opt(item, Value::from("currency_mark"), Value::from("currency"), &[]);
         let mut code: Option<String> = self.safe_currency_code((currencyId).as_deref(), currency);
         let mut currencyResolved: Currency = self.safe_currency((currencyId).as_deref(), &[Value::from(currency)]);
-        let amount: Option<f64> = self.safe_number2(item, Value::from("num"), Value::from("change"), &[]).as_f64();
-        let after: Option<f64> = self.safe_number_k(item, "balance", &[]).as_f64();
-        let mut timestamp: Option<i64> = self.safe_timestamp_k(item, "time", &[]).as_i64();
+        let amount: Option<f64> = self.safe_number2_f64(item, Value::from("num"), Value::from("change"));
+        let after: Option<f64> = self.safe_number_k_f64(item, "balance");
+        let mut timestamp: Option<i64> = self.safe_timestamp_k_i64(item, "time");
         if (timestamp).is_none() {
-            timestamp = self.safe_integer_k(item, "timestamp", &[]).as_i64();
+            timestamp = self.safe_integer_k_i64(item, "timestamp");
         }
         return Some(self.safe_ledger_entry(&({ let mut __m = IndexMap::with_capacity(15); __m.insert("info".to_string(), Value::from(item)); __m.insert("id".to_string(), Value::Null); __m.insert("direction".to_string(), Value::Null); __m.insert("account".to_string(), Value::Null); __m.insert("referenceId".to_string(), Value::Null); __m.insert("referenceAccount".to_string(), Value::Null); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("currency".to_string(), Value::from(code)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("before".to_string(), Value::Null); __m.insert("after".to_string(), Value::from(after)); __m.insert("status".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("fee".to_string(), Value::Null); Arc::new(__m) }), Some(&(currencyResolved))));
     }
@@ -2423,7 +2423,7 @@ impl Digifinex {
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2505,11 +2505,11 @@ impl Digifinex {
 
     pub async fn fetch_ledger_response(&mut self, mut isMargin: bool, marketType: &str, query: &Dict) -> Dict {
         if isMargin {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_margin_financelog".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_financelog", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("spot")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_spot_get_spot_financelog".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_spot_financelog", __a0).await }).unwrap_or_default();
         } else if ((marketType) == ("swap")) {
-            return <Dict as EndpointBody>::from_body({ let __a0 = Value::from(query); self.call_method(Value::Str("private_swap_get_account_finance_record".into()), &[&__a0]).await }).unwrap_or_default();
+            return ({ let __a0 = Value::from(query); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_finance_record", __a0).await }).unwrap_or_default();
         } else {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLedger() not support this market type")));
         }
@@ -2539,14 +2539,14 @@ impl Digifinex {
 
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> Result<DepositAddress> {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut currency: Currency = self.currency(Some((code).as_str()));
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_spot_get_deposit_address".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_deposit_address", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "data":[
@@ -2584,7 +2584,7 @@ impl Digifinex {
             { let __key = ("size").to_string(); let __item = Value::from((500i64).min((limit).unwrap_or(0))); request.insert(__key, __item); }
         }
         let mut requestParams: Dict = self.extend_t(Value::Map(request), &[params]);
-        let mut response: Dict = <Dict as EndpointBody>::from_body((if ((type_var) == Some("deposit")) { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_spot_get_deposit_history".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_spot_get_withdraw_history".into()), &[&__a0]).await } })).unwrap_or_default();
+        let mut response: Dict = ((if ((type_var) == Some("deposit")) { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_deposit_history", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_withdraw_history", __a0).await } })).unwrap_or_default();
         //
         //     {
         //         "code": 200,
@@ -2613,7 +2613,7 @@ impl Digifinex {
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return Value::Arr(self.fetch_transactions_by_type(Some("deposit"), (code).as_deref(), since, limit, &(params)).await);
         }).await?))
@@ -2623,7 +2623,7 @@ impl Digifinex {
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return Value::Arr(self.fetch_transactions_by_type(Some("withdrawal"), (code).as_deref(), since, limit, &(params)).await);
         }).await?))
@@ -2671,8 +2671,8 @@ impl Digifinex {
         let timestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(transaction, "created_date", &[])));
         let updated: Option<i64> = self.parse8601(&(self.safe_string_k_opt(transaction, "finished_date", &[])));
         let mut status: Option<String> = { let __ca0 = self.safe_string_k_opt(transaction, "state", &[]); self.parse_transaction_status(__ca0.as_deref()) };
-        let amount: Option<f64> = self.safe_number_k(transaction, "amount", &[]).as_f64();
-        let feeCost: Option<f64> = self.safe_number_k(transaction, "fee", &[]).as_f64();
+        let amount: Option<f64> = self.safe_number_k_f64(transaction, "amount");
+        let feeCost: Option<f64> = self.safe_number_k_f64(transaction, "fee");
         let mut fee: Option<Dict> = None;
         if (feeCost).is_some() {
             fee = Some({ let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from((code).as_deref())); __m.insert("cost".to_string(), Value::from(feeCost)); Arc::new(__m) });
@@ -2723,7 +2723,7 @@ impl Digifinex {
         let mut fromAccount: Option<String> = None;
         let mut toAccount: Option<String> = None;
         let mut data: Option<Dict> = self.safe_dict_k_or_o(transfer, "data", Value::from(transfer));
-        let type_var: Option<i64> = self.safe_integer_k(&(data), "type", &[]).as_i64();
+        let type_var: Option<i64> = self.safe_integer_k_i64(&(data), "type");
         if ((type_var) == Some(1i64)) {
             fromAccount = Some(("spot").to_string());
             toAccount = Some(("swap").to_string());
@@ -2731,8 +2731,8 @@ impl Digifinex {
             fromAccount = Some(("swap").to_string());
             toAccount = Some(("spot").to_string());
         }
-        let timestamp: Option<i64> = self.safe_integer_k(transfer, "timestamp", &[]).as_i64();
-        return Some({ let mut __m = IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(transfer)); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(transfer, "transfer_id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("currency".to_string(), Value::from({ let __ba0 = self.safe_string_k_opt(&(data), "currency", &[]); self.safe_currency_code(__ba0.as_deref(), currency) })); __m.insert("amount".to_string(), Value::from(self.safe_number2(&(data), Value::from("amount"), Value::from("transfer_amount"), &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(transfer, "code", &[]); self.parse_transfer_status(__ca0.as_deref()) })); Arc::new(__m) });
+        let timestamp: Option<i64> = self.safe_integer_k_i64(transfer, "timestamp");
+        return Some({ let mut __m = IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(transfer)); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(transfer, "transfer_id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("currency".to_string(), Value::from({ let __ba0 = self.safe_string_k_opt(&(data), "currency", &[]); self.safe_currency_code(__ba0.as_deref(), currency) })); __m.insert("amount".to_string(), Value::from(self.safe_number2_f64(&(data), Value::from("amount"), Value::from("transfer_amount")))); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(transfer, "code", &[]); self.parse_transfer_status(__ca0.as_deref()) })); Arc::new(__m) });
     }
 
     pub fn parse_transfer(&self, transfer: &Dict, currency: Option<&Currency>) -> Dict {
@@ -2744,7 +2744,7 @@ impl Digifinex {
         let mut amount: f64 = amount;
         let mut fromAccount: String = fromAccount.to_string();
         let mut toAccount: String = toAccount.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2772,7 +2772,7 @@ impl Digifinex {
                 { let __key = ("to").to_string(); let __item = Value::from(toId); request.insert(__key, __item); }
             }
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(params)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if ((fromSwap) || (toSwap)) { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_swap_post_account_transfer".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_spot_post_transfer".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if ((fromSwap) || (toSwap)) { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_swap_post_account_transfer", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_transfer", __a0).await } })).unwrap_or_default();
             if false {
                 panic!("{}", null_response(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " transfer() returned empty response")));
             }
@@ -2784,7 +2784,7 @@ impl Digifinex {
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut address: String = address.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("tag"), &[]);
             let mut tagWithdrawTag: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
@@ -2798,7 +2798,7 @@ impl Digifinex {
             if (tagWithdrawTag).is_some() {
                 { let __key = ("memo").to_string(); let __item = Value::from(tagWithdrawTag); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsWithdrawTag)])); self.call_method(Value::Str("private_spot_post_withdraw_new".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsWithdrawTag)])); self.call_method_owned_as::<crate::value::Dict>("private_spot_post_withdraw_new", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 200,
@@ -2814,7 +2814,7 @@ impl Digifinex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -2825,7 +2825,7 @@ impl Digifinex {
                 market = Some(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
                 { let __key = ("symbol").to_string(); let __item = Value::from((if let Some(__m) = (market).as_ref() { __m.id.as_deref() } else { None })); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_spot_get_margin_positions".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_positions", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "margin": "45.71246418952618",
@@ -2875,7 +2875,7 @@ impl Digifinex {
         let mut amountBorrowed: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&(amountString), &(amountInvested)) { Some(__s.into_owned()) } else { None });
         let mut currency: Option<String> = (if let Some(__s) = (if (market).is_none() { None } else { (if let Some(__m) = market { Some(__m.base.as_str()) } else { None }) }) { Some(__s.to_string()) } else { None });
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned);
-        return Some({ let mut __m = IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(info)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("currency".to_string(), Value::from(currency)); __m.insert("interest".to_string(), Value::Null); __m.insert("interestRate".to_string(), Value::from(0.001f64)); __m.insert("amountBorrowed".to_string(), Value::from(self.parse_number(&(amountBorrowed), &[]).as_f64())); __m.insert("marginMode".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); Arc::new(__m) });
+        return Some({ let mut __m = IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(info)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("currency".to_string(), Value::from(currency)); __m.insert("interest".to_string(), Value::Null); __m.insert("interestRate".to_string(), Value::from(0.001f64)); __m.insert("amountBorrowed".to_string(), Value::from(self.parse_number_f64(&(amountBorrowed)))); __m.insert("marginMode".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); Arc::new(__m) });
     }
 
     pub fn parse_borrow_interest(&self, info: &Dict, market: Option<&Market>) -> Dict {
@@ -2884,13 +2884,13 @@ impl Digifinex {
 
     pub async fn fetch_cross_borrow_rate(&mut self, code: &str, params: impl Into<Params> + Send) -> Result<BorrowRate> {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut request: IndexMap<String, Value> = IndexMap::new();
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_spot_get_margin_assets".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_assets", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "list": [
@@ -2928,12 +2928,12 @@ impl Digifinex {
     }
 
     pub async fn fetch_cross_borrow_rates(&mut self, params: impl Into<Params> + Send) -> Result<CrossBorrowRates> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("private_spot_get_margin_assets".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_assets", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "list": [
@@ -3004,7 +3004,7 @@ impl Digifinex {
 
     pub async fn fetch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<FundingRate> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3014,7 +3014,7 @@ impl Digifinex {
                 panic!("{}", bad_symbol(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingRate() supports swap contracts only")));
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_id".to_string(), Value::from(((market).id).as_deref())); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_swap_get_public_funding_rate".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_funding_rate", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3034,7 +3034,7 @@ impl Digifinex {
 
     pub async fn fetch_funding_interval(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<FundingRate> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return IntoRaw::into_raw(self.fetch_funding_rate((symbol).as_str(), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -3052,12 +3052,12 @@ impl Digifinex {
         //     }
         //
         let mut marketId: Option<String> = self.safe_string_k_opt(contract, "instrument_id", &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(contract, "funding_time", &[]).as_i64();
-        let nextTimestamp: Option<i64> = self.safe_integer_k(contract, "next_funding_time", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(contract, "funding_time");
+        let nextTimestamp: Option<i64> = self.safe_integer_k_i64(contract, "next_funding_time");
         let mut fundingTimeString: Option<String> = self.safe_string_k_opt(contract, "funding_time", &[]);
         let mut nextFundingTimeString: Option<String> = self.safe_string_k_opt(contract, "next_funding_time", &[]);
         let mut millisecondsInterval: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&(nextFundingTimeString), &(fundingTimeString)) { Some(__s.into_owned()) } else { None });
-        return Some({ let mut __m = IndexMap::with_capacity(18); __m.insert("info".to_string(), Value::from(contract)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned))); __m.insert("markPrice".to_string(), Value::Null); __m.insert("indexPrice".to_string(), Value::Null); __m.insert("interestRate".to_string(), Value::Null); __m.insert("estimatedSettlePrice".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k(contract, "funding_rate", &[]).as_f64())); __m.insert("fundingTimestamp".to_string(), Value::from(timestamp)); __m.insert("fundingDatetime".to_string(), self.iso8601(&(timestamp))); __m.insert("nextFundingRate".to_string(), Value::from(self.safe_number_k(contract, "next_funding_rate", &[]).as_f64())); __m.insert("nextFundingTimestamp".to_string(), Value::from(nextTimestamp)); __m.insert("nextFundingDatetime".to_string(), self.iso8601(&(nextTimestamp))); __m.insert("previousFundingRate".to_string(), Value::Null); __m.insert("previousFundingTimestamp".to_string(), Value::Null); __m.insert("previousFundingDatetime".to_string(), Value::Null); __m.insert("interval".to_string(), Value::from(self.parse_funding_interval((millisecondsInterval).as_deref()))); Arc::new(__m) });
+        return Some({ let mut __m = IndexMap::with_capacity(18); __m.insert("info".to_string(), Value::from(contract)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned))); __m.insert("markPrice".to_string(), Value::Null); __m.insert("indexPrice".to_string(), Value::Null); __m.insert("interestRate".to_string(), Value::Null); __m.insert("estimatedSettlePrice".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k_f64(contract, "funding_rate"))); __m.insert("fundingTimestamp".to_string(), Value::from(timestamp)); __m.insert("fundingDatetime".to_string(), self.iso8601(&(timestamp))); __m.insert("nextFundingRate".to_string(), Value::from(self.safe_number_k_f64(contract, "next_funding_rate"))); __m.insert("nextFundingTimestamp".to_string(), Value::from(nextTimestamp)); __m.insert("nextFundingDatetime".to_string(), self.iso8601(&(nextTimestamp))); __m.insert("previousFundingRate".to_string(), Value::Null); __m.insert("previousFundingTimestamp".to_string(), Value::Null); __m.insert("previousFundingDatetime".to_string(), Value::Null); __m.insert("interval".to_string(), Value::from(self.parse_funding_interval((millisecondsInterval).as_deref()))); Arc::new(__m) });
     }
 
     pub fn parse_funding_rate(&self, contract: Option<&Dict>, market: Option<&Market>) -> Dict {
@@ -3073,7 +3073,7 @@ impl Digifinex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingRateHistory() requires a symbol argument")));
@@ -3092,7 +3092,7 @@ impl Digifinex {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_swap_get_public_funding_rate_history".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_funding_rate_history", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3120,8 +3120,8 @@ impl Digifinex {
                     let entry: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (result).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
                     let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "instrument_id", &[]);
                     let mut symbolInner: Option<String> = self.safe_symbol((marketId).as_deref(), None::<&Market>, &[]).as_text().map(Cow::into_owned);
-                    let timestamp: Option<i64> = self.safe_integer_k(entry, "time", &[]).as_i64();
-                    Arc::make_mut(&mut rates).push(Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("info".to_string(), Value::from(entry)); __m.insert("symbol".to_string(), Value::from(symbolInner)); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k(entry, "rate", &[]).as_f64())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); Arc::new(__m) }));
+                    let timestamp: Option<i64> = self.safe_integer_k_i64(entry, "time");
+                    Arc::make_mut(&mut rates).push(Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("info".to_string(), Value::from(entry)); __m.insert("symbol".to_string(), Value::from(symbolInner)); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k_f64(entry, "rate"))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); Arc::new(__m) }));
                 }
             }
             let mut sorted: List = self.sort_by_t(rates, Value::from("timestamp"), &[]);
@@ -3131,7 +3131,7 @@ impl Digifinex {
 
     pub async fn fetch_trading_fee(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<TradingFee> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3141,7 +3141,7 @@ impl Digifinex {
                 panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTradingFee() supports swap markets only")));
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_id".to_string(), Value::from(((market).id).as_deref())); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_swap_get_account_trading_fee_rate".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_trading_fee_rate", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3167,12 +3167,12 @@ impl Digifinex {
         //
         let mut marketId: Option<String> = self.safe_string_k_opt(fee, "instrument_id", &[]);
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned);
-        return { let mut __m = IndexMap::with_capacity(6); __m.insert("info".to_string(), Value::from(fee)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("maker".to_string(), Value::from(self.safe_number_k(fee, "maker_fee_rate", &[]).as_f64())); __m.insert("taker".to_string(), Value::from(self.safe_number_k(fee, "taker_fee_rate", &[]).as_f64())); __m.insert("percentage".to_string(), Value::Null); __m.insert("tierBased".to_string(), Value::Null); Arc::new(__m) };
+        return { let mut __m = IndexMap::with_capacity(6); __m.insert("info".to_string(), Value::from(fee)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("maker".to_string(), Value::from(self.safe_number_k_f64(fee, "maker_fee_rate"))); __m.insert("taker".to_string(), Value::from(self.safe_number_k_f64(fee, "taker_fee_rate"))); __m.insert("percentage".to_string(), Value::Null); __m.insert("tierBased".to_string(), Value::Null); Arc::new(__m) };
     }
 
     pub async fn fetch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3206,7 +3206,7 @@ impl Digifinex {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchPositions() not support this market type")));
             }
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(query)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if (((marketType).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_swap_get_account_positions".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_spot_get_margin_positions".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if (((marketType).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_positions", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_positions", __a0).await } })).unwrap_or_default();
             //
             // swap
             //
@@ -3282,7 +3282,7 @@ impl Digifinex {
 
     pub async fn fetch_position(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Position> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3305,7 +3305,7 @@ impl Digifinex {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchPosition() not support this market type")));
             }
             let mut requestParams: Dict = self.extend_t(Value::Map(request), &[&(query)]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body((if (((marketType).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_swap_get_account_positions".into()), &[&__a0]).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method(Value::Str("private_spot_get_margin_positions".into()), &[&__a0]).await } })).unwrap_or_default();
+            let mut response: Dict = ((if (((marketType).as_deref()) == Some("swap")) { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_positions", __a0).await } } else { { let __a0 = Value::Dict(requestParams); self.call_method_owned_as::<crate::value::Dict>("private_spot_get_margin_positions", __a0).await } })).unwrap_or_default();
             //
             // swap
             //
@@ -3366,8 +3366,8 @@ impl Digifinex {
             if (((marketType).as_deref()) == Some("swap")) {
                 return Value::Dict(position);
             } else {
-                { let __key = ("collateral").to_string(); let __item = Value::from(self.safe_number_k(&(response), "margin", &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
-                { let __key = ("marginRatio").to_string(); let __item = Value::from(self.safe_number_k(&(response), "margin_rate", &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                { let __key = ("collateral").to_string(); let __item = Value::from(self.safe_number_k_f64(&(response), "margin")); Arc::make_mut(&mut position).insert(__key, __item); }
+                { let __key = ("marginRatio").to_string(); let __item = Value::from(self.safe_number_k_f64(&(response), "margin_rate")); Arc::make_mut(&mut position).insert(__key, __item); }
                 return Value::Dict(position);
             }
             Value::Null
@@ -3423,7 +3423,7 @@ impl Digifinex {
         } else {
             marginMode = Some(("cross").to_string());
         }
-        let timestamp: Option<i64> = self.safe_integer_k(position, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(position, "timestamp");
         let mut side: Option<String> = self.safe_string_k_opt(position, "side", &[]);
         if (((side).as_deref()) == Some("go_long")) {
             side = Some(("long").to_string());
@@ -3446,7 +3446,7 @@ impl Digifinex {
         if (((maintenanceMarginString).is_some()) && ((forceCloseFee).is_some())) {
             maintenanceMarginString = (if let Value::Str(__s) = Precise::stringAdd(&(maintenanceMarginString), &(forceCloseFee)) { Some(__s.into_owned()) } else { None });
         }
-        return Some(self.safe_position({ let mut __m = IndexMap::with_capacity(26); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("notional".to_string(), Value::from(self.safe_number_k(position, "amount", &[]).as_f64())); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m.insert("liquidationPrice".to_string(), Value::from(self.safe_number_k(position, "liquidation_price", &[]).as_f64())); __m.insert("entryPrice".to_string(), Value::from(self.safe_number2(position, Value::from("avg_cost"), Value::from("entry_price"), &[]).as_f64())); __m.insert("unrealizedPnl".to_string(), Value::from(self.parse_number(&(unrealizedPnl), &[]).as_f64())); __m.insert("contracts".to_string(), Value::from(self.safe_number2(position, Value::from("position"), Value::from("avail_position"), &[]).as_f64())); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k(&(marketResolved), "contractSize", &[]).as_f64())); __m.insert("markPrice".to_string(), Value::from(self.safe_number2(position, Value::from("mark_price"), Value::from("last"), &[]).as_f64())); __m.insert("side".to_string(), Value::from(side)); __m.insert("hedged".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("maintenanceMargin".to_string(), Value::from(self.parse_number(&(maintenanceMarginString), &[]).as_f64())); __m.insert("maintenanceMarginPercentage".to_string(), Value::from(self.safe_number_k(position, "maint_margin_ratio", &[]).as_f64())); __m.insert("positionMargin".to_string(), Value::from(self.parse_number(&(marginString), &[]).as_f64())); __m.insert("collateral".to_string(), Value::from(self.parse_number(&(collateralString), &[]).as_f64())); __m.insert("initialMargin".to_string(), Value::from(self.parse_number(&(positionMargin), &[]).as_f64())); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::from(self.safe_number2(position, Value::from("leverage"), Value::from("leverage_ratio"), &[]).as_f64())); __m.insert("marginRatio".to_string(), Value::from(self.safe_number_k(position, "margin_ratio", &[]).as_f64())); __m.insert("percentage".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("takeProfitPrice".to_string(), Value::Null); Arc::new(__m) }));
+        return Some(self.safe_position({ let mut __m = IndexMap::with_capacity(26); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("notional".to_string(), Value::from(self.safe_number_k_f64(position, "amount"))); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m.insert("liquidationPrice".to_string(), Value::from(self.safe_number_k_f64(position, "liquidation_price"))); __m.insert("entryPrice".to_string(), Value::from(self.safe_number2_f64(position, Value::from("avg_cost"), Value::from("entry_price")))); __m.insert("unrealizedPnl".to_string(), Value::from(self.parse_number_f64(&(unrealizedPnl)))); __m.insert("contracts".to_string(), Value::from(self.safe_number2_f64(position, Value::from("position"), Value::from("avail_position")))); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k_f64(&(marketResolved), "contractSize"))); __m.insert("markPrice".to_string(), Value::from(self.safe_number2_f64(position, Value::from("mark_price"), Value::from("last")))); __m.insert("side".to_string(), Value::from(side)); __m.insert("hedged".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("maintenanceMargin".to_string(), Value::from(self.parse_number_f64(&(maintenanceMarginString)))); __m.insert("maintenanceMarginPercentage".to_string(), Value::from(self.safe_number_k_f64(position, "maint_margin_ratio"))); __m.insert("positionMargin".to_string(), Value::from(self.parse_number_f64(&(marginString)))); __m.insert("collateral".to_string(), Value::from(self.parse_number_f64(&(collateralString)))); __m.insert("initialMargin".to_string(), Value::from(self.parse_number_f64(&(positionMargin)))); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::from(self.safe_number2_f64(position, Value::from("leverage"), Value::from("leverage_ratio")))); __m.insert("marginRatio".to_string(), Value::from(self.safe_number_k_f64(position, "margin_ratio"))); __m.insert("percentage".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("takeProfitPrice".to_string(), Value::Null); Arc::new(__m) }));
     }
 
     pub fn parse_position(&self, position: &Dict, market: Option<&Market>) -> Dict {
@@ -3456,7 +3456,7 @@ impl Digifinex {
     pub async fn set_leverage(&mut self, leverage: i64, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Option<Dict>> {
         let mut leverage: i64 = leverage;
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setLeverage() requires a symbol argument")));
@@ -3504,7 +3504,7 @@ impl Digifinex {
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3524,7 +3524,7 @@ impl Digifinex {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_swap_get_account_transfer_record".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_transfer_record", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3547,12 +3547,12 @@ impl Digifinex {
 
     pub async fn fetch_leverage_tiers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<LeverageTiers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_swap_get_public_instruments".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_instruments", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3590,7 +3590,7 @@ impl Digifinex {
 
     pub async fn fetch_market_leverage_tiers(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Vec<LeverageTier>> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3600,7 +3600,7 @@ impl Digifinex {
                 panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMarketLeverageTiers() supports swap markets only")));
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_id".to_string(), Value::from(((market).id).as_deref())); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("public_swap_get_public_instrument".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_swap_get_public_instrument", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3671,7 +3671,7 @@ impl Digifinex {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut tier: Dict = self.safe_dict_or(&(brackets), &(i), Value::Null);
-                Arc::make_mut(&mut tiers).push(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("tier".to_string(), Value::from(((i) + (1i64)))); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), Some(&(marketResolved)), &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("currency".to_string(), Value::from(((marketResolved).settle).as_deref())); __m.insert("minNotional".to_string(), Value::Null); __m.insert("maxNotional".to_string(), Value::from(self.safe_number_k(&(tier), "max_limit", &[]).as_f64())); __m.insert("maintenanceMarginRate".to_string(), Value::Null); __m.insert("maxLeverage".to_string(), Value::from(self.safe_number_k(&(tier), "leverage", &[]).as_f64())); __m.insert("info".to_string(), Value::Dict(tier)); Arc::new(__m) }));
+                Arc::make_mut(&mut tiers).push(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("tier".to_string(), Value::from(((i) + (1i64)))); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), Some(&(marketResolved)), &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("currency".to_string(), Value::from(((marketResolved).settle).as_deref())); __m.insert("minNotional".to_string(), Value::Null); __m.insert("maxNotional".to_string(), Value::from(self.safe_number_k_f64(&(tier), "max_limit"))); __m.insert("maintenanceMarginRate".to_string(), Value::Null); __m.insert("maxLeverage".to_string(), Value::from(self.safe_number_k_f64(&(tier), "leverage"))); __m.insert("info".to_string(), Value::Dict(tier)); Arc::new(__m) }));
             }
         }
         return Some(tiers);
@@ -3706,12 +3706,12 @@ impl Digifinex {
 
     pub async fn fetch_deposit_withdraw_fees(&mut self, codes: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<DepositWithdrawFees> {
         let mut codes: Option<List> = if let Some(__v) = codes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_spot_get_currencies".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("public_spot_get_currencies", __a0).await }).unwrap_or_default();
             //
             //   {
             //       "data": [
@@ -3794,7 +3794,7 @@ impl Digifinex {
                     let mut depositWithdrawInfo: Value = ((depositWithdrawFee).get("info").unwrap_or(&NULL)).clone();
                     if let Value::Arr(__a) = &mut depositWithdrawInfo { Arc::make_mut(__a).push(Value::from(&(entry))); }
                     let mut networkId: Option<String> = self.safe_string_k_opt(&(entry), "chain", &[]);
-                    let withdrawFee: Option<f64> = self.safe_number_k(&(entry), "min_withdraw_fee", &[]).as_f64();
+                    let withdrawFee: Option<f64> = self.safe_number_k_f64(&(entry), "min_withdraw_fee");
                     let withdrawPercentage: Option<bool> = (if (withdrawFee).is_some() { Some(false) } else { None });
                     let mut withdrawResult: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("fee".to_string(), Value::from(withdrawFee)); __m.insert("percentage".to_string(), (if let Some(__b) = withdrawPercentage { Value::Bool(__b) } else { Value::Null })); __m };
                     let mut depositResult: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("fee".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m };
@@ -3829,7 +3829,7 @@ impl Digifinex {
     pub async fn add_margin(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> Result<MarginModification> {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut side: Option<String> = self.safe_string_k_opt(&(params), "side", &[]);
             { let __ba1 = Value::from(side); self.check_required_argument(Value::from("addMargin"), &__ba1, Value::from("side"), &[Value::Arr(Arc::new(vec![Value::from("long"), Value::from("short")]))]) };
@@ -3840,7 +3840,7 @@ impl Digifinex {
     pub async fn reduce_margin(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> Result<MarginModification> {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut side: Option<String> = self.safe_string_k_opt(&(params), "side", &[]);
             { let __ba1 = Value::from(side); self.check_required_argument(Value::from("reduceMargin"), &__ba1, Value::from("side"), &[Value::Arr(Arc::new(vec![Value::from("long"), Value::from("short")]))]) };
@@ -3855,7 +3855,7 @@ impl Digifinex {
         let mut side: Option<String> = self.safe_string_k_opt(params, "side", &[]);
         let mut market: Market = match self.market(symbol) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("instrument_id".to_string(), Value::from(((market).id).as_deref())); __m.insert("amount".to_string(), Value::from(self.number_to_string(&(amount)))); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("side".to_string(), Value::from(side)); __m };
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method(Value::Str("private_swap_post_account_position_margin".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method_owned_as::<crate::value::Dict>("private_swap_post_account_position_margin", __a0).await }).unwrap_or_default();
         //
         //     {
         //         "code": 0,
@@ -3867,7 +3867,7 @@ impl Digifinex {
         //         }
         //     }
         //
-        let code: Option<i64> = self.safe_integer_k(&(response), "code", &[]).as_i64();
+        let code: Option<i64> = self.safe_integer_k_i64(&(response), "code");
         let mut status: Option<String> = Some(("failed").to_string());
         if ((code) == Some(0i64)) {
             status = Some(("ok").to_string());
@@ -3887,9 +3887,9 @@ impl Digifinex {
         //     }
         //
         let mut marketId: Option<String> = self.safe_string_k_opt(data, "instrument_id", &[]);
-        let rawType: Option<i64> = self.safe_integer_k(data, "type", &[]).as_i64();
+        let rawType: Option<i64> = self.safe_integer_k_i64(data, "type");
         let mut changeType: String = ((if ((rawType) == Some(1i64)) { "add" } else { "reduce" })).to_string();
-        return Some({ let mut __m = IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(data)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("type".to_string(), Value::from(changeType)); __m.insert("marginMode".to_string(), Value::from("isolated")); __m.insert("amount".to_string(), Value::from(self.safe_number_k(data, "amount", &[]).as_f64())); __m.insert("total".to_string(), Value::Null); __m.insert("code".to_string(), Value::from(self.safe_string_k_opt(market, "settle", &[]))); __m.insert("status".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); Arc::new(__m) });
+        return Some({ let mut __m = IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(data)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("type".to_string(), Value::from(changeType)); __m.insert("marginMode".to_string(), Value::from("isolated")); __m.insert("amount".to_string(), Value::from(self.safe_number_k_f64(data, "amount"))); __m.insert("total".to_string(), Value::Null); __m.insert("code".to_string(), Value::from(self.safe_string_k_opt(market, "settle", &[]))); __m.insert("status".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); Arc::new(__m) });
     }
 
     pub fn parse_margin_modification(&self, data: &Dict, market: Option<&Market>) -> Dict {
@@ -3900,7 +3900,7 @@ impl Digifinex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -3920,7 +3920,7 @@ impl Digifinex {
             if (since).is_some() {
                 { let __key = ("start_timestamp").to_string(); let __item = Value::from(since); Arc::make_mut(&mut requestUntil).insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method(Value::Str("private_swap_get_account_funding_fee".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method_owned_as::<crate::value::Dict>("private_swap_get_account_funding_fee", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 0,
@@ -3951,8 +3951,8 @@ impl Digifinex {
         //
         let mut marketId: Option<String> = self.safe_string_k_opt(income, "instrument_id", &[]);
         let mut currencyId: Option<String> = self.safe_string_k_opt(income, "currency", &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(income, "timestamp", &[]).as_i64();
-        return Some({ let mut __m = IndexMap::with_capacity(7); __m.insert("info".to_string(), Value::from(income)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("code".to_string(), Value::from(self.safe_currency_code((currencyId).as_deref(), None::<&Currency>))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(self.safe_number_k(income, "amount", &[]).as_f64())); Arc::new(__m) });
+        let timestamp: Option<i64> = self.safe_integer_k_i64(income, "timestamp");
+        return Some({ let mut __m = IndexMap::with_capacity(7); __m.insert("info".to_string(), Value::from(income)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("code".to_string(), Value::from(self.safe_currency_code((currencyId).as_deref(), None::<&Currency>))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(self.safe_number_k_f64(income, "amount"))); Arc::new(__m) });
     }
 
     pub fn parse_income(&self, income: &Dict, market: Option<&Market>) -> Dict {
@@ -3962,7 +3962,7 @@ impl Digifinex {
     pub async fn set_margin_mode(&mut self, marginMode: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Option<Dict>> {
         let mut marginMode: String = marginMode.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMarginMode() requires a symbol argument")));

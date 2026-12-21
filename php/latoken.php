@@ -312,11 +312,11 @@ class latoken extends Exchange {
             'precisionMode' => TICK_SIZE,
             'fees' => array(
                 'trading' => array(
-                    'feeSide' => 'get',
-                    'tierBased' => false,
+                    'feeSide' => 'quote',
+                    'tierBased' => true,
                     'percentage' => true,
-                    'maker' => $this->parse_number('0.0049'),
-                    'taker' => $this->parse_number('0.0049'),
+                    'maker' => $this->parse_number('0.0059'),
+                    'taker' => $this->parse_number('0.0059'),
                 ),
             ),
             'commonCurrencies' => array(
@@ -1963,7 +1963,7 @@ class latoken extends Exchange {
         if (mb_strpos($toAccount, '@') !== false) {
             $response = $this->privatePostAuthTransferEmail($this->extend($request, $params));
             return $this->parse_transfer($response);
-        } elseif (strlen($toAccount) === 36) {
+        } elseif (mb_strlen($toAccount) === 36) {
             $response = $this->privatePostAuthTransferId($this->extend($request, $params));
             return $this->parse_transfer($response);
         } else {

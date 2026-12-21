@@ -207,6 +207,9 @@ func (this *Lighter) Describe() map[string]any {
 					"recentTrades": map[string]any{
 						"cost": 1,
 					},
+					"trades": map[string]any{
+						"cost": 1,
+					},
 					// transaction
 					"blockTxs": map[string]any{
 						"cost": 1,
@@ -497,19 +500,87 @@ func (this *Lighter) Describe() map[string]any {
 			"default": map[string]any{
 				"sandbox": true,
 				"createOrder": map[string]any{
+					"marginMode":                 false,
+					"triggerPrice":               false,
+					"triggerPriceType":           nil,
+					"triggerDirection":           false,
+					"stopLossPrice":              false,
+					"takeProfitPrice":            false,
+					"attachedStopLossTakeProfit": nil,
 					"timeInForce": map[string]any{
+						// the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+						// only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+						"GTC": false,
 						"IOC": true,
-						"FOK": true,
+						"FOK": false,
 						"PO":  true,
 						"GTD": false,
 					},
+					"hedged":                 false,
 					"leverage":               false,
-					"marketBuyRequiresPrice": false,
+					"marketBuyRequiresPrice": true,
 					"marketBuyByCost":        false,
 					"selfTradePrevention":    false,
 					"trailing":               false,
 					"iceberg":                false,
 				},
+				"createOrders": nil,
+				"fetchMyTrades": map[string]any{
+					"marginMode":     false,
+					"limit":          100,
+					"daysBack":       nil,
+					"untilDays":      nil,
+					"symbolRequired": false,
+				},
+				"fetchOrder": nil,
+				"fetchOpenOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          nil,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOrders": nil,
+				"fetchClosedOrders": map[string]any{
+					"marginMode":       false,
+					"limit":            100,
+					"daysBack":         nil,
+					"daysBackCanceled": nil,
+					"untilDays":        nil,
+					"trigger":          false,
+					"trailing":         false,
+					"symbolRequired":   true,
+				},
+				"fetchOHLCV": map[string]any{
+					"limit": nil,
+				},
+			},
+			"spot": map[string]any{
+				"extends": "default",
+			},
+			"forPerps": map[string]any{
+				"extends": "default",
+				"createOrder": map[string]any{
+					"triggerPrice":    true,
+					"stopLossPrice":   true,
+					"takeProfitPrice": true,
+					"attachedStopLossTakeProfit": map[string]any{
+						"triggerPriceType": map[string]any{
+							"last":  false,
+							"mark":  false,
+							"index": false,
+						},
+						"triggerPrice": true,
+						"type":         true,
+						"price":        true,
+					},
+				},
+			},
+			"swap": map[string]any{
+				"linear": map[string]any{
+					"extends": "forPerps",
+				},
+				"inverse": nil,
 			},
 		},
 	})
@@ -1246,7 +1317,7 @@ func (this *Lighter) CreateOrderRequest(symbol string, typeVar *string, side *st
 	 * @param {string} type 'market' or 'limit'
 	 * @param {string} side 'buy' or 'sell'
 	 * @param {float} amount how much you want to trade in units of the base currency
-	 * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+	 * @param {float} price order price in units of the quote currency, required for both limit and market orders
 	 * @param {object} [params] extra parameters specific to the exchange API endpoint
 	 * @param {int} [params.nonce] nonce for the account
 	 * @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1598,7 +1669,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} price order price in units of the quote currency, required for both limit and market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
  * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -4292,13 +4363,6 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	}
 	var accountIndex int64 = r2.Value.V
 	var paramsAccountIndex map[string]any = r2.Value.P
-	apiKeyIndex, paramsApiKeyIndex := this.HandleApiKeyIndex(paramsAccountIndex, "fetchMyTrades", "apiKeyIndex", "api_key_index")
-	var strAccountIndex *string = this.NumberToString(accountIndex)
-	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
-	r3 := <-this.LoadAccountAsync(this.SafeInteger(this.Options, "chainId"), this.GetLighterPrivateKey(*strAccountIndex, *strApiKeyIndex), *strApiKeyIndex, *strAccountIndex, paramsApiKeyIndex)
-	if r3.Err != nil {
-		panic(r3.Err)
-	}
 	var request map[string]any = map[string]any{
 		"sort_by":       "timestamp",
 		"limit":         100,
@@ -4307,7 +4371,8 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	if limit != nil {
 		request["limit"] = min(*limit, 100)
 	}
-	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsApiKeyIndex, "fetchMyTrades", "until", "from")
+	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, []string{"apiKeyIndex", "api_key_index"})
+	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsOmitted, "fetchMyTrades", "until", "from")
 	until, _ := destr1[0].(*int64)
 	paramsUntil, _ := destr1[1].(map[string]any)
 	if until != nil {
@@ -4322,11 +4387,11 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 		market = this.Market(symbol)
 		request["market_id"] = market["id"]
 	}
-	r4 := <-this.PrivateGetTrades(this.Extend(request, paramsUntil))
-	if r4.Err != nil {
-		panic(r4.Err)
+	r3 := <-this.PublicGetTrades(this.Extend(request, paramsUntil))
+	if r3.Err != nil {
+		panic(r3.Err)
 	}
-	var response map[string]any = r4.Value
+	var response map[string]any = r3.Value
 	//
 	//     {
 	//         "code": 200,
@@ -5179,7 +5244,7 @@ func (this *Lighter) FetchNonce(accountIndex int64, apiKeyIndex int64, options .
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} price order price in units of the quote currency, required for both limit and market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
  * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number

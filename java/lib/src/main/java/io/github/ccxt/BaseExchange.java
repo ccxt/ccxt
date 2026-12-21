@@ -22,8 +22,6 @@ import java.util.concurrent.ExecutionException;
 import java.security.SecureRandom;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 import io.github.ccxt.base.Crypto;
 import io.github.ccxt.base.Encode;
@@ -862,7 +860,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     List<String> completePaths = new ArrayList<>();
                     for (String part : pathParts) {
                         if (part.isEmpty()) continue;
-                        String normalized = part.substring(0, 1).toUpperCase() +
+                        String normalized = part.substring(0, 1).toUpperCase(Locale.ROOT) +
                                             (part.length() > 1 ? part.substring(1) : "");
                         completePaths.add(normalized);
                     }
@@ -873,12 +871,12 @@ public class BaseExchange implements SharedExchangeSurface {
                     }
                     String path = sb.toString();
                     // lowercase first letter
-                    path = path.substring(0, 1).toLowerCase() + path.substring(1);
+                    path = path.substring(0, 1).toLowerCase(Locale.ROOT) + path.substring(1);
 
                     List<String> apiObj = new ArrayList<>(paths);
 
                     Map<String, Object> entry = new HashMap<>();
-                    entry.put("method", key.toUpperCase());
+                    entry.put("method", key.toUpperCase(Locale.ROOT));
                     entry.put("path", endpoint);
                     entry.put("api", apiObj);
                     entry.put("cost", cost);
@@ -2767,6 +2765,12 @@ public class BaseExchange implements SharedExchangeSurface {
         }
     }
 
+    public CompletableFuture<Void> sendWsMessage(String url, Map<String, Object> message) {
+        var client = this.client(url);
+        int backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        return client.connect(backoffDelay).thenCompose(connected -> client.send(message));
+    }
+
     // T is the class the handlers resolve for messageHash (ArrayCache, WsOrderBook, ...), bound per call site
     @SuppressWarnings("unchecked")
     public <T> CompletableFuture<T> watch(Object url, Object messageHash2, Object message, Object subscribeHash2, Object subscription) {
@@ -3080,11 +3084,6 @@ public class BaseExchange implements SharedExchangeSurface {
         return message instanceof byte[];
     }
 
-    /** Decode a protobuf message. Override in exchange-specific classes if needed. */
-    public Object decodeProtoMsg(Object data) {
-        throw new RuntimeException(this.id + " decodeProtoMsg is not supported in Java yet");
-    }
-
     // OrderBook factory methods — varargs for flexible calling from transpiled code
     public io.github.ccxt.ws.WsOrderBook orderBook(Object... args) {
         Object snapshot = args.length > 0 ? args[0] : null;
@@ -3282,7 +3281,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
 
         for (String key : headerKeys) {
-            if (!key.toLowerCase().equals("content-type")) {
+            if (!key.toLowerCase(Locale.ROOT).equals("content-type")) {
                 Object v = headers.get(key);
                 if (v != null) {
                     requestBuilder.header(key, v.toString());
@@ -3341,7 +3340,7 @@ public class BaseExchange implements SharedExchangeSurface {
         List<String> encHeader = response.headers().allValues("Content-Encoding");
         boolean gzip = false;
         for (String encVal : encHeader) {
-            if (encVal.toLowerCase().contains("gzip")) {
+            if (encVal.toLowerCase(Locale.ROOT).contains("gzip")) {
                 gzip = true;
                 break;
             }
@@ -4158,414 +4157,9 @@ public class BaseExchange implements SharedExchangeSurface {
         return out;
     }
 
-    public String starknetEncodeStructuredData(Object domain2, Object messageTypes2, Object messageData2, Object address)
-    {
-        // throw new RuntimeException("Not implemented");
-        return ""; // to do later
-    }
-
-    public String starknetSign(Object msgHash, Object privateKey)
-    {
-        // throw new RuntimeException("Not implemented");
-        return ""; // to do later
-    }
-
-    public String extendedStarknetSign(Object msgHash, Object privateKey)
-    {
-        BigInteger hash = extendedParseStarknetBigInteger(msgHash);
-        BigInteger key = extendedParseStarknetBigInteger(privateKey);
-        BigInteger[] signature = extendedStarknetSignBigInteger(hash, key);
-        return this.json(new ArrayList<Object>(Arrays.asList(signature[0].toString(), signature[1].toString())));
-    }
-
-    public String extendedStarknetGetSelectorFromName(Object name)
-    {
-        String functionName = name.toString();
-        if (functionName.equals("__default__") || functionName.equals("__l1_default__")) {
-            return "0";
-        }
-        byte[] digest = keccak256(functionName.getBytes(StandardCharsets.US_ASCII));
-        return extendedField(extendedBigIntegerFromUnsignedBytes(digest), EXTENDED_STARKNET_SELECTOR_MASK).toString();
-    }
-
-    public String extendedStarknetComputePoseidonHashOnElements(Object data)
-    {
-        if (!(data instanceof Iterable<?>)) {
-            throw new RuntimeException("extendedStarknetComputePoseidonHashOnElements() requires an array");
-        }
-        ArrayList<BigInteger> padded = new ArrayList<>();
-        for (Object value : (Iterable<?>) data) {
-            padded.add(extendedParseStarknetBigInteger(value));
-        }
-        padded.add(BigInteger.ONE);
-        while ((padded.size() % EXTENDED_STARKNET_POSEIDON_RATE) != 0) {
-            padded.add(BigInteger.ZERO);
-        }
-        BigInteger[] state = new BigInteger[] { BigInteger.ZERO, BigInteger.ZERO, BigInteger.ZERO };
-        for (int i = 0; i < padded.size(); i += EXTENDED_STARKNET_POSEIDON_RATE) {
-            for (int j = 0; j < EXTENDED_STARKNET_POSEIDON_RATE; j++) {
-                state[j] = state[j].add(padded.get(i + j));
-            }
-            state = extendedPoseidonHash(state);
-        }
-        return state[0].toString();
-    }
-
-    private static final BigInteger EXTENDED_STARKNET_FIELD_PRIME = new BigInteger("3618502788666131213697322783095070105623107215331596699973092056135872020481");
-    private static final BigInteger EXTENDED_STARKNET_ALPHA = BigInteger.ONE;
-    private static final BigInteger EXTENDED_STARKNET_BETA = new BigInteger("3141592653589793238462643383279502884197169399375105820974944592307816406665");
-    private static final BigInteger EXTENDED_STARKNET_EC_ORDER = new BigInteger("3618502788666131213697322783095070105526743751716087489154079457884512865583");
-    private static final BigInteger EXTENDED_STARKNET_EC_GEN_X = new BigInteger("874739451078007766457464989774322083649278607533249481151382481072868806602");
-    private static final BigInteger EXTENDED_STARKNET_EC_GEN_Y = new BigInteger("152666792071518830868575557812948353041420400780739481342941381225525861407");
-    private static final BigInteger EXTENDED_STARKNET_SELECTOR_MASK = BigInteger.ONE.shiftLeft(250);
-    private static final int EXTENDED_STARKNET_ELEMENT_BITS_ECDSA = 251;
-    private static final int EXTENDED_STARKNET_POSEIDON_RATE = 2;
-    private static final int EXTENDED_STARKNET_POSEIDON_CAPACITY = 1;
-    private static final int EXTENDED_STARKNET_POSEIDON_ROUNDS_FULL = 8;
-    private static final int EXTENDED_STARKNET_POSEIDON_ROUNDS_PARTIAL = 83;
-    private static final BigInteger[][] EXTENDED_STARKNET_POSEIDON_ROUND_CONSTANTS = extendedBuildPoseidonRoundConstants();
-    private static final BigInteger[][] EXTENDED_STARKNET_POSEIDON_MDS = new BigInteger[][] {
-        new BigInteger[] { BigInteger.valueOf(3), BigInteger.ONE, BigInteger.ONE },
-        new BigInteger[] { BigInteger.ONE, BigInteger.valueOf(-1), BigInteger.ONE },
-        new BigInteger[] { BigInteger.ONE, BigInteger.ONE, BigInteger.valueOf(-2) },
-    };
-
-    private static BigInteger extendedParseStarknetBigInteger(Object value)
-    {
-        if (value == null) {
-            throw new RuntimeException("invalid starknet integer");
-        }
-        if (value instanceof BigInteger) {
-            return (BigInteger) value;
-        }
-        if (value instanceof Number) {
-            return BigInteger.valueOf(((Number) value).longValue());
-        }
-        String text = value.toString().trim();
-        if (text.startsWith("0x") || text.startsWith("0X")) {
-            return new BigInteger(text.substring(2), 16);
-        }
-        return new BigInteger(text, 10);
-    }
-
-    private static BigInteger extendedField(BigInteger value)
-    {
-        return extendedField(value, EXTENDED_STARKNET_FIELD_PRIME);
-    }
-
-    private static BigInteger extendedField(BigInteger value, BigInteger modulus)
-    {
-        BigInteger result = value.mod(modulus);
-        return (result.signum() < 0) ? result.add(modulus) : result;
-    }
-
-    private static BigInteger extendedBigIntegerFromUnsignedBytes(byte[] bytes)
-    {
-        return new BigInteger(1, bytes);
-    }
-
-    private static byte[] extendedUnsignedBytes(BigInteger value)
-    {
-        byte[] bytes = value.toByteArray();
-        if ((bytes.length > 1) && (bytes[0] == 0)) {
-            return Arrays.copyOfRange(bytes, 1, bytes.length);
-        }
-        return bytes;
-    }
-
-    private static byte[] extendedPrepareMessageHash(BigInteger msgHash)
-    {
-        if ((msgHash.bitLength() % 8 >= 1) && (msgHash.bitLength() % 8 <= 4) && (msgHash.bitLength() >= 248)) {
-            msgHash = msgHash.shiftLeft(4);
-        }
-        return extendedUnsignedBytes(msgHash);
-    }
-
-    private static BigInteger[] extendedStarknetSignBigInteger(BigInteger msgHash, BigInteger privateKey)
-    {
-        if ((msgHash.signum() < 0) || (msgHash.compareTo(BigInteger.ONE.shiftLeft(EXTENDED_STARKNET_ELEMENT_BITS_ECDSA)) >= 0)) {
-            throw new RuntimeException("Message not signable.");
-        }
-        BigInteger seed = BigInteger.valueOf(32);
-        while (true) {
-            BigInteger k = extendedGenerateKRFC6979(msgHash, privateKey, seed);
-            seed = seed.add(BigInteger.ONE);
-            BigInteger r = extendedEcMult(k, new ExtendedStarknetPoint(EXTENDED_STARKNET_EC_GEN_X, EXTENDED_STARKNET_EC_GEN_Y)).x;
-            if (extendedIsInvalidSignatureValue(r)) {
-                continue;
-            }
-            BigInteger temp = msgHash.add(r.multiply(privateKey)).mod(EXTENDED_STARKNET_EC_ORDER);
-            if (temp.equals(BigInteger.ZERO)) {
-                continue;
-            }
-            BigInteger w = extendedDivMod(k, temp, EXTENDED_STARKNET_EC_ORDER);
-            BigInteger s = extendedDivMod(BigInteger.ONE, w, EXTENDED_STARKNET_EC_ORDER);
-            if (extendedIsInvalidSignatureValue(s)) {
-                continue;
-            }
-            return new BigInteger[] { r, s };
-        }
-    }
-
-    private static BigInteger extendedGenerateKRFC6979(BigInteger msgHash, BigInteger privateKey, BigInteger seed)
-    {
-        return extendedGenerateKRFC6979(EXTENDED_STARKNET_EC_ORDER, privateKey, extendedPrepareMessageHash(msgHash), extendedUnsignedBytes(seed));
-    }
-
-    private static BigInteger extendedGenerateKRFC6979(BigInteger order, BigInteger secretExponent, byte[] data, byte[] extraEntropy)
-    {
-        int qlen = order.bitLength();
-        int holen = 32;
-        int rolen = (qlen + 7) / 8;
-        byte[] bx = extendedBytesConcat(extendedNumberToString(secretExponent, order), extendedBits2Octets(data, order), extraEntropy);
-        byte[] v = new byte[holen];
-        Arrays.fill(v, (byte) 1);
-        byte[] k = new byte[holen];
-        k = extendedHmacSha256(k, extendedBytesConcat(v, new byte[] { 0 }, bx));
-        v = extendedHmacSha256(k, v);
-        k = extendedHmacSha256(k, extendedBytesConcat(v, new byte[] { 1 }, bx));
-        v = extendedHmacSha256(k, v);
-        while (true) {
-            java.io.ByteArrayOutputStream t = new java.io.ByteArrayOutputStream();
-            while (t.size() < rolen) {
-                v = extendedHmacSha256(k, v);
-                try {
-                    t.write(v);
-                } catch (java.io.IOException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-            BigInteger secret = extendedBits2Int(t.toByteArray(), qlen);
-            if ((secret.compareTo(BigInteger.ONE) >= 0) && (secret.compareTo(order) < 0)) {
-                return secret;
-            }
-            k = extendedHmacSha256(k, extendedBytesConcat(v, new byte[] { 0 }));
-            v = extendedHmacSha256(k, v);
-        }
-    }
-
-    private static byte[] extendedHmacSha256(byte[] key, byte[] data)
-    {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key, "HmacSHA256"));
-            return mac.doFinal(data);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private static byte[] extendedBytesConcat(byte[]... arrays)
-    {
-        int length = 0;
-        for (byte[] array : arrays) {
-            length += array.length;
-        }
-        byte[] result = new byte[length];
-        int offset = 0;
-        for (byte[] array : arrays) {
-            System.arraycopy(array, 0, result, offset, array.length);
-            offset += array.length;
-        }
-        return result;
-    }
-
-    private static int extendedOrderLength(BigInteger order)
-    {
-        return (1 + order.toString(16).length()) / 2;
-    }
-
-    private static byte[] extendedNumberToString(BigInteger value, BigInteger order)
-    {
-        int length = extendedOrderLength(order);
-        byte[] bytes = extendedUnsignedBytes(value);
-        if (bytes.length == length) {
-            return bytes;
-        }
-        byte[] result = new byte[length];
-        if (bytes.length > length) {
-            System.arraycopy(bytes, bytes.length - length, result, 0, length);
-        } else {
-            System.arraycopy(bytes, 0, result, length - bytes.length, bytes.length);
-        }
-        return result;
-    }
-
-    private static byte[] extendedNumberToStringCrop(BigInteger value, BigInteger order)
-    {
-        byte[] bytes = extendedNumberToString(value, order);
-        int length = extendedOrderLength(order);
-        return (bytes.length == length) ? bytes : Arrays.copyOf(bytes, length);
-    }
-
-    private static BigInteger extendedBits2Int(byte[] data, int qlen)
-    {
-        BigInteger x = extendedBigIntegerFromUnsignedBytes(data);
-        int bitLength = data.length * 8;
-        if (bitLength > qlen) {
-            return x.shiftRight(bitLength - qlen);
-        }
-        return x;
-    }
-
-    private static byte[] extendedBits2Octets(byte[] data, BigInteger order)
-    {
-        BigInteger z1 = extendedBits2Int(data, order.bitLength());
-        BigInteger z2 = z1.subtract(order);
-        if (z2.signum() < 0) {
-            z2 = z1;
-        }
-        return extendedNumberToStringCrop(z2, order);
-    }
-
-    private static boolean extendedIsInvalidSignatureValue(BigInteger value)
-    {
-        return (value.signum() <= 0) || (value.compareTo(BigInteger.ONE.shiftLeft(EXTENDED_STARKNET_ELEMENT_BITS_ECDSA)) >= 0);
-    }
-
-    private static BigInteger extendedDivMod(BigInteger n, BigInteger m, BigInteger p)
-    {
-        return extendedField(n.multiply(m.modInverse(p)), p);
-    }
-
-    private static ExtendedStarknetPoint extendedEcAdd(ExtendedStarknetPoint point1, ExtendedStarknetPoint point2)
-    {
-        if (point1.x.subtract(point2.x).mod(EXTENDED_STARKNET_FIELD_PRIME).equals(BigInteger.ZERO)) {
-            throw new RuntimeException("Points must have different x coordinates.");
-        }
-        BigInteger slope = extendedDivMod(point1.y.subtract(point2.y), point1.x.subtract(point2.x), EXTENDED_STARKNET_FIELD_PRIME);
-        BigInteger x = extendedField(slope.multiply(slope).subtract(point1.x).subtract(point2.x));
-        BigInteger y = extendedField(slope.multiply(point1.x.subtract(x)).subtract(point1.y));
-        return new ExtendedStarknetPoint(x, y);
-    }
-
-    private static ExtendedStarknetPoint extendedEcDouble(ExtendedStarknetPoint point)
-    {
-        if (point.y.mod(EXTENDED_STARKNET_FIELD_PRIME).equals(BigInteger.ZERO)) {
-            throw new RuntimeException("Point y coordinate cannot be zero.");
-        }
-        BigInteger slope = extendedDivMod(BigInteger.valueOf(3).multiply(point.x).multiply(point.x).add(EXTENDED_STARKNET_ALPHA), BigInteger.valueOf(2).multiply(point.y), EXTENDED_STARKNET_FIELD_PRIME);
-        BigInteger x = extendedField(slope.multiply(slope).subtract(BigInteger.valueOf(2).multiply(point.x)));
-        BigInteger y = extendedField(slope.multiply(point.x.subtract(x)).subtract(point.y));
-        return new ExtendedStarknetPoint(x, y);
-    }
-
-    private static ExtendedStarknetPoint extendedEcMult(BigInteger scalar, ExtendedStarknetPoint point)
-    {
-        if (scalar.equals(BigInteger.ONE)) {
-            return point;
-        }
-        if (scalar.mod(BigInteger.valueOf(2)).equals(BigInteger.ZERO)) {
-            return extendedEcMult(scalar.divide(BigInteger.valueOf(2)), extendedEcDouble(point));
-        }
-        return extendedEcAdd(extendedEcMult(scalar.subtract(BigInteger.ONE), point), point);
-    }
-
-    private static class ExtendedStarknetPoint {
-        BigInteger x;
-        BigInteger y;
-        ExtendedStarknetPoint(BigInteger x, BigInteger y) {
-            this.x = x;
-            this.y = y;
-        }
-    }
-
-    private static BigInteger[][] extendedBuildPoseidonRoundConstants()
-    {
-        int rounds = EXTENDED_STARKNET_POSEIDON_ROUNDS_FULL + EXTENDED_STARKNET_POSEIDON_ROUNDS_PARTIAL;
-        int width = EXTENDED_STARKNET_POSEIDON_RATE + EXTENDED_STARKNET_POSEIDON_CAPACITY;
-        BigInteger[][] constants = new BigInteger[rounds][width];
-        for (int i = 0; i < rounds; i++) {
-            for (int j = 0; j < width; j++) {
-                constants[i][j] = extendedPoseidonRoundConstant("Hades", width * i + j);
-            }
-        }
-        return constants;
-    }
-
-    private static BigInteger extendedPoseidonRoundConstant(String name, int index)
-    {
-        try {
-            java.security.MessageDigest sha256 = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] digest = sha256.digest((name + Integer.toString(index)).getBytes(StandardCharsets.UTF_8));
-            return extendedField(extendedBigIntegerFromUnsignedBytes(digest));
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private static BigInteger extendedPoseidonSbox(BigInteger value)
-    {
-        return value.modPow(BigInteger.valueOf(3), EXTENDED_STARKNET_FIELD_PRIME);
-    }
-
-    private static BigInteger[] extendedPoseidonRound(BigInteger[] values, boolean isFull, int index)
-    {
-        BigInteger[] current = new BigInteger[values.length];
-        for (int i = 0; i < values.length; i++) {
-            current[i] = extendedField(values[i].add(EXTENDED_STARKNET_POSEIDON_ROUND_CONSTANTS[index][i]));
-        }
-        if (isFull) {
-            for (int i = 0; i < current.length; i++) {
-                current[i] = extendedPoseidonSbox(current[i]);
-            }
-        } else {
-            current[current.length - 1] = extendedPoseidonSbox(current[current.length - 1]);
-        }
-        BigInteger[] result = new BigInteger[EXTENDED_STARKNET_POSEIDON_MDS.length];
-        for (int row = 0; row < EXTENDED_STARKNET_POSEIDON_MDS.length; row++) {
-            BigInteger acc = BigInteger.ZERO;
-            for (int i = 0; i < current.length; i++) {
-                acc = acc.add(EXTENDED_STARKNET_POSEIDON_MDS[row][i].multiply(current[i]));
-            }
-            result[row] = extendedField(acc);
-        }
-        return result;
-    }
-
-    private static BigInteger[] extendedPoseidonHash(BigInteger[] values)
-    {
-        if (values.length != (EXTENDED_STARKNET_POSEIDON_RATE + EXTENDED_STARKNET_POSEIDON_CAPACITY)) {
-            throw new RuntimeException("Poseidon: wrong values length");
-        }
-        BigInteger[] current = new BigInteger[values.length];
-        for (int i = 0; i < values.length; i++) {
-            current[i] = extendedField(values[i]);
-        }
-        int roundIndex = 0;
-        int halfRoundsFull = EXTENDED_STARKNET_POSEIDON_ROUNDS_FULL / 2;
-        for (int i = 0; i < halfRoundsFull; i++) {
-            current = extendedPoseidonRound(current, true, roundIndex++);
-        }
-        for (int i = 0; i < EXTENDED_STARKNET_POSEIDON_ROUNDS_PARTIAL; i++) {
-            current = extendedPoseidonRound(current, false, roundIndex++);
-        }
-        for (int i = 0; i < halfRoundsFull; i++) {
-            current = extendedPoseidonRound(current, true, roundIndex++);
-        }
-        return current;
-    }
-
-    // public Object starknetEncodeStructuredData(Object domain2, Object messageTypes2, Object messageData2, Object address)
-    // {
-    //     throw new RuntimeException("Not implemented");
-    // }
-
-    public Object retrieveStarkAccount(Object signature, Object accountClassHash, Object accountProxyClassHash)
-    {
-        // Starknet signing is not ported to Java; keep the base's account-map shape with no keys set
-        return new HashMap<String, Object>();
-    }
-
     public void checkRequiredDependencies()
     {
         // stub to implement later
-    }
-
-    public Object retrieveDydxCredentials(Object entropy)
-    {
-        // throw new RuntimeException("Dydx currently does not support create order / transfer asset in java language");
-        return "";
     }
 
     public int randNumber(int size) {
@@ -4579,51 +4173,6 @@ public class BaseExchange implements SharedExchangeSurface {
             number.append(secureRandom.nextInt(10));
         }
         return Integer.parseInt(number.toString());
-    }
-
-    public CompletableFuture<Void> loadDydxProtos()
-    {
-        throw new RuntimeException("Dydx currently does not support create order / transfer asset in java language");
-    }
-
-    public String encodeDydxTxForSimulation(
-        Object message,
-        Object memo,
-        Object sequence,
-        Object publicKey)
-    {
-        throw new RuntimeException("Dydx currently does not support create order / transfer asset in java language");
-    }
-
-    public Long toDydxLong(Object numStr)
-    {
-        throw new RuntimeException("Dydx currently does not support create order / transfer asset in java language");
-    }
-
-    public Object encodeDydxTxForSigning(
-        Object message,
-        Object memo,
-        Object chainId,
-        Object account,
-        Object authenticators,
-        Object fee)
-    {
-        throw new RuntimeException("Dydx currently does not support create order / transfer asset in java language");
-    }
-
-    public String encodeDydxTxRaw(Object signDoc, Object signature)
-    {
-        throw new RuntimeException("Dydx currently does not support create order / transfer asset in java language");
-    }
-
-    public CompletableFuture<Void> getZKTransferSignatureObj(Object seed, Object parameters)
-    {
-        throw new RuntimeException("Apex currently does not support create order in java language");
-    }
-
-    public CompletableFuture<Void> getZKContractSignatureObj(Object seed, Object parameters)
-    {
-        throw new RuntimeException("Apex currently does not support create order in java language");
     }
 
     public CompletableFuture<Object> loadLighterLibrary(Object libraryPath,  Object chainId,  Object privateKey,  Object apiKeyIndex,  Object accountIndex,  Object createClient)
@@ -4782,7 +4331,7 @@ public class BaseExchange implements SharedExchangeSurface {
 
         String name = className.trim();
 
-        name = name.substring(0, 1).toUpperCase() + name.substring(1);
+        name = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
 
         String fqcn = (isWs ? EXCHANGES_PKG_PRO : EXCHANGES_PKG) + name;
 
@@ -5277,7 +4826,7 @@ public class BaseExchange implements SharedExchangeSurface {
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
     public Map<String, Object> describe() {
-        return new HashMap<String, Object>() {{ put("id", BaseExchange.this.id); put("name", BaseExchange.this.name); put("countries", BaseExchange.this.countries); put("enableRateLimit", BaseExchange.this.enableRateLimit); put("rateLimit", BaseExchange.this.rateLimit); put("rateLimiterAlgorithm", BaseExchange.this.rateLimiterAlgorithm); put("timeout", BaseExchange.this.timeout); put("certified", BaseExchange.this.certified); put("pro", BaseExchange.this.pro); put("alias", BaseExchange.this.alias); put("dex", false); put("has", new HashMap<String, Object>() {{ put("publicAPI", true); put("privateAPI", true); put("CORS", null); put("sandbox", null); put("spot", null); put("margin", null); put("swap", null); put("future", null); put("option", null); put("index", null); put("addMargin", null); put("borrowCrossMargin", null); put("borrowIsolatedMargin", null); put("borrowMargin", null); put("cancelAllOrders", null); put("cancelAllOrdersWs", null); put("cancelOrder", null); put("cancelOrderWithClientOrderId", null); put("cancelOrderWs", null); put("cancelOrders", null); put("cancelOrdersWithClientOrderId", null); put("cancelOrdersWs", null); put("closeAllPositions", null); put("closePosition", null); put("createDepositAddress", null); put("createLimitBuyOrder", null); put("createLimitBuyOrderWs", null); put("createLimitOrder", null); put("createLimitOrderWs", null); put("createLimitSellOrder", null); put("createLimitSellOrderWs", null); put("createMarketBuyOrder", null); put("createMarketBuyOrderWs", null); put("createMarketBuyOrderWithCost", null); put("createMarketBuyOrderWithCostWs", null); put("createMarketOrder", null); put("createMarketOrderWs", null); put("createMarketOrderWithCost", null); put("createMarketOrderWithCostWs", null); put("createMarketSellOrder", null); put("createMarketSellOrderWs", null); put("createMarketSellOrderWithCost", null); put("createMarketSellOrderWithCostWs", null); put("createOrder", null); put("createOrderWs", null); put("createOrders", null); put("createOrderWithTakeProfitAndStopLoss", null); put("createOrderWithTakeProfitAndStopLossWs", null); put("createPostOnlyOrder", null); put("createPostOnlyOrderWs", null); put("createReduceOnlyOrder", null); put("createReduceOnlyOrderWs", null); put("createStopLimitOrder", null); put("createStopLimitOrderWs", null); put("createStopLossOrder", null); put("createStopLossOrderWs", null); put("createStopMarketOrder", null); put("createStopMarketOrderWs", null); put("createStopOrder", null); put("createStopOrderWs", null); put("createTakeProfitOrder", null); put("createTakeProfitOrderWs", null); put("createTrailingAmountOrder", null); put("createTrailingAmountOrderWs", null); put("createTrailingPercentOrder", null); put("createTrailingPercentOrderWs", null); put("createTriggerOrder", null); put("createTriggerOrderWs", null); put("deposit", null); put("editOrder", "emulated"); put("editOrderWithClientOrderId", null); put("editOrders", null); put("editOrderWs", null); put("fetchAccounts", null); put("fetchADLRank", null); put("fetchBalance", null); put("fetchBalanceWs", null); put("fetchBidsAsks", null); put("fetchBorrowInterest", null); put("fetchBorrowRate", null); put("fetchBorrowRateHistories", null); put("fetchBorrowRateHistory", null); put("fetchBorrowRates", null); put("fetchBorrowRatesPerSymbol", null); put("fetchCanceledAndClosedOrders", null); put("fetchCanceledOrders", null); put("fetchClosedOrder", null); put("fetchClosedOrders", null); put("fetchClosedOrdersWs", null); put("fetchConvertCurrencies", null); put("fetchConvertQuote", null); put("fetchConvertTrade", null); put("fetchConvertTradeHistory", null); put("fetchCrossBorrowRate", null); put("fetchCrossBorrowRates", null); put("fetchCurrencies", "emulated"); put("fetchCurrenciesWs", "emulated"); put("fetchDeposit", null); put("fetchDepositAddress", null); put("fetchDepositAddresses", null); put("fetchDepositAddressesByNetwork", null); put("fetchDeposits", null); put("fetchDepositsWithdrawals", null); put("fetchDepositsWs", null); put("fetchDepositWithdrawFee", null); put("fetchDepositWithdrawFees", null); put("fetchFundingHistory", null); put("fetchFundingRate", null); put("fetchFundingRateHistory", null); put("fetchFundingInterval", null); put("fetchFundingIntervals", null); put("fetchFundingRates", null); put("fetchGreeks", null); put("fetchIndexOHLCV", null); put("fetchIsolatedBorrowRate", null); put("fetchIsolatedBorrowRates", null); put("fetchMarginAdjustmentHistory", null); put("fetchIsolatedPositions", null); put("fetchL2OrderBook", null); put("fetchL3OrderBook", null); put("fetchLastPrices", null); put("fetchLedger", null); put("fetchLedgerEntry", null); put("fetchLeverage", null); put("fetchLeverages", null); put("fetchLeverageTiers", null); put("fetchLiquidations", null); put("fetchLongShortRatio", null); put("fetchLongShortRatioHistory", null); put("fetchMarginMode", null); put("fetchMarginModes", null); put("fetchMarketLeverageTiers", null); put("fetchMarkets", true); put("fetchMarketsWs", null); put("fetchMarkOHLCV", null); put("fetchMyLiquidations", null); put("fetchMySettlementHistory", null); put("fetchMyTrades", null); put("fetchMyTradesWs", null); put("fetchOHLCV", null); put("fetchOHLCVWs", null); put("fetchOpenInterest", null); put("fetchOpenInterests", null); put("fetchOpenInterestHistory", null); put("fetchOpenOrder", null); put("fetchOpenOrders", null); put("fetchOpenOrdersWs", null); put("fetchOption", null); put("fetchOptionChain", null); put("fetchOrder", null); put("fetchOrderWithClientOrderId", null); put("fetchOrderBook", null); put("fetchOrderBooks", null); put("fetchOrderBookWs", null); put("fetchOrders", null); put("fetchOrdersByStatus", null); put("fetchOrdersWs", null); put("fetchOrderTrades", null); put("fetchOrderWs", null); put("fetchPosition", null); put("fetchPositionADLRank", null); put("fetchPositionsADLRank", null); put("fetchPositionHistory", null); put("fetchPositionsHistory", null); put("fetchPositionWs", null); put("fetchPositionMode", null); put("fetchPositions", null); put("fetchPositionsWs", null); put("fetchPositionsForSymbol", null); put("fetchPositionsForSymbolWs", null); put("fetchPositionsRisk", null); put("fetchPremiumIndexOHLCV", null); put("fetchSettlementHistory", null); put("fetchStatus", null); put("fetchTicker", "emulated"); put("fetchTickerWs", null); put("fetchTickers", null); put("fetchMarkPrices", null); put("fetchTickersWs", null); put("fetchTime", null); put("fetchTrades", null); put("fetchTradesWs", null); put("fetchTradingFee", null); put("fetchTradingFees", null); put("fetchTradingFeesWs", null); put("fetchTradingLimits", null); put("fetchTransactionFee", null); put("fetchTransactionFees", null); put("fetchTransactions", null); put("fetchTransfer", null); put("fetchTransfers", null); put("fetchUnderlyingAssets", null); put("fetchVolatilityHistory", null); put("fetchWithdrawAddresses", null); put("fetchWithdrawal", null); put("fetchWithdrawals", null); put("fetchWithdrawalsWs", null); put("fetchWithdrawalWhitelist", null); put("reduceMargin", null); put("repayCrossMargin", null); put("repayIsolatedMargin", null); put("setLeverage", null); put("setMargin", null); put("setMarginMode", null); put("setPositionMode", null); put("signIn", null); put("transfer", null); put("watchBalance", null); put("watchMyTrades", null); put("watchOHLCV", null); put("watchOHLCVForSymbols", null); put("watchOrderBook", null); put("watchBidsAsks", null); put("watchOrderBookForSymbols", null); put("watchOrders", null); put("watchOrdersForSymbols", null); put("watchPosition", null); put("watchPositions", null); put("watchStatus", null); put("watchTicker", null); put("watchTickers", null); put("watchTrades", null); put("watchTradesForSymbols", null); put("watchLiquidations", null); put("watchLiquidationsForSymbols", null); put("watchMyLiquidations", null); put("unWatchOrders", null); put("unWatchTrades", null); put("unWatchTradesForSymbols", null); put("unWatchOHLCVForSymbols", null); put("unWatchOrderBookForSymbols", null); put("unWatchPositions", null); put("unWatchOrderBook", null); put("unWatchTickers", null); put("unWatchMyTrades", null); put("unWatchTicker", null); put("unWatchOHLCV", null); put("watchMyLiquidationsForSymbols", null); put("withdraw", null); put("ws", null); }}); put("urls", new HashMap<String, Object>() {{ put("logo", null); put("api", null); put("test", null); put("www", null); put("doc", null); put("api_management", null); put("fees", null); put("referral", null); }}); put("api", null); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("uid", false); put("accountId", false); put("login", false); put("password", false); put("twofa", false); put("privateKey", false); put("walletAddress", false); put("token", false); }}); put("markets", null); put("currencies", new HashMap<String, Object>()); put("timeframes", null); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("taker", null); put("maker", null); }}); put("funding", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("withdraw", new HashMap<String, Object>()); put("deposit", new HashMap<String, Object>()); }}); }}); put("status", new HashMap<String, Object>() {{ put("status", "ok"); put("updated", null); put("eta", null); put("url", null); put("info", null); }}); put("exceptions", null); put("httpExceptions", new HashMap<String, Object>() {{ put("422", ExchangeError.class); put("418", DDoSProtection.class); put("429", RateLimitExceeded.class); put("404", ExchangeNotAvailable.class); put("409", ExchangeNotAvailable.class); put("410", ExchangeNotAvailable.class); put("451", ExchangeNotAvailable.class); put("500", ExchangeNotAvailable.class); put("501", ExchangeNotAvailable.class); put("502", ExchangeNotAvailable.class); put("520", ExchangeNotAvailable.class); put("521", ExchangeNotAvailable.class); put("522", ExchangeNotAvailable.class); put("525", ExchangeNotAvailable.class); put("526", ExchangeNotAvailable.class); put("400", ExchangeNotAvailable.class); put("403", ExchangeNotAvailable.class); put("405", ExchangeNotAvailable.class); put("503", ExchangeNotAvailable.class); put("530", ExchangeNotAvailable.class); put("408", RequestTimeout.class); put("504", RequestTimeout.class); put("401", AuthenticationError.class); put("407", AuthenticationError.class); put("511", AuthenticationError.class); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("XBT", "BTC"); put("BCHSV", "BSV"); }}); put("precisionMode", TICK_SIZE); put("paddingMode", NO_PADDING); put("limits", new HashMap<String, Object>() {{ put("leverage", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("amount", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("price", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("cost", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); }}); put("rollingWindowSize", 60000L); }};
+        return new HashMap<String, Object>() {{ put("id", BaseExchange.this.id); put("name", BaseExchange.this.name); put("countries", BaseExchange.this.countries); put("enableRateLimit", BaseExchange.this.enableRateLimit); put("rateLimit", BaseExchange.this.rateLimit); put("rateLimiterAlgorithm", BaseExchange.this.rateLimiterAlgorithm); put("timeout", BaseExchange.this.timeout); put("certified", BaseExchange.this.certified); put("pro", BaseExchange.this.pro); put("alias", BaseExchange.this.alias); put("dex", false); put("has", new HashMap<String, Object>() {{ put("publicAPI", true); put("privateAPI", true); put("CORS", null); put("sandbox", null); put("spot", null); put("margin", null); put("swap", null); put("cfd", null); put("future", null); put("option", null); put("index", null); put("addMargin", null); put("borrowCrossMargin", null); put("borrowIsolatedMargin", null); put("borrowMargin", null); put("cancelAllOrders", null); put("cancelAllOrdersWs", null); put("cancelOrder", null); put("cancelOrderWithClientOrderId", null); put("cancelOrderWs", null); put("cancelOrders", null); put("cancelOrdersWithClientOrderId", null); put("cancelOrdersWs", null); put("closeAllPositions", null); put("closePosition", null); put("createDepositAddress", null); put("createLimitBuyOrder", null); put("createLimitBuyOrderWs", null); put("createLimitOrder", null); put("createLimitOrderWs", null); put("createLimitSellOrder", null); put("createLimitSellOrderWs", null); put("createMarketBuyOrder", null); put("createMarketBuyOrderWs", null); put("createMarketBuyOrderWithCost", null); put("createMarketBuyOrderWithCostWs", null); put("createMarketOrder", null); put("createMarketOrderWs", null); put("createMarketOrderWithCost", null); put("createMarketOrderWithCostWs", null); put("createMarketSellOrder", null); put("createMarketSellOrderWs", null); put("createMarketSellOrderWithCost", null); put("createMarketSellOrderWithCostWs", null); put("createOrder", null); put("createOrderWs", null); put("createOrders", null); put("createOrderWithTakeProfitAndStopLoss", null); put("createOrderWithTakeProfitAndStopLossWs", null); put("createPostOnlyOrder", null); put("createPostOnlyOrderWs", null); put("createReduceOnlyOrder", null); put("createReduceOnlyOrderWs", null); put("createStopLimitOrder", null); put("createStopLimitOrderWs", null); put("createStopLossOrder", null); put("createStopLossOrderWs", null); put("createStopMarketOrder", null); put("createStopMarketOrderWs", null); put("createStopOrder", null); put("createStopOrderWs", null); put("createTakeProfitOrder", null); put("createTakeProfitOrderWs", null); put("createTrailingAmountOrder", null); put("createTrailingAmountOrderWs", null); put("createTrailingPercentOrder", null); put("createTrailingPercentOrderWs", null); put("createTriggerOrder", null); put("createTriggerOrderWs", null); put("deposit", null); put("editOrder", "emulated"); put("editOrderWithClientOrderId", null); put("editOrders", null); put("editOrderWs", null); put("fetchAccounts", null); put("fetchADLRank", null); put("fetchBalance", null); put("fetchBalanceWs", null); put("fetchBidsAsks", null); put("fetchBorrowInterest", null); put("fetchBorrowRate", null); put("fetchBorrowRateHistories", null); put("fetchBorrowRateHistory", null); put("fetchBorrowRates", null); put("fetchBorrowRatesPerSymbol", null); put("fetchCanceledAndClosedOrders", null); put("fetchCanceledOrders", null); put("fetchClosedOrder", null); put("fetchClosedOrders", null); put("fetchClosedOrdersWs", null); put("fetchConvertCurrencies", null); put("fetchConvertQuote", null); put("fetchConvertTrade", null); put("fetchConvertTradeHistory", null); put("fetchCrossBorrowRate", null); put("fetchCrossBorrowRates", null); put("fetchCurrencies", "emulated"); put("fetchCurrenciesWs", "emulated"); put("fetchDeposit", null); put("fetchDepositAddress", null); put("fetchDepositAddresses", null); put("fetchDepositAddressesByNetwork", null); put("fetchDeposits", null); put("fetchDepositsWithdrawals", null); put("fetchDepositsWs", null); put("fetchDepositWithdrawFee", null); put("fetchDepositWithdrawFees", null); put("fetchFundingHistory", null); put("fetchFundingRate", null); put("fetchFundingRateHistory", null); put("fetchFundingInterval", null); put("fetchFundingIntervals", null); put("fetchFundingRates", null); put("fetchGreeks", null); put("fetchIndexOHLCV", null); put("fetchIsolatedBorrowRate", null); put("fetchIsolatedBorrowRates", null); put("fetchMarginAdjustmentHistory", null); put("fetchIsolatedPositions", null); put("fetchL2OrderBook", null); put("fetchL3OrderBook", null); put("fetchLastPrices", null); put("fetchLedger", null); put("fetchLedgerEntry", null); put("fetchLeverage", null); put("fetchLeverages", null); put("fetchLeverageTiers", null); put("fetchLiquidations", null); put("fetchLongShortRatio", null); put("fetchLongShortRatioHistory", null); put("fetchMarginMode", null); put("fetchMarginModes", null); put("fetchMarketLeverageTiers", null); put("fetchMarkets", true); put("fetchMarketsWs", null); put("fetchMarkOHLCV", null); put("fetchMyLiquidations", null); put("fetchMySettlementHistory", null); put("fetchMyTrades", null); put("fetchMyTradesWs", null); put("fetchOHLCV", null); put("fetchOHLCVWs", null); put("fetchOpenInterest", null); put("fetchOpenInterests", null); put("fetchOpenInterestHistory", null); put("fetchOpenOrder", null); put("fetchOpenOrders", null); put("fetchOpenOrdersWs", null); put("fetchOption", null); put("fetchOptionChain", null); put("fetchOrder", null); put("fetchOrderWithClientOrderId", null); put("fetchOrderBook", null); put("fetchOrderBooks", null); put("fetchOrderBookWs", null); put("fetchOrders", null); put("fetchOrdersByStatus", null); put("fetchOrdersWs", null); put("fetchOrderTrades", null); put("fetchOrderWs", null); put("fetchPosition", null); put("fetchPositionADLRank", null); put("fetchPositionsADLRank", null); put("fetchPositionHistory", null); put("fetchPositionsHistory", null); put("fetchPositionWs", null); put("fetchPositionMode", null); put("fetchPositions", null); put("fetchPositionsWs", null); put("fetchPositionsForSymbol", null); put("fetchPositionsForSymbolWs", null); put("fetchPositionsRisk", null); put("fetchPremiumIndexOHLCV", null); put("fetchSettlementHistory", null); put("fetchStatus", null); put("fetchTicker", "emulated"); put("fetchTickerWs", null); put("fetchTickers", null); put("fetchMarkPrices", null); put("fetchTickersWs", null); put("fetchTime", null); put("fetchTrades", null); put("fetchTradesWs", null); put("fetchTradingFee", null); put("fetchTradingFees", null); put("fetchTradingFeesWs", null); put("fetchTradingLimits", null); put("fetchTransactionFee", null); put("fetchTransactionFees", null); put("fetchTransactions", null); put("fetchTransfer", null); put("fetchTransfers", null); put("fetchUnderlyingAssets", null); put("fetchVolatilityHistory", null); put("fetchWithdrawAddresses", null); put("fetchWithdrawal", null); put("fetchWithdrawals", null); put("fetchWithdrawalsWs", null); put("fetchWithdrawalWhitelist", null); put("reduceMargin", null); put("repayCrossMargin", null); put("repayIsolatedMargin", null); put("setLeverage", null); put("setMargin", null); put("setMarginMode", null); put("setPositionMode", null); put("signIn", null); put("transfer", null); put("watchBalance", null); put("watchMyTrades", null); put("watchOHLCV", null); put("watchOHLCVForSymbols", null); put("watchOrderBook", null); put("watchBidsAsks", null); put("watchOrderBookForSymbols", null); put("watchOrders", null); put("watchOrdersForSymbols", null); put("watchPosition", null); put("watchPositions", null); put("watchStatus", null); put("watchTicker", null); put("watchTickers", null); put("watchTrades", null); put("watchTradesForSymbols", null); put("watchLiquidations", null); put("watchLiquidationsForSymbols", null); put("watchMyLiquidations", null); put("unWatchOrders", null); put("unWatchTrades", null); put("unWatchTradesForSymbols", null); put("unWatchOHLCVForSymbols", null); put("unWatchOrderBookForSymbols", null); put("unWatchPositions", null); put("unWatchOrderBook", null); put("unWatchTickers", null); put("unWatchMyTrades", null); put("unWatchTicker", null); put("unWatchOHLCV", null); put("watchMyLiquidationsForSymbols", null); put("withdraw", null); put("ws", null); }}); put("urls", new HashMap<String, Object>() {{ put("logo", null); put("api", null); put("test", null); put("www", null); put("doc", null); put("api_management", null); put("fees", null); put("referral", null); }}); put("api", null); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("uid", false); put("accountId", false); put("login", false); put("password", false); put("twofa", false); put("privateKey", false); put("walletAddress", false); put("token", false); }}); put("markets", null); put("currencies", new HashMap<String, Object>()); put("timeframes", null); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("taker", null); put("maker", null); }}); put("funding", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("withdraw", new HashMap<String, Object>()); put("deposit", new HashMap<String, Object>()); }}); }}); put("status", new HashMap<String, Object>() {{ put("status", "ok"); put("updated", null); put("eta", null); put("url", null); put("info", null); }}); put("exceptions", null); put("httpExceptions", new HashMap<String, Object>() {{ put("422", ExchangeError.class); put("418", DDoSProtection.class); put("429", RateLimitExceeded.class); put("404", ExchangeNotAvailable.class); put("409", ExchangeNotAvailable.class); put("410", ExchangeNotAvailable.class); put("451", ExchangeNotAvailable.class); put("500", ExchangeNotAvailable.class); put("501", ExchangeNotAvailable.class); put("502", ExchangeNotAvailable.class); put("520", ExchangeNotAvailable.class); put("521", ExchangeNotAvailable.class); put("522", ExchangeNotAvailable.class); put("525", ExchangeNotAvailable.class); put("526", ExchangeNotAvailable.class); put("400", ExchangeNotAvailable.class); put("403", ExchangeNotAvailable.class); put("405", ExchangeNotAvailable.class); put("503", ExchangeNotAvailable.class); put("530", ExchangeNotAvailable.class); put("408", RequestTimeout.class); put("504", RequestTimeout.class); put("401", AuthenticationError.class); put("407", AuthenticationError.class); put("511", AuthenticationError.class); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("XBT", "BTC"); put("BCHSV", "BSV"); }}); put("precisionMode", TICK_SIZE); put("paddingMode", NO_PADDING); put("limits", new HashMap<String, Object>() {{ put("leverage", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("amount", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("price", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("cost", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); }}); put("rollingWindowSize", 60000L); }};
     }
 
     public void cleanRestData() {
@@ -6186,7 +5735,7 @@ public class BaseExchange implements SharedExchangeSurface {
             this.setSandboxMode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((((Boolean.TRUE.equals(this.safeBool(userConfig, "sandbox", false)))) || ((Boolean.TRUE.equals(this.safeBool(userConfig, "testnet", false)))))) {
+        if (((Boolean.TRUE.equals(this.safeBool(userConfig, "sandbox", false))) || (Boolean.TRUE.equals(this.safeBool(userConfig, "testnet", false))))) {
             this.setSandboxMode(true);
         }
     }
@@ -6254,7 +5803,7 @@ public class BaseExchange implements SharedExchangeSurface {
         // reconstruct
         Map<String, Object> initialFeatures = this.features;
         this.features = new HashMap<String, Object>();
-        List<String> unifiedMarketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option"));
+        List<String> unifiedMarketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "cfd", "future", "option"));
         List<String> subTypes = new ArrayList<String>(Arrays.asList("linear", "inverse"));
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for (int i = 0; i < (int) ((long) (unifiedMarketTypes).size()); i++) {
@@ -6622,61 +6171,68 @@ public class BaseExchange implements SharedExchangeSurface {
         cleanStructure.put("expiryDatetime", null);
         cleanStructure.put("strike", null);
         cleanStructure.put("optionType", null);
-        Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("amount", null);
-        _m0.put("price", null);
-        _m0.put("cost", null);
-        _m0.put("base", null);
-        _m0.put("quote", null);
-        cleanStructure.put("precision", _m0);
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        Map<String, Object> _m2 = new HashMap<String, Object>();
-        _m2.put("min", null);
-        _m2.put("max", null);
-        _m1.put("leverage", _m2);
-        Map<String, Object> _m3 = new HashMap<String, Object>();
-        _m3.put("min", null);
-        _m3.put("max", null);
-        _m1.put("amount", _m3);
-        Map<String, Object> _m4 = new HashMap<String, Object>();
-        _m4.put("min", null);
-        _m4.put("max", null);
-        _m1.put("price", _m4);
-        Map<String, Object> _m5 = new HashMap<String, Object>();
-        _m5.put("min", null);
-        _m5.put("max", null);
-        _m1.put("cost", _m5);
-        cleanStructure.put("limits", _m1);
-        Map<String, Object> _m6 = new HashMap<String, Object>();
-        _m6.put("cross", null);
-        _m6.put("isolated", null);
-        cleanStructure.put("marginModes", _m6);
+        cleanStructure.put("precision", null);
+        cleanStructure.put("limits", null);
+        cleanStructure.put("marginModes", null);
         cleanStructure.put("created", null);
         cleanStructure.put("info", null);
-        if (((market) != null)) {
-            Map<String, Object> result = this.extend(cleanStructure, market);
-            // set undefined swap/future/etc
-            if (Boolean.TRUE.equals(this.safeBool(result, "spot", false))) {
-                if (((this.safeBool(result, "contract", null)) == null)) {
-                    (result).put("contract", false);
-                }
-                if (((this.safeBool(result, "swap", null)) == null)) {
-                    (result).put("swap", false);
-                }
-                if (((this.safeBool(result, "future", null)) == null)) {
-                    (result).put("future", false);
-                }
-                if (((this.safeBool(result, "option", null)) == null)) {
-                    (result).put("option", false);
-                }
-                if (((this.safeBool(result, "index", null)) == null)) {
-                    (result).put("index", false);
-                }
-            }
-            return ((result) == null ? null : new MarketInterface(result));
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        Map<String, Object> result = (((((market) == null))) ? (this.extend(cleanStructure)) : (this.extend(cleanStructure, market)));
+        if ((((((market) == null))) || (!((((Object) (market) instanceof Map<?, ?> _map0 && _map0.containsKey("precision"))))))) {
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("amount", null);
+            _m1.put("price", null);
+            _m1.put("cost", null);
+            _m1.put("base", null);
+            _m1.put("quote", null);
+            (result).put("precision", _m1);
         }
-        Map<String, Object> _raw7 = this.extend(cleanStructure);
-        return ((_raw7) == null ? null : new MarketInterface(_raw7));
+        if ((((((market) == null))) || (!((((Object) (market) instanceof Map<?, ?> _map2 && _map2.containsKey("limits"))))))) {
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            Map<String, Object> _m4 = new HashMap<String, Object>();
+            _m4.put("min", null);
+            _m4.put("max", null);
+            _m3.put("leverage", _m4);
+            Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("min", null);
+            _m5.put("max", null);
+            _m3.put("amount", _m5);
+            Map<String, Object> _m6 = new HashMap<String, Object>();
+            _m6.put("min", null);
+            _m6.put("max", null);
+            _m3.put("price", _m6);
+            Map<String, Object> _m7 = new HashMap<String, Object>();
+            _m7.put("min", null);
+            _m7.put("max", null);
+            _m3.put("cost", _m7);
+            (result).put("limits", _m3);
+        }
+        if ((((((market) == null))) || (!((((Object) (market) instanceof Map<?, ?> _map8 && _map8.containsKey("marginModes"))))))) {
+            Map<String, Object> _m9 = new HashMap<String, Object>();
+            _m9.put("cross", null);
+            _m9.put("isolated", null);
+            (result).put("marginModes", _m9);
+        }
+        if (Boolean.TRUE.equals(this.safeBool(result, "spot", false))) {
+            // The merged structure already contains these keys, so check their types directly.
+            if (!((((result) == null ? null : (result).get("contract"))) instanceof Boolean)) {
+                (result).put("contract", false);
+            }
+            if (!((((result) == null ? null : (result).get("swap"))) instanceof Boolean)) {
+                (result).put("swap", false);
+            }
+            if (!((((result) == null ? null : (result).get("future"))) instanceof Boolean)) {
+                (result).put("future", false);
+            }
+            if (!((((result) == null ? null : (result).get("option"))) instanceof Boolean)) {
+                (result).put("option", false);
+            }
+            if (!((((result) == null ? null : (result).get("index"))) instanceof Boolean)) {
+                (result).put("index", false);
+            }
+        }
+        Map<String, Object> _raw10 = result;
+        return ((_raw10) == null ? null : new MarketInterface(_raw10));
     }
 
     public Map<String, Object> setMarkets(Object markets, Object currencies) {
@@ -9115,9 +8671,16 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Map<String, Object> safeMarket(String marketId, Map<String, Object> market, String delimiter, String marketType) {
+        if ((((((marketId) == null))) && ((((market) != null))))) {
+            return market;
+        }
         if (((marketId) != null)) {
-            if ((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(marketId)))))) {
-                List<Object> markets = this.safeList(this.markets_by_id, marketId, new ArrayList<Object>());
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            List<Object> markets = this.safeList(this.markets_by_id, marketId, null);
+            if ((((((((markets) == null))) && ((((this.markets_by_id) != null))))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(marketId)))))) {
+                markets = new ArrayList<Object>();
+            }
+            if (((markets) != null)) {
                 Long numMarkets = Long.valueOf((long) (markets).size());
                 if (java.util.Objects.equals(numMarkets, 1L)) {
                     return (Map<String, Object>) (((markets) == null || (0) < 0 || (0) >= (markets).size() ? null : (markets).get(0)));

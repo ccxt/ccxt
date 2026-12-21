@@ -672,7 +672,7 @@ public partial class cryptocom : ccxt.cryptocom
         double? bidVolume = this.safeNumber(ticker, "bs");
         double? ask = this.safeNumber(ticker, "k");
         double? askVolume = this.safeNumber(ticker, "ks");
-        string percentage = this.safeString(ticker, "c");
+        string percentage = Precise.stringMul(this.safeString(ticker, "c"), "100");
         string baseVolume = this.safeString(ticker, "v");
         string quoteVolume = ((((quote == "USD"))) ? this.safeString(ticker, "vv") : null);
         return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", datetime }, { "high", high }, { "low", low }, { "bid", bid }, { "bidVolume", bidVolume }, { "ask", ask }, { "askVolume", askVolume }, { "vwap", null }, { "open", null }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", percentage }, { "average", null }, { "baseVolume", baseVolume }, { "quoteVolume", quoteVolume }, { "info", ticker } }, marketResolved);

@@ -27,6 +27,7 @@ import {
     BASE_OVERRIDE_SIGS,
     UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
+    isJavaBaseClass,
     javaIdent,
     javaReturnTypeOf,
     javaTypeOf,
@@ -262,7 +263,7 @@ export class JavaPrintContext {
             } else if (this.isWs && m.name === 'fetchOrderBookSnapshot') {
                 publicReturnType = 'CompletableFuture<Void>';
                 coreReturnType = 'Void';
-            } else if (m.isOverride && (m.baseDeclaringClass === 'BaseExchange' || m.baseDeclaringClass === 'Exchange' || m.baseDeclaringClass === 'PredictionExchange')) {
+            } else if (m.isOverride && isJavaBaseClass(m.baseDeclaringClass)) {
                 // Unwrapped base async override (e.g. unWatchTrades, unWatchOrderBook, unWatchOHLCV, fetchOutcome)
                 publicReturnType = 'CompletableFuture<Object>';
                 coreReturnType = 'Object';

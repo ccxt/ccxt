@@ -22,7 +22,7 @@ use super::*;
 
 pub async fn testFeatures(mut exchange: Value, skippedProperties: Value) -> Value {
     let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
-    let marketTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
+    let marketTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("cfd".into()), Value::Str("future".into()), Value::Str("option".into())]);
     let subTypes = Arc::new(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
     let features = exchange.features();
     let keys = Arc::new(features.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());

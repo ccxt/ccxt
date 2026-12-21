@@ -2959,7 +2959,7 @@ class polymarket extends Exchange {
          * @return {array} a { target, value, data } call
          */
         $conditionWord = strtolower($this->remove0x_prefix($conditionId));
-        if ((mb_strpos($conditionId, '0x') !== 0) || (strlen($conditionWord) !== 64)) {
+        if ((mb_strpos($conditionId, '0x') !== 0) || (mb_strlen($conditionWord) !== 64)) {
             throw new BadRequest($this->id . ' redeemPositions() expects a bytes32 hex condition id, got ' . $conditionId);
         }
         // redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
@@ -2987,7 +2987,7 @@ class polymarket extends Exchange {
          * @return {array[]} a list of { target, value, data } calls, empty when the wallet holds nothing
          */
         $conditionWord = strtolower($this->remove0x_prefix($conditionId));
-        if ((mb_strpos($conditionId, '0x') !== 0) || (strlen($conditionWord) !== 64) || (mb_substr($conditionWord, 62) !== '00')) {
+        if ((mb_strpos($conditionId, '0x') !== 0) || (mb_strlen($conditionWord) !== 64) || (mb_substr($conditionWord, 62) !== '00')) {
             throw new BadRequest($this->id . ' redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ' . $conditionId);
         }
         // a position id is the condition id with the outcome index (0 = yes, 1 = no) in its last byte
@@ -3013,7 +3013,7 @@ class polymarket extends Exchange {
         //     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
         //
         $resultHex = $this->remove0x_prefix($this->safe_string($response, 'result', ''));
-        if (strlen($resultHex) !== 256) {
+        if (mb_strlen($resultHex) !== 256) {
             throw new ExchangeError($this->id . ' redeemPositions() could not read the position balances from the Polygon node: ' . $this->json($response));
         }
         $zeroWord = $this->int_to_abi_word(0);
@@ -3114,10 +3114,10 @@ class polymarket extends Exchange {
             $call = $this->safe_dict($calls, $i, array());
             $callData = $this->remove0x_prefix($this->safe_string($call, 'data'));
             $callTarget = strtolower($this->remove0x_prefix($this->safe_string($call, 'target')));
-            $callDataBytes = $this->parse_to_int(strlen($callData) / 2);
+            $callDataBytes = $this->parse_to_int(mb_strlen($callData) / 2);
             $packed = $packed . '00' . $callTarget . $this->int_to_abi_word(0) . $this->int_to_abi_word($callDataBytes) . $callData;
         }
-        $packedBytes = $this->parse_to_int(strlen($packed) / 2);
+        $packedBytes = $this->parse_to_int(mb_strlen($packed) / 2);
         // the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
         $wordCount = $this->parse_to_int(($packedBytes + 31) / 32);
         $missingBytes = ($wordCount * 32) - $packedBytes;
@@ -3468,7 +3468,7 @@ class polymarket extends Exchange {
         $builderBytes32 = $bytes32Zero;
         if ($builderRaw !== null) {
             $builderHex = $this->remove0x_prefix($builderRaw);
-            if (strlen($builderHex) <= 40) {
+            if (mb_strlen($builderHex) <= 40) {
                 $builderFeeEnabled = $this->safe_bool($this->options, 'builderFee', true);
                 $feeRate = 0;
                 if ($builderFeeEnabled) {
@@ -3799,7 +3799,7 @@ class polymarket extends Exchange {
         // innerSig(65) || appDomainSep(32) || contentsHash(32) || contentsType || uint16_BE(len)
         // orderTypeString.length is used inline (not via a `const n = str.length;` statement) so the
         // php transpiler emits strlen() — the standalone statement form wrongly becomes count() (array)
-        $ctLenHex = $this->int_to_base16(strlen($orderTypeString));
+        $ctLenHex = $this->int_to_base16(mb_strlen($orderTypeString));
         // assign before padStart so the PHP transpiler's str_pad regex (which only matches a
         // simple identifier) picks it up instead of leaking a padStart() function call
         $lenHex = str_pad($ctLenHex, 4, '0', STR_PAD_LEFT);

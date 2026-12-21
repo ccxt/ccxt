@@ -6,6 +6,7 @@ import cryptocomRest from '../cryptocom.js';
 import { AuthenticationError, ArgumentsRequired, ChecksumError, ExchangeError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market, List, NullableList, int } from '../base/types.js';
+import { Precise } from '../base/Precise.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -652,7 +653,7 @@ export default class cryptocom extends cryptocomRest {
         const bidVolume = this.safeNumber (ticker, 'bs');
         const ask = this.safeNumber (ticker, 'k');
         const askVolume = this.safeNumber (ticker, 'ks');
-        const percentage = this.safeString (ticker, 'c');
+        const percentage = Precise.stringMul (this.safeString (ticker, 'c'), '100');
         const baseVolume = this.safeString (ticker, 'v');
         const quoteVolume = (quote === 'USD') ? this.safeString (ticker, 'vv') : undefined;
         return this.safeTicker ({

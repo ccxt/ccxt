@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------------
 
 import { Dict } from '../base/types.js';
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { ZklinkExchange as _Exchange } from '../base/exchanges/ZklinkExchange.js';
 
 abstract class Exchange extends _Exchange {
     publicGetV3Symbols (params = {}): Promise<Dict> {

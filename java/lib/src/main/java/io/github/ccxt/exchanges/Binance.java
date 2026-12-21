@@ -5096,7 +5096,7 @@ public class Binance extends BinanceApi {
         Boolean isOptionType = java.util.Objects.equals(type, "option");
         Boolean isLinearType = this.isLinear(type, subType);
         Boolean isInverseType = this.isInverse(type, subType);
-        Boolean isContractConditional = (((((((Boolean.TRUE.equals(isLinearType)) || (Boolean.TRUE.equals(isInverseType))))) && ((java.util.Objects.equals(isConditional, true))))) && ((!(Boolean.TRUE.equals(isPortfolioMargin)))));
+        Boolean isContractConditional = (((((((Boolean.TRUE.equals(isLinearType)) || (Boolean.TRUE.equals(isInverseType))))) && ((java.util.Objects.equals(isConditional, true))))) && (!((((Boolean.TRUE.equals(isInverseType)) && (Boolean.TRUE.equals(isPortfolioMargin)))))));
         String clientOrderId = this.safeStringN(paramsPapi, new ArrayList<String>(Arrays.asList("origClientOrderId", "clientOrderId", "clientAlgoId")));
         if (((clientOrderId) != null)) {
             if (Boolean.TRUE.equals(isOptionType)) {
@@ -5116,6 +5116,9 @@ public class Binance extends BinanceApi {
             return (this.eapiPrivateGetOrder(this.extend(request, paramsStock))).join();
         } else if (Boolean.TRUE.equals(isLinearType)) {
             if (Boolean.TRUE.equals(isPortfolioMargin)) {
+                if (Boolean.TRUE.equals(isContractConditional)) {
+                    return (this.papiGetUmAlgoAlgoOrder(this.extend(request, paramsStock))).join();
+                }
                 return (this.papiGetUmOrder(this.extend(request, paramsStock))).join();
             } else if (java.util.Objects.equals(isConditional, true)) {
                 return (this.fapiPrivateGetAlgoOrder(this.extend(request, paramsStock))).join();
@@ -8768,12 +8771,14 @@ public class Binance extends BinanceApi {
         String notionalString = this.safeString2(position, "notional", "notionalValue");
         String notionalStringAbs = Precise.stringAbs(notionalString);
         String maintenanceMarginPercentageString = null;
+        String maintenanceAmountString = "0";
         for (int i = 0; i < (int) ((long) (leverageBracket).size()); i++) {
             List<Object> bracket = this.safeList(leverageBracket, i, new ArrayList<Object>());
             if (Precise.stringLt(notionalStringAbs, this.safeString(bracket, 0L))) {
                 break;
             }
             maintenanceMarginPercentageString = this.safeString(bracket, 1L);
+            maintenanceAmountString = this.safeString(bracket, 2L, "0");
         }
         Double notional = this.parseNumber(notionalStringAbs);
         String contractsAbs = Precise.stringAbs(this.safeString(position, "positionAmt"));
@@ -8819,7 +8824,7 @@ public class Binance extends BinanceApi {
                     String inner = Precise.stringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString);
                     String leftSide = Precise.stringAdd(inner, entryPriceSignString);
                     Long quotePrecision = Long.valueOf(this.precisionFromString(this.safeString2(precision, "quote", "price")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, contractsAbs), "1", quotePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, contractsAbs), maintenanceAmountString), "1", quotePrecision);
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     String onePlusMaintenanceMarginPercentageString2 = null;
@@ -8833,7 +8838,7 @@ public class Binance extends BinanceApi {
                     String leftSide2 = Precise.stringMul(contractsAbs, contractSizeString);
                     String rightSide = Precise.stringSub(Precise.stringDiv("1", entryPriceSignString2), Precise.stringDiv(onePlusMaintenanceMarginPercentageString2, liquidationPriceString));
                     Long basePrecision = Long.valueOf(this.precisionFromString(this.safeString(precision, "base")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide2, rightSide), "1", basePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide2, rightSide), maintenanceAmountString), "1", basePrecision);
                 }
             }
         } else {
@@ -8849,7 +8854,7 @@ public class Binance extends BinanceApi {
             timestamp = null;
         }
         Double maintenanceMarginPercentage = this.parseNumber(maintenanceMarginPercentageString);
-        String maintenanceMarginString = Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs);
+        String maintenanceMarginString = Precise.stringSub(Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString);
         if (((maintenanceMarginString) == null)) {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = this.safeString(position, "maintMargin");
@@ -8971,7 +8976,8 @@ public class Binance extends BinanceApi {
                     Map<String, Object> bracket = this.safeDict(brackets, j, null);
                     String floorValue = this.safeString2(bracket, "notionalFloor", "qtyFloor");
                     String maintenanceMarginPercentage = this.safeString(bracket, "maintMarginRatio");
-                    (result).add(new ArrayList<String>(Arrays.asList(floorValue, maintenanceMarginPercentage)));
+                    String maintenanceAmount = this.safeString(bracket, "cum");
+                    (result).add(new ArrayList<String>(Arrays.asList(floorValue, maintenanceMarginPercentage, maintenanceAmount)));
                 }
                 Map<String, Object> leverageBracketsDict = this.safeDict(this.options, "leverageBrackets", new HashMap<String, Object>());
                 (leverageBracketsDict).put(symbol, result);

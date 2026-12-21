@@ -62,6 +62,11 @@ func (this *Lighter) PublicGetRecentTrades(args ...any) <-chan EndpointResult[ma
 	return EndpointTyped[map[string]any](this.RequestAsync("recentTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
+// PublicGetTrades returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
 // PublicGetBlockTxs returns a channel that yields a JSON object.
 func (this *Lighter) PublicGetBlockTxs(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("blockTxs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))

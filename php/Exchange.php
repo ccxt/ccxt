@@ -32,10 +32,6 @@ namespace ccxt;
 
 use kornrunner\Keccak;
 use Web3\Contracts\TypedDataEncoder;
-use StarkNet\Crypto\Curve;
-use StarkNet\Crypto\Key;
-use StarkNet\Hash;
-use StarkNet\TypedData;
 use Lighter\Signer;
 use Elliptic\EC;
 use Elliptic\EdDSA;
@@ -147,6 +143,8 @@ class BaseExchange {
 
     public $options = array(); // exchange-specific options if any
     public $isSandboxModeEnabled = false;
+    public $sandbox = false; // for backward-compatibility
+    public $testnet = false; // alias of sandbox
 
     public $skipJsonOnStatusCodes = false; // TODO: reserved, rewrite the curl routine to parse JSON body anyway
     public $quoteJsonNumbers = true; // treat numbers in json as quoted precise strings
@@ -1189,7 +1187,7 @@ class BaseExchange {
 
     public static function ymd($timestamp, $infix = '-', $fullYear = true) {
         $yearFormat = $fullYear ? 'Y' : 'y';
-        return gmdate($yearFormat . $infix . 'm' . $infix . 'd', (int) round($timestamp / 1000));
+        return gmdate($yearFormat . $infix . 'm' . $infix . 'd', (int) floor($timestamp / 1000));
     }
 
     public static function yymmdd($timestamp, $infix = '') {
@@ -1201,7 +1199,7 @@ class BaseExchange {
     }
 
     public static function ymdhms($timestamp, $infix = ' ') {
-        return gmdate('Y-m-d\\' . $infix . 'H:i:s', (int) round($timestamp / 1000));
+        return gmdate('Y-m-d\\' . $infix . 'H:i:s', (int) floor($timestamp / 1000));
     }
     public static function string_to_binary(string $buff): string {
         return mb_convert_encoding($buff, 'UTF-8');
@@ -1671,65 +1669,10 @@ class BaseExchange {
         return $address_hex;
     }
 
-    public function retrieve_stark_account($signature, $accountClassHash, $accountProxyClassHash) {
-        $privateKey = Key::ethSigToPrivate($signature);
-        $publicKey = Key::getStarkKey($privateKey);
-        $calldata = [
-            $accountClassHash,
-            Hash::getSelectorFromName("initialize"),
-            2,
-            $publicKey,
-            0,
-        ];
-
-        $address = Hash::computeAddress(
-            $accountProxyClassHash,
-            $calldata,
-            $publicKey,
-        );
-        return [
-            'privateKey' => $privateKey,
-            'publicKey' => $publicKey,
-            'address' => $address
-        ];
-    }
-
     public function convert_to_big_int($strVal) {
         // floatval is not big number, we should return BN\BN in the future
         // for now return string (only used in derive)
         return $strVal;
-    }
-
-    public function starknet_encode_structured_data($domain, $messageTypes, $messageData, $address) {
-        if (count($messageTypes) > 1) {
-            throw new NotSupported($this->id + 'starknetEncodeStructuredData only support single type');
-        }
-        $msgHash = TypedData::messageHash($domain, $messageTypes, $messageData, $address);
-        return $msgHash;
-    }
-
-    public function starknet_sign($msg_hash, $pri) {
-        # // TODO: unify to ecdsa
-        $signature = Curve::sign('0x' . $pri, $msg_hash);
-        return $this->json($signature);
-    }
-
-    public function extended_starknet_sign($msg_hash, $pri) {
-        $messageHash = $this->remove0x_prefix($msg_hash);
-        $privateKey = '0x' . $this->remove0x_prefix($pri);
-        $signature = Curve::sign($privateKey, $messageHash);
-        return $this->json(array(
-            (new BN($signature[0], 16))->toString(10),
-            (new BN($signature[1], 16))->toString(10),
-        ));
-    }
-
-    public function extended_starknet_get_selector_from_name($name) {
-        return '0x' . Hash::getSelectorFromName($name);
-    }
-
-    public function extended_starknet_compute_poseidon_hash_on_elements($data) {
-        return Hash::computePoseidonHashOnElements($data);
     }
 
     public function load_lighter_library_helper($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient = false) {
@@ -3103,52 +3046,6 @@ class BaseExchange {
         return strlen($binary);
     }
 
-    public function get_zk_contract_signature_obj($seed, $params) {
-        throw new NotSupported('Apex currently does not support create order in PHP language');
-        return "";
-    }
-
-    public function get_zk_transfer_signature_obj($seed, $params) {
-        throw new NotSupported('Apex currently does not support transfer asset in PHP language');
-        return "";
-    }
-
-    public function load_dydx_protos() {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function to_dydx_long($numStr) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function retrieve_dydx_credentials($entropy) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function encode_dydx_tx_for_simulation(
-        $message,
-        $memo,
-        $sequence,
-        $publicKey
-    ) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function encode_dydx_tx_for_signing(
-        $message,
-        $memo,
-        $chainId,
-        $account,
-        $authenticators,
-        $fee
-    ) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function encode_dydx_tx_raw($signDoc, $signature) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
     public function lock_id() {
         return true;
     }
@@ -3235,6 +3132,7 @@ class BaseExchange {
                 'spot' => null,
                 'margin' => null,
                 'swap' => null,
+                'cfd' => null,
                 'future' => null,
                 'option' => null,
                 'index' => null,
@@ -3966,7 +3864,7 @@ class BaseExchange {
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         $uniqChars = ($this->unique($this->string_to_chars_array($address)));
         $length = count($uniqChars); // py transpiler trick
-        if ($length === 1 || strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
+        if ($length === 1 || mb_strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
             throw new InvalidAddress($this->id . ' address is invalid or has less than ' . ((string) $this->minFundingAddressLength) . ' characters: "' . ((string) $address) . '"');
         }
         if ($code !== null) {
@@ -4526,7 +4424,7 @@ class BaseExchange {
             $this->set_sandbox_mode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if (($this->safe_bool($userConfig, 'sandbox', false)) || ($this->safe_bool($userConfig, 'testnet', false))) {
+        if ($this->safe_bool($userConfig, 'sandbox', false) || $this->safe_bool($userConfig, 'testnet', false)) {
             $this->set_sandbox_mode(true);
         }
     }
@@ -4596,7 +4494,7 @@ class BaseExchange {
         // reconstruct
         $initialFeatures = $this->features;
         $this->features = array();
-        $unifiedMarketTypes = array('spot', 'swap', 'future', 'option');
+        $unifiedMarketTypes = array('spot', 'swap', 'cfd', 'future', 'option');
         $subTypes = array('linear', 'inverse');
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for ($i = 0; $i < count($unifiedMarketTypes); $i++) {
@@ -4982,14 +4880,25 @@ class BaseExchange {
             'expiryDatetime' => null,
             'strike' => null,
             'optionType' => null,
-            'precision' => array(
+            'precision' => null,
+            'limits' => null,
+            'marginModes' => null,
+            'created' => null,
+            'info' => null,
+        );
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        $result = ($market === null) ? $this->extend($cleanStructure) : $this->extend($cleanStructure, $market);
+        if (($market === null) || !(is_array($market) && array_key_exists('precision', $market))) {
+            $result['precision'] = array(
                 'amount' => null,
                 'price' => null,
                 'cost' => null,
                 'base' => null,
                 'quote' => null,
-            ),
-            'limits' => array(
+            );
+        }
+        if (($market === null) || !(is_array($market) && array_key_exists('limits', $market))) {
+            $result['limits'] = array(
                 'leverage' => array(
                     'min' => null,
                     'max' => null,
@@ -5006,37 +4915,33 @@ class BaseExchange {
                     'min' => null,
                     'max' => null,
                 ),
-            ),
-            'marginModes' => array(
+            );
+        }
+        if (($market === null) || !(is_array($market) && array_key_exists('marginModes', $market))) {
+            $result['marginModes'] = array(
                 'cross' => null,
                 'isolated' => null,
-            ),
-            'created' => null,
-            'info' => null,
-        );
-        if ($market !== null) {
-            $result = $this->extend($cleanStructure, $market);
-            // set undefined swap/future/etc
-            if ($this->safe_bool($result, 'spot', false)) {
-                if ($this->safe_bool($result, 'contract') === null) {
-                    $result['contract'] = false;
-                }
-                if ($this->safe_bool($result, 'swap') === null) {
-                    $result['swap'] = false;
-                }
-                if ($this->safe_bool($result, 'future') === null) {
-                    $result['future'] = false;
-                }
-                if ($this->safe_bool($result, 'option') === null) {
-                    $result['option'] = false;
-                }
-                if ($this->safe_bool($result, 'index') === null) {
-                    $result['index'] = false;
-                }
-            }
-            return $result;
+            );
         }
-        return $this->extend($cleanStructure);
+        if ($this->safe_bool($result, 'spot', false)) {
+            // The merged structure already contains these keys, so check their types directly.
+            if (!is_bool($result['contract'])) {
+                $result['contract'] = false;
+            }
+            if (!is_bool($result['swap'])) {
+                $result['swap'] = false;
+            }
+            if (!is_bool($result['future'])) {
+                $result['future'] = false;
+            }
+            if (!is_bool($result['option'])) {
+                $result['option'] = false;
+            }
+            if (!is_bool($result['index'])) {
+                $result['index'] = false;
+            }
+        }
+        return $result;
     }
 
     public function set_markets(mixed $markets, mixed $currencies = null) {
@@ -7412,9 +7317,16 @@ class BaseExchange {
     }
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null) {
+        if (($marketId === null) && ($market !== null)) {
+            return $market;
+        }
         if ($marketId !== null) {
-            if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
-                $markets = $this->safe_list($this->markets_by_id, $marketId, array());
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            $markets = $this->safe_list($this->markets_by_id, $marketId);
+            if (($markets === null) && ($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
+                $markets = array();
+            }
+            if ($markets !== null) {
                 $numMarkets = count($markets);
                 if ($numMarkets === 1) {
                     return $markets[0];
@@ -9814,7 +9726,7 @@ class BaseExchange {
         );
         // if exchange omits first zero and provides i.e. '3JAN24' instead of '03JAN24'
         $datePadded = $date;
-        if (strlen($date) === 6) {
+        if (mb_strlen($date) === 6) {
             $datePadded = '0' . $date;
         }
         $year = mb_substr($datePadded, 0, 2);

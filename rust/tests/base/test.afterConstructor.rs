@@ -48,7 +48,25 @@ fn helperTestSandboxState(exchange: &Exchange, optional_args: &[Value]) {
         assert!((exchange.safe_string_opt(&exchange.safe_value(&exchange.prop(&Value::from("urls")), "test", &[]), "public", &[]).as_deref() == Some("https://testnet.org")));
     }
 }
-fn helperTestInitSandbox() {
+fn helperTestInitSandboxProps() {
+    let mut opts = Arc::new(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("sandbox".to_string(), Value::Bool(false)), ("testnet".to_string(), Value::Bool(false)), ("urls".to_string(), Value::Map(IndexMap::from([("api".to_string(), Value::Map(IndexMap::from([("public".to_string(), Value::Str("https://example.com".into()))]))), ("test".to_string(), Value::Map(IndexMap::from([("public".to_string(), Value::Str("https://testnet.org".into()))])))])))]));
+    let mut exchange3 = make_exchange(Value::from(&opts));
+    helperTestSandboxState(&*exchange3, &[Value::Bool(false)]);
+    exchange3.set_sandbox_mode(true).unwrap_or_else(|e| panic!("{}", e));
+    helperTestSandboxState(&*exchange3, &[Value::Bool(true)]);
+    { let __k = "sandbox".to_string(); let __v = Value::Bool(true); Arc::make_mut(&mut opts).insert(__k, __v); };
+    let mut exchange4 = make_exchange(Value::from(&opts));
+    helperTestSandboxState(&*exchange4, &[Value::Bool(true)]);
+    exchange4.set_sandbox_mode(false).unwrap_or_else(|e| panic!("{}", e));
+    helperTestSandboxState(&*exchange4, &[Value::Bool(false)]);
+    { let __k = "sandbox".to_string(); let __v = Value::Bool(false); Arc::make_mut(&mut opts).insert(__k, __v); };
+    { let __k = "testnet".to_string(); let __v = Value::Bool(true); Arc::make_mut(&mut opts).insert(__k, __v); };
+    let mut exchange5 = make_exchange(Value::Dict(opts));
+    helperTestSandboxState(&*exchange5, &[Value::Bool(true)]);
+    exchange5.set_sandbox_mode(false).unwrap_or_else(|e| panic!("{}", e));
+    helperTestSandboxState(&*exchange5, &[Value::Bool(false)]);
+}
+fn helperTestInitSandboxOpts() {
     let mut opts = Arc::new(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(IndexMap::from([("sandbox".to_string(), Value::Bool(false))]))), ("urls".to_string(), Value::Map(IndexMap::from([("api".to_string(), Value::Map(IndexMap::from([("public".to_string(), Value::Str("https://example.com".into()))]))), ("test".to_string(), Value::Map(IndexMap::from([("public".to_string(), Value::Str("https://testnet.org".into()))])))])))]));
     let mut exchange3 = make_exchange(Value::from(&opts));
     helperTestSandboxState(&*exchange3, &[Value::Bool(false)]);
@@ -65,6 +83,10 @@ fn helperTestInitSandbox() {
     helperTestSandboxState(&*exchange5, &[Value::Bool(true)]);
     exchange5.set_sandbox_mode(false).unwrap_or_else(|e| panic!("{}", e));
     helperTestSandboxState(&*exchange5, &[Value::Bool(false)]);
+}
+fn helperTestInitSandbox() {
+    helperTestInitSandboxOpts();
+    helperTestInitSandboxProps();
 }
 fn helperTestInitMarket() {
     let sampleMarket = Arc::new(IndexMap::from([("id".to_string(), Value::Str("BtcUsd".into())), ("symbol".to_string(), Value::Str("BTC/USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into())), ("baseId".to_string(), Value::Str("Btc".into())), ("quoteId".to_string(), Value::Str("Usd".into())), ("type".to_string(), Value::Str("spot".into())), ("spot".to_string(), Value::Bool(true))]));

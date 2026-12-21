@@ -79,7 +79,7 @@ func (this *Blofin) Describe() map[string]any {
 			"fetchFundingRateHistory":              true,
 			"fetchFundingRates":                    false,
 			"fetchGreeks":                          false,
-			"fetchIndexOHLCV":                      false,
+			"fetchIndexOHLCV":                      true,
 			"fetchIsolatedBorrowRate":              false,
 			"fetchIsolatedBorrowRates":             false,
 			"fetchL3OrderBook":                     false,
@@ -92,7 +92,7 @@ func (this *Blofin) Describe() map[string]any {
 			"fetchMarginModes":                     false,
 			"fetchMarketLeverageTiers":             true,
 			"fetchMarkets":                         true,
-			"fetchMarkOHLCV":                       false,
+			"fetchMarkOHLCV":                       true,
 			"fetchMySettlementHistory":             false,
 			"fetchMyTrades":                        true,
 			"fetchOHLCV":                           true,
@@ -1449,12 +1449,15 @@ func (this *Blofin) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @name blofin#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://blofin.com/docs#get-candlesticks
+ * @see https://docs.blofin.com/index.html#get-mark-price-candlesticks
+ * @see https://docs.blofin.com/index.html#get-index-candlesticks
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {string} [params.price] "mark" or "index" for mark price and index price candles
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
@@ -1480,9 +1483,7 @@ func (this *Blofin) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var paginate bool = false
-	var query map[string]any = map[string]any{}
-	paginate, query = this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
+	paginate, query := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
 	if paginate {
 		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, query, 100)
 		if r1.Err != nil {
@@ -1512,18 +1513,44 @@ func (this *Blofin) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var until *int64 = this.SafeInteger(query, "until")
 	if until != nil {
 		request["after"] = *until
-		query = this.OmitDict(query, "until")
 	}
-	r2 := <-this.PublicGetMarketCandles(this.Extend(request, query))
-	if r2.Err != nil {
-		panic(r2.Err)
+	var price *string = this.SafeString(query, "price")
+	var requestParams map[string]any = this.Extend(request, this.OmitDict(query, []string{"until", "price"}))
+	var data []any = []any{}
+	if price != nil && *price == "mark" {
+		r2 := <-this.PublicGetMarketMarkPriceCandles(requestParams)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var markResponse map[string]any = r2.Value
+		rows4, _ := markResponse["data"].([]any)
+		if rows4 == nil {
+			rows4 = []any{}
+		}
+		data = rows4
+	} else if price != nil && *price == "index" {
+		r3 := <-this.PublicGetMarketIndexCandles(requestParams)
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		var indexResponse map[string]any = r3.Value
+		rows5, _ := indexResponse["data"].([]any)
+		if rows5 == nil {
+			rows5 = []any{}
+		}
+		data = rows5
+	} else {
+		r4 := <-this.PublicGetMarketCandles(requestParams)
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		var response map[string]any = r4.Value
+		rows6, _ := response["data"].([]any)
+		if rows6 == nil {
+			rows6 = []any{}
+		}
+		data = rows6
 	}
-	var response map[string]any = r2.Value
-	rows4, _ := response["data"].([]any)
-	if rows4 == nil {
-		rows4 = []any{}
-	}
-	var data []any = rows4
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limitResolved, false))}
 }
 
@@ -4769,6 +4796,7 @@ func (this *Blofin) closePositionBody(ch chan AsyncResult[Order], symbol string,
 	var request map[string]any = map[string]any{
 		"instId":     market["id"],
 		"marginMode": marginMode,
+		"brokerId":   this.SafeString(this.Options, "brokerId", "ec6dd3a7dd982d0b"),
 	}
 	if clientOrderId != nil {
 		request["clientOrderId"] = *clientOrderId
@@ -5437,12 +5465,15 @@ func (this *Blofin) FetchTrades(symbol string, options ...FetchTradesOptions) ([
  * @name blofin#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://blofin.com/docs#get-candlesticks
+ * @see https://docs.blofin.com/index.html#get-mark-price-candlesticks
+ * @see https://docs.blofin.com/index.html#get-index-candlesticks
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {string} [params.price] "mark" or "index" for mark price and index price candles
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */

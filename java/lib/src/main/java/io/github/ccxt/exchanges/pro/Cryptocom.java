@@ -659,7 +659,7 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom {
         Double bidVolume = this.safeNumber(ticker, "bs", null);
         Double ask = this.safeNumber(ticker, "k", null);
         Double askVolume = this.safeNumber(ticker, "ks", null);
-        String percentage = this.safeString(ticker, "c");
+        String percentage = Precise.stringMul(this.safeString(ticker, "c"), "100");
         String baseVolume = this.safeString(ticker, "v");
         String quoteVolume = (((java.util.Objects.equals(quote, "USD"))) ? (this.safeString(ticker, "vv")) : (null));
         Map<String, Object> _m0 = new HashMap<String, Object>();

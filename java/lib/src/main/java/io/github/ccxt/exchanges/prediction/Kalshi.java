@@ -1193,18 +1193,29 @@ public class Kalshi extends KalshiApi {
     public Map<String, Object> parsePredictionTrade(Map<String, Object> trade, Map<String, Object> market) {
         String id = this.safeString(trade, "trade_id");
         Long ts = this.parse8601(this.safeString(trade, "created_time"));
+        Map<String, Object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
+        Map<String, Object> marketInfo = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
+        String requestedOutcomeLabel = this.safeStringLower(outcomeObj, "label", this.safeStringLower(marketInfo, "outcomeLabel"));
         Double priceCents = this.safeNumber2(trade, "yes_price", "price", null);
         Double centsPrice = null;
         if (((priceCents) != null)) {
             centsPrice = Double.valueOf((java.util.Objects.requireNonNullElse(priceCents, 0.0).doubleValue() / 100.0));
         }
         Double price = this.safeNumber2(trade, "yes_price_dollars", "price_dollars", centsPrice);
+        // every trade carries both legs' prices — report the no price for a NO outcome, the same
+        // way the ticker, the order book and fetchMyTrades quote the NO leg
+        if (java.util.Objects.equals(requestedOutcomeLabel, "no")) {
+            Double noPrice = this.safeNumber(trade, "no_price_dollars", null);
+            if (((noPrice) != null)) {
+                price = noPrice;
+            } else if (((price) != null)) {
+                price = this.parseNumber(Precise.stringSub("1", this.numberToString(price)));
+            }
+        }
         Double amountFp = this.safeNumber2(trade, "count_fp", "size_fp", null);
         Double amount = this.safeNumber(trade, "count", amountFp);
-        String rawSide = this.safeStringLower(trade, "taker_side");
-        Map<String, Object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
-        Map<String, Object> marketInfo = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
-        String requestedOutcomeLabel = this.safeStringLower(outcomeObj, "label", this.safeStringLower(marketInfo, "outcomeLabel"));
+        // taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        String rawSide = this.safeStringLower2(trade, "taker_outcome_side", "taker_side");
         String outcomeSymbol = this.safeString(outcomeObj, "outcome");
         String outcomeId = this.safeString2(outcomeObj, "outcomeId", "id");
         String side = null;

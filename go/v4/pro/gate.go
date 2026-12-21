@@ -85,8 +85,9 @@ func (this *Gate) DescribeData() map[string]any {
 		},
 		"urls": map[string]any{
 			"api": map[string]any{
-				"ws":   "wss://ws.gate.io/v4",
-				"spot": "wss://api.gateio.ws/ws/v4/",
+				"ws":      "wss://ws.gate.io/v4",
+				"stockWs": "wss://api.gateio.ws/ws/crossex/public",
+				"spot":    "wss://api.gateio.ws/ws/v4/",
 				"swap": map[string]any{
 					"usdt": "wss://fx-ws.gateio.ws/v4/ws/usdt",
 					"btc":  "wss://fx-ws.gateio.ws/v4/ws/btc",
@@ -1046,6 +1047,7 @@ func (this *Gate) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) 
 /**
  * @method
  * @name gate#watchTicker
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -1083,6 +1085,7 @@ func (this *Gate) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 /**
  * @method
  * @name gate#watchTickers
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -1113,6 +1116,7 @@ func (this *Gate) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 /**
  * @method
  * @name gate#unWatchTicker
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -1140,6 +1144,7 @@ func (this *Gate) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol strin
 /**
  * @method
  * @name gate#unWatchTickers
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -1192,6 +1197,7 @@ func (this *Gate) HandleTicker(client ccxt.ClientInterface, message map[string]a
 /**
  * @method
  * @name gate#watchBidsAsks
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
  * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -1222,6 +1228,7 @@ func (this *Gate) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 /**
  * @method
  * @name gate#unWatchBidsAsks
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
  * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
  * @description unWatches best bid & ask for symbols
@@ -1290,20 +1297,33 @@ func (this *Gate) subscribeWatchTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var ptr1 string = symbolsNormalized[0]
 	var market map[string]any = this.Market(&ptr1)
-	var messageType string = this.GetTypeByMarket(market)
-	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var stock bool = this.IsGateStock(market)
+	var marketIds []string = this.WsMarketIds(symbolsNormalized, stock)
 	channelName, paramsMethod := this.HandleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, "method", "")
 	var url string = this.GetUrlByMarket(market)
-	var channel string = messageType + "." + *channelName
+	var tern2 string
+	if channelName != nil && *channelName == "book_ticker" {
+		tern2 = "order_book_1"
+	} else {
+		tern2 = "ticker"
+	}
+	var stockChannel string = tern2
+	var tern3 string
+	if stock {
+		tern3 = stockChannel
+	} else {
+		tern3 = (this.GetTypeByMarket(market) + "." + *channelName)
+	}
+	var channel string = tern3
 	if callerMethodNameOption == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " requires a callerMethodName argument"))
 	}
 	var isWatchTickers bool = int64(strings.Index(*callerMethodNameOption, "watchTicker")) >= 0
-	var ptr2 string = "bidask"
-	var prefix *string = &ptr2
+	var ptr4 string = "bidask"
+	var prefix *string = &ptr4
 	if isWatchTickers {
-		var ptr3 string = "ticker"
-		prefix = &ptr3
+		var ptr5 string = "ticker"
+		prefix = &ptr5
 	}
 	var messageHashes []string = []string{}
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
@@ -1363,11 +1383,24 @@ func (this *Gate) unSubscribeTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[boo
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var ptr1 string = symbolsNormalized[0]
 	var market map[string]any = this.Market(&ptr1)
-	var messageType string = this.GetTypeByMarket(market)
-	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var stock bool = this.IsGateStock(market)
+	var marketIds []string = this.WsMarketIds(symbolsNormalized, stock)
 	channelName, paramsMethod := this.HandleOptionStringAndParams(params, callerMethodName, "method", "")
 	var url string = this.GetUrlByMarket(market)
-	var channel string = messageType + "." + *channelName
+	var tern2 string
+	if channelName != nil && *channelName == "book_ticker" {
+		tern2 = "order_book_1"
+	} else {
+		tern2 = "ticker"
+	}
+	var stockChannel string = tern2
+	var tern3 string
+	if stock {
+		tern3 = stockChannel
+	} else {
+		tern3 = (this.GetTypeByMarket(market) + "." + *channelName)
+	}
+	var channel string = tern3
 	var subMessageHashes []string = []string{}
 	var messageHashes []string = []string{}
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
@@ -1490,7 +1523,7 @@ func (this *Gate) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
-	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var marketIds []string = this.WsMarketIds(symbolsNormalized, false)
 	var ptr1 string = symbolsNormalized[0]
 	var market map[string]any = this.Market(&ptr1)
 	var messageType string = this.GetTypeByMarket(market)
@@ -1541,7 +1574,7 @@ func (this *Gate) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
-	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var marketIds []string = this.WsMarketIds(symbolsNormalized, false)
 	var ptr1 string = symbolsNormalized[0]
 	var market map[string]any = this.Market(&ptr1)
 	var messageType string = this.GetTypeByMarket(market)
@@ -1637,6 +1670,7 @@ func (this *Gate) HandleTrades(client ccxt.ClientInterface, message map[string]a
 /**
  * @method
  * @name gate#watchOHLCV
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1671,18 +1705,33 @@ func (this *Gate) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 	var symbolValue string = *this.SafeString(market, "symbol", "")
 	var marketId *string = this.SafeString(market, "id", "")
 	var interval *string = this.SafeString(this.Timeframes, timeframe, timeframe)
-	var messageType string = this.GetTypeByMarket(market)
-	var channel string = messageType + ".candlesticks"
-	s1, _ := market["symbol"].(string)
-	var messageHash string = "candles:" + *interval + ":" + s1
+	var stock bool = this.IsGateStock(market)
+	if (stock) && (!(this.InArray(interval, []string{"1m", "5m", "15m", "30m", "1h", "4h", "1d"}))) {
+		panic(ccxt.NotSupported(this.Id + " unsupported stock timeframe " + timeframe))
+	}
+	var tern1 string
+	if stock {
+		tern1 = ("kline_" + *interval)
+	} else {
+		tern1 = (this.GetTypeByMarket(market) + ".candlesticks")
+	}
+	var channel string = tern1
+	var tern2 []string
+	if stock {
+		tern2 = []string{this.StockWsId(market)}
+	} else {
+		tern2 = ccxt.StringSliceFromList([]any{interval, marketId})
+	}
+	var payload []string = tern2
+	s3, _ := market["symbol"].(string)
+	var messageHash string = "candles:" + *interval + ":" + s3
 	var url string = this.GetUrlByMarket(market)
-	var payload []any = []any{interval, marketId}
-	r1 := <-this.SubscribePublicAsync(&url, messageHash, payload, &channel, params)
+	r1 := <-this.SubscribePublicAsync(&url, messageHash, ccxt.StringSliceToList(payload), &channel, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	v2, _ := r1.Value.(ccxt.WsArrayCache)
-	var ohlcv ccxt.WsArrayCache = v2
+	v4, _ := r1.Value.(ccxt.WsArrayCache)
+	var ohlcv ccxt.WsArrayCache = v4
 	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
@@ -1693,6 +1742,7 @@ func (this *Gate) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 /**
  * @method
  * @name gate#unWatchOHLCV
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -1722,8 +1772,24 @@ func (this *Gate) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 	var symbolValue string = *this.SafeString(market, "symbol", "")
 	var marketId *string = this.SafeString(market, "id", "")
 	var interval *string = this.SafeString(this.Timeframes, timeframe, timeframe)
-	var messageType string = this.GetTypeByMarket(market)
-	var channel string = messageType + ".candlesticks"
+	var stock bool = this.IsGateStock(market)
+	if (stock) && (!(this.InArray(interval, []string{"1m", "5m", "15m", "30m", "1h", "4h", "1d"}))) {
+		panic(ccxt.NotSupported(this.Id + " unsupported stock timeframe " + timeframe))
+	}
+	var tern1 string
+	if stock {
+		tern1 = ("kline_" + *interval)
+	} else {
+		tern1 = (this.GetTypeByMarket(market) + ".candlesticks")
+	}
+	var channel string = tern1
+	var tern2 []string
+	if stock {
+		tern2 = []string{this.StockWsId(market)}
+	} else {
+		tern2 = ccxt.StringSliceFromList([]any{interval, marketId})
+	}
+	var payload []string = tern2
 	var subMessageHash string = "candles:" + *interval + ":" + symbolValue
 	var messageHash string = "unsubscribe:candles:" + *interval + ":" + symbolValue
 	var url string = this.GetUrlByMarket(market)
@@ -1733,7 +1799,7 @@ func (this *Gate) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 		"time":    this.Seconds(),
 		"channel": channel,
 		"event":   "unsubscribe",
-		"payload": []any{interval, marketId},
+		"payload": payload,
 	}
 	// mirrors the subscription shape base cleanCache() expects for ohlcv
 	// (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
@@ -1744,13 +1810,13 @@ func (this *Gate) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 	// an unsupported timeframe falls back to the caller's key, matching
 	// the previous no-op cleanup instead of an undefined cache key
 	var cacheTimeframe *string = this.FindTimeframe(interval)
-	var tern1 string
+	var tern3 string
 	if cacheTimeframe != nil {
-		tern1 = *cacheTimeframe
+		tern3 = *cacheTimeframe
 	} else {
-		tern1 = timeframe
+		tern3 = timeframe
 	}
-	var resolvedTimeframe string = tern1
+	var resolvedTimeframe string = tern3
 	var subscription map[string]any = map[string]any{
 		"id":                   strconv.FormatInt(requestId, 10),
 		"topic":                "ohlcv",
@@ -1917,6 +1983,9 @@ func (this *Gate) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 		market = this.Market(symbol)
 		marketId = *this.SafeString(market, "id", "")
 	}
+	if (this.IsGateStock(market)) || (*this.SafeBool(params, "stock", false)) {
+		panic(ccxt.NotSupported(this.Id + " watchMyTrades does not support native stocks"))
+	}
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("watchMyTrades", market, params)
 	subType, paramsSubType := this.HandleSubTypeAndParams("watchMyTrades", market, paramsMarketType)
 	var messageType string = this.GetSupportedMapping(typeVar, map[string]any{
@@ -2029,6 +2098,9 @@ func (this *Gate) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opti
 		if r.Err != nil {
 			panic(r.Err)
 		}
+	}
+	if *this.SafeBool(params, "stock", false) {
+		panic(ccxt.NotSupported(this.Id + " watchBalance does not support native stocks"))
 	}
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("watchBalance", nil, params)
 	subType, paramsSubType := this.HandleSubTypeAndParams("watchBalance", nil, paramsMarketType)
@@ -2193,6 +2265,9 @@ func (this *Gate) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 	var payload []string = []string{"!" + "all"}
 	if !(this.IsEmpty(symbolsNormalized)) {
 		market = this.GetMarketFromSymbols(symbolsNormalized)
+	}
+	if (this.IsGateStock(market)) || (*this.SafeBool(params, "stock", false)) {
+		panic(ccxt.NotSupported(this.Id + " watchPositions does not support native stocks"))
 	}
 	marketType, marketQuery := this.HandleMarketTypeAndParams("watchPositions", market, params)
 	var query map[string]any = marketQuery
@@ -2432,6 +2507,9 @@ func (this *Gate) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	}
 	var typeVar *string = nil
 	var query map[string]any = nil
+	if (this.IsGateStock(market)) || (*this.SafeBool(params, "stock", false)) {
+		panic(ccxt.NotSupported(this.Id + " watchOrders does not support native stocks"))
+	}
 	typeVar, query = this.HandleMarketTypeAndParams("watchOrders", market, params)
 	var typeId string = this.GetSupportedMapping(typeVar, map[string]any{
 		"spot":   "spot",
@@ -2671,6 +2749,9 @@ func (this *Gate) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[[]c
 	var market map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var typeVar *string = nil
 	var query map[string]any = nil
+	if (this.IsGateStock(market)) || (*this.SafeBool(params, "stock", false)) {
+		panic(ccxt.NotSupported(this.Id + " watchMyLiquidationsForSymbols does not support native stocks"))
+	}
 	typeVar, query = this.HandleMarketTypeAndParams("watchMyLiquidationsForSymbols", market, params)
 	var typeId string = this.GetSupportedMapping(typeVar, map[string]any{
 		"future": "futures",
@@ -3043,6 +3124,137 @@ func (this *Gate) HandleUnSubscribe(client ccxt.ClientInterface, message map[str
 	}
 }
 
+/**
+ * @ignore
+ * @description route public CrossEx updates and acknowledgments by the full stock identifier
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/
+ */
+func (this *Gate) HandleStockMessage(client ccxt.ClientInterface, message map[string]any) {
+	var event *string = this.SafeString(message, "event")
+	var channel *string = this.SafeString(message, "channel", "")
+	var candle bool = strings.HasPrefix(*channel, "kline_")
+	var interval *string = this.SafeString(strings.Split(*channel, "_"), 1, "")
+	result, _ := message["result"].(map[string]any)
+	if result == nil {
+		result = map[string]any{}
+	}
+	dict1, _ := message["error"].(map[string]any)
+	cond3 := (dict1 != nil)
+	if !cond3 {
+		cmp2 := this.SafeString(result, "status")
+		cond3 = (cmp2 != nil && *cmp2 == "fail")
+	}
+	var failed bool = cond3
+	var marketId *string = this.SafeString(result, "s", "")
+	ids, _ := message["payload"].([]any)
+	if ids == nil {
+		ids = []any{marketId}
+	}
+	// CrossEx echoes the payload instead of the request id on unsubscribe.
+	for i := int64(0); i < int64(len(ids)); i++ {
+		var stockId *string = this.SafeString(ids, i, "")
+		var ticker *string = this.SafeString(strings.Split(*stockId, "_"), 2)
+		var market map[string]any = this.SafeMarket(ticker, nil, nil, "spot")
+		if (!(this.IsGateStock(market))) || (stockId == nil || this.StockWsId(market) != *stockId) {
+			continue
+		}
+		var symbol string = *this.SafeString(market, "symbol", "")
+		var bidAsk bool = (channel != nil && *channel == "order_book_1")
+		var tern4 string
+		if bidAsk {
+			tern4 = "bidask"
+		} else {
+			tern4 = "ticker"
+		}
+		var prefix string = tern4
+		if candle {
+			prefix = "candles:" + *interval
+		}
+		var hash string = prefix + ":" + symbol
+		if failed {
+			// CrossEx refusals have no request id. Only reject the named subscription.
+			var tern5 string
+			if event != nil && *event == "unsubscribe" {
+				tern5 = ("unsubscribe:" + hash)
+			} else {
+				tern5 = hash
+			}
+			var failedHash string = tern5
+			cond7 := false
+			if !(client.SubscriptionHas(failedHash)) {
+				_, ok6 := client.GetFutures()[failedHash]
+				cond7 = !(ok6)
+			}
+			if cond7 {
+				continue
+			}
+			if client.SubscriptionHas(failedHash) {
+				client.SubscriptionDel(failedHash)
+			}
+			client.Reject(ccxt.ExchangeError(this.Json(message)), failedHash)
+			continue
+		}
+		if event != nil && *event == "unsubscribe" {
+			var unsubHash string = "unsubscribe:" + hash
+			var subscription map[string]any = client.SubscriptionDict(unsubHash)
+			this.CleanUnsubscription(ccxt.AsClient(client), &hash, &unsubHash, false)
+			this.CleanCache(subscription)
+		} else if event != nil && *event == "update" {
+			if candle {
+				byTimeframe := this.Ohlcvs.Get(symbol)
+				if byTimeframe == nil {
+					byTimeframe = map[string]any{}
+				}
+				_, ok8 := byTimeframe[*interval]
+				if !(ok8) {
+					var limit int64 = *this.SafeInteger(this.Options, "OHLCVLimit", 1000)
+					this.Ohlcvs.Store(symbol, byTimeframe)
+					ohlcvMap9 := maps.Clone(this.Ohlcvs.Get(symbol))
+					if ohlcvMap9 == nil {
+						ohlcvMap9 = map[string]any{}
+					}
+					ohlcvMap9[*interval] = ccxt.NewArrayCacheByTimestamp(limit)
+					this.Ohlcvs.Store(symbol, ohlcvMap9)
+				}
+				v10, _ := this.Ohlcvs.Get(symbol)[*interval].(ccxt.WsArrayCache)
+				var cache ccxt.WsArrayCache = v10
+				cache.Append([]any{this.SafeInteger(result, "t"), this.SafeNumber(result, "o"), this.SafeNumber(result, "h"), this.SafeNumber(result, "l"), this.SafeNumber(result, "c"), this.SafeNumber(result, "v")})
+				client.Resolve(cache, hash)
+			} else {
+				var timestamp *int64 = this.SafeInteger(result, "ts")
+				bids, _ := result["b"].([]any)
+				asks, _ := result["a"].([]any)
+				var bid []any
+				if 0 < len(bids) {
+					bid, _ = bids[0].([]any)
+				}
+				var ask []any
+				if 0 < len(asks) {
+					ask, _ = asks[0].([]any)
+				}
+				var parsed ccxt.Ticker = this.SafeTicker(map[string]any{
+					"symbol":    symbol,
+					"timestamp": timestamp,
+					"datetime":  this.Iso8601(timestamp),
+					"open":      this.SafeString(result, "o"),
+					"high":      this.SafeString(result, "h"),
+					"low":       this.SafeString(result, "l"),
+					"last":      this.SafeString(result, "lp"),
+					"bid":       this.SafeString(bid, 0, this.SafeString(result, "bp")),
+					"ask":       this.SafeString(ask, 0, this.SafeString(result, "ap")),
+					"info":      result,
+				}, market)
+				if bidAsk {
+					this.Bidsasks.Store(symbol, parsed)
+				} else {
+					this.Tickers.Store(symbol, parsed)
+				}
+				client.Resolve(ccxt.TickerToMap(parsed), hash)
+			}
+		}
+	}
+}
+
 func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	//
 	// subscribe
@@ -3133,6 +3345,11 @@ func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]
 	//        ]
 	//    }
 	//
+	cmp1 := this.SafeString(this.Urls["api"], "stockWs")
+	if cmp1 != nil && client.GetUrl() == *cmp1 {
+		this.HandleStockMessage(client, message)
+		return
+	}
 	if this.HandleErrorMessage(client, message) {
 		return
 	}
@@ -3167,15 +3384,15 @@ func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]
 		"balances":          9,
 		"liquidates":        10,
 	}
-	cond2 := false
+	cond3 := false
 	if channelType != nil {
-		var ok1 bool
+		var ok2 bool
 		if channelType != nil {
-			_, ok1 = v4Methods[*channelType]
+			_, ok2 = v4Methods[*channelType]
 		}
-		cond2 = ok1
+		cond3 = ok2
 	}
-	if cond2 {
+	if cond3 {
 		var method int
 		if channelType != nil {
 			method = v4Methods[*channelType]
@@ -3216,14 +3433,60 @@ func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]
 			if rows != nil {
 				client.Resolve(rows, requestId)
 			} else {
-				dict3, _ := data["result"].(map[string]any)
-				client.Resolve(dict3, requestId)
+				dict4, _ := data["result"].(map[string]any)
+				client.Resolve(dict4, requestId)
 			}
 		}
 	}
 }
 
+/**
+ * @ignore
+ * @description CrossEx uses the USDT suffix even when prices are in the native listing currency
+ */
+func (this *Gate) StockWsId(market map[string]any) string {
+	info, _ := market["info"].(map[string]any)
+	var exchangeCode *string = this.SafeStringUpper(info, "exchange", "")
+	if !(this.InArray(exchangeCode, []string{"US", "HK", "KR", "JP"})) {
+		panic(ccxt.NotSupported(this.Id + " CrossEx does not support " + *exchangeCode))
+	}
+	var product *string = this.SafeStringUpper(market, "product", "STOCK")
+	var marketId *string = this.SafeString(market, "id", "")
+	return *exchangeCode + "_" + *product + "_" + *marketId + "_USDT"
+}
+
+/**
+ * @ignore
+ * @description a single subscription cannot span the spot and CrossEx sockets
+ */
+func (this *Gate) WsMarketIds(symbols []string, stock bool) []string {
+	var ids []string = []string{}
+	for i := int64(0); i < int64(len(symbols)); i++ {
+		var ptr1 string = symbols[i]
+		var market map[string]any = this.Market(&ptr1)
+		if this.IsGateStock(market) != stock {
+			panic(ccxt.NotSupported(this.Id + " use a separate stock ticker, bid/ask or OHLCV subscription"))
+		}
+		var tern2 string
+		if stock {
+			tern2 = this.StockWsId(market)
+		} else {
+			tern2 = *this.SafeString(market, "id", "")
+		}
+		var marketId string = tern2
+		ids = append(ids, marketId)
+	}
+	return ids
+}
+
 func (this *Gate) GetUrlByMarket(market map[string]any) string {
+	if this.IsGateStock(market) {
+		var url *string = this.SafeString(this.Urls["api"], "stockWs")
+		if url == nil {
+			panic(ccxt.NotSupported(this.Id + " stock streams are unavailable in sandbox mode"))
+		}
+		return *url
+	}
 	var marketType *string = this.SafeString(market, "type")
 	if *this.SafeBool(market, "contract", false) {
 		b1 := (this.SafeBool(market, "linear", false))
@@ -3246,6 +3509,9 @@ func (this *Gate) GetUrlByMarket(market map[string]any) string {
 }
 
 func (this *Gate) GetTypeByMarket(market map[string]any) string {
+	if this.IsGateStock(market) {
+		panic(ccxt.NotSupported(this.Id + " only ticker, bid/ask and OHLCV streams support native stocks"))
+	}
 	if *this.SafeBool(market, "spot", false) {
 		return "spot"
 	} else if *this.SafeBool(market, "option", false) {
@@ -3879,6 +4145,7 @@ func (this *Gate) UnWatchOrderBook(symbol string, options ...ccxt.UnWatchOrderBo
 /**
  * @method
  * @name gate#watchTicker
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -3905,6 +4172,7 @@ func (this *Gate) WatchTicker(symbol string, options ...ccxt.WatchTickerOptions)
 /**
  * @method
  * @name gate#watchTickers
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -3931,6 +4199,7 @@ func (this *Gate) WatchTickers(options ...ccxt.WatchTickersOptions) (ccxt.Ticker
 /**
  * @method
  * @name gate#unWatchTicker
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -3956,6 +4225,7 @@ func (this *Gate) UnWatchTicker(symbol string, options ...ccxt.UnWatchTickerOpti
 /**
  * @method
  * @name gate#unWatchTickers
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -3981,6 +4251,7 @@ func (this *Gate) UnWatchTickers(options ...ccxt.UnWatchTickersOptions) (any, er
 /**
  * @method
  * @name gate#watchBidsAsks
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
  * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -4007,6 +4278,7 @@ func (this *Gate) WatchBidsAsks(options ...ccxt.WatchBidsAsksOptions) (ccxt.Tick
 /**
  * @method
  * @name gate#unWatchBidsAsks
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
  * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
  * @description unWatches best bid & ask for symbols
@@ -4133,6 +4405,7 @@ func (this *Gate) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOpti
 /**
  * @method
  * @name gate#watchOHLCV
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -4162,6 +4435,7 @@ func (this *Gate) WatchOHLCV(symbol string, options ...ccxt.WatchOHLCVOptions) (
 /**
  * @method
  * @name gate#unWatchOHLCV
+ * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
  * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
  * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
  * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api

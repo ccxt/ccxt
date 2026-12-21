@@ -5443,7 +5443,7 @@ public partial class binance : Exchange
         bool isOptionType = (type == "option");
         bool isLinearType = this.isLinear(type, subType);
         bool isInverseType = this.isInverse(type, subType);
-        bool isContractConditional = ((((isLinearType || isInverseType)) && ((isConditional == true))) && (!((isPortfolioMargin == true))));
+        bool isContractConditional = ((((isLinearType || isInverseType)) && ((isConditional == true))) && !(((isInverseType && (isPortfolioMargin == true)))));
         string clientOrderId = this.safeStringN(paramsPapi, new List<object>() { "origClientOrderId", "clientOrderId", "clientAlgoId" });
         if ((clientOrderId != null))
         {
@@ -5477,6 +5477,10 @@ public partial class binance : Exchange
         {
             if ((isPortfolioMargin == true))
             {
+                if (isContractConditional)
+                {
+                    return await this.papiGetUmAlgoAlgoOrder(this.extend(request, paramsStock));
+                }
                 return await this.papiGetUmOrder(this.extend(request, paramsStock));
             }
             else if ((isConditional == true))
@@ -9321,6 +9325,7 @@ public partial class binance : Exchange
         string notionalString = this.safeString2(position, "notional", "notionalValue");
         string notionalStringAbs = Precise.stringAbs(notionalString);
         string maintenanceMarginPercentageString = null;
+        string maintenanceAmountString = "0";
         for (int i = 0; i < (leverageBracket).Count; i++)
         {
             List<object> bracket = this.safeList(leverageBracket, i, new List<object>() {});
@@ -9329,6 +9334,7 @@ public partial class binance : Exchange
                 break;
             }
             maintenanceMarginPercentageString = this.safeString(bracket, 1);
+            maintenanceAmountString = this.safeString(bracket, 2, "0");
         }
         double? notional = this.parseNumber(notionalStringAbs);
         string contractsAbs = Precise.stringAbs(this.safeString(position, "positionAmt"));
@@ -9384,7 +9390,7 @@ public partial class binance : Exchange
                     string inner = Precise.stringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString);
                     string leftSide = Precise.stringAdd(inner, entryPriceSignString);
                     double quotePrecision = ((double)this.precisionFromString(this.safeString2(precision, "quote", "price")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, contractsAbs), "1", quotePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, contractsAbs), maintenanceAmountString), "1", quotePrecision);
                 }
                 else
                 {
@@ -9403,7 +9409,7 @@ public partial class binance : Exchange
                     string leftSide = Precise.stringMul(contractsAbs, contractSizeString);
                     string rightSide = Precise.stringSub(Precise.stringDiv("1", entryPriceSignString), Precise.stringDiv(onePlusMaintenanceMarginPercentageString, liquidationPriceString));
                     double basePrecision = ((double)this.precisionFromString(this.safeString(precision, "base")));
-                    collateralString = Precise.stringDiv(Precise.stringMul(leftSide, rightSide), "1", basePrecision);
+                    collateralString = Precise.stringDiv(Precise.stringSub(Precise.stringMul(leftSide, rightSide), maintenanceAmountString), "1", basePrecision);
                 }
             }
         }
@@ -9423,7 +9429,7 @@ public partial class binance : Exchange
             timestamp = null;
         }
         double? maintenanceMarginPercentage = this.parseNumber(maintenanceMarginPercentageString);
-        string maintenanceMarginString = Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs);
+        string maintenanceMarginString = Precise.stringSub(Precise.stringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString);
         if ((maintenanceMarginString == null))
         {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
@@ -9526,7 +9532,8 @@ public partial class binance : Exchange
                     IDictionary<string, object> bracket = this.safeDict(brackets, j);
                     string floorValue = this.safeString2(bracket, "notionalFloor", "qtyFloor");
                     string maintenanceMarginPercentage = this.safeString(bracket, "maintMarginRatio");
-                    result.Add(new List<object>() { floorValue, maintenanceMarginPercentage });
+                    string maintenanceAmount = this.safeString(bracket, "cum");
+                    result.Add(new List<object>() { floorValue, maintenanceMarginPercentage, maintenanceAmount });
                 }
                 IDictionary<string, object> leverageBracketsDict = this.safeDict(this.options, "leverageBrackets", new Dictionary<string, object>() {});
                 leverageBracketsDict[symbol] = result;

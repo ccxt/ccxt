@@ -8,7 +8,7 @@ public partial class testMainClass : BaseTest
 {
     public static async Task<object> testFeatures(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        List<object> marketTypes = new List<object> {"spot", "swap", "future", "option"};
+        List<object> marketTypes = new List<object> {"spot", "swap", "cfd", "future", "option"};
         List<object> subTypes = new List<object> {"linear", "inverse"};
         Dictionary<string, object> features = exchange.features;
         List<object> keys = new List<object>(features.Keys);

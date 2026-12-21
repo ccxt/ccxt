@@ -2,10 +2,10 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var Exchange$1 = require('../base/Exchange.js');
+var MexcExchange = require('../base/exchanges/MexcExchange.js');
 
 // ----------------------------------------------------------------------------
-class Exchange extends Exchange$1["default"] {
+class Exchange extends MexcExchange.MexcExchange {
     spotPublicGetAnnouncements(params = {}) {
         return this.request('announcements', ['spot', 'public'], 'GET', params, { 'cost': 8 });
     }

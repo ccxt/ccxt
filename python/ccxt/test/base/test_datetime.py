@@ -189,6 +189,9 @@ def test_ymd():
     test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.ymd(test_ms, '_')
     assert value == '2025_06_17'
+    # the last millisecond of the day still belongs to that day
+    end_of_day_ms = now_ms - now_ms + 1750204799999  # 2025-06-17T23:59:59.999Z
+    assert exchange.ymd(end_of_day_ms, '_') == '2025_06_17'
 
 def test_ymdhms():
     exchange = ccxt.Exchange({
@@ -197,7 +200,9 @@ def test_ymdhms():
     now_ms = exchange.milliseconds()
     test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.ymdhms(test_ms, '_')
-    assert value == '2025-06-17_01:24:16' or value == '2025-06-17_01:24:17'  # todo: php/py rounds up to 17
+    assert value == '2025-06-17_01:24:16'  # milliseconds are truncated, not rounded
+    end_of_day_ms = now_ms - now_ms + 1750204799999  # 2025-06-17T23:59:59.999Z
+    assert exchange.ymdhms(end_of_day_ms) == '2025-06-17 23:59:59'
 
 def test_datetime():
     test_iso8601()

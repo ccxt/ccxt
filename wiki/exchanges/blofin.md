@@ -203,7 +203,12 @@ fetches historical candlestick data containing the open, high, low, and close pr
 **Kind**: instance method of [<code>blofin</code>](#blofin)  
 **Returns**: <code>Array&lt;Array&lt;int&gt;&gt;</code> - A list of candles ordered as timestamp, open, high, low, close, volume
 
-**See**: https://blofin.com/docs#get-candlesticks  
+**See**
+
+- https://blofin.com/docs#get-candlesticks
+- https://docs.blofin.com/index.html#get-mark-price-candlesticks
+- https://docs.blofin.com/index.html#get-index-candlesticks
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -213,6 +218,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 | limit | <code>int</code> | No | the maximum amount of candles to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | timestamp in ms of the latest candle to fetch |
+| params.price | <code>string</code> | No | "mark" or "index" for mark price and index price candles |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
 
 

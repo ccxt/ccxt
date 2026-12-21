@@ -109,7 +109,7 @@ impl Coincheck {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -147,7 +147,7 @@ impl Coincheck {
         //
         let mut symbol: String = self.safe_string_k_opt(&({ let __ba0 = (self.safe_string_opt(message, &(0i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "symbol", &[]).unwrap_or_default();
         let mut data: Dict = self.safe_dict_or(message, &(1i64), Value::Null);
-        let timestamp: Option<i64> = self.safe_timestamp_k(&(data), "last_update_at", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_timestamp_k_i64(&(data), "last_update_at");
         let mut snapshot: Dict = self.parse_order_book(data, Value::from((symbol).as_str()), &[Value::from(timestamp)]);
         let mut orderbook: Book = self.order_book(&[Value::Dict(snapshot)]);
         { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
@@ -159,7 +159,7 @@ impl Coincheck {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -196,7 +196,7 @@ impl Coincheck {
         let mut first: List = self.safe_list_t(message, &(0i64));
         let mut symbol: String = self.safe_string_k_opt(&({ let __ba0 = (self.safe_string_opt(&(first), &(2i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "symbol", &[]).unwrap_or_default();
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbol));
@@ -229,7 +229,7 @@ impl Coincheck {
         //     ]
         //
         let mut symbol: String = { let __ba0 = self.safe_string_opt(trade, &(2i64), &[]); self.symbol(__ba0.as_deref()) };
-        let timestamp: Option<i64> = self.safe_timestamp(trade, Value::from(0i64), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_timestamp_i64(trade, Value::from(0i64));
         let mut side: Option<String> = self.safe_string_opt(trade, &(5i64), &[]);
         let mut priceString: Option<String> = self.safe_string_opt(trade, &(3i64), &[]);
         let mut amountString: Option<String> = self.safe_string_opt(trade, &(4i64), &[]);

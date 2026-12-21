@@ -6,12 +6,12 @@
 // -------------------------------------------------------------------------------
 
 package io.github.ccxt.api;
-import io.github.ccxt.Exchange;
+import io.github.ccxt.base.exchanges.StarknetExchange;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-public class ExtendedApi extends Exchange
+public class ExtendedApi extends StarknetExchange
 {
 
     public ExtendedApi () {
