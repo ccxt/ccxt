@@ -126,12 +126,16 @@ apex.fetchCurrencies (params?)
 <a name="fetchMarkets" id="fetchmarkets"></a>
 
 ### fetchMarkets{docsify-ignore}
-retrieves data on all markets for apex
+retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
 
 **Kind**: instance method of [<code>apex</code>](#apex)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
 
-**See**: https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3  
+**See**
+
+- https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+- https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |

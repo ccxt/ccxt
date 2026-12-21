@@ -1321,18 +1321,29 @@ impl Kalshi {
     fn __slot_parse_prediction_trade(&self, trade: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         let mut id: Option<String> = self.safe_string_k_opt(trade, "trade_id", &[]);
         let ts: Option<i64> = self.parse8601(&(self.safe_string_k_opt(trade, "created_time", &[])));
+        let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = { let __ba0 = self.safe_string_k_opt(market, "outcome", &[]); self.safe_outcome(__ba0.as_deref(), market) } { __m.raw } else { Value::Null })).unwrap_or_default();
+        let mut marketInfo: Dict = self.safe_dict_k_t(&(outcomeObj), "info");
+        let mut requestedOutcomeLabel: Option<String> = self.safe_string_lower_k_opt(&(outcomeObj), "label", &[Value::from(self.safe_string_lower_k_opt(&(marketInfo), "outcomeLabel", &[]))]);
         let priceCents: Option<f64> = self.safe_number2_f64(trade, Value::from("yes_price"), Value::from("price"));
         let mut centsPrice: Option<f64> = None;
         if (priceCents).is_some() {
             centsPrice = Some((((priceCents).unwrap_or(0.0)) / (((100i64) as f64))));
         }
-        let price: Option<f64> = self.safe_number2_f64(trade, Value::from("yes_price_dollars"), Value::from("price_dollars")).or(centsPrice);
+        let mut price: Option<f64> = self.safe_number2_f64(trade, Value::from("yes_price_dollars"), Value::from("price_dollars")).or(centsPrice);
+        // every trade carries both legs' prices — report the no price for a NO outcome, the same
+        // way the ticker, the order book and fetchMyTrades quote the NO leg
+        if (((requestedOutcomeLabel).as_deref()) == Some("no")) {
+            let noPrice: Option<f64> = self.safe_number_k_f64(trade, "no_price_dollars");
+            if (noPrice).is_some() {
+                price = noPrice;
+            } else if (price).is_some() {
+                price = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(price)))) { Some(__s.into_owned()) } else { None })));
+            }
+        }
         let amountFp: Option<f64> = self.safe_number2_f64(trade, Value::from("count_fp"), Value::from("size_fp"));
         let amount: Option<f64> = self.safe_number_k_f64(trade, "count").or(amountFp);
-        let mut rawSide: Option<String> = self.safe_string_lower_k_opt(trade, "taker_side", &[]);
-        let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = { let __ba0 = self.safe_string_k_opt(market, "outcome", &[]); self.safe_outcome(__ba0.as_deref(), market) } { __m.raw } else { Value::Null })).unwrap_or_default();
-        let mut marketInfo: Dict = self.safe_dict_k_t(&(outcomeObj), "info");
-        let mut requestedOutcomeLabel: Option<String> = self.safe_string_lower_k_opt(&(outcomeObj), "label", &[Value::from(self.safe_string_lower_k_opt(&(marketInfo), "outcomeLabel", &[]))]);
+        // taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        let mut rawSide: Option<String> = self.safe_string_lower2_opt(trade, Value::from("taker_outcome_side"), Value::from("taker_side"), &[]);
         let mut outcomeSymbol: Option<String> = self.safe_string_k_opt(&(outcomeObj), "outcome", &[]);
         let mut outcomeId: Option<String> = self.safe_string2_opt(&(outcomeObj), Value::from("outcomeId"), Value::from("id"), &[]);
         let mut side: Option<String> = None;

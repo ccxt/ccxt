@@ -36,7 +36,7 @@ class bitget extends Exchange {
                 'spot' => true,
                 'margin' => true,
                 'swap' => true,
-                'future' => false,
+                'future' => true,
                 'option' => false,
                 'addMargin' => true,
                 'borrowCrossMargin' => true,
@@ -3701,6 +3701,39 @@ class bitget extends Exchange {
         return array($productType, $paramsSubType);
     }
 
+    public function is_coin_futures_market(?array $market = null): bool {
+        // COIN-FUTURES markets are loaded from the v3 instruments endpoint, so their info carries the category
+        // the v2 endpoints return empty data for them, public methods must use the v3 endpoints instead
+        // SCOIN-FUTURES sandbox markets come from v2 and have no category, they keep using the v2 endpoints
+        if ($market === null) {
+            return false;
+        }
+        $info = $this->safe_dict($market, 'info', array());
+        return ($this->safe_string($info, 'category') === 'COIN-FUTURES');
+    }
+
+    public function check_coin_futures_uta(?array $market, bool $uta, string $methodName): void {
+        // private endpoints for COIN-FUTURES markets only exist on the uta (v3) api,
+        // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if (($uta !== true) && $this->is_coin_futures_market($market)) {
+            throw new NotSupported($this->id . ' ' . $methodName . '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
+        }
+    }
+
+    public function check_coin_futures(?array $market, string $methodName): void {
+        // methods without a uta (v3) branch cannot serve COIN-FUTURES markets at all,
+        // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if ($this->is_coin_futures_market($market)) {
+            throw new NotSupported($this->id . ' ' . $methodName . '() does not support COIN-FUTURES markets');
+        }
+    }
+
+    public function check_coin_futures_product_type_uta(?string $productType, bool $uta, string $methodName): void {
+        if (($uta !== true) && ($productType === 'COIN-FUTURES')) {
+            throw new NotSupported($this->id . ' ' . $methodName . '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
+        }
+    }
+
     public function handle_uta_and_params(array $params, ?string $methodName, bool $defaultValue = false): PromiseInterface {
         return Async\async(self::do_handle_uta_and_params(...))($params, $methodName, $defaultValue);
     }
@@ -3803,19 +3836,16 @@ class bitget extends Exchange {
         for ($i = 0; $i < count($types); $i++) {
             $type = $this->safe_string($types, $i, '');
             if (($type === 'swap') || ($type === 'future')) {
-                $subTypes = array(
-                    'USDT-FUTURES',
-                    'COIN-FUTURES',
-                    'USDC-FUTURES',
-                    'SUSDT-FUTURES',
-                    'SCOIN-FUTURES',
-                    'SUSDC-FUTURES',
-                );
+                $subTypes = array('USDT-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES');
                 for ($j = 0; $j < count($subTypes); $j++) {
                     $promises[] = $this->publicMixGetV2MixMarketContracts($this->extend($params, array(
                         'productType' => $subTypes[$j],
                     )));
                 }
+                // the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                $promises[] = $this->publicUtaGetV3MarketInstruments($this->extend($params, array(
+                    'category' => 'COIN-FUTURES',
+                )));
             } elseif ($type === 'spot') {
                 $promises[] = $this->publicSpotGetV2SpotPublicSymbols($params);
                 $fetchMargins = true;
@@ -4589,6 +4619,7 @@ class bitget extends Exchange {
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchMarketLeverageTiers', $params, 'isolated');
         list($productType, $paramsMarginMode) = $this->handle_product_type_and_params($market, $paramsMarginMode);
         list($uta, $paramsMarginMode) = Async\await($this->handle_uta_and_params($paramsMarginMode, 'fetchMarketLeverageTiers', false));
+        $uta = ($uta === true) || $this->is_coin_futures_market($market);
         if ($uta === true) {
             if ($productType === 'SPOT') {
                 if ($marginMode !== null) {
@@ -5334,6 +5365,7 @@ class bitget extends Exchange {
         $paramsStock = $this->omit($paramsProductType, 'stock');
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsStock, 'fetchOrderBook', false));
         $isStockSpot = $isStock && ($market['spot'] === true);
+        $isStockOrUta = ($isStockSpot || ($uta === true) || $this->is_coin_futures_market($market));
         if ($isStockSpot) {
             if ($limit !== null) {
                 throw new BadRequest($this->id . ' fetchOrderBook() does not support limit for tokenized stock markets');
@@ -5343,7 +5375,7 @@ class bitget extends Exchange {
             }
             $response = Async\await($this->privateUtaGetV3AccountRealityOrderbook($this->extend($request, $paramsUTA)));
             return $this->parse_order_book_response($response, $market['symbol'], 'b', 'a');
-        } elseif ($uta === true) {
+        } elseif ($isStockOrUta) {
             $request['category'] = $productType;
             $response = Async\await($this->publicUtaGetV3MarketOrderbook($this->extend($request, $paramsUTA)));
             return $this->parse_order_book_response($response, $market['symbol'], 'b', 'a');
@@ -5559,7 +5591,7 @@ class bitget extends Exchange {
         $isStock = $market['stock'];
         $paramsStock = $this->omit($paramsProductType, 'stock');
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsStock, 'fetchTicker', false));
-        $isStockOrUta = (($isStock && ($market['spot'] === true)) || ($uta === true));
+        $isStockOrUta = (($isStock && $market['spot']) || ($uta === true) || $this->is_coin_futures_market($market));
         if ($isStockOrUta) {
             $request['category'] = $productType;
             $response = Async\await($this->publicUtaGetV3MarketTickers($this->extend($request, $paramsUTA)));
@@ -5719,6 +5751,11 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        if ($this->is_coin_futures_market($market)) {
+            // the v2 symbol-price endpoint returns empty data for COIN-FUTURES markets,
+            // the v3 ticker carries the mark price in the same ticker structure
+            return Async\await($this->fetch_ticker($symbol, $params));
+        }
         $request = array(
             'symbol' => $market['id'],
         );
@@ -5769,10 +5806,13 @@ class bitget extends Exchange {
         $passedSubType = $this->safe_string($paramsMarketType, 'subType');
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $paramsMarketType);
         list($stock, $paramsStock) = $this->handle_option_bool_and_params($paramsProductType, 'fetchTickers', 'stock', $stockDefault);
-        // only if passedSubType && productType is undefined, then use spot
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsStock, 'fetchTickers', false));
         $isStock = ($stock === true);
-        $isStockOrUta = ($isStock || ($uta === true));
+        // An inverse defaultSubType alone must not turn a spot request into a contract request.
+        $contractSelector = $this->safe_string_n($paramsMarketType, array('subType', 'defaultSubType', 'productType', 'category'));
+        $requestContracts = ($type !== 'spot') || ($contractSelector !== null);
+        $isCoinFutures = $this->is_coin_futures_market($market) || (($symbols === null) && $requestContracts && ($productType === 'COIN-FUTURES'));
+        $isStockOrUta = ($isStock || ($uta === true) || $isCoinFutures);
         $data = array();
         if ($isStockOrUta) {
             if ($symbols !== null) {
@@ -6142,6 +6182,7 @@ class bitget extends Exchange {
         );
         $uta = false;
         list($uta, $paramsPaginate) = Async\await($this->handle_uta_and_params($paramsPaginate, 'fetchTrades', false));
+        $uta = ($uta === true) || $this->is_coin_futures_market($market);
         $isStockOrUta = ($isStockSpot || ($uta === true));
         if ($limit !== null) {
             if ($isStockOrUta) {
@@ -6295,6 +6336,7 @@ class bitget extends Exchange {
         $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($params, 'fetchTradingFee', false));
+        $this->check_coin_futures_uta($market, $uta, 'fetchTradingFee');
         if ($uta === true) {
             $productType = null;
             list($productType, $paramsUTA) = $this->handle_product_type_and_params($market, $paramsUTA);
@@ -6428,11 +6470,19 @@ class bitget extends Exchange {
         } elseif (($marketType === 'swap') || ($marketType === 'future')) {
             $productType = null;
             list($productType, $paramsMarginMode) = $this->handle_product_type_and_params(null, $paramsMarginMode);
-            $paramsMarginMode = $this->extend($paramsMarginMode, array(
-                'productType' => $productType,
-            ));
-            $response = Async\await($this->publicMixGetV2MixMarketContracts($paramsMarginMode));
-            $data = $this->safe_list($response, 'data', array());
+            if ($productType === 'COIN-FUTURES') {
+                // the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                $response = Async\await($this->publicUtaGetV3MarketInstruments($this->extend($paramsMarginMode, array(
+                    'category' => $productType,
+                ))));
+                $data = $this->safe_list($response, 'data', array());
+            } else {
+                $paramsMarginMode = $this->extend($paramsMarginMode, array(
+                    'productType' => $productType,
+                ));
+                $response = Async\await($this->publicMixGetV2MixMarketContracts($paramsMarginMode));
+                $data = $this->safe_list($response, 'data', array());
+            }
         } else {
             throw new NotSupported($this->id . ' does not support ' . $marketType . ' market');
         }
@@ -6594,7 +6644,9 @@ class bitget extends Exchange {
         $useHistoryEndpoint = $this->safe_bool($params, 'useHistoryEndpoint', false);
         $useHistoryEndpointForPagination = $this->safe_bool($params, 'useHistoryEndpointForPagination', true);
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
-        list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsPaginate, 'fetchOHLCV', false));
+        $market = $this->market($symbol);
+        list($utaOption, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsPaginate, 'fetchOHLCV', false));
+        $uta = ($utaOption === true) || $this->is_coin_futures_market($market);
         if ($uta === true) {
             $maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
@@ -6605,7 +6657,6 @@ class bitget extends Exchange {
             ));
             return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsWithUta, $limitForPagination));
         }
-        $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
         );
@@ -6826,6 +6877,7 @@ class bitget extends Exchange {
         if (($marketType === 'swap') || ($marketType === 'future')) {
             $productType = null;
             list($productType, $paramsUTA) = $this->handle_product_type_and_params(null, $paramsUTA);
+            $this->check_coin_futures_product_type_uta($productType, $uta, 'fetchBalance');
             $request['productType'] = $productType;
             $response = Async\await($this->privateMixGetV2MixAccountAccounts($this->extend($request, $paramsUTA)));
             $data = $this->safe_list($response, 'data', array());
@@ -7537,6 +7589,7 @@ class bitget extends Exchange {
         $hasStopLoss = $stopLoss !== null;
         $hasTakeProfit = $takeProfit !== null;
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsStock, 'createOrder', false));
+        $this->check_coin_futures_uta($market, $uta, 'createOrder');
         $isStockOrUta = ($isStockSpot || ($uta === true));
         if ($isStockSpot) {
             if ($isTriggerOrder || $isStopLossOrTakeProfitTrigger || $hasStopLoss || $hasTakeProfit || $isTrailingPercentOrder) {
@@ -8054,6 +8107,14 @@ class bitget extends Exchange {
         $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($params, 'createOrders', false));
+        if ($uta !== true) {
+            for ($i = 0; $i < count($orders); $i++) {
+                $orderSymbol = $this->safe_string($orders[$i], 'symbol');
+                if ($orderSymbol !== null) {
+                    $this->check_coin_futures_uta($this->market($orderSymbol), $uta, 'createOrders');
+                }
+            }
+        }
         if ($uta === true) {
             return Async\await($this->create_uta_orders($orders, $paramsUTA));
         }
@@ -8229,6 +8290,7 @@ class bitget extends Exchange {
         $uta = false;
         list($productType, $paramsOmitted) = $this->handle_product_type_and_params($market, $paramsOmitted);
         list($uta, $paramsOmitted) = Async\await($this->handle_uta_and_params($paramsOmitted, 'editOrder', false));
+        $this->check_coin_futures_uta($market, $uta, 'editOrder');
         if ($uta === true) {
             if ($amount !== null) {
                 $request['qty'] = $this->amount_to_precision($symbol, $amount);
@@ -8438,6 +8500,7 @@ class bitget extends Exchange {
         }
         $uta = false;
         list($uta, $paramsMarginMode) = Async\await($this->handle_uta_and_params($paramsMarginMode, 'cancelOrder', false));
+        $this->check_coin_futures_uta($market, $uta, 'cancelOrder');
         $isStockOrUta = ($isStockSpot || ($uta === true));
         $isPlanOrder = ($trigger === true) || $trailing;
         $isContract = ($market['swap'] === true) || ($market['future'] === true);
@@ -8636,6 +8699,7 @@ class bitget extends Exchange {
         $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($params, 'cancelOrders', false));
+        $this->check_coin_futures_uta($market, $uta, 'cancelOrders');
         if ($uta === true) {
             return Async\await($this->cancel_uta_orders($ids, $symbol, $paramsUTA));
         }
@@ -8737,6 +8801,7 @@ class bitget extends Exchange {
         $paramsMarginMode = $this->omit($paramsMarginMode, array('stop', 'trigger'));
         $uta = false;
         list($uta, $paramsMarginMode) = Async\await($this->handle_uta_and_params($paramsMarginMode, 'cancelAllOrders', false));
+        $this->check_coin_futures_uta($market, $uta, 'cancelAllOrders');
         $data = null;
         if ($uta === true) {
             if ($productType === 'SPOT') {
@@ -8829,6 +8894,7 @@ class bitget extends Exchange {
         }
         $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array('clientOrderId')) : $params;
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsOmitted, 'fetchOrder', false));
+        $this->check_coin_futures_uta($market, $uta, 'fetchOrder');
         if ($uta === true) {
             $response = Async\await($this->privateUtaGetV3TradeOrderInfo($this->extend($request, $paramsUTA)));
             return $this->parse_fetched_order($response, $market, $id);
@@ -9022,6 +9088,7 @@ class bitget extends Exchange {
         list($uta, $paramsMarginMode) = Async\await($this->handle_uta_and_params($paramsMarginMode, 'fetchOpenOrders', false));
         if ($symbol !== null) {
             $market = $this->market($symbol);
+            $this->check_coin_futures_uta($market, $uta, 'fetchOpenOrders');
             $request['symbol'] = $market['id'];
             $defaultType = $this->safe_string_2($this->options, 'fetchOpenOrders', 'defaultType', 'spot');
             $marketType = $defaultType;
@@ -9499,6 +9566,7 @@ class bitget extends Exchange {
         $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
+            $this->check_coin_futures_uta($market, $uta, 'fetchCanceledAndClosedOrders');
             $request['symbol'] = $market['id'];
         }
         $marketType = null;
@@ -10053,11 +10121,13 @@ class bitget extends Exchange {
             }
         }
         if ($marketType !== 'spot') {
+            $this->check_coin_futures_uta($market, $uta, 'fetchLedger');
             if ($symbol !== null) {
                 $request['symbol'] = $this->safe_string($market, 'id');
             }
             $productType = null;
             list($productType, $paramsOmitted) = $this->handle_product_type_and_params($market, $paramsOmitted);
+            $this->check_coin_futures_product_type_uta($productType, $uta, 'fetchLedger');
             $request['productType'] = $productType;
         }
         $payload = $this->extend($request, $paramsOmitted);
@@ -10440,6 +10510,7 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $this->check_coin_futures_uta($market, $uta, 'fetchMyTrades');
         $request = array();
         list($request, $paramsUTA) = $this->handle_until_option('endTime', $request, $paramsUTA);
         if ($since !== null) {
@@ -10665,6 +10736,7 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
         );
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchPosition', false));
+        $this->check_coin_futures_uta($market, $uta, 'fetchPosition');
         if ($uta === true) {
             $request['category'] = $productType;
             $response = Async\await($this->privateUtaGetV3PositionCurrentPosition($this->extend($request, $paramsUTA)));
@@ -10800,6 +10872,12 @@ class bitget extends Exchange {
         $position = array();
         $uta = false;
         list($uta, $paramsPaginate) = Async\await($this->handle_uta_and_params($paramsPaginate, 'fetchPositions', false));
+        $this->check_coin_futures_product_type_uta($productType, $uta, 'fetchPositions');
+        if (($uta !== true) && ($symbols !== null)) {
+            for ($i = 0; $i < count($symbols); $i++) {
+                $this->check_coin_futures_uta($this->market($symbols[$i]), $uta, 'fetchPositions');
+            }
+        }
         if ($uta === true) {
             $request['category'] = $productType;
             $response = Async\await($this->privateUtaGetV3PositionCurrentPosition($this->extend($request, $paramsPaginate)));
@@ -11217,6 +11295,7 @@ class bitget extends Exchange {
         $paramsProductType = null;
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         list($uta, $paramsProductType) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchFundingRateHistory', false));
+        $uta = ($uta === true) || $this->is_coin_futures_market($market);
         if ($uta === true) {
             if ($limit !== null) {
                 $request['limit'] = $limit;
@@ -11321,6 +11400,7 @@ class bitget extends Exchange {
         $uta = false;
         $data = array();
         list($uta, $paramsProductType) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchFundingRate', false));
+        $uta = ($uta === true) || $this->is_coin_futures_market($market);
         if ($uta === true) {
             $response = Async\await($this->publicUtaGetV3MarketCurrentFundRate($this->extend($request, $paramsProductType)));
             $data = $this->safe_list($response, 'data', array());
@@ -11368,7 +11448,8 @@ class bitget extends Exchange {
         }
         $request = array();
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
-        list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchFundingRates', false));
+        list($utaOption, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchFundingRates', false));
+        $uta = ($utaOption === true) || $this->is_coin_futures_market($market) || (($symbols === null) && ($productType === 'COIN-FUTURES'));
         $method = 'publicMixGetV2MixMarketTickers';
         list($methodOption, $paramsMethod) = $this->handle_option_string_and_params($paramsUTA, 'fetchFundingRates', 'method', $method);
         $data = array();
@@ -11584,6 +11665,7 @@ class bitget extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
         }
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($params, 'fetchFundingHistory', false));
+        $this->check_coin_futures_uta($this->market($symbol), $uta, 'fetchFundingHistory');
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsUTA, 'fetchFundingHistory', 'paginate', false);
         if ($paginate) {
             if ($uta === true) {
@@ -11697,6 +11779,11 @@ class bitget extends Exchange {
         }
         $holdSide = $this->safe_string($params, 'holdSide');
         $market = $this->market($symbol);
+        $marginMethod = 'reduceMargin';
+        if ($type === 'add') {
+            $marginMethod = 'addMargin';
+        }
+        $this->check_coin_futures($market, $marginMethod);
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         $request = array(
             'symbol' => $market['id'],
@@ -11818,6 +11905,7 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'fetchLeverage');
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         $request = array(
             'symbol' => $market['id'],
@@ -11913,6 +12001,7 @@ class bitget extends Exchange {
         );
         $uta = false;
         list($uta, $paramsProductType) = Async\await($this->handle_uta_and_params($paramsProductType, 'setLeverage', false));
+        $this->check_coin_futures_uta($market, $uta, 'setLeverage');
         if ($uta === true) {
             if ($productType === 'SPOT') {
                 $marginMode = null;
@@ -11960,6 +12049,7 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'setMarginMode');
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         $request = array(
             'symbol' => $market['id'],
@@ -12017,6 +12107,8 @@ class bitget extends Exchange {
         }
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'setPositionMode', false));
+        $this->check_coin_futures_uta($market, $uta, 'setPositionMode');
+        $this->check_coin_futures_product_type_uta($productType, $uta, 'setPositionMode');
         if ($uta === true) {
             $request['holdMode'] = $posMode;
             return Async\await($this->privateUtaPostV3AccountSetHoldMode($this->extend($request, $paramsUTA)));
@@ -12054,7 +12146,8 @@ class bitget extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchOpenInterest', false));
+        list($utaOption, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchOpenInterest', false));
+        $uta = ($utaOption === true) || $this->is_coin_futures_market($market);
         if ($uta === true) {
             $request['category'] = $productType;
         } else {
@@ -12462,6 +12555,7 @@ class bitget extends Exchange {
         }
         $currency = $this->currency($code);
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'borrowIsolatedMargin');
         $request = array(
             'coin' => $currency['id'],
             'borrowAmount' => $this->currency_to_precision($code, $amount),
@@ -12506,6 +12600,7 @@ class bitget extends Exchange {
         }
         $currency = $this->currency($code);
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'repayIsolatedMargin');
         $request = array(
             'coin' => $currency['id'],
             'repayAmount' => $this->currency_to_precision($code, $amount),
@@ -12809,6 +12904,7 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'fetchIsolatedBorrowRate');
         $request = array(
             'symbol' => $market['id'],
         );
@@ -13061,6 +13157,7 @@ class bitget extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+            $this->check_coin_futures($market, 'fetchBorrowInterest');
         }
         $request = array();
         $currency = null;
@@ -13221,6 +13318,7 @@ class bitget extends Exchange {
         );
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'closePosition', false));
+        $this->check_coin_futures_uta($market, $uta, 'closePosition');
         if ($uta === true) {
             if ($side !== null) {
                 $request['posSide'] = $side;
@@ -13268,6 +13366,7 @@ class bitget extends Exchange {
         $request = array();
         list($productType, $paramsProductType) = $this->handle_product_type_and_params(null, $params);
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'closeAllPositions', false));
+        $this->check_coin_futures_product_type_uta($productType, $uta, 'closeAllPositions');
         if ($uta === true) {
             $request['category'] = $productType;
         } else {
@@ -13295,6 +13394,7 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'fetchMarginMode');
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         $request = array(
             'symbol' => $market['id'],
@@ -13387,6 +13487,12 @@ class bitget extends Exchange {
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $paramsUntil);
         list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchPositionsHistory', false));
+        $this->check_coin_futures_product_type_uta($productType, $uta, 'fetchPositionsHistory');
+        if (($uta !== true) && ($symbols !== null)) {
+            for ($i = 0; $i < count($symbols); $i++) {
+                $this->check_coin_futures_uta($this->market($symbols[$i]), $uta, 'fetchPositionsHistory');
+            }
+        }
         $responseList = array();
         if ($uta === true) {
             $requestUntil['category'] = $productType;
@@ -13727,7 +13833,8 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
         );
         $data = array();
-        list($uta, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchFundingInterval', false));
+        list($utaOption, $paramsUTA) = Async\await($this->handle_uta_and_params($paramsProductType, 'fetchFundingInterval', false));
+        $uta = ($utaOption === true) || $this->is_coin_futures_market($market);
         if ($uta === true) {
             $response = Async\await($this->publicUtaGetV3MarketCurrentFundRate($this->extend($request, $paramsUTA)));
             $data = $this->safe_list($response, 'data', array());
@@ -13762,6 +13869,7 @@ class bitget extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $this->check_coin_futures($market, 'fetchLongShortRatioHistory');
         $request = array(
             'symbol' => $market['id'],
         );

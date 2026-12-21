@@ -1383,7 +1383,7 @@ class hibachi extends Exchange {
     }
 
     public function sign_message(string $message, string $privateKey): string {
-        if (strlen($privateKey) === 44) {
+        if (mb_strlen($privateKey) === 44) {
             // For Exchange Managed account, the key length is 44 and we use HMAC to sign the message
             return $this->hmac($message, $this->encode($privateKey), 'sha256', 'hex');
         } else {
@@ -1867,7 +1867,7 @@ class hibachi extends Exchange {
         if ($method === 'GET') {
             $request = $this->omit($params, $this->extract_params($path));
             $query = $this->urlencode($request);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
         }
@@ -2414,17 +2414,18 @@ class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         $funding = $this->safe_dict($response, 'fundingRateEstimation', array());
-        $timestamp = $this->milliseconds();
+        $timestamp = $this->safe_integer($response, 'timestampMs');
         $nextFundingTimestamp = $this->safe_integer_product($funding, 'nextFundingTimestamp', 1000);
         return array(
-            'info' => $funding,
+            'info' => $response,
             'symbol' => $market['symbol'],
-            'markPrice' => null,
-            'indexPrice' => null,
+            'markPrice' => $this->safe_number($response, 'markPrice'),
+            'indexPrice' => $this->safe_number($response, 'spotPrice'),
             'interestRate' => $this->parse_number('0'),
             'estimatedSettlePrice' => null,
             'timestamp' => $timestamp,
@@ -2438,7 +2439,7 @@ class hibachi extends Exchange {
             'previousFundingRate' => null,
             'previousFundingTimestamp' => null,
             'previousFundingDatetime' => null,
-            'interval' => '8h',
+            'interval' => '1h',
         );
     }
 

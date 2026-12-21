@@ -1189,7 +1189,7 @@ class BaseExchange {
 
     public static function ymd($timestamp, $infix = '-', $fullYear = true) {
         $yearFormat = $fullYear ? 'Y' : 'y';
-        return gmdate($yearFormat . $infix . 'm' . $infix . 'd', (int) round($timestamp / 1000));
+        return gmdate($yearFormat . $infix . 'm' . $infix . 'd', (int) floor($timestamp / 1000));
     }
 
     public static function yymmdd($timestamp, $infix = '') {
@@ -1201,7 +1201,7 @@ class BaseExchange {
     }
 
     public static function ymdhms($timestamp, $infix = ' ') {
-        return gmdate('Y-m-d\\' . $infix . 'H:i:s', (int) round($timestamp / 1000));
+        return gmdate('Y-m-d\\' . $infix . 'H:i:s', (int) floor($timestamp / 1000));
     }
     public static function string_to_binary(string $buff): string {
         return mb_convert_encoding($buff, 'UTF-8');
@@ -3235,6 +3235,7 @@ class BaseExchange {
                 'spot' => null,
                 'margin' => null,
                 'swap' => null,
+                'cfd' => null,
                 'future' => null,
                 'option' => null,
                 'index' => null,
@@ -3966,7 +3967,7 @@ class BaseExchange {
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         $uniqChars = ($this->unique($this->string_to_chars_array($address)));
         $length = count($uniqChars); // py transpiler trick
-        if ($length === 1 || strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
+        if ($length === 1 || mb_strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
             throw new InvalidAddress($this->id . ' address is invalid or has less than ' . ((string) $this->minFundingAddressLength) . ' characters: "' . ((string) $address) . '"');
         }
         if ($code !== null) {
@@ -4596,7 +4597,7 @@ class BaseExchange {
         // reconstruct
         $initialFeatures = $this->features;
         $this->features = array();
-        $unifiedMarketTypes = array('spot', 'swap', 'future', 'option');
+        $unifiedMarketTypes = array('spot', 'swap', 'cfd', 'future', 'option');
         $subTypes = array('linear', 'inverse');
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for ($i = 0; $i < count($unifiedMarketTypes); $i++) {
@@ -9814,7 +9815,7 @@ class BaseExchange {
         );
         // if exchange omits first zero and provides i.e. '3JAN24' instead of '03JAN24'
         $datePadded = $date;
-        if (strlen($date) === 6) {
+        if (mb_strlen($date) === 6) {
             $datePadded = '0' . $date;
         }
         $year = mb_substr($datePadded, 0, 2);

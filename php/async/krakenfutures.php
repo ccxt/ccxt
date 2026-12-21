@@ -585,7 +585,7 @@ class krakenfutures extends Exchange {
             $symbol = $id;
             $split = explode('_', ($id));
             $splitMarket = $this->safe_string($split, 1, '');
-            $baseIdLength = strlen($splitMarket) - 3;
+            $baseIdLength = mb_strlen($splitMarket) - 3;
             $baseId = mb_substr($splitMarket, 0, $baseIdLength);
             $quoteId = 'usd'; // always USD
             $base = $this->safe_currency_code($baseId);
@@ -657,7 +657,8 @@ class krakenfutures extends Exchange {
                     ),
                     'amount' => array(
                         'min' => null,
-                        'max' => null,
+                        // the venue caps the position size, it has no per-order maximum
+                        'max' => $this->safe_number($market, 'maxPositionSize'),
                     ),
                     'price' => array(
                         'min' => null,

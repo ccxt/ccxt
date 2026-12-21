@@ -1854,6 +1854,9 @@ func (this *Kalshi) ParsePredictionTrade(trade map[string]any, optionalArgs ...a
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	var id *string = this.SafeString(trade, "trade_id")
 	var ts *int64 = this.Parse8601(this.SafeString(trade, "created_time"))
+	var outcomeObj map[string]any = this.SafeOutcome(this.SafeString(market, "outcome"), market)
+	marketInfo, _ := outcomeObj["info"].(map[string]any)
+	var requestedOutcomeLabel *string = this.SafeStringLower(outcomeObj, "label", this.SafeStringLower(marketInfo, "outcomeLabel"))
 	var priceCents *float64 = this.SafeNumber2(trade, "yes_price", "price")
 	var centsPrice *float64 = nil
 	if priceCents != nil {
@@ -1861,12 +1864,20 @@ func (this *Kalshi) ParsePredictionTrade(trade map[string]any, optionalArgs ...a
 		centsPrice = &ptr1
 	}
 	var price *float64 = this.SafeNumber2(trade, "yes_price_dollars", "price_dollars", centsPrice)
+	// every trade carries both legs' prices — report the no price for a NO outcome, the same
+	// way the ticker, the order book and fetchMyTrades quote the NO leg
+	if requestedOutcomeLabel != nil && *requestedOutcomeLabel == "no" {
+		var noPrice *float64 = this.SafeNumber(trade, "no_price_dollars")
+		if noPrice != nil {
+			price = noPrice
+		} else if price != nil {
+			price = this.ParseNumber(ccxt.Precise.StringSub("1", this.NumberToString(price)))
+		}
+	}
 	var amountFp *float64 = this.SafeNumber2(trade, "count_fp", "size_fp")
 	var amount *float64 = this.SafeNumber(trade, "count", amountFp)
-	var rawSide *string = this.SafeStringLower(trade, "taker_side")
-	var outcomeObj map[string]any = this.SafeOutcome(this.SafeString(market, "outcome"), market)
-	marketInfo, _ := outcomeObj["info"].(map[string]any)
-	var requestedOutcomeLabel *string = this.SafeStringLower(outcomeObj, "label", this.SafeStringLower(marketInfo, "outcomeLabel"))
+	// taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+	var rawSide *string = this.SafeStringLower2(trade, "taker_outcome_side", "taker_side")
 	var outcomeSymbol *string = this.SafeString(outcomeObj, "outcome")
 	var outcomeId *string = this.SafeString2(outcomeObj, "outcomeId", "id")
 	var side *string = nil

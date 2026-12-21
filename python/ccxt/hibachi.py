@@ -2290,17 +2290,18 @@ class hibachi(Exchange, ImplicitAPI):
         #     "markPrice": "3514.288858",
         #     "spotPrice": "3514.715000",
         #     "symbol": "ETH/USDT-P",
+        #     "timestampMs": 1712707190000,
         #     "tradePrice": "2372.746570"
         # }
         #
         funding = self.safe_dict(response, 'fundingRateEstimation', {})
-        timestamp = self.milliseconds()
+        timestamp = self.safe_integer(response, 'timestampMs')
         nextFundingTimestamp = self.safe_integer_product(funding, 'nextFundingTimestamp', 1000)
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': None,
-            'indexPrice': None,
+            'markPrice': self.safe_number(response, 'markPrice'),
+            'indexPrice': self.safe_number(response, 'spotPrice'),
             'interestRate': self.parse_number('0'),
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
@@ -2314,7 +2315,7 @@ class hibachi(Exchange, ImplicitAPI):
             'previousFundingRate': None,
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
-            'interval': '8h',
+            'interval': '1h',
         }
 
     def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:

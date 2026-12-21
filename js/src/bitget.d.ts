@@ -21,6 +21,10 @@ export default class bitget extends Exchange {
      */
     enableDemoTrading(enabled: boolean): void;
     handleProductTypeAndParams(market?: Market, params?: Dict): [Str, Dict];
+    isCoinFuturesMarket(market?: Market): boolean;
+    checkCoinFuturesUta(market: Market, uta: boolean, methodName: string): void;
+    checkCoinFutures(market: Market, methodName: string): void;
+    checkCoinFuturesProductTypeUta(productType: Str, uta: boolean, methodName: string): void;
     handleUTAAndParams(params: Dict, methodName: Str, defaultValue?: boolean): Promise<[boolean, Dict]>;
     /**
      * @method

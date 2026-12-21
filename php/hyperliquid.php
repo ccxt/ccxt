@@ -797,7 +797,7 @@ class hyperliquid extends Exchange {
             while (str_starts_with($remaining, '0')) {
                 $remaining = mb_substr($remaining, 1);
             }
-            $leadingZeros = strlen($decimalPart) - strlen($remaining);
+            $leadingZeros = mb_strlen($decimalPart) - mb_strlen($remaining);
             // Calculate price precision based on leading zeros and significant digits
             $pricePrecision = $leadingZeros + $significantDigits;
         } else {
@@ -806,8 +806,8 @@ class hyperliquid extends Exchange {
             // Get significant digits, take the max() of 5 and the integer digits count
             // significantDigits - integerPart.length, with significantDigits = max (5, integerPart.length)
             $digitsLeft = 0;
-            if (strlen($integerPart) <= 5) {
-                $digitsLeft = 5 - (strlen($integerPart));
+            if (mb_strlen($integerPart) <= 5) {
+                $digitsLeft = 5 - (mb_strlen($integerPart));
             }
             $pricePrecision = $this->parse_to_int($digitsLeft);
         }
@@ -1758,7 +1758,7 @@ class hyperliquid extends Exchange {
         $priceStr = $this->number_to_string($price);
         $priceStrParts = explode('.', ($priceStr));
         $integerPart = $priceStrParts[0];
-        $significantDigits = max(5, strlen($integerPart));
+        $significantDigits = max(5, mb_strlen($integerPart));
         $result = $this->decimal_to_precision($price, ROUND, $significantDigits, SIGNIFICANT_DIGITS, $this->paddingMode);
         $maxDecimals = 6;
         if ($market['spot']) {
@@ -3765,7 +3765,7 @@ class hyperliquid extends Exchange {
             $params2 = $this->omit($params2, 'clientOrderId');
             $request['oid'] = $clientOrderId;
         } else {
-            $isClientOrderId = strlen($id) >= 34;
+            $isClientOrderId = mb_strlen($id) >= 34;
             $request['oid'] = $isClientOrderId ? $id : $this->parse_to_numeric($id);
         }
         $response = $this->publicPostInfo($this->extend($request, $params2));
@@ -4449,7 +4449,6 @@ class hyperliquid extends Exchange {
             $size = Precise::string_abs($size);
         }
         $rawUnrealizedPnl = $this->safe_string($entry, 'unrealizedPnl');
-        $absRawUnrealizedPnl = Precise::string_abs($rawUnrealizedPnl);
         $marginUsed = $this->safe_string($entry, 'marginUsed');
         $initialMargin = null;
         if ($isIsolated) {
@@ -4457,7 +4456,7 @@ class hyperliquid extends Exchange {
         } else {
             $initialMargin = $marginUsed;
         }
-        $percentage = Precise::string_mul(Precise::string_div($absRawUnrealizedPnl, $marginUsed), '100');
+        $percentage = Precise::string_mul(Precise::string_div($rawUnrealizedPnl, $marginUsed), '100');
         $positionValueString = $this->safe_string($entry, 'positionValue');
         $markPriceString = Precise::string_div($positionValueString, $size);
         $marginString = null;

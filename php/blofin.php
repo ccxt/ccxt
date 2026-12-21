@@ -1769,7 +1769,7 @@ class blofin extends Exchange {
             );
         }
         $clientOrderId = $this->safe_string($order, 'clientOrderId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null; // fix empty clientOrderId string
         }
         // unified stopLossPrice/takeProfitPrice are the trigger prices (createOrder sends them as sl/tpTriggerPrice)
@@ -3682,6 +3682,7 @@ class blofin extends Exchange {
         $request = array(
             'instId' => $market['id'],
             'marginMode' => $marginMode,
+            'brokerId' => $this->safe_string($this->options, 'brokerId', 'ec6dd3a7dd982d0b'),
         );
         if ($clientOrderId !== null) {
             $request['clientOrderId'] = $clientOrderId;

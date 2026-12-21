@@ -894,7 +894,8 @@ impl Mexc {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut delta: Option<Dict> = self.safe_dict_or_o(cache, &(i), Value::Null);
-                let deltaNonce: Option<i64> = self.safe_integer_n_i64(&(delta), ["r", "version", "fromVersion"]);
+                // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+                let deltaNonce: Option<i64> = self.safe_integer_n_i64(&(delta), ["r", "version", "toVersion"]);
                 if (deltaNonce).is_none() {
                     continue;
                 }
@@ -1047,7 +1048,8 @@ impl Mexc {
 
     pub fn handle_book_delta(&mut self, mut orderbook: Option<Book>, delta: &Value) {
         let existingNonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
-        let deltaNonce: Option<i64> = self.safe_integer_n_i64(delta, ["r", "version", "fromVersion"]);
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        let deltaNonce: Option<i64> = self.safe_integer_n_i64(delta, ["r", "version", "toVersion"]);
         if (((((deltaNonce).is_some()) && ((existingNonce).is_some()))) && (matches!((deltaNonce, existingNonce), (Some(__a), Some(__b)) if __a < __b))) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             // so, we just skip old updates

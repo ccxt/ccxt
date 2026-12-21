@@ -2,10 +2,10 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-var Exchange$1 = require('../base/Exchange.js');
+var StarknetExchange = require('../base/StarknetExchange.js');
 
 // ----------------------------------------------------------------------------
-class Exchange extends Exchange$1["default"] {
+class Exchange extends StarknetExchange.StarknetExchange {
     v1PublicGetInfoMarkets(params = {}) {
         return this.request('info/markets', ['v1', 'public'], 'GET', params, { 'cost': 1 });
     }

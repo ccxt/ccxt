@@ -5096,7 +5096,7 @@ public class Binance extends BinanceApi {
         Boolean isOptionType = java.util.Objects.equals(type, "option");
         Boolean isLinearType = this.isLinear(type, subType);
         Boolean isInverseType = this.isInverse(type, subType);
-        Boolean isContractConditional = (((((((Boolean.TRUE.equals(isLinearType)) || (Boolean.TRUE.equals(isInverseType))))) && ((java.util.Objects.equals(isConditional, true))))) && ((!(Boolean.TRUE.equals(isPortfolioMargin)))));
+        Boolean isContractConditional = (((((((Boolean.TRUE.equals(isLinearType)) || (Boolean.TRUE.equals(isInverseType))))) && ((java.util.Objects.equals(isConditional, true))))) && (!((((Boolean.TRUE.equals(isInverseType)) && (Boolean.TRUE.equals(isPortfolioMargin)))))));
         String clientOrderId = this.safeStringN(paramsPapi, new ArrayList<String>(Arrays.asList("origClientOrderId", "clientOrderId", "clientAlgoId")));
         if (((clientOrderId) != null)) {
             if (Boolean.TRUE.equals(isOptionType)) {
@@ -5116,6 +5116,9 @@ public class Binance extends BinanceApi {
             return (this.eapiPrivateGetOrder(this.extend(request, paramsStock))).join();
         } else if (Boolean.TRUE.equals(isLinearType)) {
             if (Boolean.TRUE.equals(isPortfolioMargin)) {
+                if (Boolean.TRUE.equals(isContractConditional)) {
+                    return (this.papiGetUmAlgoAlgoOrder(this.extend(request, paramsStock))).join();
+                }
                 return (this.papiGetUmOrder(this.extend(request, paramsStock))).join();
             } else if (java.util.Objects.equals(isConditional, true)) {
                 return (this.fapiPrivateGetAlgoOrder(this.extend(request, paramsStock))).join();

@@ -569,7 +569,7 @@ public partial class hollaex : Exchange
     * @param {int} [since] timestamp in ms of the earliest candle to fetch
     * @param {int} [limit] the maximum amount of candles to fetch (max 500)
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+    * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
     */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -590,18 +590,27 @@ public partial class hollaex : Exchange
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         Int64 now = this.milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        Int64? until = this.safeInteger(paramsPaginate, "until", now);
-        Int64 timeDelta = ((this.parseTimeframe(timeframe) * maxLimit) * 1000L);
+        Int64? until = this.safeInteger(paramsPaginate, "until");
+        Int64? untilResolved = ((((until != null))) ? until : now);
+        Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
+        Int64? toSeconds = this.parseToInt((((double)(untilResolved ?? 0L)) / 1000.0));
         if ((since == null))
         {
-            request["from"] = this.parseToInt(((((double)((until ?? 0L) - timeDelta))) / 1000.0));
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            request["from"] = this.parseToInt(((((double)((untilResolved ?? 0L) - (duration * maxLimit)))) / 1000.0));
         }
         else
         {
             request["from"] = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if ((((until == null)) || ((limit != null))))
+            {
+                Int64 limitValue = ((((limit == null))) ? maxLimit : Math.Min((limit ?? 0L), maxLimit));
+                Int64 windowEnd = this.sum(since, ((duration * limitValue) - 1L));
+                toSeconds = this.parseToInt((((double)Math.Min((untilResolved ?? 0L), windowEnd)) / 1000.0));
+            }
         }
-        request["to"] = this.parseToInt((((double)(until ?? 0L)) / 1000.0));
+        request["to"] = toSeconds;
         Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, "until");
         List<object> response = await this.publicGetChart(this.extend(request, paramsOmitted));
         //

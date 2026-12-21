@@ -799,7 +799,8 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
         }
         for (int i = 0; i < (int) ((long) ((List<?>) (cache)).size()); i++) {
             Map<String, Object> delta = this.safeDict(cache, i, null);
-            Long deltaNonce = this.safeIntegerN(delta, new ArrayList<String>(Arrays.asList("r", "version", "fromVersion")));
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            Long deltaNonce = this.safeIntegerN(delta, new ArrayList<String>(Arrays.asList("r", "version", "toVersion")));
             if (((deltaNonce) == null)) {
                 continue;
             }
@@ -940,7 +941,8 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
 
     public void handleBookDelta(io.github.ccxt.ws.WsOrderBook orderbook, Object delta) {
         Long existingNonce = this.safeInteger(orderbook, "nonce");
-        Long deltaNonce = this.safeIntegerN(delta, new ArrayList<String>(Arrays.asList("r", "version", "fromVersion")));
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        Long deltaNonce = this.safeIntegerN(delta, new ArrayList<String>(Arrays.asList("r", "version", "toVersion")));
         if ((((((((deltaNonce) != null))) && ((((existingNonce) != null))))) && ((((deltaNonce) != null && (existingNonce) != null && ((deltaNonce).longValue() < (existingNonce).longValue())))))) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             // so, we just skip old updates

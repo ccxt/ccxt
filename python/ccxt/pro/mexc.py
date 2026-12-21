@@ -779,7 +779,8 @@ class mexc(ccxt.async_support.mexc):
             return -1
         for i in range(0, len(cache)):
             delta = self.safe_dict(cache, i)
-            deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'fromVersion'])
+            # a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'toVersion'])
             if deltaNonce is None:
                 continue
             if deltaNonce >= nonce:
@@ -906,7 +907,8 @@ class mexc(ccxt.async_support.mexc):
 
     def handle_book_delta(self, orderbook: object, delta: dict | list | None):
         existingNonce = self.safe_integer(orderbook, 'nonce')
-        deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'fromVersion'])
+        # compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'toVersion'])
         if (deltaNonce is not None) and (existingNonce is not None) and (deltaNonce < existingNonce):
             # even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             # so, we just skip old updates

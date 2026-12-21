@@ -10810,7 +10810,7 @@ func (this *Binance) requestOrderDetailsBody(ch chan AsyncResult[map[string]any]
 	var isOptionType bool = (typeVar != nil && *typeVar == "option")
 	var isLinearType bool = this.IsLinear(*typeVar, subType)
 	var isInverseType bool = this.IsInverse(*typeVar, subType)
-	var isContractConditional bool = (((isLinearType) || (isInverseType)) && (isConditional != nil && *isConditional)) && (!(isPortfolioMargin))
+	var isContractConditional bool = (((isLinearType) || (isInverseType)) && (isConditional != nil && *isConditional)) && (!((isInverseType) && (isPortfolioMargin)))
 	var clientOrderId *string = this.SafeStringN(paramsPapi, []any{"origClientOrderId", "clientOrderId", "clientAlgoId"})
 	if clientOrderId != nil {
 		if isOptionType {
@@ -10835,79 +10835,87 @@ func (this *Binance) requestOrderDetailsBody(ch chan AsyncResult[map[string]any]
 		return
 	} else if isLinearType {
 		if isPortfolioMargin {
-			r1 := <-this.PapiGetUmOrder(this.Extend(request, paramsStock))
-			if r1.Err != nil {
-				panic(r1.Err)
+			if isContractConditional {
+				r1 := <-this.PapiGetUmAlgoAlgoOrder(this.Extend(request, paramsStock))
+				if r1.Err != nil {
+					panic(r1.Err)
+				}
+				ch <- AsyncResult[map[string]any]{Value: r1.Value}
+				return
 			}
-			ch <- AsyncResult[map[string]any]{Value: r1.Value}
-			return
-		} else if isConditional != nil && *isConditional {
-			r2 := <-this.FapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			r2 := <-this.PapiGetUmOrder(this.Extend(request, paramsStock))
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
 			ch <- AsyncResult[map[string]any]{Value: r2.Value}
 			return
+		} else if isConditional != nil && *isConditional {
+			r3 := <-this.FapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			if r3.Err != nil {
+				panic(r3.Err)
+			}
+			ch <- AsyncResult[map[string]any]{Value: r3.Value}
+			return
 		}
-		r3 := <-this.FapiPrivateGetOrder(this.Extend(request, paramsStock))
-		if r3.Err != nil {
-			panic(r3.Err)
+		r4 := <-this.FapiPrivateGetOrder(this.Extend(request, paramsStock))
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		ch <- AsyncResult[map[string]any]{Value: r3.Value}
+		ch <- AsyncResult[map[string]any]{Value: r4.Value}
 		return
 	} else if isInverseType {
 		if isPortfolioMargin {
-			r4 := <-this.PapiGetCmOrder(this.Extend(request, paramsStock))
-			if r4.Err != nil {
-				panic(r4.Err)
-			}
-			ch <- AsyncResult[map[string]any]{Value: r4.Value}
-			return
-		} else if isConditional != nil && *isConditional {
-			r5 := <-this.DapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			r5 := <-this.PapiGetCmOrder(this.Extend(request, paramsStock))
 			if r5.Err != nil {
 				panic(r5.Err)
 			}
 			ch <- AsyncResult[map[string]any]{Value: r5.Value}
 			return
+		} else if isConditional != nil && *isConditional {
+			r6 := <-this.DapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			if r6.Err != nil {
+				panic(r6.Err)
+			}
+			ch <- AsyncResult[map[string]any]{Value: r6.Value}
+			return
 		}
-		r6 := <-this.DapiPrivateGetOrder(this.Extend(request, paramsStock))
-		if r6.Err != nil {
-			panic(r6.Err)
+		r7 := <-this.DapiPrivateGetOrder(this.Extend(request, paramsStock))
+		if r7.Err != nil {
+			panic(r7.Err)
 		}
-		ch <- AsyncResult[map[string]any]{Value: r6.Value}
+		ch <- AsyncResult[map[string]any]{Value: r7.Value}
 		return
 	} else if ((typeVar != nil && *typeVar == "margin") || (marginMode != nil)) || (isPortfolioMargin) {
 		if isPortfolioMargin {
-			r7 := <-this.PapiGetMarginOrder(this.Extend(request, paramsStock))
-			if r7.Err != nil {
-				panic(r7.Err)
+			r8 := <-this.PapiGetMarginOrder(this.Extend(request, paramsStock))
+			if r8.Err != nil {
+				panic(r8.Err)
 			}
-			ch <- AsyncResult[map[string]any]{Value: r7.Value}
+			ch <- AsyncResult[map[string]any]{Value: r8.Value}
 			return
 		}
 		if marginMode != nil && *marginMode == "isolated" {
 			request["isIsolated"] = true
 		}
-		r8 := <-this.SapiGetMarginOrder(this.Extend(request, paramsStock))
-		if r8.Err != nil {
-			panic(r8.Err)
-		}
-		ch <- AsyncResult[map[string]any]{Value: r8.Value}
-		return
-	} else if stock {
-		r9 := <-this.SapiGetEquityOrderDetail(this.Extend(request, paramsStock))
+		r9 := <-this.SapiGetMarginOrder(this.Extend(request, paramsStock))
 		if r9.Err != nil {
 			panic(r9.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r9.Value}
 		return
+	} else if stock {
+		r10 := <-this.SapiGetEquityOrderDetail(this.Extend(request, paramsStock))
+		if r10.Err != nil {
+			panic(r10.Err)
+		}
+		ch <- AsyncResult[map[string]any]{Value: r10.Value}
+		return
 	}
-	r10 := <-this.PrivateGetOrder(this.Extend(request, paramsStock))
-	if r10.Err != nil {
-		panic(r10.Err)
+	r11 := <-this.PrivateGetOrder(this.Extend(request, paramsStock))
+	if r11.Err != nil {
+		panic(r11.Err)
 	}
-	ch <- AsyncResult[map[string]any]{Value: r10.Value}
+	ch <- AsyncResult[map[string]any]{Value: r11.Value}
 }
 
 /**

@@ -226,7 +226,7 @@ class p2b(ccxt.async_support.p2b):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: 1-100, default=100
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param float [params.interval]: 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+        :param str [params.interval]: 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -234,10 +234,11 @@ class p2b(ccxt.async_support.p2b):
         market = self.market(symbol)
         name = 'depth.subscribe'
         messageHash = 'orderbook::' + market['symbol']
-        interval = self.safe_string(params, 'interval', '0.001')
+        intervalOption, paramsOmitted = self.handle_option_and_params(params, 'watchOrderBook', 'interval')
+        interval = '0' if (intervalOption is None) else self.number_to_string(intervalOption)
         limitResolved = 100 if (limit is None) else limit
         request = [market['id'], limitResolved, interval]
-        orderbook = await self.subscribe(name, messageHash, request, params)
+        orderbook = await self.subscribe(name, messageHash, request, paramsOmitted)
         return orderbook.limit()
 
     def handle_ohlcv(self, client: Client, message: dict) -> dict:

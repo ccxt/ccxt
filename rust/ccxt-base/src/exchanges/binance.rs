@@ -4936,7 +4936,7 @@ impl Binance {
         let isOptionType: bool = (((type_var).as_deref()) == Some("option"));
         let isLinearType: bool = self.is_linear((type_var).as_deref().unwrap_or(""), (subType).as_deref());
         let isInverseType: bool = self.is_inverse((type_var).as_deref().unwrap_or(""), (subType).as_deref());
-        let isContractConditional: bool = (((((((isLinearType) || (isInverseType)))) && ((((isConditional) == Some(true)))))) && ((!(((isPortfolioMargin) == Some(true))))));
+        let isContractConditional: bool = (((((((isLinearType) || (isInverseType)))) && ((((isConditional) == Some(true)))))) && (!(((isInverseType) && (((isPortfolioMargin) == Some(true)))))));
         let mut clientOrderId: Option<String> = self.safe_string_n_opt(&(paramsPapi), ["origClientOrderId", "clientOrderId", "clientAlgoId"], &[]);
         if (clientOrderId).is_some() {
             if isOptionType {
@@ -4956,6 +4956,9 @@ impl Binance {
             return { let __a0 = Value::Dict(self.extend_t(request, &[&(paramsStock)])); self.call_method_owned_as::<crate::value::Dict>("eapi_private_get_order", __a0).await };
         } else if isLinearType {
             if ((isPortfolioMargin) == Some(true)) {
+                if isContractConditional {
+                    return { let __a0 = Value::Dict(self.extend_t(request, &[&(paramsStock)])); self.call_method_owned_as::<crate::value::Dict>("papi_get_um_algo_algo_order", __a0).await };
+                }
                 return { let __a0 = Value::Dict(self.extend_t(request, &[&(paramsStock)])); self.call_method_owned_as::<crate::value::Dict>("papi_get_um_order", __a0).await };
             } else if ((isConditional) == Some(true)) {
                 return { let __a0 = Value::Dict(self.extend_t(request, &[&(paramsStock)])); self.call_method_owned_as::<crate::value::Dict>("fapi_private_get_algo_order", __a0).await };

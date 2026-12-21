@@ -4102,7 +4102,6 @@ public class Hyperliquid extends HyperliquidApi {
             size = Precise.stringAbs(size);
         }
         String rawUnrealizedPnl = this.safeString(entry, "unrealizedPnl");
-        String absRawUnrealizedPnl = Precise.stringAbs(rawUnrealizedPnl);
         String marginUsed = this.safeString(entry, "marginUsed");
         String initialMargin = null;
         if (Boolean.TRUE.equals(isIsolated)) {
@@ -4110,7 +4109,7 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             initialMargin = marginUsed;
         }
-        String percentage = Precise.stringMul(Precise.stringDiv(absRawUnrealizedPnl, marginUsed), "100");
+        String percentage = Precise.stringMul(Precise.stringDiv(rawUnrealizedPnl, marginUsed), "100");
         String positionValueString = this.safeString(entry, "positionValue");
         String markPriceString = Precise.stringDiv(positionValueString, size);
         String marginString = null;

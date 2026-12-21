@@ -643,9 +643,10 @@ class apex(Exchange, ImplicitAPI):
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-        retrieves data on all markets for apex
+        retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
 
         https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+        https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
@@ -654,6 +655,7 @@ class apex(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         contractConfig = self.safe_dict(data, 'contractConfig', {})
         perpetualContract = self.safe_list(contractConfig, 'perpetualContract', [])
+        stockContract = self.safe_list(contractConfig, 'stockContract', [])
         # {
         #     "perpetualContract":[
         #         {
@@ -708,7 +710,7 @@ class apex(Exchange, ImplicitAPI):
         #         }
         #     ]
         # }
-        return self.parse_markets(perpetualContract)
+        return self.parse_markets((perpetualContract + stockContract))
 
     def parse_market(self, market: dict) -> Market:
         id = self.safe_string(market, 'symbol')

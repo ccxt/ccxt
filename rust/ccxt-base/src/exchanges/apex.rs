@@ -425,6 +425,7 @@ impl Apex {
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut contractConfig: Dict = self.safe_dict_k_t(&(data), "contractConfig");
             let mut perpetualContract: List = self.safe_list_k_t(&(contractConfig), "perpetualContract");
+            let mut stockContract: List = self.safe_list_k_t(&(contractConfig), "stockContract");
             // {
             //     "perpetualContract":[
             //         {
@@ -479,7 +480,7 @@ impl Apex {
             //         }
             //     ]
             // }
-            return Value::Arr(self.parse_markets(Value::Arr(perpetualContract)));
+            return Value::Arr(self.parse_markets(Value::Arr(self.array_concat_t(Value::Arr(perpetualContract), Value::Arr(stockContract)))));
         }).await?))
     }
 

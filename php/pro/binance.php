@@ -309,7 +309,7 @@ class binance extends \ccxt\async\binance {
             // only rewrite when the URL ends with exactly "/ws"
             // this avoids matching "/wss", "/ws-api", "/ws-fapi/v1", etc.
             if (str_ends_with($baseUrl, '/ws')) {
-                $prefix = mb_substr($baseUrl, 0, strlen($baseUrl) - 3);
+                $prefix = mb_substr($baseUrl, 0, mb_strlen($baseUrl) - 3);
                 return $prefix . '/' . $category . '/ws';
             }
             return $baseUrl;
@@ -3112,7 +3112,7 @@ class binance extends \ccxt\async\binance {
         $signature = null;
         if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
             $privateKey = $this->secret;
-            if (strlen($privateKey) > 120) {
+            if (mb_strlen($privateKey) > 120) {
                 $signature = $this->rsa($query, $privateKey, 'sha256');
             } else {
                 $signature = $this->eddsa($this->encode($query), $privateKey, 'ed25519');
@@ -5111,7 +5111,7 @@ class binance extends \ccxt\async\binance {
         $rawStatus = $this->safe_string($order, 'X');
         $status = $this->parse_order_status($rawStatus);
         $clientOrderId = $this->safe_string_2($order, 'C', 'caid');
-        if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
+        if (($clientOrderId === null) || (mb_strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
         $stopPrice = $this->omit_zero($this->safe_string_n($order, array('P', 'sp', 'tp')));

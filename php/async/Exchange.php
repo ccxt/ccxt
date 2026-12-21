@@ -408,19 +408,136 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $res;
     }
 
+    // MEXC spot protobuf: indexes are field numbers. A pair names a nested message and its fields.
+    private const MEXC_LEVEL = array(1 => 'price', 'quantity');
+    private const MEXC_DEPTHS = array(1 => array('asks', self::MEXC_LEVEL), array('bids', self::MEXC_LEVEL), 'eventType', 'version');
+    private const MEXC_DEALS = array(1 => array('deals', array(1 => 'price', 'quantity', 'tradeType', 'time')), 'eventType');
+    private const MEXC_BOOK_TICKER = array(1 => 'bidPrice', 'bidQuantity', 'askPrice', 'askQuantity');
+    private const MEXC_MINI_TICKER = array(
+        1 => 'symbol', 'price', 'rate', 'zonedRate', 'high', 'low', 'volume', 'quantity',
+        'lastCloseRate', 'lastCloseZonedRate', 'lastCloseHigh', 'lastCloseLow',
+    );
+
     function decode_proto_msg($msg) {
-        if (!class_exists(\Google\Protobuf\Internal\Message::class)) {
-            throw new NotSupported(
-                $this->id . " requires Google Protobuf PHP runtime to decode message.\n" .
-                    "Install it via Composer: composer require google/protobuf\n" .
-                    "Alternatively, you can add it with: pecl install protobuf\n"
-            );
+        static $fields = array(
+            1 => 'channel', 3 => 'symbol', 4 => 'symbolId', 5 => 'createTime', 6 => 'sendTime',
+            301 => array('publicDeals', self::MEXC_DEALS),
+            302 => array('publicIncreaseDepths', self::MEXC_DEPTHS),
+            303 => array('publicLimitDepths', self::MEXC_DEPTHS),
+            304 => array('privateOrders', array(
+                1 => 'id', 'clientId', 'price', 'quantity', 'amount', 'avgPrice', 'orderType', 'tradeType', 'isMaker',
+                10 => 'remainAmount', 'remainQuantity', 'lastDealQuantity', 'cumulativeQuantity', 'cumulativeAmount',
+                15 => 'status', 'createTime', 'market', 'triggerType', 'triggerPrice', 'state', 'ocoId', 'routeFactor',
+                23 => 'symbolId', 'marketId', 'marketCurrencyId', 'currencyId',
+            )),
+            305 => array('publicBookTicker', self::MEXC_BOOK_TICKER),
+            306 => array('privateDeals', array(
+                1 => 'price', 'quantity', 'amount', 'tradeType', 'isMaker', 'isSelfTrade',
+                7 => 'tradeId', 'clientOrderId', 'orderId', 'feeAmount', 'feeCurrency', 'time',
+            )),
+            307 => array('privateAccount', array(1 => 'vcoinName', 'coinId', 'balanceAmount', 'balanceAmountChange', 'frozenAmount', 'frozenAmountChange', 'type', 'time')),
+            308 => array('publicSpotKline', array(1 => 'interval', 'windowStart', 'openingPrice', 'closingPrice', 'highestPrice', 'lowestPrice', 'volume', 'amount', 'windowEnd')),
+            309 => array('publicMiniTicker', self::MEXC_MINI_TICKER),
+            310 => array('publicMiniTickers', array(1 => array('items', self::MEXC_MINI_TICKER))),
+            311 => array('publicBookTickerBatch', array(1 => array('items', self::MEXC_BOOK_TICKER))),
+            312 => array('publicIncreaseDepthsBatch', array(1 => array('items', self::MEXC_DEPTHS), 'eventType')),
+            313 => array('publicAggreDepths', array(1 => array('asks', self::MEXC_LEVEL), array('bids', self::MEXC_LEVEL), 'eventType', 'fromVersion', 'toVersion')),
+            314 => array('publicAggreDeals', self::MEXC_DEALS),
+            315 => array('publicAggreBookTicker', self::MEXC_BOOK_TICKER),
+        );
+        return self::decode_mexc_fields($msg, 0, strlen($msg), $fields, 'wrapper');
+    }
+
+    private static function read_proto_varint(string $msg, int &$pos, int $end): int {
+        $value = 0;
+        for ($shift = 0; $pos < $end; $shift += 7) {
+            $byte = ord($msg[$pos++]);
+            if ($shift === 63 && $byte > 1) {
+                break;
+            }
+            $value |= ($byte & 0x7f) << $shift;
+            if ($byte < 0x80) {
+                return $value;
+            }
         }
-        $wrapper = new \PushDataV3ApiWrapper();
-        $wrapper->mergeFromString($msg);
-        $str = $wrapper->serializeToJsonString();
-        $dict = json_decode($str, true);
-        return $dict;
+        throw new BadResponse('mexc invalid protobuf varint');
+    }
+
+    private static function decode_mexc_fields(string $msg, int $pos, int $end, array $fields, string $message): array {
+        $result = array();
+        $body = null;
+        while ($pos < $end) {
+            $tag = self::read_proto_varint($msg, $pos, $end);
+            if ($tag < 8 || $tag > 0xffffffff) {
+                throw new BadResponse('mexc invalid protobuf tag');
+            }
+            $number = $tag >> 3;
+            $wire = $tag & 7;
+            $field = $fields[$number] ?? null;
+            $varint = match ($field) {
+                'time', 'createTime', 'sendTime', 'windowStart', 'windowEnd' => 'int64',
+                'tradeType', 'orderType', 'status', 'triggerType', 'state' => 'int32',
+                'isMaker', 'isSelfTrade' => 'bool',
+                default => null,
+            };
+            if ($wire === 0) {
+                $raw = self::read_proto_varint($msg, $pos, $end);
+                if ($varint === null) {
+                    continue;
+                }
+                // Match protobuf JSON: int64 timestamps are decimal strings, int32 fields are numbers.
+                $value = match ($varint) {
+                    'int64' => (string) $raw,
+                    'int32' => ($raw << 32) >> 32,
+                    'bool' => (bool) $raw,
+                };
+                $default = $raw === 0;
+            } else {
+                $size = match ($wire) {
+                    1 => 8,
+                    2 => self::read_proto_varint($msg, $pos, $end),
+                    5 => 4,
+                    default => throw new BadResponse('mexc invalid protobuf wire type'),
+                };
+                if ($size < 0 || $size > $end - $pos) {
+                    throw new BadResponse('mexc truncated protobuf field');
+                }
+                $start = $pos;
+                $pos += $size;
+                if ($wire !== 2 || $field === null || $varint !== null) {
+                    continue;
+                }
+                if (is_array($field)) {
+                    list($name, $children) = $field;
+                    $item = self::decode_mexc_fields($msg, $start, $pos, $children, $name);
+                    // The wrapper has a single oneof body; all other nested messages are repeated.
+                    if ($message === 'wrapper') {
+                        if ($body !== null) {
+                            unset($result[$body]);
+                        }
+                        $body = $name;
+                        $result[$name] = $item;
+                    } else {
+                        $result[$name][] = $item;
+                    }
+                    continue;
+                }
+                $value = substr($msg, $start, $size);
+                if (!preg_match('//u', $value)) {
+                    throw new BadResponse('mexc invalid UTF-8 in protobuf string');
+                }
+                $default = $size === 0;
+            }
+            // Only explicitly optional scalars retain their default values in protobuf JSON.
+            $optional = ($message === 'wrapper' && $number !== 1)
+                || ($message === 'privateOrders' && ($number === 12 || $number >= 17));
+            if ($default && !$optional) {
+                unset($result[$field]);
+            } else {
+                $result[$field] = $value;
+            }
+        }
+        return $result;
     }
 
     public function load_lighter_library($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient = false) {
@@ -489,6 +606,7 @@ class BaseExchange extends \ccxt\BaseExchange {
                 'spot' => null,
                 'margin' => null,
                 'swap' => null,
+                'cfd' => null,
                 'future' => null,
                 'option' => null,
                 'index' => null,
@@ -1220,7 +1338,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         $uniqChars = ($this->unique($this->string_to_chars_array($address)));
         $length = count($uniqChars); // py transpiler trick
-        if ($length === 1 || strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
+        if ($length === 1 || mb_strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
             throw new InvalidAddress($this->id . ' address is invalid or has less than ' . ((string) $this->minFundingAddressLength) . ' characters: "' . ((string) $address) . '"');
         }
         if ($code !== null) {
@@ -1870,7 +1988,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         // reconstruct
         $initialFeatures = $this->features;
         $this->features = array();
-        $unifiedMarketTypes = array('spot', 'swap', 'future', 'option');
+        $unifiedMarketTypes = array('spot', 'swap', 'cfd', 'future', 'option');
         $subTypes = array('linear', 'inverse');
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for ($i = 0; $i < count($unifiedMarketTypes); $i++) {
@@ -7200,7 +7318,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         );
         // if exchange omits first zero and provides i.e. '3JAN24' instead of '03JAN24'
         $datePadded = $date;
-        if (strlen($date) === 6) {
+        if (mb_strlen($date) === 6) {
             $datePadded = '0' . $date;
         }
         $year = mb_substr($datePadded, 0, 2);

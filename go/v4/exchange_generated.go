@@ -33,6 +33,7 @@ func (this *BaseExchange) Describe() map[string]any {
 			"spot":                                   nil,
 			"margin":                                 nil,
 			"swap":                                   nil,
+			"cfd":                                    nil,
 			"future":                                 nil,
 			"option":                                 nil,
 			"index":                                  nil,
@@ -1820,7 +1821,7 @@ func (this *BaseExchange) FeaturesGenerator() {
 	// reconstruct
 	var initialFeatures map[string]any = this.Features
 	this.Features = map[string]any{}
-	var unifiedMarketTypes []string = []string{"spot", "swap", "future", "option"}
+	var unifiedMarketTypes []string = []string{"spot", "swap", "cfd", "future", "option"}
 	var subTypes []string = []string{"linear", "inverse"}
 	// atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
 	for i := int64(0); i < int64(len(unifiedMarketTypes)); i++ {

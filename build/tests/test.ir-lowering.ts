@@ -165,3 +165,19 @@ test('Rust dictLit preallocates IndexMap capacity for large literals and safeTra
     assert.match(rustOut, /IndexMap::with_capacity\(4\)/);
     assert.match(rustOut, /IndexMap::with_capacity\(6\)/);
 });
+
+test('TS-only Exchange mixin bases normalize declaringClass to Exchange for Java and Rust', () => {
+    const files = ['ts/src/paradex.ts', 'ts/src/dydx.ts', 'ts/src/pro/mexc.ts'];
+    const { program, checker } = createIRProgram(files);
+    const paradexMod = lowerSourceFile(program.getSourceFile('ts/src/paradex.ts')!, checker, { strict: true });
+    const paradexJava = new JavaPrinter().printModule(paradexMod);
+    assert.match(paradexJava, /Object account = this\.retrieveStarkAccount\(/);
+    const dydxMod = lowerSourceFile(program.getSourceFile('ts/src/dydx.ts')!, checker, { strict: true });
+    const dydxJava = new JavaPrinter().printModule(dydxMod);
+    assert.match(dydxJava, /List<\?> _arr0 = \(List<\?>\) \(this\.encodeDydxTxForSigning\(/);
+    assert.match(dydxJava, /credentials = \(Map<String, Object>\) \(Object\) \(this\.retrieveDydxCredentials\(/);
+    const mexcWsMod = lowerSourceFile(program.getSourceFile('ts/src/pro/mexc.ts')!, checker, { strict: true, isWs: true });
+    const mexcWsRust = new RustPrinter().printModule(mexcWsMod);
+    assert.match(mexcWsRust, /self\.decode_proto_msg\(&\[/);
+    assert.doesNotMatch(mexcWsRust, /self\.parent\.decode_proto_msg\(/);
+});

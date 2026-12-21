@@ -2795,7 +2795,7 @@ public partial class blofin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string clientOrderId = this.safeString(parameters, "clientOrderId");
         (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("closePosition", parameters, "cross");
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode }, { "brokerId", this.safeString(this.options, "brokerId", "ec6dd3a7dd982d0b") } };
         if ((clientOrderId != null))
         {
             request["clientOrderId"] = clientOrderId;

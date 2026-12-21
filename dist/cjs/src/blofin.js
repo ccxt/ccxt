@@ -3444,6 +3444,7 @@ class blofin extends blofin$1["default"] {
         const request = {
             'instId': market['id'],
             'marginMode': marginMode,
+            'brokerId': this.safeString(this.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         };
         if (clientOrderId !== undefined) {
             request['clientOrderId'] = clientOrderId;

@@ -2181,7 +2181,7 @@ class paradex extends \ccxt\async\paradex {
         // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
         $frameHex = ((string) bin2hex($message));
-        $frameLength = $this->parse_to_int(strlen($frameHex) / 2);
+        $frameLength = $this->parse_to_int(mb_strlen($frameHex) / 2);
         if ($frameLength < 8) {
             return array();
         }

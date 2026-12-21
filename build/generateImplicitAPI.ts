@@ -1175,11 +1175,24 @@ function createTypescriptHeader(instance: Exchange, parent: string){
     const importType = '';
     let importParent: string;
     if (parent === 'Exchange') {
+        const exchangeBaseClasses: Record<string, string> = {
+            'paradex': 'StarknetExchange',
+            'extended': 'StarknetExchange',
+            'apex': 'ZklinkExchange',
+            'dydx': 'DydxExchange',
+            'mexc': 'MexcExchange',
+        };
+        const baseClass = !isPrediction ? exchangeBaseClasses[exchange] : undefined;
         // prediction-market exchanges extend PredictionExchange (which itself extends Exchange);
+        // exchange-specific JS/TS base classes isolate heavy optional deps out of base Exchange.ts;
         // the abstract class is still named "Exchange" so `import Exchange from abstract` works
-        importParent = isPrediction ?
-            `import { default as _Exchange } from '${basePath}base/PredictionExchange.js';` :
-            `import { Exchange as _Exchange } from '${basePath}base/Exchange.js';`
+        if (isPrediction) {
+            importParent = `import { default as _Exchange } from '${basePath}base/PredictionExchange.js';`;
+        } else if (baseClass !== undefined) {
+            importParent = `import { ${baseClass} as _Exchange } from '${basePath}base/${baseClass}.js';`;
+        } else {
+            importParent = `import { Exchange as _Exchange } from '${basePath}base/Exchange.js';`;
+        }
     } else {
         importParent = `import _${parent} from '${basePath}${parent}.js';`
     }

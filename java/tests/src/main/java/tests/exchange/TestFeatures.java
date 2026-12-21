@@ -14,7 +14,7 @@ public class TestFeatures extends BaseTest {
 
     public CompletableFuture<Object> testFeatures(BaseExchange exchange, Map<String, Object> skippedProperties) {
         return BaseExchange.supplyAsync(() -> {
-            List<Object> marketTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"));
+            List<Object> marketTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "cfd", "future", "option"));
             List<Object> subTypes = new ArrayList<Object>(Arrays.asList("linear", "inverse"));
             Map<String, Object> features = exchange.features;
             List<String> keys = new ArrayList<>(features.keySet());
