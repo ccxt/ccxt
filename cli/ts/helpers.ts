@@ -744,8 +744,11 @@ function startWsRecording (exchange, methodName: string, args: any[], cliOptions
         return;
     }
     wsRecording.active = true;
-    // json arrays are routed to handleListMessage, objects to handleMessage
-    for (const handlerName of [ 'handleMessage', 'handleListMessage' ]) {
+    // Older ccxt releases route all frames through handleMessage.
+    for (const handlerName of [ 'handleMessage', 'handleListMessage', 'handleTextMessage' ]) {
+        if (typeof exchange[handlerName] !== 'function') {
+            continue;
+        }
         const origHandler = exchange[handlerName].bind (exchange);
         exchange[handlerName] = (client, message) => {
             // roundtrip so the saved frame is a plain json value with nulls kept
