@@ -18,23 +18,46 @@
                         "endTime": 1721961000000
                     }
                 ],
-                "lastRequestUrl": "https://open-api.bingx.com/openApi/swap/v2/quote/fundingRate?endTime=1721953799999&limit=2&symbol=BTC-USDT&timestamp=1709992987329",
-                "httpResponse": {
-                    "code": 0,
-                    "data": [
-                        {
-                            "symbol": "BTC-USDT",
-                            "fundingRate": "0.0001",
-                            "fundingTime": 1721957400000
-                        },
-                        {
-                            "symbol": "BTC-USDT",
-                            "fundingRate": "0.0001",
-                            "fundingTime": 1721953800000
-                        }
-                    ]
+                "httpResponseByUrl": {
+                    "endTime=0": { "code": 0, "data": [] },
+                    "endTime=1721961000000": {
+                        "code": 0,
+                        "data": [
+                            {
+                                "symbol": "BTC-USDT",
+                                "fundingRate": "0.0001",
+                                "fundingTime": 1721957400000
+                            },
+                            {
+                                "symbol": "BTC-USDT",
+                                "fundingRate": "0.0001",
+                                "fundingTime": 1721953800000
+                            }
+                        ]
+                    },
+                    "endTime=1721953799999": {
+                        "code": 0,
+                        "data": [
+                            {
+                                "symbol": "BTC-USDT",
+                                "fundingRate": "0.0002",
+                                "fundingTime": 1721939400000
+                            }
+                        ]
+                    }
                 },
                 "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.0002",
+                            "fundingTime": 1721939400000
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.0002,
+                        "timestamp": 1721939400000,
+                        "datetime": "2024-07-25T20:30:00.000Z"
+                    },
                     {
                         "info": {
                             "symbol": "BTC-USDT",
@@ -73,23 +96,46 @@
                         "untill": 1721961000000
                     }
                 ],
-                "lastRequestUrl": "https://open-api.bingx.com/openApi/swap/v2/quote/fundingRate?endTime=1721953799999&limit=2&symbol=BTC-USDT&timestamp=1709992987329",
-                "httpResponse": {
-                    "code": 0,
-                    "data": [
-                        {
-                            "symbol": "BTC-USDT",
-                            "fundingRate": "0.0001",
-                            "fundingTime": 1721957400000
-                        },
-                        {
-                            "symbol": "BTC-USDT",
-                            "fundingRate": "0.0001",
-                            "fundingTime": 1721953800000
-                        }
-                    ]
+                "httpResponseByUrl": {
+                    "endTime=0": { "code": 0, "data": [] },
+                    "endTime=1721961000000": {
+                        "code": 0,
+                        "data": [
+                            {
+                                "symbol": "BTC-USDT",
+                                "fundingRate": "0.0001",
+                                "fundingTime": 1721957400000
+                            },
+                            {
+                                "symbol": "BTC-USDT",
+                                "fundingRate": "0.0001",
+                                "fundingTime": 1721953800000
+                            }
+                        ]
+                    },
+                    "endTime=1721953799999": {
+                        "code": 0,
+                        "data": [
+                            {
+                                "symbol": "BTC-USDT",
+                                "fundingRate": "0.0002",
+                                "fundingTime": 1721939400000
+                            }
+                        ]
+                    }
                 },
                 "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.0002",
+                            "fundingTime": 1721939400000
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.0002,
+                        "timestamp": 1721939400000,
+                        "datetime": "2024-07-25T20:30:00.000Z"
+                    },
                     {
                         "info": {
                             "symbol": "BTC-USDT",
