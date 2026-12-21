@@ -273,9 +273,9 @@ export default class deribit extends deribitRest {
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<boolean> {
         return await this.unWatchTickers ([ symbol ], params);
     }
 
@@ -287,9 +287,9 @@ export default class deribit extends deribitRest {
      * @param {string[]} symbols unified symbols of the markets to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
         const interval = this.safeString (params, 'interval', '100ms');
         const paramsOmitted: Dict = this.omit (params, 'interval');
         return await this.unsubscribeMultipleWrapper ('ticker', 'ticker', interval, symbols, paramsOmitted);
@@ -383,9 +383,9 @@ export default class deribit extends deribitRest {
      * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
      * @param {string[]} symbols unified symbols of the markets to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
         return await this.unsubscribeMultipleWrapper ('bidsasks', 'quote', undefined, symbols, params);
     }
 
@@ -527,9 +527,9 @@ export default class deribit extends deribitRest {
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<boolean> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
@@ -541,9 +541,9 @@ export default class deribit extends deribitRest {
      * @param {string[]} symbols unified symbols of the markets to unsubscribe from
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<boolean> {
         const [ interval, paramsInterval ] = this.handleOptionStringAndParams (params, 'watchTradesForSymbols', 'interval', '100ms');
         return await this.unsubscribeMultipleWrapper ('trades', 'trades', interval, symbols, paramsInterval);
     }
@@ -591,9 +591,9 @@ export default class deribit extends deribitRest {
      * @param {string} [symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<boolean> {
         const interval = this.safeString (params, 'interval', 'raw');
         const paramsOmitted: Dict = this.omit (params, 'interval');
         const channel = 'user.trades.any.any.' + interval;
@@ -707,9 +707,9 @@ export default class deribit extends deribitRest {
      * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
      * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
      * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<boolean> {
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
 
@@ -724,9 +724,9 @@ export default class deribit extends deribitRest {
      * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
      * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
      * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<boolean> {
         const [ interval, paramsInterval ] = this.handleOptionStringAndParams (params, 'watchOrderBookForSymbols', 'interval', '100ms');
         const [ useDepthEndpoint, paramsUseDepthEndpoint ] = this.handleOptionBoolAndParams (paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         const [ depth, paramsDepth ] = this.handleOptionStringAndParams (paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
@@ -905,9 +905,9 @@ export default class deribit extends deribitRest {
      * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
      * @param {str} [params.currency] the currency the subscription was opened with, default is any
      * @param {str} [params.kind] the instrument kind the subscription was opened with, default is any
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<boolean> {
         const currency = this.safeString (params, 'currency', 'any');
         const interval = this.safeString (params, 'interval', 'raw');
         const kind = this.safeString (params, 'kind', 'any');
@@ -1028,9 +1028,9 @@ export default class deribit extends deribitRest {
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {string} timeframe the length of time each candle represents
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<boolean> {
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
 
@@ -1041,9 +1041,9 @@ export default class deribit extends deribitRest {
      * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
      * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<boolean> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
@@ -1182,9 +1182,9 @@ export default class deribit extends deribitRest {
      * @param {string} channelDescriptor exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
      * @param {string[]|string[][]} symbolsArray unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    async unsubscribeMultipleWrapper (topic: string, channelName: string, channelDescriptor: Str, symbolsArray: any, params: Dict = {}): Promise<any> {
+    async unsubscribeMultipleWrapper (topic: string, channelName: string, channelDescriptor: Str, symbolsArray: NullableList, params: Dict = {}): Promise<boolean> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1195,15 +1195,9 @@ export default class deribit extends deribitRest {
         const isOHLCV = (topic === 'ohlcv');
         // ticker and quote futures are keyed by the raw channel name, the other ones by channel|symbol|descriptor
         const hashIsChannel = (topic === 'ticker') || (topic === 'bidsasks');
-        let symbols = symbolsArray;
-        if (isOHLCV) {
-            symbols = this.getListFromObjectValues (symbolsArray, 0);
-        }
+        const symbols = isOHLCV ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
-        let entries = symbolsNormalized;
-        if (isOHLCV) {
-            entries = symbolsArray;
-        }
+        const entries: List = isOHLCV ? symbolsArray : symbolsNormalized;
         const entriesLength = entries.length;
         const wsOptions: Dict = this.safeDict (this.options, 'ws', {});
         const wsTimeframes: Dict = this.safeDict (wsOptions, 'timeframes', {});
@@ -1277,9 +1271,9 @@ export default class deribit extends deribitRest {
      * @param {string} topic unified cache topic: orders, myTrades
      * @param {string} channel exchange channel name, also the message hash of the subscription
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {any} status of the unwatch request
+     * @returns {boolean} status of the unwatch request
      */
-    async unsubscribePrivateChannel (topic: string, channel: string, params: Dict = {}): Promise<any> {
+    async unsubscribePrivateChannel (topic: string, channel: string, params: Dict = {}): Promise<boolean> {
         await this.authenticate ();
         const url = this.urls['api']['ws'];
         const unsubHash = 'unsubscribe:' + channel;
@@ -1311,7 +1305,7 @@ export default class deribit extends deribitRest {
         return await this.watch (url, unsubHash, extendedRequest, requestIdString, subscription);
     }
 
-    handleUnSubscription (client: Client, subscription: Dict) {
+    handleUnSubscription (client: Client, subscription: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
