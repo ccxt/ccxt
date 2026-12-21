@@ -182,6 +182,24 @@ function defaultReturnForTy(ty: RustTy): string {
 }
 
 // ---------------------------------------------------------------------------
+// Exchange-specific base subclasses (mirrors ts/src/base/exchanges/)
+// ---------------------------------------------------------------------------
+
+interface ExchangeBaseSubclass {
+    structName: string;
+    traitName: string;
+    accessor: string;
+}
+
+const EXCHANGE_BASE_SUBCLASSES: Record<string, ExchangeBaseSubclass> = {
+    dydx: { structName: 'DydxExchange', traitName: 'DydxExchangeBase', accessor: 'dydx_exchange' },
+    mexc: { structName: 'MexcExchange', traitName: 'MexcExchangeBase', accessor: 'mexc_exchange' },
+    paradex: { structName: 'StarknetExchange', traitName: 'StarknetExchangeBase', accessor: 'starknet_exchange' },
+    extended: { structName: 'StarknetExchange', traitName: 'StarknetExchangeBase', accessor: 'starknet_exchange' },
+    apex: { structName: 'ZklinkExchange', traitName: 'ZklinkExchangeBase', accessor: 'zklink_exchange' },
+};
+
+// ---------------------------------------------------------------------------
 // RustPrinter
 // ---------------------------------------------------------------------------
 
@@ -195,6 +213,7 @@ export class RustPrinter implements IRPrinter {
     private parentIsWs = false;
     private structName = '';
     private parentExchangeId = '';
+    private baseSubclass: ExchangeBaseSubclass | undefined = undefined;
     private restExchangeImports = new Map<string, string>();
     private ownMethods = new Map<string, IRMethod>();
     private ownMethodSigs = new Map<string, NonUnifiedMethodSig>();
@@ -219,6 +238,9 @@ export class RustPrinter implements IRPrinter {
         this.parentIsWs = this.isWs && !directRest && !superClass.endsWith('Rest');
         this.parentExchangeId = this.isPrediction || meta.superClassIsExchangeBase
             ? '' : directRest ? directRest[1] : superClass.replace(/Rest$/, '');
+        this.baseSubclass = this.isPrediction
+            ? undefined
+            : EXCHANGE_BASE_SUBCLASSES[this.parentExchangeId || cls.name];
         this.restExchangeImports = new Map(meta.restExchangeImports.map(({ localName, exchangeId }) =>
             [localName, `crate::exchanges::${exchangeId}::${rustTypeName(exchangeId)}`]));
 
@@ -274,6 +296,9 @@ export class RustPrinter implements IRPrinter {
             lines.push('use crate::prediction_exchange::{PredictionExchange, PredictionRuntime};');
             lines.push('use crate::prediction_exchange_generated::PredictionBase;');
         }
+        if (this.baseSubclass) {
+            lines.push(`use crate::base::exchanges::{${this.baseSubclass.structName}, ${this.baseSubclass.traitName}};`);
+        }
         lines.push('');
 
         this.emitStructAndCtor(lines);
@@ -283,6 +308,16 @@ export class RustPrinter implements IRPrinter {
             lines.push(`impl PredictionBase for ${this.structName} {`);
             lines.push('    fn pred(&self) -> &PredictionExchange { &self.exchange }');
             lines.push('    fn pred_mut(&mut self) -> &mut PredictionExchange { &mut self.exchange }');
+            lines.push('}');
+            lines.push('');
+        }
+        if (this.baseSubclass) {
+            const { structName, traitName, accessor } = this.baseSubclass;
+            const body = this.parentExchangeId ? `self.parent.${accessor}()` : '&self.exchange';
+            const bodyMut = this.parentExchangeId ? `self.parent.${accessor}_mut()` : '&mut self.exchange';
+            lines.push(`impl ${traitName} for ${this.structName} {`);
+            lines.push(`    fn ${accessor}(&self) -> &${structName} { ${body} }`);
+            lines.push(`    fn ${accessor}_mut(&mut self) -> &mut ${structName} { ${bodyMut} }`);
             lines.push('}');
             lines.push('');
         }
@@ -383,7 +418,9 @@ export class RustPrinter implements IRPrinter {
         const parent = this.parentExchangeId;
         const field = parent ? 'parent' : 'exchange';
         const base = parent ? `crate::${this.parentIsWs ? 'pro' : 'exchanges'}::${parent}::${rustTypeName(parent)}`
-            : this.isPrediction ? 'PredictionExchange' : 'Exchange';
+            : this.isPrediction ? 'PredictionExchange'
+            : this.baseSubclass ? this.baseSubclass.structName
+            : 'Exchange';
         lines.push(`pub struct ${name} {`);
         lines.push(`    pub ${field}: ${base},`);
         lines.push('}');
@@ -741,7 +778,7 @@ export class RustPrinter implements IRPrinter {
     private emitDerefImpls(lines: string[]): void {
         const name = this.structName;
         const field = this.parentExchangeId ? 'self.parent' : 'self.exchange';
-        const indirect = this.parentExchangeId || this.isPrediction;
+        const indirect = this.parentExchangeId || this.isPrediction || Boolean(this.baseSubclass);
         const deref = indirect ? `Deref::deref(&${field})` : `&${field}`;
         const derefMut = indirect ? `DerefMut::deref_mut(&mut ${field})` : `&mut ${field}`;
         lines.push(`impl Deref for ${name} {`);

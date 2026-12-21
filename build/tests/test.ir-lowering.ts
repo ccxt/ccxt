@@ -178,7 +178,7 @@ test('Rust dictLit preallocates IndexMap capacity for large literals and safeTra
     assert.match(rustOut, /IndexMap::with_capacity\(6\)/);
 });
 
-test('TS-only Exchange mixin bases normalize declaringClass to Exchange for Java and Rust', () => {
+test('Exchange base subclasses under base/exchanges/ normalize declaringClass to Exchange for Java and Rust', () => {
     const files = ['ts/src/paradex.ts', 'ts/src/dydx.ts', 'ts/src/pro/mexc.ts'];
     const { program, checker } = createIRProgram(files);
     const paradexMod = lowerSourceFile(program.getSourceFile('ts/src/paradex.ts')!, checker, { strict: true });

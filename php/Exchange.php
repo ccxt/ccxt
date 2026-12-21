@@ -32,10 +32,6 @@ namespace ccxt;
 
 use kornrunner\Keccak;
 use Web3\Contracts\TypedDataEncoder;
-use StarkNet\Crypto\Curve;
-use StarkNet\Crypto\Key;
-use StarkNet\Hash;
-use StarkNet\TypedData;
 use Lighter\Signer;
 use Elliptic\EC;
 use Elliptic\EdDSA;
@@ -1671,65 +1667,10 @@ class BaseExchange {
         return $address_hex;
     }
 
-    public function retrieve_stark_account($signature, $accountClassHash, $accountProxyClassHash) {
-        $privateKey = Key::ethSigToPrivate($signature);
-        $publicKey = Key::getStarkKey($privateKey);
-        $calldata = [
-            $accountClassHash,
-            Hash::getSelectorFromName("initialize"),
-            2,
-            $publicKey,
-            0,
-        ];
-
-        $address = Hash::computeAddress(
-            $accountProxyClassHash,
-            $calldata,
-            $publicKey,
-        );
-        return [
-            'privateKey' => $privateKey,
-            'publicKey' => $publicKey,
-            'address' => $address
-        ];
-    }
-
     public function convert_to_big_int($strVal) {
         // floatval is not big number, we should return BN\BN in the future
         // for now return string (only used in derive)
         return $strVal;
-    }
-
-    public function starknet_encode_structured_data($domain, $messageTypes, $messageData, $address) {
-        if (count($messageTypes) > 1) {
-            throw new NotSupported($this->id + 'starknetEncodeStructuredData only support single type');
-        }
-        $msgHash = TypedData::messageHash($domain, $messageTypes, $messageData, $address);
-        return $msgHash;
-    }
-
-    public function starknet_sign($msg_hash, $pri) {
-        # // TODO: unify to ecdsa
-        $signature = Curve::sign('0x' . $pri, $msg_hash);
-        return $this->json($signature);
-    }
-
-    public function extended_starknet_sign($msg_hash, $pri) {
-        $messageHash = $this->remove0x_prefix($msg_hash);
-        $privateKey = '0x' . $this->remove0x_prefix($pri);
-        $signature = Curve::sign($privateKey, $messageHash);
-        return $this->json(array(
-            (new BN($signature[0], 16))->toString(10),
-            (new BN($signature[1], 16))->toString(10),
-        ));
-    }
-
-    public function extended_starknet_get_selector_from_name($name) {
-        return '0x' . Hash::getSelectorFromName($name);
-    }
-
-    public function extended_starknet_compute_poseidon_hash_on_elements($data) {
-        return Hash::computePoseidonHashOnElements($data);
     }
 
     public function load_lighter_library_helper($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient = false) {
@@ -3101,52 +3042,6 @@ class BaseExchange {
 
     public function binary_length($binary) {
         return strlen($binary);
-    }
-
-    public function get_zk_contract_signature_obj($seed, $params) {
-        throw new NotSupported('Apex currently does not support create order in PHP language');
-        return "";
-    }
-
-    public function get_zk_transfer_signature_obj($seed, $params) {
-        throw new NotSupported('Apex currently does not support transfer asset in PHP language');
-        return "";
-    }
-
-    public function load_dydx_protos() {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function to_dydx_long($numStr) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function retrieve_dydx_credentials($entropy) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function encode_dydx_tx_for_simulation(
-        $message,
-        $memo,
-        $sequence,
-        $publicKey
-    ) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function encode_dydx_tx_for_signing(
-        $message,
-        $memo,
-        $chainId,
-        $account,
-        $authenticators,
-        $fee
-    ) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
-    }
-
-    public function encode_dydx_tx_raw($signDoc, $signature) {
-        throw new NotSupported('Dydx currently does not support create order / transfer asset in PHP language');
     }
 
     public function lock_id() {
