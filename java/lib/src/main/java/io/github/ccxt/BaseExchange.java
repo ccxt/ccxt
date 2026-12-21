@@ -6749,61 +6749,68 @@ public class BaseExchange implements SharedExchangeSurface {
         cleanStructure.put("expiryDatetime", null);
         cleanStructure.put("strike", null);
         cleanStructure.put("optionType", null);
-        Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("amount", null);
-        _m0.put("price", null);
-        _m0.put("cost", null);
-        _m0.put("base", null);
-        _m0.put("quote", null);
-        cleanStructure.put("precision", _m0);
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        Map<String, Object> _m2 = new HashMap<String, Object>();
-        _m2.put("min", null);
-        _m2.put("max", null);
-        _m1.put("leverage", _m2);
-        Map<String, Object> _m3 = new HashMap<String, Object>();
-        _m3.put("min", null);
-        _m3.put("max", null);
-        _m1.put("amount", _m3);
-        Map<String, Object> _m4 = new HashMap<String, Object>();
-        _m4.put("min", null);
-        _m4.put("max", null);
-        _m1.put("price", _m4);
-        Map<String, Object> _m5 = new HashMap<String, Object>();
-        _m5.put("min", null);
-        _m5.put("max", null);
-        _m1.put("cost", _m5);
-        cleanStructure.put("limits", _m1);
-        Map<String, Object> _m6 = new HashMap<String, Object>();
-        _m6.put("cross", null);
-        _m6.put("isolated", null);
-        cleanStructure.put("marginModes", _m6);
+        cleanStructure.put("precision", null);
+        cleanStructure.put("limits", null);
+        cleanStructure.put("marginModes", null);
         cleanStructure.put("created", null);
         cleanStructure.put("info", null);
-        if (((market) != null)) {
-            Map<String, Object> result = this.extend(cleanStructure, market);
-            // set undefined swap/future/etc
-            if (Boolean.TRUE.equals(this.safeBool(result, "spot", false))) {
-                if (((this.safeBool(result, "contract", null)) == null)) {
-                    (result).put("contract", false);
-                }
-                if (((this.safeBool(result, "swap", null)) == null)) {
-                    (result).put("swap", false);
-                }
-                if (((this.safeBool(result, "future", null)) == null)) {
-                    (result).put("future", false);
-                }
-                if (((this.safeBool(result, "option", null)) == null)) {
-                    (result).put("option", false);
-                }
-                if (((this.safeBool(result, "index", null)) == null)) {
-                    (result).put("index", false);
-                }
-            }
-            return ((result) == null ? null : new MarketInterface(result));
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        Map<String, Object> result = (((((market) == null))) ? (this.extend(cleanStructure)) : (this.extend(cleanStructure, market)));
+        if ((((((market) == null))) || (!((((Object) (market) instanceof Map<?, ?> _map0 && _map0.containsKey("precision"))))))) {
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("amount", null);
+            _m1.put("price", null);
+            _m1.put("cost", null);
+            _m1.put("base", null);
+            _m1.put("quote", null);
+            (result).put("precision", _m1);
         }
-        Map<String, Object> _raw7 = this.extend(cleanStructure);
-        return ((_raw7) == null ? null : new MarketInterface(_raw7));
+        if ((((((market) == null))) || (!((((Object) (market) instanceof Map<?, ?> _map2 && _map2.containsKey("limits"))))))) {
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            Map<String, Object> _m4 = new HashMap<String, Object>();
+            _m4.put("min", null);
+            _m4.put("max", null);
+            _m3.put("leverage", _m4);
+            Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("min", null);
+            _m5.put("max", null);
+            _m3.put("amount", _m5);
+            Map<String, Object> _m6 = new HashMap<String, Object>();
+            _m6.put("min", null);
+            _m6.put("max", null);
+            _m3.put("price", _m6);
+            Map<String, Object> _m7 = new HashMap<String, Object>();
+            _m7.put("min", null);
+            _m7.put("max", null);
+            _m3.put("cost", _m7);
+            (result).put("limits", _m3);
+        }
+        if ((((((market) == null))) || (!((((Object) (market) instanceof Map<?, ?> _map8 && _map8.containsKey("marginModes"))))))) {
+            Map<String, Object> _m9 = new HashMap<String, Object>();
+            _m9.put("cross", null);
+            _m9.put("isolated", null);
+            (result).put("marginModes", _m9);
+        }
+        if (Boolean.TRUE.equals(this.safeBool(result, "spot", false))) {
+            // The merged structure already contains these keys, so check their types directly.
+            if (!((((result) == null ? null : (result).get("contract"))) instanceof Boolean)) {
+                (result).put("contract", false);
+            }
+            if (!((((result) == null ? null : (result).get("swap"))) instanceof Boolean)) {
+                (result).put("swap", false);
+            }
+            if (!((((result) == null ? null : (result).get("future"))) instanceof Boolean)) {
+                (result).put("future", false);
+            }
+            if (!((((result) == null ? null : (result).get("option"))) instanceof Boolean)) {
+                (result).put("option", false);
+            }
+            if (!((((result) == null ? null : (result).get("index"))) instanceof Boolean)) {
+                (result).put("index", false);
+            }
+        }
+        Map<String, Object> _raw10 = result;
+        return ((_raw10) == null ? null : new MarketInterface(_raw10));
     }
 
     public Map<String, Object> setMarkets(Object markets, Object currencies) {
@@ -9242,9 +9249,16 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public Map<String, Object> safeMarket(String marketId, Map<String, Object> market, String delimiter, String marketType) {
+        if ((((((marketId) == null))) && ((((market) != null))))) {
+            return market;
+        }
         if (((marketId) != null)) {
-            if ((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(marketId)))))) {
-                List<Object> markets = this.safeList(this.markets_by_id, marketId, new ArrayList<Object>());
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            List<Object> markets = this.safeList(this.markets_by_id, marketId, null);
+            if ((((((((markets) == null))) && ((((this.markets_by_id) != null))))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(marketId)))))) {
+                markets = new ArrayList<Object>();
+            }
+            if (((markets) != null)) {
                 Long numMarkets = Long.valueOf((long) (markets).size());
                 if (java.util.Objects.equals(numMarkets, 1L)) {
                     return (Map<String, Object>) (((markets) == null || (0) < 0 || (0) >= (markets).size() ? null : (markets).get(0)));
