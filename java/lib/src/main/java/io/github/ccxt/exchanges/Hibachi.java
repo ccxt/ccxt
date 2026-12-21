@@ -633,7 +633,6 @@ public class Hibachi extends HibachiApi {
             String priceInternal = Precise.stringDiv(Precise.stringDiv(Precise.stringMul(Precise.stringMul(priceStr, priceFactor), ("1e" + this.safeString(info, "settlementDecimals", ""))), underlying), one, 0L);
             String price16 = this.intToBase16(this.parseToInt(priceInternal));
             String pricePadded = ((price16) == null ? null : ((price16).length() >= 16 ? (price16) : "0".repeat(16 - (price16).length()) + (price16)));
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary(pricePadded);
         }
         byte[] message = this.binaryConcat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);
