@@ -520,21 +520,15 @@ class mexc extends \ccxt\async\mexc {
     }
 
     private function do_watch_spot_public(string $channel, string $messageHash, $params = array()) {
-        $unsubscribed = $this->safe_bool($params, 'unsubscribed', false);
-        $paramsOmitted = $this->omit($params, array('unsubscribed'));
         $url = $this->urls['api']['ws']['spot'];
-        $method = 'SUBSCRIPTION';
-        if ($unsubscribed) {
-            $method = 'UNSUBSCRIPTION';
-        }
         $request = array(
-            'method' => $method,
+            'method' => 'SUBSCRIPTION',
             'params' => array($channel),
         );
         $subscription = array(
             'channel' => $channel,
         );
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOmitted), $messageHash, $subscription));
+        return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
     }
 
     public function watch_spot_private(string $channel, string $messageHash, $params = array()): PromiseInterface {
@@ -568,6 +562,44 @@ class mexc extends \ccxt\async\mexc {
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
+    }
+
+    public function request_id(): int {
+        $this->lock_id();
+        $id = $this->safe_integer($this->options, 'requestId', 0) + 1;
+        $this->options['requestId'] = $id;
+        $this->unlock_id();
+        return $id;
+    }
+
+    public function send_spot_unsubscription(array $channels, array $messageHashes, array $params): PromiseInterface {
+        return Async\async(self::do_send_spot_unsubscription(...))($channels, $messageHashes, $params);
+    }
+
+    private function do_send_spot_unsubscription(array $channels, array $messageHashes, array $params) {
+        $url = $this->urls['api']['ws']['spot'];
+        $client = $this->client($url);
+        $id = $this->request_id();
+        $request = array(
+            'id' => $id,
+            'method' => 'UNSUBSCRIPTION',
+            'params' => $channels,
+        );
+        $requestHash = 'unsubscribe:' . ((string) $id);
+        Async\await($this->watch($url, $requestHash, $this->extend($params, $request), $requestHash));
+        $this->handle_unsubscriptions($client, $messageHashes);
+    }
+
+    public function send_swap_unsubscription(string $messageHash, array $request, array $params): PromiseInterface {
+        return Async\async(self::do_send_swap_unsubscription(...))($messageHash, $request, $params);
+    }
+
+    private function do_send_swap_unsubscription(string $messageHash, array $request, array $params) {
+        // Swap stops streaming without acknowledging the unsubscribe.
+        $url = $this->urls['api']['ws']['swap'];
+        $client = $this->client($url);
+        Async\await($this->send_ws_message($url, $this->extend($request, $params)));
+        $this->handle_unsubscriptions($client, array($messageHash));
     }
 
     public function watch_swap_private(string $messageHash, $params = array()): PromiseInterface {
@@ -1787,14 +1819,13 @@ class mexc extends \ccxt\async\mexc {
         }
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:fundingRate:' . $market['symbol'];
-        $channel = 'unsub.funding.rate';
-        $requestParams = array(
-            'symbol' => $market['id'],
+        $request = array(
+            'method' => 'unsub.funding.rate',
+            'param' => array(
+                'symbol' => $market['id'],
+            ),
         );
-        $url = $this->urls['api']['ws']['swap'];
-        $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
-        $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array($messageHash));
+        Async\await($this->send_swap_unsubscription($messageHash, $request, $params));
         return null;
     }
 
@@ -1837,23 +1868,18 @@ class mexc extends \ccxt\async\mexc {
         }
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:ticker:' . $market['symbol'];
-        $url = null;
-        $channel = null;
         if ($market['spot']) {
             $channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
-            $url = $this->urls['api']['ws']['spot'];
-            $params['unsubscribed'] = true;
-            $this->spawn(array($this, 'watch_spot_public'), $channel, $messageHash, $params);
+            Async\await($this->send_spot_unsubscription(array($channel), array($messageHash), $params));
         } else {
-            $channel = 'unsub.ticker';
-            $requestParams = array(
-                'symbol' => $market['id'],
+            $request = array(
+                'method' => 'unsub.ticker',
+                'param' => array(
+                    'symbol' => $market['id'],
+                ),
             );
-            $url = $this->urls['api']['ws']['swap'];
-            $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
+            Async\await($this->send_swap_unsubscription($messageHash, $request, $params));
         }
-        $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -1872,26 +1898,20 @@ class mexc extends \ccxt\async\mexc {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null);
-        $messageHashes = array();
         $firstSymbol = $this->safe_string($symbolsNormalized, 0);
         $market = null;
         if ($firstSymbol !== null) {
             $market = $this->market($firstSymbol);
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchTickers', $market, $params);
-        $isSpot = ($type === 'spot');
-        $url = ($isSpot) ? $this->urls['api']['ws']['spot'] : $this->urls['api']['ws']['swap'];
-        $request = array();
-        if ($isSpot) {
+        if ($type === 'spot') {
             throw new NotSupported($this->id . ' watchTickers does not support spot markets');
-        } else {
-            $request['method'] = 'unsub.tickers';
-            $request['params'] = array();
-            $messageHashes[] = 'unsubscribe:ticker';
         }
-        $client = $this->client($url);
-        $this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes);
-        $this->handle_unsubscriptions($client, $messageHashes);
+        $request = array(
+            'method' => 'unsub.tickers',
+            'params' => array(),
+        );
+        Async\await($this->send_swap_unsubscription('unsubscribe:ticker', $request, $paramsMarketType));
         return null;
     }
 
@@ -1926,20 +1946,11 @@ class mexc extends \ccxt\async\mexc {
         $messageHashes = array();
         $topics = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            if ($isSpot) {
-                $market = $this->market($symbolsNormalized[$i]);
-                $topics[] = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
-            }
+            $market = $this->market($symbolsNormalized[$i]);
+            $topics[] = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
             $messageHashes[] = 'unsubscribe:bidask:' . $symbolsNormalized[$i];
         }
-        $url = $this->urls['api']['ws']['spot'];
-        $request = array(
-            'method' => 'UNSUBSCRIPTION',
-            'params' => $topics,
-        );
-        $client = $this->client($url);
-        $this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes);
-        $this->handle_unsubscriptions($client, $messageHashes);
+        Async\await($this->send_spot_unsubscription($topics, $messageHashes, $paramsMarketType));
         return null;
     }
 
@@ -1963,24 +1974,20 @@ class mexc extends \ccxt\async\mexc {
         $timeframes = $this->options['timeframes'];
         $timeframeId = $this->safe_string($timeframes, $timeframe);
         $messageHash = 'unsubscribe:candles:' . $market['symbol'] . ':' . $timeframe;
-        $url = null;
         if ($market['spot']) {
-            $url = $this->urls['api']['ws']['spot'];
             $spotTimeframeId = $this->safe_string($timeframes, $timeframe, '');
             $channel = 'spot@public.kline.v3.api.pb@' . $this->safe_string($market, 'id', '') . '@' . $spotTimeframeId;
-            $params['unsubscribed'] = true;
-            $this->spawn(array($this, 'watch_spot_public'), $channel, $messageHash, $params);
+            Async\await($this->send_spot_unsubscription(array($channel), array($messageHash), $params));
         } else {
-            $url = $this->urls['api']['ws']['swap'];
-            $channel = 'unsub.kline';
-            $requestParams = array(
-                'symbol' => $market['id'],
-                'interval' => $timeframeId,
+            $request = array(
+                'method' => 'unsub.kline',
+                'param' => array(
+                    'symbol' => $market['id'],
+                    'interval' => $timeframeId,
+                ),
             );
-            $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
+            Async\await($this->send_swap_unsubscription($messageHash, $request, $params));
         }
-        $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -2001,23 +2008,19 @@ class mexc extends \ccxt\async\mexc {
         }
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:orderbook:' . $market['symbol'];
-        $url = null;
         if ($market['spot']) {
-            $url = $this->urls['api']['ws']['spot'];
             list($frequency, $paramsFrequency) = $this->handle_option_string_and_params($params, 'watchOrderBook', 'frequency', '100ms');
             $channel = 'spot@public.aggre.depth.v3.api.pb@' . $frequency . '@' . $this->safe_string($market, 'id', '');
-            $paramsFrequency['unsubscribed'] = true;
-            $this->spawn(array($this, 'watch_spot_public'), $channel, $messageHash, $paramsFrequency);
+            Async\await($this->send_spot_unsubscription(array($channel), array($messageHash), $paramsFrequency));
         } else {
-            $url = $this->urls['api']['ws']['swap'];
-            $channel = 'unsub.depth';
-            $requestParams = array(
-                'symbol' => $market['id'],
+            $request = array(
+                'method' => 'unsub.depth',
+                'param' => array(
+                    'symbol' => $market['id'],
+                ),
             );
-            $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
+            Async\await($this->send_swap_unsubscription($messageHash, $request, $params));
         }
-        $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -2038,22 +2041,18 @@ class mexc extends \ccxt\async\mexc {
         }
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:trades:' . $market['symbol'];
-        $url = null;
         if ($market['spot']) {
-            $url = $this->urls['api']['ws']['spot'];
             $channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
-            $params['unsubscribed'] = true;
-            $this->spawn(array($this, 'watch_spot_public'), $channel, $messageHash, $params);
+            Async\await($this->send_spot_unsubscription(array($channel), array($messageHash), $params));
         } else {
-            $url = $this->urls['api']['ws']['swap'];
-            $channel = 'unsub.deal';
-            $requestParams = array(
-                'symbol' => $market['id'],
+            $request = array(
+                'method' => 'unsub.deal',
+                'param' => array(
+                    'symbol' => $market['id'],
+                ),
             );
-            $this->spawn(array($this, 'watch_swap_public'), $channel, $messageHash, $requestParams, $params);
+            Async\await($this->send_swap_unsubscription($messageHash, $request, $params));
         }
-        $client = $this->client($url);
-        $this->handle_unsubscriptions($client, array($messageHash));
         return null;
     }
 
@@ -2202,8 +2201,20 @@ class mexc extends \ccxt\async\mexc {
         //        "msg": "Not Subscribed successfully! [spot@public.aggre.depth.v3.api.pb@999ms@BTCUSDT].  Reason： Blocked! "
         //    }
         //
-        // Set the default to an empty string if the message is empty during the test.
         $msg = $this->safe_string($message, 'msg', '');
+        // Spot echoes the same channel for both operations, or an empty string if already unsubscribed.
+        $id = $this->safe_string($message, 'id', '0');
+        $requestHash = 'unsubscribe:' . $id;
+        if (is_array($client->subscriptions) && array_key_exists($requestHash ?? '', $client->subscriptions)) {
+            unset($client->subscriptions[$requestHash]);
+            $code = $this->safe_integer($message, 'code');
+            if (($code !== 0) || (($msg !== '') && !str_starts_with($msg, 'spot@'))) {
+                $client->reject(new ExchangeError($this->id . ' ' . $msg), $requestHash);
+            } else {
+                $client->resolve(true, $requestHash);
+            }
+            return;
+        }
         if ($msg === 'PONG') {
             $this->handle_pong($client, $message);
         } elseif (mb_strpos($msg, 'Not Subscribed successfully') !== false) {

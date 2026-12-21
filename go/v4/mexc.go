@@ -9,7 +9,7 @@ import (
 )
 
 type Mexc struct {
-	Exchange
+	MexcExchange
 }
 
 func newMexc() *Mexc {

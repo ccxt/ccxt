@@ -475,7 +475,6 @@ public partial class hibachi : Exchange
             string priceInternal = Precise.stringDiv(Precise.stringDiv(Precise.stringMul(Precise.stringMul(priceStr, priceFactor), ("1e" + this.safeString(info, "settlementDecimals", ""))), underlying), one, 0);
             string price16 = this.intToBase16(this.parseToInt(priceInternal));
             string pricePadded = (price16).PadLeft(16, ("0")[0]);
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary(pricePadded);
         }
         byte[] message = this.binaryConcat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);

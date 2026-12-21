@@ -6,11 +6,11 @@
 // -------------------------------------------------------------------------------
 
 package io.github.ccxt.api;
-import io.github.ccxt.Exchange;
+import io.github.ccxt.base.exchanges.ZklinkExchange;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-public class ApexApi extends Exchange
+public class ApexApi extends ZklinkExchange
 {
 
     public ApexApi () {

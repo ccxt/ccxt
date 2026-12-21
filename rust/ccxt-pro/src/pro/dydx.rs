@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{DydxExchange, DydxExchangeBase};
 
 pub struct Dydx {
     pub parent: crate::exchanges::dydx::Dydx,
@@ -87,6 +88,11 @@ impl ExchangeBase for Dydx {
     fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         Dydx::handle_delta(self, bookside, delta);
     }
+}
+
+impl DydxExchangeBase for Dydx {
+    fn dydx_exchange(&self) -> &DydxExchange { self.parent.dydx_exchange() }
+    fn dydx_exchange_mut(&mut self) -> &mut DydxExchange { self.parent.dydx_exchange_mut() }
 }
 
 impl Deref for Dydx {

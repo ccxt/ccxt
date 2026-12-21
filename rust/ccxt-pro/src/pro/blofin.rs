@@ -841,6 +841,9 @@ impl Blofin {
                 }
             }
         }
+        if (channelName).is_some() {
+            { (client).resolve(newPositions, (channelName).as_deref()); };
+        }
     }
 
     pub async fn watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<FundingRate> {

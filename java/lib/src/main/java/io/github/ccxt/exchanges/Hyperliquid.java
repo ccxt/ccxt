@@ -1262,6 +1262,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1286,7 +1287,10 @@ public class Hyperliquid extends HyperliquidApi {
         _m0.put("last", this.safeNumber(ticker, "price", null));
         _m0.put("bid", this.safeNumber(bidAsk, 0L, null));
         _m0.put("ask", this.safeNumber(bidAsk, 1L, null));
+        _m0.put("baseVolume", this.safeNumber(ticker, "dayBaseVlm", null));
         _m0.put("quoteVolume", this.safeNumber(ticker, "dayNtlVlm", null));
+        _m0.put("markPrice", this.safeNumber(ticker, "markPx", null));
+        _m0.put("indexPrice", this.safeNumber(ticker, "oraclePx", null));
         _m0.put("info", ticker);
         return this.safeTicker(_m0, marketResolved);
     }

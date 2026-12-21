@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{StarknetExchange, StarknetExchangeBase};
 
 pub struct Extended {
     pub parent: crate::exchanges::extended::Extended,
@@ -99,6 +100,11 @@ impl ExchangeBase for Extended {
     fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         Extended::handle_delta(self, bookside, delta);
     }
+}
+
+impl StarknetExchangeBase for Extended {
+    fn starknet_exchange(&self) -> &StarknetExchange { self.parent.starknet_exchange() }
+    fn starknet_exchange_mut(&mut self) -> &mut StarknetExchange { self.parent.starknet_exchange_mut() }
 }
 
 impl Deref for Extended {

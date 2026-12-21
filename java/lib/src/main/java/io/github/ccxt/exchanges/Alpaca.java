@@ -351,7 +351,8 @@ public class Alpaca extends AlpacaApi {
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.alpaca.markets/reference/cryptobars-1
      * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
+     * @param {string} [params.page_token] Alpaca cursor for the first historical bars request
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {int} [params.paginationCalls] the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
      * @param {string} [params.loc] crypto location, default: us
@@ -396,7 +397,8 @@ public class Alpaca extends AlpacaApi {
                 (request).put("end", this.iso8601(until));
             }
             (request).put("timeframe", this.safeString(this.timeframes, timeframe, timeframe));
-            Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query))).join();
+            Map<String, Object> barsRequest = this.extend(request, query);
+            Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocBars(barsRequest)).join();
             //
             //    {
             //        "bars": {
@@ -436,8 +438,8 @@ public class Alpaca extends AlpacaApi {
                     if ((((((pageToken) == null))) || (((((((limit) != null))) && ((((ohlcvsLength) != null && (limit) != null && ((ohlcvsLength).longValue() >= (limit).longValue()))))))))) {
                         break;
                     }
-                    (request).put("page_token", pageToken);
-                    response = (this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query))).join();
+                    (barsRequest).put("page_token", pageToken);
+                    response = (this.marketPublicGetV1beta3CryptoLocBars(barsRequest)).join();
                     bars = this.safeDict(response, "bars", new HashMap<String, Object>());
                     List<Object> page = this.safeList(bars, marketId, new ArrayList<Object>());
                     Long pageLength = Long.valueOf((long) (page).size());

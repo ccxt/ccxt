@@ -1184,7 +1184,10 @@ class kalshi extends Exchange {
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
-        if (($code >= 400) && ($response !== null) && ($response !== null)) {
+        if (($response === null) || ($response === null)) {
+            return null;
+        }
+        if ($code >= 400) {
             $error = $this->safe_dict($response, 'error', array());
             $errorCode = $this->safe_string($error, 'code', $this->safe_string($response, 'code'));
             $feedback = $this->id . ' ' . $body;

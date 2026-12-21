@@ -2,8 +2,6 @@
 
 Object.defineProperty(exports, '__esModule', { value: true });
 
-require('./_virtual/_commonjsHelpers.js');
-require('./_virtual/index.cjs.js');
 var Exchange = require('./src/base/Exchange.js');
 var PredictionExchange = require('./src/base/PredictionExchange.js');
 var Precise = require('./src/base/Precise.js');
@@ -204,6 +202,7 @@ var polymarket$2 = require('./src/prediction/polymarket.js');
 var predictfun = require('./src/prediction/predictfun.js');
 var sxbet = require('./src/prediction/sxbet.js');
 
+// ----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
 const version = '4.5.98';

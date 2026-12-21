@@ -7,6 +7,51 @@
 
 package ccxt
 
+// PublicStockGetSymbols returns a channel that yields a JSON object.
+func (this *Gate) PublicStockGetSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("symbols", []string{"public", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PublicStockGetSymbolsDetail returns a channel that yields a JSON object.
+func (this *Gate) PublicStockGetSymbolsDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("symbols/detail", []string{"public", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PublicStockGetMarketSymbolOrderbook returns a channel that yields a JSON object.
+func (this *Gate) PublicStockGetMarketSymbolOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/{symbol}/orderbook", []string{"public", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PublicStockGetExchanges returns a channel that yields a JSON object.
+func (this *Gate) PublicStockGetExchanges(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchanges", []string{"public", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PublicStockGetFeeRate returns a channel that yields a JSON object.
+func (this *Gate) PublicStockGetFeeRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fee-rate", []string{"public", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PublicCrossexGetRuleSymbols returns a channel that yields a JSON array.
+func (this *Gate) PublicCrossexGetRuleSymbols(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("rule/symbols", []string{"public", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PublicCrossexGetRuleOpenCapacity returns a channel that yields a JSON array.
+func (this *Gate) PublicCrossexGetRuleOpenCapacity(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("rule/open_capacity", []string{"public", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PublicCrossexGetRuleRiskLimits returns a channel that yields a JSON array.
+func (this *Gate) PublicCrossexGetRuleRiskLimits(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("rule/risk_limits", []string{"public", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PublicCrossexGetTransfersCoin returns a channel that yields a JSON array.
+func (this *Gate) PublicCrossexGetTransfersCoin(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("transfers/coin", []string{"public", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
 // PublicWalletGetCurrencyChains returns a channel that yields a JSON array.
 func (this *Gate) PublicWalletGetCurrencyChains(args ...any) <-chan EndpointResult[[]any] {
 	return EndpointTyped[[]any](this.RequestAsync("currency_chains", []string{"public", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
@@ -355,6 +400,306 @@ func (this *Gate) PublicLoanGetMultiCollateralFixedRate(args ...any) <-chan Endp
 // PublicLoanGetMultiCollateralCurrentRate returns a channel that yields a JSON array.
 func (this *Gate) PublicLoanGetMultiCollateralCurrentRate(args ...any) <-chan EndpointResult[[]any] {
 	return EndpointTyped[[]any](this.RequestAsync("multi_collateral/current_rate", []string{"public", "loan"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateStockGetUsersAssets returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetUsersAssets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("users/assets", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockGetOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockGetOrdersHistory returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetOrdersHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/history", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockGetOrdersDeals returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetOrdersDeals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/deals", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockGetPositions returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockGetTransactions returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transactions", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockGetUsersBalanceRecords returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockGetUsersBalanceRecords(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("users/balance-records", []string{"private", "stock"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockPostOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockPostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private", "stock"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockPostPositionsClose returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockPostPositionsClose(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/close", []string{"private", "stock"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockPostTransactions returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockPostTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transactions", []string{"private", "stock"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockPutUsersMarginFeature returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockPutUsersMarginFeature(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("users/margin-feature", []string{"private", "stock"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockPutOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockPutOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "stock"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockDeleteOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockDeleteOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private", "stock"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateStockDeleteOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateStockDeleteOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "stock"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivateCrossexGetTransfers returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetTransfers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("transfers", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexGetOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetPositionsLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexGetPositionsLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/leverage", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetMarginPositionsLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexGetMarginPositionsLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin_positions/leverage", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetPositionsMarginMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexGetPositionsMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/margin_mode", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetInterestRate returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetInterestRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("interest_rate", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetFee returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetFee(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fee", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetPositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetSecurityPositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetSecurityPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("security_positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetMarginPositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetMarginPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin_positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetAdlRank returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetAdlRank(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("adl_rank", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetOpenOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("open_orders", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetHistoryOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetHistoryOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("history_orders", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetHistoryPositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetHistoryPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("history_positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetHistoryMarginPositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetHistoryMarginPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("history_margin_positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetHistoryMarginInterests returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetHistoryMarginInterests(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("history_margin_interests", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetHistoryTrades returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetHistoryTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("history_trades", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("account_book", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetCoinDiscountRate returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetCoinDiscountRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("coin_discount_rate", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetMarketTickers returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetMarketTickers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("market/tickers", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// PrivateCrossexGetMarketFundingInfo returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexGetMarketFundingInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("market/funding_info", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// PrivateCrossexGetPredictionRuleSymbols returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetPredictionRuleSymbols(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("prediction/rule/symbols", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetFundAccounts returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetFundAccounts(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("fund_accounts", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetFundAccountBook returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetFundAccountBook(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("fund_account_book", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetPredictionOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexGetPredictionOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("prediction/orders/{order_id}", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateCrossexGetPredictionOpenOrders returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetPredictionOpenOrders(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("prediction/open_orders", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetPredictionHistoryOrders returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetPredictionHistoryOrders(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("prediction/history_orders", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetPredictionHistoryTrades returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetPredictionHistoryTrades(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("prediction/history_trades", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetPredictionPositions returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetPredictionPositions(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("prediction/positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexGetPredictionHistoryPositions returns a channel that yields a JSON object or a JSON array.
+func (this *Gate) PrivateCrossexGetPredictionHistoryPositions(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("prediction/history_positions", []string{"private", "crossex"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// PrivateCrossexPostTransfers returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfers", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// PrivateCrossexPostOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPostBatchCancelOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateCrossexPostBatchCancelOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batch_cancel_orders", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPostConvertQuote returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostConvertQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/quote", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// PrivateCrossexPostConvertOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostConvertOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/orders", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// PrivateCrossexPostPositionsLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostPositionsLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/leverage", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPostMarginPositionsLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostMarginPositionsLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin_positions/leverage", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPostPosition returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostPosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// PrivateCrossexPostPositionsMarginMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostPositionsMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/margin_mode", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPostPositionsMargin returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostPositionsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/margin", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPostPredictionOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPostPredictionOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("prediction/orders", []string{"private", "crossex"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPutOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPutOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "crossex"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexPutAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexPutAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts", []string{"private", "crossex"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(12)}))
+}
+
+// PrivateCrossexDeleteOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexDeleteOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "crossex"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PrivateCrossexDeletePredictionOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateCrossexDeletePredictionOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("prediction/orders/{order_id}", []string{"private", "crossex"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
 // PrivateWithdrawalsPostWithdrawals returns a channel that yields a JSON object.
@@ -1257,6 +1602,11 @@ func (this *Gate) PrivateFuturesPutSettleOrdersOrderId(args ...any) <-chan Endpo
 	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/orders/{order_id}", []string{"private", "futures"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
+// PrivateFuturesPutSettlePriceOrdersAmendOrderId returns a channel that yields a JSON object or a JSON scalar.
+func (this *Gate) PrivateFuturesPutSettlePriceOrdersAmendOrderId(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("{settle}/price_orders/amend/{order_id}", []string{"private", "futures"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
 // PrivateFuturesPutSettlePriceOrdersOrderId returns a channel that yields a JSON object.
 func (this *Gate) PrivateFuturesPutSettlePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/price_orders/{order_id}", []string{"private", "futures"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
@@ -1905,6 +2255,11 @@ func (this *Gate) PrivateOtcGetGetUserDefBank(args ...any) <-chan EndpointResult
 // PrivateOtcGetOrderList returns a channel that yields a JSON object.
 func (this *Gate) PrivateOtcGetOrderList(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("order/list", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcGetStableCoinOrderDetail returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcGetStableCoinOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stable_coin/order/detail", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivateOtcGetStableCoinOrderList returns a channel that yields a JSON object.

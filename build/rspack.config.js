@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);;
 const outputFilename = process.env['CCXT_OUTPUT_FILENAME'] || 'ccxt.browser.js';
 const minimizedFilename = outputFilename.replace (/\.js$/, '.min.js');
 
-// Vendored node_modules (e.g. protobufjs) ship with CRLF and pass through
+// Some vendored node_modules ship with CRLF and pass through
 // verbatim; rewrite the emitted bundle to LF to match git's eol=lf.
 const forceLf = (filename) => (compiler) => compiler.hooks.afterEmit.tap ('forceLf:' + filename, () => {
   const fs = require ('fs');
@@ -57,9 +57,6 @@ const baseConfig = {
     extensionAlias: {
      '.js': [ '.js', '.ts' ],
      '.cjs': ['.cjs', '.cts', '.ts', '.js'],
-    },
-    alias: {
-      "protobufjs/minimal$": require.resolve("protobufjs/minimal"),
     },
     // node's `crypto` module (used synchronously by base/functions/rsa.ts) has no browser
     // equivalent; stub it to an empty module so the bundle builds. rsa() guards on

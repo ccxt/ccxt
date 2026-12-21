@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{ZklinkExchange, ZklinkExchangeBase};
 
 pub struct Apex {
     pub parent: crate::exchanges::apex::Apex,
@@ -111,6 +112,11 @@ impl ExchangeBase for Apex {
     fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         Apex::handle_delta(self, bookside, delta);
     }
+}
+
+impl ZklinkExchangeBase for Apex {
+    fn zklink_exchange(&self) -> &ZklinkExchange { self.parent.zklink_exchange() }
+    fn zklink_exchange_mut(&mut self) -> &mut ZklinkExchange { self.parent.zklink_exchange_mut() }
 }
 
 impl Deref for Apex {

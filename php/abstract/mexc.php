@@ -6,7 +6,7 @@ namespace ccxt\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class mexc extends \ccxt\Exchange {
+abstract class mexc extends \ccxt\base\exchanges\MexcExchange {
     /**
      * @return array<string, mixed>
      */

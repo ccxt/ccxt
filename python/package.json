@@ -179,7 +179,7 @@
     "fast-force-transpileWs-py": "tsx build/transpileWS.ts --multiprocess --force --python",
     "fast-force-transpileWs-php": "tsx build/transpileWS.ts --multiprocess --force --php",
     "vss": "node build/vss",
-    "lint": "node -r ./build/use-typescript6.cjs node_modules/eslint/bin/eslint.js \"ts/src/*.ts\" \"ts/src/base/Exchange.ts\" \"ts/src/base/functions/**/*.ts\" \"ts/src/pro/*.ts\" \"ts/src/prediction/*.ts\" \"ts/src/base/PredictionExchange.ts\" --cache --cache-location .cache/eslintcache --cache-strategy content",
+    "lint": "node -r ./build/use-typescript6.cjs node_modules/eslint/bin/eslint.js \"ts/src/*.ts\" \"ts/src/base/Exchange.ts\" \"ts/src/base/exchanges/**/*.ts\" \"ts/src/base/functions/**/*.ts\" \"ts/src/pro/*.ts\" \"ts/src/prediction/*.ts\" \"ts/src/base/PredictionExchange.ts\" --cache --cache-location .cache/eslintcache --cache-strategy content",
     "check-syntax": "npm run transpile && npm run check-js-syntax && npm run check-python-syntax && npm run check-php-syntax",
     "check-js-syntax": "node -e \"console.log(process.cwd())\" && eslint --version && npm run lint && npm run lint-typed-operands",
     "lint-typed-operands": "node eslint-rules/checks/typed-operands.mjs",
@@ -312,6 +312,7 @@
     "test-order-router-rust//note": "runs against ccxt-common alone, NOT the ti-rust binary: ti-rust links the 180 generated venue wrappers and needs more memory than some machines have. The suite touches only Value and OrderRouter, both in ccxt-common. `npm run ti-rust -- --orderRouterTests` drives the identical checks from the same source in CI.",
     "test-order-router": "npm run test-order-router-ts && npm run test-order-router-js && npm run test-order-router-py && npm run test-order-router-php && npm run test-order-router-cs && npm run test-order-router-go && npm run test-order-router-rust",
     "test-base-rest-ts": "npm run ti-ts  -- --baseTests && npm run test-order-router-ts",
+    "test-market-optimizations": "tsx --test build/tests/test.market-defaults.ts build/tests/test.ir-lowering.ts",
     "test-base-rest-js": "npm run ti-js  -- --baseTests && npm run test-order-router-js",
     "test-base-rest-py": "npm run ti-py  -- --baseTests && npm run test-order-router-py",
     "test-base-rest-php": "npm run ti-php -- --baseTests && npm run test-order-router-php",
@@ -368,7 +369,6 @@
     "open": "^10.2.0",
     "ora": "^9.0.0",
     "piscina": "^4.9.4",
-    "protobufjs": "^7.5.3",
     "rollup": "^2.70.1",
     "rollup-plugin-execute": "1.1.1",
     "tsx": "^4.22.4",
@@ -471,10 +471,10 @@
   },
   "ethereum": "0x26a3CB49578F07000575405a57888681249c35Fd",
   "dependencies": {
-    "@noble/curves": "2.2.0",
-    "@noble/hashes": "2.2.0",
-    "@scure/base": "2.2.0",
-    "@scure/starknet": "2.2.0",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "@scure/base": "2.5.1",
+    "@scure/starknet": "2.5.0",
     "undici": "7.30.2",
     "ws": "8.21.0"
   },
@@ -485,13 +485,5 @@
   "optionalDependencies": {
     "bufferutil": "4.1.0",
     "fflate": "0.8.3"
-  },
-  "peerDependencies": {
-    "protobufjs": "^7.5.3"
-  },
-  "peerDependenciesMeta": {
-    "protobufjs": {
-      "optional": true
-    }
   }
 }

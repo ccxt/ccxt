@@ -22,6 +22,15 @@ public class GateApi extends Exchange
         super(options);
     }
 
+    public CompletableFuture<Map<String, Object>> publicStockGetSymbols (Object... optionalArgs) { return this.callAsync ("publicStockGetSymbols", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicStockGetSymbolsDetail (Object... optionalArgs) { return this.callAsync ("publicStockGetSymbolsDetail", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicStockGetMarketSymbolOrderbook (Object... optionalArgs) { return this.callAsync ("publicStockGetMarketSymbolOrderbook", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicStockGetExchanges (Object... optionalArgs) { return this.callAsync ("publicStockGetExchanges", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicStockGetFeeRate (Object... optionalArgs) { return this.callAsync ("publicStockGetFeeRate", optionalArgs); }
+    public CompletableFuture<List<Object>> publicCrossexGetRuleSymbols (Object... optionalArgs) { return this.callAsync ("publicCrossexGetRuleSymbols", optionalArgs); }
+    public CompletableFuture<List<Object>> publicCrossexGetRuleOpenCapacity (Object... optionalArgs) { return this.callAsync ("publicCrossexGetRuleOpenCapacity", optionalArgs); }
+    public CompletableFuture<List<Object>> publicCrossexGetRuleRiskLimits (Object... optionalArgs) { return this.callAsync ("publicCrossexGetRuleRiskLimits", optionalArgs); }
+    public CompletableFuture<List<Object>> publicCrossexGetTransfersCoin (Object... optionalArgs) { return this.callAsync ("publicCrossexGetTransfersCoin", optionalArgs); }
     public CompletableFuture<List<Object>> publicWalletGetCurrencyChains (Object... optionalArgs) { return this.callAsync ("publicWalletGetCurrencyChains", optionalArgs); }
     public CompletableFuture<List<Object>> publicUnifiedGetCurrencies (Object... optionalArgs) { return this.callAsync ("publicUnifiedGetCurrencies", optionalArgs); }
     public CompletableFuture<Map<String, Object>> publicUnifiedGetHistoryLoanRate (Object... optionalArgs) { return this.callAsync ("publicUnifiedGetHistoryLoanRate", optionalArgs); }
@@ -92,6 +101,74 @@ public class GateApi extends Exchange
     public CompletableFuture<Map<String, Object>> publicLoanGetMultiCollateralLtv (Object... optionalArgs) { return this.callAsync ("publicLoanGetMultiCollateralLtv", optionalArgs); }
     public CompletableFuture<List<Object>> publicLoanGetMultiCollateralFixedRate (Object... optionalArgs) { return this.callAsync ("publicLoanGetMultiCollateralFixedRate", optionalArgs); }
     public CompletableFuture<List<Object>> publicLoanGetMultiCollateralCurrentRate (Object... optionalArgs) { return this.callAsync ("publicLoanGetMultiCollateralCurrentRate", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetUsersAssets (Object... optionalArgs) { return this.callAsync ("privateStockGetUsersAssets", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetOrders (Object... optionalArgs) { return this.callAsync ("privateStockGetOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetOrdersHistory (Object... optionalArgs) { return this.callAsync ("privateStockGetOrdersHistory", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetOrdersDeals (Object... optionalArgs) { return this.callAsync ("privateStockGetOrdersDeals", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetPositions (Object... optionalArgs) { return this.callAsync ("privateStockGetPositions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetTransactions (Object... optionalArgs) { return this.callAsync ("privateStockGetTransactions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockGetUsersBalanceRecords (Object... optionalArgs) { return this.callAsync ("privateStockGetUsersBalanceRecords", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockPostOrders (Object... optionalArgs) { return this.callAsync ("privateStockPostOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockPostPositionsClose (Object... optionalArgs) { return this.callAsync ("privateStockPostPositionsClose", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockPostTransactions (Object... optionalArgs) { return this.callAsync ("privateStockPostTransactions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockPutUsersMarginFeature (Object... optionalArgs) { return this.callAsync ("privateStockPutUsersMarginFeature", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockPutOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateStockPutOrdersOrderId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockDeleteOrders (Object... optionalArgs) { return this.callAsync ("privateStockDeleteOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateStockDeleteOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateStockDeleteOrdersOrderId", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetTransfers (Object... optionalArgs) { return this.callAsync ("privateCrossexGetTransfers", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexGetOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateCrossexGetOrdersOrderId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexGetAccounts (Object... optionalArgs) { return this.callAsync ("privateCrossexGetAccounts", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexGetPositionsLeverage (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPositionsLeverage", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexGetMarginPositionsLeverage (Object... optionalArgs) { return this.callAsync ("privateCrossexGetMarginPositionsLeverage", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexGetPositionsMarginMode (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPositionsMarginMode", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetInterestRate (Object... optionalArgs) { return this.callAsync ("privateCrossexGetInterestRate", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetFee (Object... optionalArgs) { return this.callAsync ("privateCrossexGetFee", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPositions", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetSecurityPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetSecurityPositions", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetMarginPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetMarginPositions", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetAdlRank (Object... optionalArgs) { return this.callAsync ("privateCrossexGetAdlRank", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetOpenOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexGetOpenOrders", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetHistoryOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexGetHistoryOrders", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetHistoryPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetHistoryPositions", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetHistoryMarginPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetHistoryMarginPositions", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetHistoryMarginInterests (Object... optionalArgs) { return this.callAsync ("privateCrossexGetHistoryMarginInterests", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetHistoryTrades (Object... optionalArgs) { return this.callAsync ("privateCrossexGetHistoryTrades", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetAccountBook (Object... optionalArgs) { return this.callAsync ("privateCrossexGetAccountBook", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetCoinDiscountRate (Object... optionalArgs) { return this.callAsync ("privateCrossexGetCoinDiscountRate", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetMarketTickers (Object... optionalArgs) { return this.callAsync ("privateCrossexGetMarketTickers", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexGetMarketFundingInfo (Object... optionalArgs) { return this.callAsync ("privateCrossexGetMarketFundingInfo", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetPredictionRuleSymbols (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionRuleSymbols", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetFundAccounts (Object... optionalArgs) { return this.callAsync ("privateCrossexGetFundAccounts", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetFundAccountBook (Object... optionalArgs) { return this.callAsync ("privateCrossexGetFundAccountBook", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexGetPredictionOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionOrdersOrderId", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetPredictionOpenOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionOpenOrders", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetPredictionHistoryOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionHistoryOrders", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetPredictionHistoryTrades (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionHistoryTrades", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetPredictionPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionPositions", optionalArgs); }
+    /** a JSON object or a JSON array, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateCrossexGetPredictionHistoryPositions (Object... optionalArgs) { return this.callAsync ("privateCrossexGetPredictionHistoryPositions", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostTransfers (Object... optionalArgs) { return this.callAsync ("privateCrossexPostTransfers", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexPostOrders", optionalArgs); }
+    public CompletableFuture<List<Object>> privateCrossexPostBatchCancelOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexPostBatchCancelOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostConvertQuote (Object... optionalArgs) { return this.callAsync ("privateCrossexPostConvertQuote", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostConvertOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexPostConvertOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostPositionsLeverage (Object... optionalArgs) { return this.callAsync ("privateCrossexPostPositionsLeverage", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostMarginPositionsLeverage (Object... optionalArgs) { return this.callAsync ("privateCrossexPostMarginPositionsLeverage", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostPosition (Object... optionalArgs) { return this.callAsync ("privateCrossexPostPosition", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostPositionsMarginMode (Object... optionalArgs) { return this.callAsync ("privateCrossexPostPositionsMarginMode", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostPositionsMargin (Object... optionalArgs) { return this.callAsync ("privateCrossexPostPositionsMargin", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPostPredictionOrders (Object... optionalArgs) { return this.callAsync ("privateCrossexPostPredictionOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPutOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateCrossexPutOrdersOrderId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexPutAccounts (Object... optionalArgs) { return this.callAsync ("privateCrossexPutAccounts", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexDeleteOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateCrossexDeleteOrdersOrderId", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateCrossexDeletePredictionOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateCrossexDeletePredictionOrdersOrderId", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateWithdrawalsPostWithdrawals (Object... optionalArgs) { return this.callAsync ("privateWithdrawalsPostWithdrawals", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateWithdrawalsPostPush (Object... optionalArgs) { return this.callAsync ("privateWithdrawalsPostPush", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateWithdrawalsDeleteWithdrawalsWithdrawalId (Object... optionalArgs) { return this.callAsync ("privateWithdrawalsDeleteWithdrawalsWithdrawalId", optionalArgs); }
@@ -272,6 +349,8 @@ public class GateApi extends Exchange
     public CompletableFuture<Map<String, Object>> privateFuturesPostSettleAutoorderV1ChaseStop (Object... optionalArgs) { return this.callAsync ("privateFuturesPostSettleAutoorderV1ChaseStop", optionalArgs); }
     public CompletableFuture<List<Object>> privateFuturesPostSettleAutoorderV1ChaseStopAll (Object... optionalArgs) { return this.callAsync ("privateFuturesPostSettleAutoorderV1ChaseStopAll", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateFuturesPutSettleOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateFuturesPutSettleOrdersOrderId", optionalArgs); }
+    /** a JSON object or a JSON scalar, so this endpoint keeps Object */
+    public CompletableFuture<Object> privateFuturesPutSettlePriceOrdersAmendOrderId (Object... optionalArgs) { return this.callAsync ("privateFuturesPutSettlePriceOrdersAmendOrderId", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateFuturesPutSettlePriceOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateFuturesPutSettlePriceOrdersOrderId", optionalArgs); }
     public CompletableFuture<List<Object>> privateFuturesDeleteSettleOrders (Object... optionalArgs) { return this.callAsync ("privateFuturesDeleteSettleOrders", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateFuturesDeleteSettleOrdersOrderId (Object... optionalArgs) { return this.callAsync ("privateFuturesDeleteSettleOrdersOrderId", optionalArgs); }
@@ -402,6 +481,7 @@ public class GateApi extends Exchange
     public CompletableFuture<Map<String, Object>> privateRebateGetPartnerDataAggregated (Object... optionalArgs) { return this.callAsync ("privateRebateGetPartnerDataAggregated", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateOtcGetGetUserDefBank (Object... optionalArgs) { return this.callAsync ("privateOtcGetGetUserDefBank", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateOtcGetOrderList (Object... optionalArgs) { return this.callAsync ("privateOtcGetOrderList", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privateOtcGetStableCoinOrderDetail (Object... optionalArgs) { return this.callAsync ("privateOtcGetStableCoinOrderDetail", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateOtcGetStableCoinOrderList (Object... optionalArgs) { return this.callAsync ("privateOtcGetStableCoinOrderList", optionalArgs); }
     public CompletableFuture<Map<String, Object>> privateOtcGetOrderDetail (Object... optionalArgs) { return this.callAsync ("privateOtcGetOrderDetail", optionalArgs); }
     public CompletableFuture<List<Object>> privateOtcGetBankList (Object... optionalArgs) { return this.callAsync ("privateOtcGetBankList", optionalArgs); }
