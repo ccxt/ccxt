@@ -2350,6 +2350,7 @@ export default class gate extends gateRest {
         const candle = channel.startsWith ('kline_');
         const interval = this.safeString (channel.split ('_'), 1, '');
         const result = this.safeDict (message, 'result', {});
+        const failed = (this.safeDict (message, 'error') !== undefined) || (this.safeString (result, 'status') === 'fail');
         const marketId = this.safeString (result, 's', '');
         const ids = this.safeList (message, 'payload', [ marketId ]);
         // CrossEx echoes the payload instead of the request id on unsubscribe.
@@ -2367,6 +2368,18 @@ export default class gate extends gateRest {
                 prefix = 'candles:' + interval;
             }
             const hash = prefix + ':' + symbol;
+            if (failed) {
+                // CrossEx refusals have no request id. Only reject the named subscription.
+                const failedHash = (event === 'unsubscribe') ? ('unsubscribe:' + hash) : hash;
+                if (!(failedHash in client.subscriptions) && !(failedHash in client.futures)) {
+                    continue;
+                }
+                if (failedHash in client.subscriptions) {
+                    delete client.subscriptions[failedHash];
+                }
+                client.reject (new ExchangeError (this.json (message)), failedHash);
+                continue;
+            }
             if (event === 'unsubscribe') {
                 const unsubHash = 'unsubscribe:' + hash;
                 const subscription = this.safeDict (client.subscriptions, unsubHash);
@@ -2509,14 +2522,14 @@ export default class gate extends gateRest {
         //        ]
         //    }
         //
-        if (this.handleErrorMessage (client, message) === true) {
-            return;
-        }
-        const event = this.safeString (message, 'event');
         if (client.url === this.safeString (this.urls['api'], 'stockWs')) {
             this.handleStockMessage (client, message);
             return;
         }
+        if (this.handleErrorMessage (client, message) === true) {
+            return;
+        }
+        const event = this.safeString (message, 'event');
         if (event === 'subscribe') {
             this.handleSubscriptionStatus (client, message);
             return;

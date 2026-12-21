@@ -156,6 +156,13 @@
                     {
                         "channel": "ticker",
                         "event": "subscribe",
+                        "payload": ["US_STOCK_AAPL_USDT"],
+                        "error": { "code": 1000119, "message": "Subscription refused" },
+                        "result": { "status": "fail" }
+                    },
+                    {
+                        "channel": "ticker",
+                        "event": "subscribe",
                         "payload": [
                             "US_ETF_BTC_USDT"
                         ],

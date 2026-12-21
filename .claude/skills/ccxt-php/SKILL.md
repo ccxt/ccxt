@@ -873,6 +873,8 @@ print_r($exchange->rateLimit);  // Milliseconds between requests
 
 ## Common Pitfalls
 
+On Gate, `fetchClosedOrders` and `fetchCanceledAndClosedOrders` include cancellations. Check the filled amount even when the status is `canceled`.
+
 ### Forgetting Timezone Setting
 ```php
 // Wrong - will cause errors

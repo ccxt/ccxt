@@ -727,6 +727,8 @@ Set only one of `HttpProxy` / `HttpsProxy` / `SocksProxy` at a time.
 
 ## Common Pitfalls
 
+On Gate, `FetchClosedOrders` and `FetchCanceledAndClosedOrders` include cancellations. Check the filled amount even when the status is `canceled`.
+
 ### Old-style API from other CCXT ports
 ```go
 // Wrong - these packages and call shapes do not exist

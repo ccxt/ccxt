@@ -1142,6 +1142,8 @@ length and charset, so whatever you pass in `orderParams` travels untouched.
 
 ## Common Pitfalls
 
+On Gate, `fetch_closed_orders` and `fetch_canceled_and_closed_orders` include cancellations. Check the filled amount even when the status is `canceled`.
+
 ### Not loading markets first
 
 ```rust

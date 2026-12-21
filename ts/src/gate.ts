@@ -119,6 +119,7 @@ export default class gate extends Exchange {
                 'fetchBorrowInterest': true,
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
+                'fetchCanceledAndClosedOrders': true,
                 'fetchCanceledOrders': true,
                 'fetchClosedOrders': true,
                 'fetchCrossBorrowRate': false,
@@ -5643,7 +5644,7 @@ export default class gate extends Exchange {
             'poc': 'rejected',
             'fok': 'canceled',
             'stp': 'canceled',
-            'auto_deleveraged': 'canceled',
+            'auto_deleveraged': 'closed',
             'reduce_only': 'canceled',
             'position_closed': 'canceled',
             'reduce_out': 'canceled',
@@ -6169,7 +6170,7 @@ export default class gate extends Exchange {
     /**
      * @method
      * @name gate#fetchClosedOrders
-     * @description fetches information on multiple closed orders made by the user
+     * @description fetch Gate's finished history, including canceled and partially filled orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list
@@ -6193,8 +6194,29 @@ export default class gate extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async fetchClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        const orders = await this.fetchFinishedOrders ('fetchClosedOrders', symbol, since, limit, params);
-        return this.filterBy (orders, 'status', 'closed') as Order[];
+        return await this.fetchFinishedOrders ('fetchClosedOrders', symbol, since, limit, params);
+    }
+
+    /**
+     * @method
+     * @name gate#fetchCanceledAndClosedOrders
+     * @description fetch filled and canceled orders together
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest order timestamp in milliseconds
+     * @param {int} [limit] maximum number of finished orders to search
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] fetch trigger orders
+     * @param {int} [params.until] latest order timestamp in milliseconds
+     * @param {bool} [params.historical] use perpetual order history by time range
+     * @param {bool} [params.paginate] paginate results
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */
+    override async fetchCanceledAndClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        return await this.fetchFinishedOrders ('fetchCanceledAndClosedOrders', symbol, since, limit, params);
     }
 
     /**
@@ -6217,7 +6239,8 @@ export default class gate extends Exchange {
      */
     override async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         const orders = await this.fetchFinishedOrders ('fetchCanceledOrders', symbol, since, limit, params);
-        return this.filterBy (orders, 'status', 'canceled') as Order[];
+        const canceled = this.filterBy (orders, 'status', 'canceled') as Order[];
+        return this.filterByLimit (canceled, limit, 'timestamp', since !== undefined) as Order[];
     }
 
     /**
@@ -6231,11 +6254,10 @@ export default class gate extends Exchange {
         await this.loadUnifiedStatus ();
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (orderParams, method, 'paginate', false);
         if (paginate) {
-            // see https://github.com/ccxt/ccxt/issues/22825
-            if (method === 'fetchCanceledOrders') {
-                return await this.fetchPaginatedCallDynamic ('fetchCanceledOrders', symbol, since, limit, paramsPaginate) as Order[];
-            }
-            return await this.fetchPaginatedCallDynamic ('fetchClosedOrders', symbol, since, limit, paramsPaginate) as Order[];
+            // Advance on every finished order, even when a page contains no cancellations.
+            const pageParams = this.extend (paramsPaginate, { 'paginate': false });
+            const historyLimit = (method === 'fetchCanceledOrders') ? undefined : limit;
+            return await this.fetchPaginatedCallDynamic ('fetchCanceledAndClosedOrders', symbol, since, historyLimit, pageParams) as Order[];
         }
         const until = this.safeInteger (paramsPaginate, 'until');
         let market: Market = undefined;

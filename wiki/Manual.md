@@ -5230,6 +5230,7 @@ Most of the time you can query orders by an id or by a symbol, though not all ex
 
 The list of methods for querying orders consists of the following:
 
+- `fetchCanceledAndClosedOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchCanceledOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchClosedOrder (id, symbol = undefined, params = {})`
 - `fetchClosedOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
@@ -5237,6 +5238,8 @@ The list of methods for querying orders consists of the following:
 - `fetchOpenOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchOrder (id, symbol = undefined, params = {})`
 - `fetchOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
+
+On Gate, both `fetchClosedOrders` and `fetchCanceledAndClosedOrders` return finished orders, including cancellations. Check `status` for the outcome and `filled` for the executed amount. A canceled order can have partial fills.
 
 Note that the naming of those methods indicates if the method returns a single order or multiple orders (an array/list of orders). The `fetchOrder()` method requires a mandatory order id argument (a string). Some exchanges also require a symbol to fetch an order by id, where order ids can intersect with various trading pairs. Also, note that all other methods above return an array (a list) of orders. Most of them will require a symbol argument as well, however, some exchanges allow querying with a symbol unspecified (meaning *all symbols*).
 

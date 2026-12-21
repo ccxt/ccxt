@@ -648,6 +648,8 @@ exchange.socksProxy = "socks://your-proxy-host:port";
 
 ## Common Pitfalls
 
+On Gate, `fetchClosedOrders` and `fetchCanceledAndClosedOrders` include cancellations. Check the filled amount even when the status is `canceled`.
+
 ### Typed vs Untyped Methods
 ```java
 // Typed (recommended) - use concrete exchange class
