@@ -5735,7 +5735,7 @@ public class BaseExchange implements SharedExchangeSurface {
             this.setSandboxMode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if ((((Boolean.TRUE.equals(this.safeBool(userConfig, "sandbox", false)))) || ((Boolean.TRUE.equals(this.safeBool(userConfig, "testnet", false)))))) {
+        if (((Boolean.TRUE.equals(this.safeBool(userConfig, "sandbox", false))) || (Boolean.TRUE.equals(this.safeBool(userConfig, "testnet", false))))) {
             this.setSandboxMode(true);
         }
     }

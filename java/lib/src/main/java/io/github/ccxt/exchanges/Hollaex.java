@@ -290,6 +290,11 @@ public class Hollaex extends HollaexApi {
             String networkId = ((networkIds) == null || (j) < 0 || (j) >= (networkIds).size() ? null : (networkIds).get(j));
             Map<String, Object> networkEntry = this.safeDict(rawNetworks, networkId, null);
             String networkCode = this.networkIdToCode(networkId, code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            Double networkFee = null;
+            if (java.util.Objects.equals(this.safeString(networkEntry, "symbol"), id)) {
+                networkFee = this.safeNumber(networkEntry, "value", null);
+            }
             if (((networkCode) != null)) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("id", networkId);
@@ -297,7 +302,7 @@ public class Hollaex extends HollaexApi {
                 _m0.put("active", this.safeBool(networkEntry, "active", null));
                 _m0.put("deposit", null);
                 _m0.put("withdraw", null);
-                _m0.put("fee", this.safeNumber(networkEntry, "value", null));
+                _m0.put("fee", networkFee);
                 _m0.put("precision", null);
                 Map<String, Object> _m1 = new HashMap<String, Object>();
                 Map<String, Object> _m2 = new HashMap<String, Object>();
@@ -1795,7 +1800,10 @@ public class Hollaex extends HollaexApi {
                     throw new ArgumentsRequired((this.id + " requires a networkCode argument"));
                 }
                 String networkCodeUpper = (networkCode).toUpperCase();
-                Double withdrawalFee = this.safeNumber(value, "value", null);
+                Double withdrawalFee = null;
+                if (java.util.Objects.equals(currencyId, this.safeString(fee, "symbol"))) {
+                    withdrawalFee = this.safeNumber(value, "value", null);
+                }
                 Map<String, Object> _m3 = new HashMap<String, Object>();
                 _m3.put("deposit", null);
                 _m3.put("withdraw", withdrawalFee);
