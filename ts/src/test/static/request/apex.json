@@ -198,6 +198,20 @@
                     "BTC/USDT:USDT"
                 ],
                 "output": null
+            },
+            {
+                "description": "bounded trades use the largest recent-trades page",
+                "method": "fetchTrades",
+                "url": "https://omni.apex.exchange/api/v3/trades?symbol=BTCUSDT&limit=500",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796383100448,
+                    2,
+                    {
+                        "until": 1796383100687
+                    }
+                ],
+                "output": null
             }
         ],
         "fetchFundingRate": [
