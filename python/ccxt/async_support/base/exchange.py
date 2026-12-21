@@ -566,7 +566,7 @@ class BaseExchange(SyncExchange):
         self.open()  # ensure self.asyncio_loop is set
         self.clients = self.clients or {}
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
-        if url not in self.clients or self.clients[url].close_task:
+        if url not in self.clients or self.clients[url].error:
             on_message = self.route_message
             on_error = self.on_error
             on_close = self.on_close
@@ -659,7 +659,7 @@ class BaseExchange(SyncExchange):
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
-                    if client.close_task or self.clients.get(url) is not client:
+                    if client.error or self.clients.get(url) is not client:
                         return
                     try:
                         await client.send(message)
@@ -704,7 +704,7 @@ class BaseExchange(SyncExchange):
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
-                    if client.close_task or self.clients.get(url) is not client:
+                    if client.error or self.clients.get(url) is not client:
                         return
                     try:
                         await client.send(message)
@@ -733,13 +733,11 @@ class BaseExchange(SyncExchange):
         connected.add_done_callback(lambda _: ready.set())
         await ready.wait()
         connected.result()
-        if client.close_task or self.clients.get(url) is not client:
-            raise ConnectionError('Cannot Send Message: Connection closed before send')
         if self.enableRateLimit:
             options = self.safe_value(self.options, 'ws')
             await client.throttle(self.safe_value(options, 'cost', 1))
-            if client.close_task or self.clients.get(url) is not client:
-                raise ConnectionError('Cannot Send Message: Connection closed before send')
+        if client.error or self.clients.get(url) is not client:
+            raise ConnectionError('Cannot Send Message: Connection closed before send')
         await client.send(message)
 
     def on_connected(self, client, message=None):
@@ -753,6 +751,8 @@ class BaseExchange(SyncExchange):
     def on_error(self, client, error):
         if self.clients.get(client.url) is not client:
             return
+        if client.error:
+            del self.clients[client.url]
         # only genuine dial failures feed the per-url exponential backoff so
         # that fresh clients against a dead endpoint do not hammer it at
         # full rate, first dials used to bypass the reconnect backoff
@@ -763,8 +763,6 @@ class BaseExchange(SyncExchange):
         # producing test timeouts instead of noise reduction.
         # Retry-After from the failed handshake response sets the floor
         if not getattr(client, 'dial_failed', False):
-            if client.url in self.clients and self.clients[client.url].error:
-                del self.clients[client.url]
             return
         client.dial_failed = False
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
@@ -778,8 +776,6 @@ class BaseExchange(SyncExchange):
             'attempts': attempts,
             'until': self.milliseconds() + int(delay * 1000),
         }
-        if client.url in self.clients and self.clients[client.url].error:
-            del self.clients[client.url]
 
     def ws_dial_delay(self, url):
         # seconds to wait before the next dial to the given url, 0 when clear

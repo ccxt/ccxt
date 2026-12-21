@@ -5,7 +5,7 @@ import sys
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 sys.path.append(root)
 
-from ccxt import ExchangeError, InvalidNonce, NetworkError  # noqa: F402
+from ccxt import ExchangeClosedByUser, ExchangeError, InvalidNonce, NetworkError  # noqa: F402
 from ccxt.async_support.base.ws.client import Client  # noqa: F402
 
 # ----------------------------------------------------------------------------
@@ -180,6 +180,7 @@ async def test_ws_client_reset():
     await test_reset_preserves_the_original_exception_type()
     await test_reset_with_an_unserializable_payload()
     await test_close_during_handshake()
+    await test_teardown_idempotency_and_preset_error()
 
 
 async def test_close_during_handshake():
@@ -204,6 +205,48 @@ async def test_close_during_handshake():
     transport.close.assert_awaited_once()
     client.on_connected_callback.assert_not_called()
     assert not client.isConnected
+    assert isinstance(client.error, ExchangeClosedByUser)
+    assert client.open_task is None
+    assert isinstance(client.connected.exception(), ExchangeClosedByUser)
+
+
+async def test_teardown_idempotency_and_preset_error():
+    from unittest.mock import AsyncMock, Mock
+
+    # on_close must not fire a second time or after on_error (p2b/hollaex)
+    on_close_cb = Mock()
+    client = Client('ws://example.invalid', noop, noop, on_close_cb, noop, {'asyncio_loop': asyncio.get_running_loop()})
+    client.on_close(1001)
+    client.on_close(1006)
+    on_close_cb.assert_called_once_with(client, 1001)
+    errored_cb = Mock()
+    errored = Client('ws://example.invalid', noop, noop, errored_cb, noop, {'asyncio_loop': asyncio.get_running_loop()})
+    errored.on_error(NetworkError('boom'))
+    errored.on_close(1006)
+    errored_cb.assert_not_called()
+    await asyncio.sleep(0)
+
+    # preset client.error (load_order_book path) must still cancel a pending dial
+    started = asyncio.Event()
+    transport = Mock(closed=False, close=AsyncMock())
+
+    async def dial(session):
+        started.set()
+        try:
+            await asyncio.Future()
+        except asyncio.CancelledError:
+            return transport
+
+    preset = make_client()
+    preset.create_connection = dial
+    preset.connect(None)
+    await asyncio.wait_for(started.wait(), 1)
+    original = ExchangeError('snapshot failed')
+    preset.error = original
+    await asyncio.wait_for(asyncio.gather(preset.close(), preset.close()), 1)
+    transport.close.assert_awaited_once()
+    assert preset.error is original
+    assert preset.open_task is None
 
 
 if __name__ == '__main__':
