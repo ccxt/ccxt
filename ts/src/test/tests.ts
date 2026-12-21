@@ -3761,20 +3761,21 @@ class testMainClass {
             { 'symbol': 'BTC/USD:USD', 'type': 'market', 'params': { 'reduceOnly': true, 'postOnly': true } },
             { 'symbol': 'BTC/USD:USD', 'type': 'market', 'params': { 'reduceOnly': true, 'timeInForce': 'PO' } },
             { 'symbol': 'BTC/USD:USD', 'type': 'market', 'params': { 'reduceOnly': true, 'preview': true } },
+            { 'symbol': 'BTC/USD:USD', 'type': 'market', 'params': { 'reduceOnly': true, 'preview': false, 'test': true } },
+            { 'symbol': 'BTC/USD:USD', 'type': 'market', 'params': { 'reduceOnly': true, 'postOnly': false, 'post_only': true } },
             { 'symbol': 'BTC/USD:USD', 'type': 'market', 'params': { 'reduceOnly': true }, 'missingAmount': true },
         ];
         for (let i = 0; i < reduceOnlyCases.length; i++) {
             const reduceOnlyCase = reduceOnlyCases[i];
             const caseParams = exchange.safeDict (reduceOnlyCase, 'params', {});
             const missingAmount = exchange.safeBool (reduceOnlyCase, 'missingAmount', false);
-            if (missingAmount && (isSync () || (this.lang === 'PHP') || (this.lang === 'C#'))) {
-                // php/c# createOrder types amount as non-nullable, and callExchangeMethodDynamically is async-only
-                continue;
-            }
             let isNotSupported = false;
             let errorMessage = '';
             try {
-                if (missingAmount) {
+                if (missingAmount && (isSync () || (this.lang === 'PHP') || (this.lang === 'C#') || (this.lang === 'GO') || (this.lang === 'RUST'))) {
+                    // Non-nullable amount and sync ports: exercise the same size guard with zero.
+                    await exchange.createOrder ('BTC/USD:USD', 'market', 'sell', 0, undefined, caseParams);
+                } else if (missingAmount) {
                     await callExchangeMethodDynamically (exchange, 'createOrder', [ exchange.safeString (reduceOnlyCase, 'symbol'), exchange.safeString (reduceOnlyCase, 'type'), 'sell', undefined, undefined, caseParams ]);
                 } else {
                     await exchange.createOrder (exchange.safeString (reduceOnlyCase, 'symbol') as string, exchange.safeString (reduceOnlyCase, 'type') as string, 'sell', 1, exchange.safeNumber (reduceOnlyCase, 'price'), caseParams);

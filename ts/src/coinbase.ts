@@ -3174,19 +3174,20 @@ export default class coinbase extends Exchange {
             if ((type !== 'market') || (reduceOnlyTrigger !== undefined) || reduceOnlyConditional) {
                 throw new NotSupported (this.id + ' createOrder() reduceOnly supports plain market orders only, coinbase reduces positions with a market close_position order');
             }
-            const reduceOnlyPostOnly = this.safeBool2 (params, 'postOnly', 'post_only', false);
+            const reduceOnlyPostOnly = this.safeBool (params, 'postOnly', false) || this.safeBool (params, 'post_only', false);
             if (reduceOnlyPostOnly || (this.safeString (params, 'timeInForce') === 'PO')) {
                 throw new NotSupported (this.id + ' createOrder() reduceOnly does not support postOnly orders');
             }
-            const reduceOnlyPreview = this.safeBool2 (params, 'preview', 'test', false);
-            if (reduceOnlyPreview) {
+            if (this.safeBool (params, 'preview', false) || this.safeBool (params, 'test', false)) {
                 throw new NotSupported (this.id + ' createOrder() reduceOnly does not support preview orders');
             }
-            if (amount === undefined) {
+            const closeOptions = this.omit (params, [ 'reduceOnly', 'timeInForce', 'postOnly', 'post_only', 'marginMode', 'preview', 'test', 'cost', 'end_time', 'stopDirection', 'stop_direction' ]);
+            const paramsClose = this.extend (closeOptions, { 'size': amount });
+            const size = this.safeNumber (paramsClose, 'size');
+            if ((size === undefined) || (size <= 0)) {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires an amount argument for reduceOnly orders, use closePosition() to close the whole position');
             }
-            const paramsClose = this.omit (params, [ 'reduceOnly', 'timeInForce', 'postOnly', 'post_only', 'marginMode', 'preview', 'test', 'cost', 'end_time', 'stopDirection', 'stop_direction' ]);
-            return await this.closePosition (symbol, side, this.extend (paramsClose, { 'size': amount }));
+            return await this.closePosition (symbol, side, paramsClose);
         }
         let paramsMarketBuy: NullableDict = undefined;
         const triggerPrice = this.safeNumberN (params, [ 'stopPrice', 'stop_price', 'triggerPrice' ]);
@@ -5006,8 +5007,11 @@ export default class coinbase extends Exchange {
             'product_id': market['id'],
             'client_order_id': clientOrderId,
         };
-        const size = this.safeString (params, 'size');
-        if (size !== undefined) {
+        if ('size' in params) {
+            const size = this.safeString (params, 'size');
+            if (size === undefined) {
+                throw new ArgumentsRequired (this.id + ' closePosition() requires a valid size when specified');
+            }
             request['size'] = this.amountToPrecision (symbol, size);
         }
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_order_id', 'size' ]);
