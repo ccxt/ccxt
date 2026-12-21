@@ -1865,7 +1865,84 @@
                         }
                     ]
                 ]
+            },
+            {
+                "description": "watchMyTrades uses the partial fill price and quantity instead of the cumulative order values",
+                "input": ["BTC/USD"],
+                "url": "wss://api.alpaca.markets/stream",
+                "messages": [
+                    {
+                        "stream": "authorization",
+                        "data": {
+                            "action": "authenticate",
+                            "status": "authorized"
+                        }
+                    },
+                    {
+                        "stream": "trade_updates",
+                        "data": {
+                            "event": "partial_fill",
+                            "timestamp": "2026-09-18T13:25:00.123456Z",
+                            "execution_id": "4e8ac8b5-634f-44bc-883d-650341be2a39",
+                            "price": "60000",
+                            "qty": "0.002",
+                            "order": {
+                                "id": "2ae02982-0514-4d90-9231-69e460bd9bd9",
+                                "symbol": "BTC/USD",
+                                "type": "limit",
+                                "order_type": "limit",
+                                "side": "buy",
+                                "limit_price": "60000",
+                                "qty": "0.01",
+                                "filled_qty": "0.004",
+                                "filled_avg_price": "59900",
+                                "filled_at": null,
+                                "status": "partially_filled"
+                            }
+                        }
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "4e8ac8b5-634f-44bc-883d-650341be2a39",
+                        "info": {
+                            "event": "partial_fill",
+                            "timestamp": "2026-09-18T13:25:00.123456Z",
+                            "execution_id": "4e8ac8b5-634f-44bc-883d-650341be2a39",
+                            "price": "60000",
+                            "qty": "0.002",
+                            "order": {
+                                "id": "2ae02982-0514-4d90-9231-69e460bd9bd9",
+                                "symbol": "BTC/USD",
+                                "type": "limit",
+                                "order_type": "limit",
+                                "side": "buy",
+                                "limit_price": "60000",
+                                "qty": "0.01",
+                                "filled_qty": "0.004",
+                                "filled_avg_price": "59900",
+                                "filled_at": null,
+                                "status": "partially_filled"
+                            }
+                        },
+                        "timestamp": 1789737900123,
+                        "datetime": "2026-09-18T13:25:00.123Z",
+                        "symbol": "BTC/USD",
+                        "order": "2ae02982-0514-4d90-9231-69e460bd9bd9",
+                        "type": "limit",
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 60000,
+                        "amount": 0.002,
+                        "cost": 120,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
             }
         ]
-  }
+    }
 }

@@ -385,7 +385,7 @@ export default class alpaca extends alpacaRest {
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
         }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
     /**
