@@ -225,6 +225,9 @@ export default class raydium extends Exchange {
             'precisionMode': DECIMAL_PLACES,
             'options': {
                 'defaultType': 'spot',
+                'headers': {
+                    'User-Agent': 'ccxt-raydium-test/1.0',
+                },
                 'builderFee': true,
                 'referrerBps': 10,
                 'builder': 'GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A',
@@ -2972,7 +2975,7 @@ export default class raydium extends Exchange {
      * @see https://docs.raydium.io/api-reference/route-api-v2/overview.md
      * @see https://solana.com/docs/rpc/http/sendtransaction
      * @param {string} id quote id returned by fetchConvertQuote
-     * @param {string} fromCode currency code or mint address converted from; SOL selects native SOL and WSOL selects wrapped SOL
+     * @param {string} fromCode currency code or mint address converted from; SOL selects native SOL, while WSOL can use an existing token account or wrap native SOL
      * @param {string} toCode currency code or mint address converted to; SOL selects native SOL and WSOL selects wrapped SOL
      * @param {float} [amount] amount specified for the quote
      * @param {object} [params] exchange-specific parameters
@@ -2980,9 +2983,9 @@ export default class raydium extends Exchange {
      * @param {string} [params.signedTransaction] base64-encoded transaction signed by the wallet; built and signed internally when the privateKey credential is configured
      * @param {string} [params.wallet] wallet public key that signed the transaction; defaults to the walletAddress credential
      * @param {string} [params.owner] alias for wallet
-     * @param {boolean} [params.wrapSol] wrap native SOL for the input when signing internally, defaults to true for SOL or the wrapped SOL mint address and false otherwise
+     * @param {boolean} [params.wrapSol] wrap native SOL when building internally; defaults to true for SOL or for the wrapped SOL mint without an inputAccount, false otherwise
      * @param {boolean} [params.unwrapSol] unwrap SOL output when signing internally, default true when toCode is SOL
-     * @param {string} [params.inputAccount] source token account when building internally
+     * @param {string} [params.inputAccount] source token account when building internally; required for non-SOL input tokens
      * @param {string} [params.outputAccount] destination token account when building internally
      * @param {string} [params.referrerWallet] override the referral recipient when building internally
      * @returns {object} a [conversion structure](https://docs.ccxt.com/#/?id=conversion-structure) with the submitted signature
@@ -3022,13 +3025,18 @@ export default class raydium extends Exchange {
         }
         let transaction = signedTransaction;
         if (signedTransaction === undefined) {
-            const wrapSol = this.safeBool (params, 'wrapSol', (fromCode === 'SOL' || fromCode === 'So11111111111111111111111111111111111111112'));
+            const inputAccount = this.safeString (params, 'inputAccount');
+            const isWrappedSol = (fromCurrencyId === 'So11111111111111111111111111111111111111112');
+            if (!isWrappedSol && inputAccount === undefined) {
+                throw new ArgumentsRequired (this.id + ' createConvertTrade() requires params.inputAccount for non-SOL input tokens when building a transaction');
+            }
+            const wrapSolDefault = isWrappedSol && ((fromCode === 'SOL') || (inputAccount === undefined));
+            const wrapSol = this.safeBool (params, 'wrapSol', wrapSolDefault);
             const buildParams: Dict = { 'swapResponse': swapResponse, 'wallet': wallet, 'wrapSol': wrapSol };
             const unwrapSol = this.safeBool (params, 'unwrapSol', (toCode === 'SOL'));
             if (unwrapSol) {
                 buildParams['unwrapSol'] = true;
             }
-            const inputAccount = this.safeString (params, 'inputAccount');
             if (inputAccount !== undefined) {
                 buildParams['inputAccount'] = inputAccount;
             }
@@ -4528,6 +4536,30 @@ export default class raydium extends Exchange {
         return data;
     }
 
+    override setHeaders (headers: Dict): Dict {
+        const optionHeaders = this.safeDict (this.options, 'headers', {});
+        let userAgent = this.safeString (optionHeaders, 'User-Agent');
+        const customKeys = Object.keys (this.headers);
+        for (let i = 0; i < customKeys.length; i++) {
+            const key = customKeys[i];
+            if (key.toLowerCase () === 'user-agent') {
+                userAgent = this.safeString (this.headers, key);
+            }
+        }
+        const result = this.extend ({}, headers);
+        if (userAgent !== undefined) {
+            const keys = Object.keys (result);
+            for (let i = 0; i < keys.length; i++) {
+                const key = keys[i];
+                if (key.toLowerCase () === 'user-agent') {
+                    delete result[key];
+                }
+            }
+            result['User-Agent'] = userAgent;
+        }
+        return result;
+    }
+
     override sign (path: string, api: string[] = [ 'apiV3' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         const baseUrl = this.safeString (this.urls['api'], apiName);
@@ -4537,7 +4569,7 @@ export default class raydium extends Exchange {
         const url = baseUrl + '/' + this.implodeParams (path, params);
         const pathParams: string[] = this.extractParams (path);
         const requestParams: Dict = this.extend ({}, this.omit (params, pathParams));
-        const requestHeaders: Dict = { 'Accept': 'application/json' };
+        const requestHeaders: Dict = this.setHeaders ({ 'Accept': 'application/json' });
         let requestBody: any = undefined;
         if ((apiName === 'launchForum' && path === 'comment') || (apiName === 'launchMint' && path === 'create/mint-info')) {
             const rayToken = this.safeString (requestParams, 'rayToken', this.safeString (this.options, 'rayToken'));

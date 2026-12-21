@@ -689,6 +689,125 @@
         ],
         "createConvertTrade": [
             {
+                "description": "createConvertTrade wraps native SOL for WSOL input without a token account",
+                "method": "createConvertTrade",
+                "url": "https://transaction-v1.raydium.io/transaction/swap-base-in",
+                "input": [
+                    "quote", "WSOL", "RAY", 0.001,
+                    {
+                        "wallet": "test-wallet",
+                        "swapResponse": {
+                            "id": "quote",
+                            "data": {
+                                "inputMint": "So11111111111111111111111111111111111111112",
+                                "outputMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+                                "inputAmount": "1000000",
+                                "outputAmount": "1000000",
+                                "swapType": "BaseIn"
+                            }
+                        }
+                    }
+                ],
+                "output": {
+                    "wallet": "test-wallet",
+                    "swapResponse": {
+                        "id": "quote",
+                        "data": {
+                            "inputMint": "So11111111111111111111111111111111111111112",
+                            "outputMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+                            "inputAmount": "1000000",
+                            "outputAmount": "1000000",
+                            "swapType": "BaseIn"
+                        }
+                    },
+                    "wrapSol": true,
+                    "txVersion": "V0",
+                    "computeUnitPriceMicroLamports": "0",
+                    "referrerWallet": "GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A"
+                }
+            },
+            {
+                "description": "createConvertTrade spends an existing WSOL input account",
+                "method": "createConvertTrade",
+                "url": "https://transaction-v1.raydium.io/transaction/swap-base-in",
+                "input": [
+                    "quote", "WSOL", "RAY", 0.001,
+                    {
+                        "wallet": "test-wallet",
+                        "inputAccount": "test-input-account",
+                        "swapResponse": {
+                            "id": "quote",
+                            "data": {
+                                "inputMint": "So11111111111111111111111111111111111111112",
+                                "outputMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+                                "inputAmount": "1000000",
+                                "outputAmount": "1000000",
+                                "swapType": "BaseIn"
+                            }
+                        }
+                    }
+                ],
+                "output": {
+                    "wallet": "test-wallet",
+                    "inputAccount": "test-input-account",
+                    "swapResponse": {
+                        "id": "quote",
+                        "data": {
+                            "inputMint": "So11111111111111111111111111111111111111112",
+                            "outputMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+                            "inputAmount": "1000000",
+                            "outputAmount": "1000000",
+                            "swapType": "BaseIn"
+                        }
+                    },
+                    "wrapSol": false,
+                    "txVersion": "V0",
+                    "computeUnitPriceMicroLamports": "0",
+                    "referrerWallet": "GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A"
+                }
+            },
+            {
+                "description": "createConvertTrade preserves an explicit wrapSol override",
+                "method": "createConvertTrade",
+                "url": "https://transaction-v1.raydium.io/transaction/swap-base-in",
+                "input": [
+                    "quote", "WSOL", "RAY", 0.001,
+                    {
+                        "wallet": "test-wallet",
+                        "inputAccount": "test-input-account",
+                        "wrapSol": true,
+                        "swapResponse": {
+                            "id": "quote",
+                            "data": {
+                                "inputMint": "So11111111111111111111111111111111111111112",
+                                "outputMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+                                "inputAmount": "1000000",
+                                "outputAmount": "1000000",
+                                "swapType": "BaseIn"
+                            }
+                        }
+                    }
+                ],
+                "output": {
+                    "wallet": "test-wallet",
+                    "inputAccount": "test-input-account",
+                    "swapResponse": {
+                        "id": "quote",
+                        "data": {
+                            "inputMint": "So11111111111111111111111111111111111111112",
+                            "outputMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+                            "inputAmount": "1000000",
+                            "outputAmount": "1000000",
+                            "swapType": "BaseIn"
+                        }
+                    },
+                    "wrapSol": true,
+                    "txVersion": "V0",
+                    "computeUnitPriceMicroLamports": "0",
+                    "referrerWallet": "GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A"
+                }
+            },
+            {
                 "description": "createConvertTrade broadcasts the signed swap transaction over Solana JSON-RPC, quote and unsigned transaction captured live from the mainnet route API",
                 "method": "createConvertTrade",
                 "url": "https://api.mainnet-beta.solana.com/",

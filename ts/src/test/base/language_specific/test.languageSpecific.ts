@@ -20,6 +20,8 @@ import testOptionTypes from './test.optionTypes.js';
 import testValidateServerSsl from './test.validateServerSsl.js';
 import testLiquidityUnsupported from './test.liquidityUnsupported.js';
 import testUndiciBody from './test.undiciBody.js';
+import testRaydiumUserAgent from './test.raydiumUserAgent.js';
+import testRaydiumConvertTrade from './test.raydiumConvertTrade.js';
 // todo: import testConfig from './test.config.js';
 // import './test.time.js' :todo
 
@@ -40,6 +42,8 @@ async function testLanguageSpecific () {
     await testValidateServerSsl ();
     await testLiquidityUnsupported ();
     await testUndiciBody ();
+    await testRaydiumUserAgent ();
+    await testRaydiumConvertTrade ();
     // testConfig ();
 }
 

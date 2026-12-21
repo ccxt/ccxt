@@ -1187,6 +1187,10 @@ This classification does not establish ownership of underlying shares or add sup
 
 Raydium's `buildConversionTransaction({ swapResponse: quote.info, wallet: walletAddress })` builds unsigned token conversion transactions from `fetchConvertQuote`. The helper does not sign or submit transactions.
 
+When `createConvertTrade` builds a transaction internally, SOL and WSOL inputs without `params.inputAccount` wrap native SOL by default. For WSOL with an input account, wrapping defaults to false; `params.wrapSol` overrides either default. Non-SOL input tokens require `params.inputAccount`. These requirements do not apply to a caller-signed transaction.
+
+Raydium configures a non-browser `User-Agent` in `options.headers` for requests, including Solana RPC broadcasts. Override it with `options.headers['User-Agent']` or the exchange's top-level `headers` constructor option; the latter takes precedence. Browsers control this header and may ignore the configured value.
+
 Raydium's default `fetchMarkets()` includes spot pools and public linear perpetual swap markets. Use `fetchMarkets({ type: 'pool' })` for spot pools only, `type: 'launchlab'` for LaunchLab mints, `type: 'swap'` for swaps only, or `type: 'all'` for all three sources. Sandbox default discovery includes pools only; requesting swaps explicitly is unsupported in sandbox.
 
 `fetchSwapMarkets()` returns normalized swap markets such as `SOL/USDC:USDC`, retaining the exchange ID `PERP_SOL_USDC` and raw statistics in `info`. The statistics endpoint does not provide contract sizes, trading precision, limits, fees, or active status; these remain undefined rather than inferred.
