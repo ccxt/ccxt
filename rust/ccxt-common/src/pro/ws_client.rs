@@ -18,7 +18,7 @@
 //! held across `.await`) and its own unbounded inbound `Message` channel.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, RwLock};
 
 use futures::{SinkExt, StreamExt};
@@ -28,6 +28,9 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::Value;
 use crate::value::{Dict, List};
 use crate::pro::cache::OhlcvTick;
+
+const DEFAULT_KEEP_ALIVE_MS: i64 = 30_000;
+const DEFAULT_MAX_PING_PONG_MISSES: i64 = 2;
 
 static WS_DEBUG_LIMIT: OnceLock<Option<usize>> = OnceLock::new();
 
@@ -56,8 +59,9 @@ pub struct ClientState {
     inbound_rx: tokio::sync::Mutex<mpsc::UnboundedReceiver<Message>>,
     /// Bumped on observable waiter state changes (mock frames, flights, dial).
     gen_rx: watch::Receiver<u64>,
-    /// Wakes the socket reader task when `drop_client` closes the slot locally.
+    /// Wakes reader and keep-alive tasks when the slot closes.
     close_notify: Notify,
+    last_pong_ms: AtomicI64,
     connected: AtomicBool,
     closed: AtomicBool,
     mock: AtomicBool,
@@ -107,8 +111,9 @@ struct ClientCore {
     /// settled value, not consume it) and because settling one must also clear
     /// its `futures` entry so the NEXT cycle can elect a fresh leader.
     flights: HashMap<String, FlightSlot>,
-    last_pong_ms: i64,
     keep_alive_ms: Option<i64>,
+    max_ping_pong_misses: i64,
+    close_error: Option<String>,
     /// Static-WS-test mock transport. When `mock` is set, `send_text` records the
     /// (JSON-parsed) outgoing frame into `mock_sent` instead of relying on a
     /// socket, and no real connection is ever opened. `ws_test_completed` is the
@@ -626,7 +631,7 @@ impl ClientState {
     }
 
     /// Close this client locally (mark closed, drop writer/pending inbound tx,
-    /// wake reader and any `gen_rx` waiters).
+    /// wake reader, keep-alive, and any `gen_rx` waiters).
     fn close_local(&self) {
         self.with_mut(|c| {
             c.outgoing = None;
@@ -634,19 +639,65 @@ impl ClientState {
             self.connected.store(false, Ordering::Release);
             self.closed.store(true, Ordering::Release);
         });
-        self.close_notify.notify_one();
+        self.close_notify.notify_waiters();
+    }
+
+    /// Retire this client with a terminal error (e.g. keep-alive RequestTimeout),
+    /// rejecting pending futures/flights, closing transport, and detaching from the registry.
+    fn fail_with_error(&self, err: String) {
+        let val = Value::Str(err.clone().into());
+        self.with_mut(|c| {
+            if c.close_error.is_none() {
+                c.close_error = Some(err);
+            }
+            let hashes: Vec<String> = c.futures.iter().cloned().collect();
+            for h in &hashes {
+                if c.resolved.contains_key(h)
+                    || c.resolved_ohlcv.contains_key(h)
+                    || c.resolved_list.contains_key(h)
+                    || c.resolved_dict.contains_key(h)
+                {
+                    continue;
+                }
+                core_flight_settle(c, h, Err(val.clone()));
+                c.rejections.insert(h.clone(), val.clone());
+            }
+            c.futures.clear();
+            c.futures_cache = None;
+            c.outgoing = None;
+            c.pending_in_tx = None;
+            self.connected.store(false, Ordering::Release);
+            self.closed.store(true, Ordering::Release);
+        });
+        self.close_notify.notify_waiters();
+        let mut map = WS_CLIENTS.write().unwrap_or_else(|e| e.into_inner());
+        if map.get(&self.url).is_some_and(|e| Arc::ptr_eq(e, self)) {
+            map.remove(&self.url);
+        }
+    }
+
+    pub fn close_error(&self) -> Option<String> {
+        self.with(|c| c.close_error.clone())
     }
 
     pub fn on_pong(&self) {
-        self.with(|c| c.last_pong_ms = now_ms());
+        self.last_pong_ms.store(now_ms(), Ordering::Relaxed);
     }
 
     pub fn set_last_pong(&self, ts_ms: i64) {
-        self.with(|c| c.last_pong_ms = ts_ms);
+        self.last_pong_ms.store(ts_ms, Ordering::Relaxed);
+    }
+
+    pub fn last_pong_ms(&self) -> i64 {
+        self.last_pong_ms.load(Ordering::Relaxed)
     }
 
     pub fn set_keep_alive(&self, ms: i64) {
         self.with(|c| c.keep_alive_ms = Some(ms));
+    }
+
+    pub fn set_max_ping_pong_misses(&self, misses: i64) {
+        self.with(|c| c.max_ping_pong_misses = misses);
     }
 
     /// Drop resolved/rejected/subscription/future state,
@@ -1035,7 +1086,7 @@ pub async fn ensure_client_with_options(
         }
         match (c.pending_rx.take(), c.pending_in_tx.take()) {
             (Some(out_rx), Some(in_tx)) => {
-                c.last_pong_ms = now_ms();
+                state.on_pong();
                 Ok((out_rx, in_tx))
             }
             _ => Err(format!("[NetworkError] ws {url} slot has no transport channel")),
@@ -1066,6 +1117,7 @@ pub async fn ensure_client_with_options(
     tokio::spawn(async move {
         let closed_notified = st.close_notify.notified();
         tokio::pin!(closed_notified);
+        closed_notified.as_mut().enable();
         while !st.is_closed() {
             let frame = tokio::select! {
                 biased;
@@ -1077,13 +1129,13 @@ pub async fn ensure_client_with_options(
             };
             match frame {
                 Ok(msg @ (Message::Text(_) | Message::Binary(_))) => {
+                    st.on_pong();
                     if in_tx.send(msg).is_err() {
                         break;
                     }
                 }
-                Ok(Message::Pong(_)) => st.on_pong(),
-                // tungstenite answers Ping frames with Pong automatically.
-                Ok(Message::Ping(_)) => {}
+                // Any inbound control or data frame counts as liveness (matching Java/C#).
+                Ok(Message::Pong(_) | Message::Ping(_)) => st.on_pong(),
                 Ok(Message::Close(_)) | Err(_) => break,
                 _ => {}
             }
@@ -1099,15 +1151,37 @@ pub async fn ensure_client_with_options(
         }
     });
 
-    // Keep-alive: an unsolicited Ping every 30s; the peer's Pong updates
-    // last_pong. (Full miss-count RequestTimeout handling is a later refinement.)
+    // Keep-alive: send Ping each keepAlive interval and close with RequestTimeout
+    // once last_pong_ms exceeds keepAlive * max_ping_pong_misses (default 2).
     let st2 = state.clone();
     tokio::spawn(async move {
-        let mut iv = tokio::time::interval(std::time::Duration::from_secs(30));
-        iv.tick().await; // first tick fires immediately; skip it
+        let closed_notified = st2.close_notify.notified();
+        tokio::pin!(closed_notified);
+        closed_notified.as_mut().enable();
         loop {
-            iv.tick().await;
             if st2.is_closed() {
+                break;
+            }
+            let (ka, misses) = st2.with(|c| {
+                (c.keep_alive_ms.unwrap_or(DEFAULT_KEEP_ALIVE_MS), c.max_ping_pong_misses)
+            });
+            if ka <= 0 {
+                break;
+            }
+            tokio::select! {
+                biased;
+                _ = &mut closed_notified => break,
+                _ = tokio::time::sleep(std::time::Duration::from_millis(ka as u64)) => {}
+            }
+            if st2.is_closed() {
+                break;
+            }
+            if misses > 0 && st2.last_pong_ms() + ka.saturating_mul(misses) < now_ms() {
+                let err = format!(
+                    "[RequestTimeout] Connection to {} timed out due to a ping-pong keepalive missing on time",
+                    st2.url
+                );
+                st2.fail_with_error(err);
                 break;
             }
             if !st2.send_ping() {
@@ -1168,8 +1242,9 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             futures: HashSet::new(),
             futures_cache: None,
             flights: HashMap::new(),
-            last_pong_ms: now_ms(),
             keep_alive_ms: None,
+            max_ping_pong_misses: DEFAULT_MAX_PING_PONG_MISSES,
+            close_error: None,
             mock_sent: Vec::new(),
             ws_test_completed: false,
             gen_tx,
@@ -1177,6 +1252,7 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
         inbound_rx: tokio::sync::Mutex::new(in_rx),
         gen_rx,
         close_notify: Notify::new(),
+        last_pong_ms: AtomicI64::new(now_ms()),
         connected: AtomicBool::new(false),
         closed: AtomicBool::new(false),
         mock: AtomicBool::new(false),
@@ -1184,6 +1260,24 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
     });
     map.insert(url.to_owned(), Arc::clone(&state));
     state
+}
+
+/// Configure optional keepAlive / maxPingPongMisses on the URL slot before dialing.
+pub fn configure_keep_alive(url: &str, keep_alive_ms: Option<i64>, max_misses: Option<i64>) {
+    if keep_alive_ms.is_none() && max_misses.is_none() {
+        return;
+    }
+    let c = ensure_slot(url);
+    c.with(|core| {
+        if let Some(ka) = keep_alive_ms {
+            if core.keep_alive_ms.is_none() {
+                core.keep_alive_ms = Some(ka);
+            }
+        }
+        if let Some(misses) = max_misses {
+            core.max_ping_pong_misses = misses;
+        }
+    });
 }
 
 /// Remove (and thereby disconnect) the client for `url`. Any `Arc<ClientState>`
@@ -1219,6 +1313,7 @@ pub fn mock_setup(url: &str) {
         // (e.g. a heartbeat a watchTrades drive loop returned past before
         // reading) so they don't leak an extra handler dispatch / sent frame.
         core.mock_incoming.clear();
+        core.close_error = None;
         core.ws_test_completed = false;
         c.mock.store(true, Ordering::Release);
         c.connected.store(true, Ordering::Release);
@@ -1832,11 +1927,11 @@ mod tests {
         let client = get_client(url).expect("mock client");
         let handle = ClientHandle::from_value(&client_value(url));
         handle.set_last_pong(1_700_000_123_i64);
-        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_123_i64);
+        assert_eq!(client.last_pong_ms(), 1_700_000_123_i64);
         handle.set_last_pong(&Value::Str("1700000456".into()));
-        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
+        assert_eq!(client.last_pong_ms(), 1_700_000_456_i64);
         handle.set_last_pong(&Value::Null);
-        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
+        assert_eq!(client.last_pong_ms(), 1_700_000_456_i64);
         handle.set_keep_alive(&Value::Int(18_000));
         assert_eq!(client.with(|c| c.keep_alive_ms), Some(18_000));
         handle.set_keep_alive(25_000_i64);
@@ -2405,5 +2500,43 @@ mod tests {
         ClientHandle::from_value(&cv).remove_future("a");
         assert_eq!(snap(), (false, false));
         drop_client(url);
+    }
+
+    #[tokio::test]
+    async fn keepalive_timeout_and_healthy_pong_lifecycle() {
+        // Silent peer: no pongs or frames -> RequestTimeout after keepAlive * 2 misses.
+        let l1 = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let u1 = format!("ws://{}", l1.local_addr().unwrap());
+        ensure_slot(&u1).set_keep_alive(40);
+        let (c1, _silent_srv) = tokio::join!(
+            async { ensure_client(&u1, None, true).await.unwrap() },
+            async { tokio_tungstenite::accept_async(l1.accept().await.unwrap().0).await.unwrap() }
+        );
+        c1.note_futures(&["ticker".into()]);
+        assert!(c1.flight_begin("auth"));
+        wait_until(|| c1.is_closed()).await;
+        assert!(c1.close_error().as_deref().is_some_and(|e| e.starts_with("[RequestTimeout]")));
+        assert!(get_client(&u1).is_none());
+        assert!(matches!(c1.take_settled(&["ticker".into()]), Some(Err(Value::Str(ref s))) if s.starts_with("[RequestTimeout]")));
+        assert!(matches!(c1.flight_peek("auth"), Some(Err(Value::Str(ref s))) if s.starts_with("[RequestTimeout]")));
+        assert!(c1.next_message().await.is_none());
+
+        // Healthy peer replying to pings stays open past 3.5x keepAlive.
+        let l2 = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let u2 = format!("ws://{}", l2.local_addr().unwrap());
+        ensure_slot(&u2).set_keep_alive(60);
+        let (c2, mut healthy_srv) = tokio::join!(
+            async { ensure_client(&u2, None, true).await.unwrap() },
+            async { tokio_tungstenite::accept_async(l2.accept().await.unwrap().0).await.unwrap() }
+        );
+        let srv = tokio::spawn(async move {
+            while let Some(Ok(frame)) = healthy_srv.next().await {
+                if frame.is_ping() { let _ = healthy_srv.flush().await; }
+            }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(220)).await;
+        assert!(!c2.is_closed() && c2.close_error().is_none() && get_client(&u2).is_some());
+        drop_client(&u2);
+        srv.abort();
     }
 }

@@ -1739,6 +1739,17 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 }).collect(),
                 _ => Vec::new(),
             };
+            let __ws_keep_alive = match __ws_options.at("keepAlive") {
+                Value::Int(n) => Some(*n),
+                Value::Float(f) if f.is_finite() => Some(*f as i64),
+                _ => None,
+            };
+            let __ws_max_misses = match __ws_options.at("maxPingPongMisses") {
+                Value::Int(n) => Some(*n),
+                Value::Float(f) if f.is_finite() => Some(*f as i64),
+                _ => None,
+            };
+            crate::pro::ws_client::configure_keep_alive(&url, __ws_keep_alive, __ws_max_misses);
             match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
                 Ok(c) => c,
                 Err(e) => panic!("{}", e),
@@ -1882,7 +1893,18 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             };
             let msg = match received {
                 Some(m) => m,
-                None => panic!("[NetworkError] {} websocket connection closed", url),
+                None => {
+                    if let Some(settled) = client.take_settled_as::<T>(&hashes) {
+                        match settled {
+                            Ok(v) => return v,
+                            Err(e) => panic!("{e}"),
+                        }
+                    }
+                    if let Some(err) = client.close_error() {
+                        panic!("{err}");
+                    }
+                    panic!("[NetworkError] {} websocket connection closed", url);
+                }
             };
             self.ws_handle_message(&client_value, msg).await;
             handled = 1;
