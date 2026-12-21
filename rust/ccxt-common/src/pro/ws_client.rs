@@ -671,7 +671,7 @@ impl ClientState {
         });
         self.close_notify.notify_waiters();
         let mut map = WS_CLIENTS.write().unwrap_or_else(|e| e.into_inner());
-        if map.get(&self.url).is_some_and(|e| Arc::ptr_eq(e, self)) {
+        if map.get(&self.url).is_some_and(|e| std::ptr::eq(Arc::as_ptr(e), self)) {
             map.remove(&self.url);
         }
     }
