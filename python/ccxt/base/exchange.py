@@ -1370,7 +1370,7 @@ class BaseExchange(object):
     @staticmethod
     def ymd(timestamp, infix='-', fullYear=True):
         year_format = '%Y' if fullYear else '%y'
-        utc_datetime = datetime.datetime.fromtimestamp(int(timestamp // 1000), datetime.timezone.utc)
+        utc_datetime = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=int(timestamp // 1000))
         return utc_datetime.strftime(year_format + infix + '%m' + infix + '%d')
 
     @staticmethod
@@ -1383,7 +1383,7 @@ class BaseExchange(object):
 
     @staticmethod
     def ymdhms(timestamp, infix=' '):
-        utc_datetime = datetime.datetime.fromtimestamp(int(timestamp // 1000), datetime.timezone.utc)
+        utc_datetime = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=int(timestamp // 1000))
         return utc_datetime.strftime('%Y-%m-%d' + infix + '%H:%M:%S')
 
     @staticmethod
