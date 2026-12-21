@@ -1537,26 +1537,26 @@ func (this *Krakenfutures) ParseWsTicker(ticker map[string]any, optionalArgs ...
 	var marketId *string = this.SafeString(ticker, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var symbol string = *this.SafeString(marketResolved, "symbol", "")
-	var timestamp *int64 = this.Parse8601(this.SafeString(ticker, "lastTime"))
+	var timestamp *int64 = this.SafeInteger(ticker, "time") // server time in milliseconds
 	var last *string = this.SafeString(ticker, "last")
 	return ccxt.TickerToMap(this.SafeTicker(map[string]any{
 		"info":          ticker,
 		"symbol":        symbol,
 		"timestamp":     timestamp,
 		"datetime":      this.Iso8601(timestamp),
-		"high":          nil,
-		"low":           nil,
+		"high":          this.SafeString(ticker, "high"),
+		"low":           this.SafeString(ticker, "low"),
 		"bid":           this.SafeString(ticker, "bid"),
 		"bidVolume":     this.SafeString(ticker, "bid_size"),
 		"ask":           this.SafeString(ticker, "ask"),
 		"askVolume":     this.SafeString(ticker, "ask_size"),
 		"vwap":          nil,
-		"open":          nil,
+		"open":          this.SafeString(ticker, "open"),
 		"close":         last,
 		"last":          last,
 		"previousClose": nil,
-		"change":        this.SafeString(ticker, "change"),
-		"percentage":    nil,
+		"change":        nil,
+		"percentage":    this.SafeString(ticker, "change"),
 		"average":       nil,
 		"baseVolume":    this.SafeString(ticker, "volume"),
 		"quoteVolume":   this.SafeString(ticker, "volumeQuote"),

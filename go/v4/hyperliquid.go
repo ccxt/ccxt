@@ -1998,6 +1998,7 @@ func (this *Hyperliquid) ParseTicker(ticker map[string]any, optionalArgs ...any)
 	//     {
 	//         "prevDayPx": "3400.5",
 	//         "dayNtlVlm": "511297257.47936022",
+	//         "dayBaseVlm": "147553.4718",
 	//         "markPx": "3464.7",
 	//         "midPx": "3465.05",
 	//         "oraclePx": "3460.1", // only in swap
@@ -2022,7 +2023,10 @@ func (this *Hyperliquid) ParseTicker(ticker map[string]any, optionalArgs ...any)
 		"last":          this.SafeNumber(ticker, "price"),
 		"bid":           this.SafeNumber(bidAsk, 0),
 		"ask":           this.SafeNumber(bidAsk, 1),
+		"baseVolume":    this.SafeNumber(ticker, "dayBaseVlm"),
 		"quoteVolume":   this.SafeNumber(ticker, "dayNtlVlm"),
+		"markPrice":     this.SafeNumber(ticker, "markPx"),
+		"indexPrice":    this.SafeNumber(ticker, "oraclePx"),
 		"info":          ticker,
 	}, marketResolved)
 }

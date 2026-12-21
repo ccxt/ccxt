@@ -1727,13 +1727,7 @@ func (this *BaseExchange) AfterConstruct(optionalArgs ...any) {
 		this.DerivedExchange.SetSandboxMode(true)
 	}
 	// compatibility for sandbox/testnet options in userConfig
-	b2 := (this.SafeBool(userConfig, "sandbox", false))
-	cond4 := b2 != nil && *b2
-	if !cond4 {
-		b3 := (this.SafeBool(userConfig, "testnet", false))
-		cond4 = b3 != nil && *b3
-	}
-	if cond4 {
+	if (*this.SafeBool(userConfig, "sandbox", false)) || (*this.SafeBool(userConfig, "testnet", false)) {
 		this.DerivedExchange.SetSandboxMode(true)
 	}
 }

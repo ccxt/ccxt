@@ -955,7 +955,7 @@ func (this *Cryptocom) ParseWsTicker(ticker map[string]any, optionalArgs ...any)
 	var bidVolume *float64 = this.SafeNumber(ticker, "bs")
 	var ask *float64 = this.SafeNumber(ticker, "k")
 	var askVolume *float64 = this.SafeNumber(ticker, "ks")
-	var percentage *string = this.SafeString(ticker, "c")
+	var percentage *string = ccxt.Precise.StringMul(this.SafeString(ticker, "c"), "100")
 	var baseVolume *string = this.SafeString(ticker, "v")
 	var tern1 *string
 	if quote != nil && *quote == "USD" {
