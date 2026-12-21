@@ -121,15 +121,10 @@ function testFeaturesInner (exchange: Exchange, skippedProperties: object, featu
         testSharedMethods.assertInArray (exchange, skippedProperties, 'features', featureKeys, i, allMethods);
         testSharedMethods.assertStructure (exchange, skippedProperties, 'features', featureObj, format, undefined, true); // deep structure check
     }
-    if ('fetchOHLCV' in featureObj) {
-        const fetchOHLCV = featureObj['fetchOHLCV'];
-        if (exchange.isDictionary (fetchOHLCV)) {
-            const volume = fetchOHLCV['volume'];
-            if (typeof volume === 'string') {
-                const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
-                testSharedMethods.assertInArray (exchange, skippedProperties, 'features', fetchOHLCV, 'volume', allowedVolumeUnits);
-            }
-        }
+    const fetchOHLCV = exchange.safeDict (featureObj, 'fetchOHLCV');
+    if (fetchOHLCV !== undefined) {
+        const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
+        testSharedMethods.assertInArray (exchange, skippedProperties, 'features', fetchOHLCV, 'volume', allowedVolumeUnits);
     }
     // return true;
 }

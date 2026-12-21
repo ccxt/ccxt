@@ -30,7 +30,9 @@ async function testFetchOHLCV (exchange: Exchange, skippedProperties: object, sy
             helperFetchOHLCVChecker (exchange, skippedProperties, symbol, ohlcvs, chosenTimeframeKey, sinceCurrent, limit);
         }
     }
-    await helperFetchOHLCVVolumeNotional (exchange, skippedProperties, symbol, timeframeKeys);
+    if (exchange.inArray ('1d', timeframeKeys)) {
+        await helperFetchOHLCVVolumeNotional (exchange, skippedProperties, symbol);
+    }
     return true;
 }
 
@@ -102,10 +104,11 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
     }
 }
 
-async function helperFetchOHLCVVolumeNotional (exchange: Exchange, skippedProperties: object, symbol: string, timeframeKeys: string[]) {
+async function helperFetchOHLCVVolumeNotional (exchange: Exchange, skippedProperties: object, symbol: string) {
     const method = 'fetchOHLCV';
     // compare one closed 1d candle to ticker quoteVolume when the volume unit is declared
-    const volumeUnit = exchange.featureValue (symbol, 'fetchOHLCV', 'volume');
+    const features = exchange.featureValue (symbol, 'fetchOHLCV');
+    const volumeUnit = exchange.safeString (features, 'volume');
     const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
     if (!exchange.inArray (volumeUnit, allowedVolumeUnits)) {
         return true;
@@ -113,19 +116,16 @@ async function helperFetchOHLCVVolumeNotional (exchange: Exchange, skippedProper
     if (exchange.has['fetchTicker'] !== true) {
         return true;
     }
-    if (!exchange.inArray ('1d', timeframeKeys)) {
-        return true;
-    }
     if ('ohlcvVolumeNotional' in skippedProperties) {
         return true;
     }
     const market = exchange.market (symbol);
     // inverse tickers report quoteVolume in the base coin, so it is not comparable with the candle notional
-    if (exchange.safeBool (market, 'inverse') === true) {
+    if (market['inverse']) {
         return true;
     }
     let candleLimit = 100;
-    const maxLimit = exchange.featureValue (symbol, 'fetchOHLCV', 'limit');
+    const maxLimit = exchange.safeInteger (features, 'limit');
     if ((maxLimit !== undefined) && (maxLimit < candleLimit)) {
         candleLimit = maxLimit;
     }

@@ -417,12 +417,17 @@ console.log(exchange.features);
     },
     fetchOHLCV: {
       paginate: true,
-      limit: 1000,
-      volume: 'base'            // candle volume unit: 'base', 'quote', 'contracts', or undefined when unchecked
+      limit: 1000
     }
   },
   swap: {
-    linear: { ... }, // similar to above dict
+    linear: {
+      // ...
+      fetchOHLCV: {
+        limit: 500,
+        volume: 'base'          // candle volume unit: 'base', 'quote', 'contracts', or undefined when unchecked
+      }
+    },
     inverse: { ... }, // similar to above dict
   }
   future: {
@@ -3737,7 +3742,7 @@ The fetchOHLCV method shown above returns a list (a flat array) of OHLCV candles
 ]
 ```
 
-Candle volume is not in one fixed unit. Callers read `exchange.featureValue (symbol, 'fetchOHLCV', 'volume')`. The value is `'base'`, `'quote'`, `'contracts'`, or `undefined`. `undefined` means the unit has not been checked, not that the volume is in the base currency. `'quote'` is already quote notional. `'base'` times the candle close is quote notional. `'contracts'` times the market `contractSize` (missing `contractSize` counts as 1) is the base currency on linear markets and the quote currency on inverse markets. CCXT does not rescale the parsed candle.
+Candle volume is not in one fixed unit. Callers read `exchange.featureValue (symbol, 'fetchOHLCV', 'volume')`. The value is `'base'`, `'quote'`, `'contracts'`, or `undefined`. `undefined` means the unit has not been checked, not that the volume is in the base currency. `'quote'` is already quote notional. `'base'` times the candle close gives an estimate of quote notional. `'contracts'` times the market `contractSize` (missing `contractSize` counts as 1) is the base currency on linear markets and the quote currency on inverse markets. CCXT does not rescale the parsed candle.
 
 The list of candles is returned sorted in ascending (historical/chronological) order, oldest candle first, most recent candle last.
 
