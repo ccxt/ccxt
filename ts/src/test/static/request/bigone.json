@@ -408,7 +408,82 @@
                     "until": 1735948800000
                   }
                 ]
-            }              
+            },
+            {
+                "description": "fetchOHLCV at the 500-candle limit with since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796686860000,
+                    500
+                ],
+                "url": "https://big.one/api/v3/asset_pairs/BTC-USDT/candles?period=min1&limit=500&time=2026-12-08T08%3A01%3A00.000Z"
+            },
+            {
+                "description": "fetchOHLCV caps 501 at 500 candles with since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796686860000,
+                    501
+                ],
+                "url": "https://big.one/api/v3/asset_pairs/BTC-USDT/candles?period=min1&limit=500&time=2026-12-08T08%3A01%3A00.000Z"
+            },
+            {
+                "description": "fetchOHLCV caps 600 at 500 candles with since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796686860000,
+                    600
+                ],
+                "url": "https://big.one/api/v3/asset_pairs/BTC-USDT/candles?period=min1&limit=500&time=2026-12-08T08%3A01%3A00.000Z"
+            },
+            {
+                "description": "fetchOHLCV preserves the first 500 candles with since and a later until",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796686860000,
+                    600,
+                    {
+                        "until": 1796728860000
+                    }
+                ],
+                "url": "https://big.one/api/v3/asset_pairs/BTC-USDT/candles?period=min1&limit=500&time=2026-12-08T08%3A01%3A00.000Z"
+            },
+            {
+                "description": "fetchOHLCV keeps until inclusive when capping the limit without since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    null,
+                    600,
+                    {
+                        "until": 1796716800000
+                    }
+                ],
+                "url": "https://big.one/api/v3/asset_pairs/BTC-USDT/candles?period=min1&limit=500&time=2026-12-08T08%3A00%3A00.001Z"
+            },
+            {
+                "description": "fetchOHLCV includes the candle when since equals until",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796716620000,
+                    1,
+                    {
+                        "until": 1796716620000
+                    }
+                ],
+                "url": "https://big.one/api/v3/asset_pairs/BTC-USDT/candles?period=min1&limit=1&time=2026-12-08T07%3A57%3A00.001Z"
+            }
         ],
         "cancelOrder": [
             {
