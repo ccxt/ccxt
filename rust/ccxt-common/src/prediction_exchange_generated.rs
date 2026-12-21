@@ -168,19 +168,19 @@ pub trait PredictionBase: ExchangeBase {
                     let mut __first_6 = true;
                     while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
                         let mut sortPatch: IndexMap<String, Value> = IndexMap::new();
-                        { let __key = (sortKey).clone(); let __item = Value::from(self.safe_number({ let __i = i; if __i >= 0 { (result).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from((sortKey).as_str()), &[]).as_f64().unwrap_or(((0i64) as f64))); sortPatch.insert(__key, __item); }
+                        { let __key = (sortKey).clone(); let __item = Value::from(self.safe_number_f64({ let __i = i; if __i >= 0 { (result).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from((sortKey).as_str())).unwrap_or(((0i64) as f64))); sortPatch.insert(__key, __item); }
                         Arc::make_mut(&mut sortable).push(Value::Dict(self.extend_t(self.safe_dict_or(&(result), &(i), Value::Null), &[&(sortPatch)])));
                     }
                 }
                 result = self.sort_by_t(sortable, Value::from(sortKey), &[Value::from(true), Value::from(0i64)]);
             }
         }
-        let limit: Option<i64> = self.safe_integer_k(&(params), "limit", &[]).as_i64();
+        let limit: Option<i64> = self.safe_integer_k_i64(&(params), "limit");
         if (limit).is_some() {
             // clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             let resultLength: i64 = ((result).len() as i64);
-            let limitValue: i64 = self.safe_integer_k(&(params), "limit", &[]).as_i64().unwrap_or(0i64);
+            let limitValue: i64 = self.safe_integer_k_i64(&(params), "limit").unwrap_or(0i64);
             let mut sliceEnd: i64 = resultLength;
             if ((limitValue) < (resultLength)) {
                 sliceEnd = limitValue;
@@ -375,7 +375,7 @@ pub trait PredictionBase: ExchangeBase {
     }
 
     fn fetch_events(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<PredictionEvent>>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_events", &[Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -387,7 +387,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_event(&mut self, id: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<PredictionEvent>> + Send { async move {
         let mut id: String = id.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_event", &[Value::from(id.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1091,7 +1091,7 @@ pub trait PredictionBase: ExchangeBase {
         // token id) override this with a cheaper single fetch and fall back to super on a miss.
         let mut searchQuery: Option<String> = (<Self as PredictionBase>::outcome_search_query(self, (outcomeSymbol).clone())).as_text().map(Cow::into_owned);
         if (((searchQuery).is_some()) && (self.safe_bool_k_opt(&(self.has), "fetchEvents", &[]).unwrap_or(false))) {
-            let searchLimit: i64 = self.safe_integer_k(&(self.options), "fetchOutcomeSearchLimit", &[]).as_i64().unwrap_or(10i64);
+            let searchLimit: i64 = self.safe_integer_k_i64(&(self.options), "fetchOutcomeSearchLimit").unwrap_or(10i64);
             let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
                 let _ = IntoRaw::into_raw(<Self as PredictionBase>::fetch_events(self, Params::from(Value::Dict({ let mut __m = IndexMap::new(); __m.insert("query".to_string(), Value::from((searchQuery).as_deref())); __m.insert("limit".to_string(), Value::from(searchLimit)); Arc::new(__m) }))).await);
                 #[allow(unreachable_code)]
@@ -1116,7 +1116,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_ticker(&mut self, outcome: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_ticker", &[Value::from(outcome.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1128,7 +1128,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_tickers(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_tickers", &[Value::from(&outcomes), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1141,7 +1141,7 @@ pub trait PredictionBase: ExchangeBase {
     fn fetch_order_book(&mut self, outcome: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBook>> + Send { async move {
         let mut outcome: String = outcome.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_order_book", &[Value::from(outcome.as_str()), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1156,7 +1156,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_ohlcv", &[Value::from(outcome.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1170,7 +1170,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: String = outcome.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_trades", &[Value::from(outcome.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1186,7 +1186,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("create_order", &[Value::from(outcome.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1199,7 +1199,7 @@ pub trait PredictionBase: ExchangeBase {
     fn cancel_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("cancel_order", &[Value::from(id.as_str()), Value::from(&outcome), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1211,7 +1211,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn watch_ticker(&mut self, outcome: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTicker() is not supported yet")));
         }).await?))
@@ -1220,7 +1220,7 @@ pub trait PredictionBase: ExchangeBase {
     fn watch_order_book(&mut self, outcome: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBook>> + Send { async move {
         let mut outcome: String = outcome.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() is not supported yet")));
         }).await?))
@@ -1230,7 +1230,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: String = outcome.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTrades() is not supported yet")));
         }).await?))
@@ -1240,7 +1240,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_orders", &[Value::from(&outcome), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1254,7 +1254,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_open_orders", &[Value::from(&outcome), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1268,7 +1268,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_closed_orders", &[Value::from(&outcome), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1283,7 +1283,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrderTrades() is not supported yet")));
         }).await?))
@@ -1293,7 +1293,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_my_trades", &[Value::from(&outcome), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1305,7 +1305,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_position(&mut self, outcome: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Position>> + Send { async move {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_position", &[Value::from(outcome.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1317,7 +1317,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_positions(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_positions", &[Value::from(&outcomes), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1329,7 +1329,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_trading_fee(&mut self, outcome: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<TradingFee>> + Send { async move {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_trading_fee", &[Value::from(outcome.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1341,7 +1341,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn fetch_open_interest(&mut self, outcome: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<OpenInterest>> + Send { async move {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_open_interest", &[Value::from(outcome.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1353,7 +1353,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn create_orders(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("create_orders", &[Value::from(&orders), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1366,7 +1366,7 @@ pub trait PredictionBase: ExchangeBase {
     fn cancel_orders(&mut self, ids: Vec<String>, outcome: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("cancel_orders", &[Value::from(&ids), Value::from(&outcome), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1379,7 +1379,7 @@ pub trait PredictionBase: ExchangeBase {
     fn create_market_buy_order_with_cost(&mut self, outcome: &str, cost: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut outcome: String = outcome.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // safeBool, not this.options['...'] — a raw missing-key access throws KeyError in Python/PHP
             // when the option is undeclared (it is for every prediction exchange)
@@ -1393,7 +1393,7 @@ pub trait PredictionBase: ExchangeBase {
     fn create_market_sell_order_with_cost(&mut self, outcome: &str, cost: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut outcome: String = outcome.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((self.safe_bool_k_opt(&(self.options), "createMarketSellOrderRequiresPrice", &[]).unwrap_or(false)) || (self.safe_bool_k_opt(&(self.has), "createMarketSellOrderWithCost", &[]).unwrap_or(false))) {
                 return IntoRaw::into_raw(<Self as PredictionBase>::create_order(self, (outcome).as_str(), "market", "sell", cost, Some((1i64) as f64), Params::from(Value::Dict(params))).await);
@@ -1404,7 +1404,7 @@ pub trait PredictionBase: ExchangeBase {
 
     fn watch_tickers(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTickers() is not supported yet")));
         }).await?))
@@ -1414,7 +1414,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrders() is not supported yet")));
         }).await?))
@@ -1424,7 +1424,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchMyTrades() is not supported yet")));
         }).await?))
@@ -1434,7 +1434,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchPositions() is not supported yet")));
         }).await?))
@@ -1444,7 +1444,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchSettlements() is not supported yet")));
         }).await?))
@@ -1464,7 +1464,7 @@ pub trait PredictionBase: ExchangeBase {
         let mut price: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(&(outcomeOrder), "price", &[])));
         let mut side: Option<String> = self.safe_string_k_opt(&(outcomeOrder), "side", &[]);
         let mut status: Option<String> = self.safe_string_k_opt(&(outcomeOrder), "status", &[]);
-        let mut lastTradeTimestamp: Option<i64> = self.safe_integer_k(&(outcomeOrder), "lastTradeTimestamp", &[]).as_i64();
+        let mut lastTradeTimestamp: Option<i64> = self.safe_integer_k_i64(&(outcomeOrder), "lastTradeTimestamp");
         // parse embedded fills with the OUTCOME-aware parser (parseTrades would drop them on the symbol filter)
         let mut rawTrades: List = self.safe_list_k_t(&(outcomeOrder), "trades");
         let mut trades: List = <Self as PredictionBase>::parse_prediction_trades(self, Value::Arr(rawTrades), &[outcomeObj]);
@@ -1495,7 +1495,7 @@ pub trait PredictionBase: ExchangeBase {
                     if (side).is_none() {
                         side = self.safe_string_k_opt(trade, "side", &[]);
                     }
-                    let tradeTimestamp: Option<i64> = self.safe_integer_k(trade, "timestamp", &[]).as_i64();
+                    let tradeTimestamp: Option<i64> = self.safe_integer_k_i64(trade, "timestamp");
                     if (tradeTimestamp).is_some() {
                         if (lastTradeTimestamp).is_none() {
                             lastTradeTimestamp = tradeTimestamp;
@@ -1552,13 +1552,13 @@ pub trait PredictionBase: ExchangeBase {
         } else if (postOnlyValue).is_none() {
             derivedPostOnly = Some(((((timeInForce).as_deref()) == Some("PO"))));
         }
-        let timestamp: Option<i64> = self.safe_integer_k(&(outcomeOrder), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(outcomeOrder), "timestamp");
         let mut datetime: Option<String> = self.safe_string_k_opt(&(outcomeOrder), "datetime", &[]);
         if (datetime).is_none() {
             datetime = (self.iso8601(&(timestamp))).as_text().map(Cow::into_owned);
         }
         let postOnly: Option<bool> = (if (postOnlyValue).is_some() { postOnlyValue } else { derivedPostOnly });
-        let mut result: Dict = { let mut __m = IndexMap::with_capacity(26); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "id", &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "clientOrderId", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(self.safe_integer_k(&(outcomeOrder), "lastUpdateTimestamp", &[]).as_i64())); __m.insert("status".to_string(), Value::from(status)); __m.insert("type".to_string(), Value::from(orderType)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.parse_number(&(price), &[]).as_f64())); __m.insert("average".to_string(), Value::from(self.parse_number(&(average), &[]).as_f64())); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amount), &[]).as_f64())); __m.insert("filled".to_string(), Value::from(self.parse_number(&(filled), &[]).as_f64())); __m.insert("remaining".to_string(), Value::from(self.parse_number(&(remaining), &[]).as_f64())); __m.insert("cost".to_string(), Value::from(self.parse_number(&(cost), &[]).as_f64())); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("reduceOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(outcomeOrder), "reduceOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("postOnly".to_string(), (if let Some(__b) = postOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("trades".to_string(), Value::Arr(trades)); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "market", &[]))); __m.insert("event".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "event", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(outcomeOrder), "info", (outcomeOrder).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
+        let mut result: Dict = { let mut __m = IndexMap::with_capacity(26); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "id", &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "clientOrderId", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(self.safe_integer_k_i64(&(outcomeOrder), "lastUpdateTimestamp"))); __m.insert("status".to_string(), Value::from(status)); __m.insert("type".to_string(), Value::from(orderType)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(price)))); __m.insert("average".to_string(), Value::from(self.parse_number_f64(&(average)))); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amount)))); __m.insert("filled".to_string(), Value::from(self.parse_number_f64(&(filled)))); __m.insert("remaining".to_string(), Value::from(self.parse_number_f64(&(remaining)))); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(cost)))); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("reduceOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(outcomeOrder), "reduceOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("postOnly".to_string(), (if let Some(__b) = postOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("trades".to_string(), Value::Arr(trades)); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "market", &[]))); __m.insert("event".to_string(), Value::from(self.safe_string_k_opt(&(outcomeOrder), "event", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(outcomeOrder), "info", (outcomeOrder).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
         return result;
     }
 
@@ -1571,12 +1571,12 @@ pub trait PredictionBase: ExchangeBase {
         if (((((cost).is_none()) && ((price).is_some()))) && ((amount).is_some())) {
             cost = (if let Value::Str(__s) = Precise::stringMul(&(price), &(amount)) { Some(__s.into_owned()) } else { None });
         }
-        let timestamp: Option<i64> = self.safe_integer_k(&(trade), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(trade), "timestamp");
         let mut datetime: Option<String> = self.safe_string_k_opt(&(trade), "datetime", &[]);
         if (datetime).is_none() {
             datetime = (self.iso8601(&(timestamp))).as_text().map(Cow::into_owned);
         }
-        let mut result: Dict = { let mut __m = IndexMap::with_capacity(17); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(trade), "id", &[]))); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(&(trade), "order", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("type".to_string(), Value::from(self.safe_string_k_opt(&(trade), "type", &[]))); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(&(trade), "side", &[]))); __m.insert("takerOrMaker".to_string(), Value::from(self.safe_string_k_opt(&(trade), "takerOrMaker", &[]))); __m.insert("price".to_string(), Value::from(self.parse_number(&(price), &[]).as_f64())); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amount), &[]).as_f64())); __m.insert("cost".to_string(), Value::from(self.parse_number(&(cost), &[]).as_f64())); __m.insert("fee".to_string(), (if let Some(__d) = self.safe_dict_k_o(&(trade), "fee") { Value::Dict(__d) } else { Value::Null })); __m.insert("realizedPnl".to_string(), Value::from(self.safe_number_k(&(trade), "realizedPnl", &[]).as_f64())); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(trade), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(trade), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(trade), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(trade), "market", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(trade), "info", (trade).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
+        let mut result: Dict = { let mut __m = IndexMap::with_capacity(17); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(trade), "id", &[]))); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(&(trade), "order", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("type".to_string(), Value::from(self.safe_string_k_opt(&(trade), "type", &[]))); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(&(trade), "side", &[]))); __m.insert("takerOrMaker".to_string(), Value::from(self.safe_string_k_opt(&(trade), "takerOrMaker", &[]))); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(price)))); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amount)))); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(cost)))); __m.insert("fee".to_string(), (if let Some(__d) = self.safe_dict_k_o(&(trade), "fee") { Value::Dict(__d) } else { Value::Null })); __m.insert("realizedPnl".to_string(), Value::from(self.safe_number_k_f64(&(trade), "realizedPnl"))); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(trade), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(trade), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(trade), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(trade), "market", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(trade), "info", (trade).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
         return result;
     }
 
@@ -1600,24 +1600,24 @@ pub trait PredictionBase: ExchangeBase {
         if (((((average).is_none()) && ((open).is_some()))) && ((close).is_some())) {
             average = (if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(open), &(close)) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None });
         }
-        let timestamp: Option<i64> = self.safe_integer_k(&(ticker), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(ticker), "timestamp");
         let mut datetime: Option<String> = self.safe_string_k_opt(&(ticker), "datetime", &[]);
         if (datetime).is_none() {
             datetime = (self.iso8601(&(timestamp))).as_text().map(Cow::into_owned);
         }
-        let mut result: Dict = { let mut __m = IndexMap::with_capacity(23); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("high".to_string(), Value::from(self.safe_number_k(&(ticker), "high", &[]).as_f64())); __m.insert("low".to_string(), Value::from(self.safe_number_k(&(ticker), "low", &[]).as_f64())); __m.insert("bid".to_string(), Value::from(self.parse_number(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "bid", &[])))), &[]).as_f64())); __m.insert("bidVolume".to_string(), Value::from(self.safe_number_k(&(ticker), "bidVolume", &[]).as_f64())); __m.insert("ask".to_string(), Value::from(self.parse_number(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "ask", &[])))), &[]).as_f64())); __m.insert("askVolume".to_string(), Value::from(self.safe_number_k(&(ticker), "askVolume", &[]).as_f64())); __m.insert("open".to_string(), Value::from(self.parse_number(&(open), &[]).as_f64())); __m.insert("close".to_string(), Value::from(self.parse_number(&(close), &[]).as_f64())); __m.insert("last".to_string(), Value::from(self.parse_number(&(last), &[]).as_f64())); __m.insert("change".to_string(), Value::from(self.parse_number(&(change), &[]).as_f64())); __m.insert("percentage".to_string(), Value::from(self.parse_number(&(percentage), &[]).as_f64())); __m.insert("average".to_string(), Value::from(self.parse_number(&(average), &[]).as_f64())); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_k(&(ticker), "baseVolume", &[]).as_f64())); __m.insert("quoteVolume".to_string(), Value::from(self.safe_number_k(&(ticker), "quoteVolume", &[]).as_f64())); __m.insert("openInterest".to_string(), Value::from(self.safe_number_k(&(ticker), "openInterest", &[]).as_f64())); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "market", &[]))); __m.insert("event".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "event", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(ticker), "info", (ticker).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
+        let mut result: Dict = { let mut __m = IndexMap::with_capacity(23); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("high".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "high"))); __m.insert("low".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "low"))); __m.insert("bid".to_string(), Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "bid", &[]))))))); __m.insert("bidVolume".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "bidVolume"))); __m.insert("ask".to_string(), Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "ask", &[]))))))); __m.insert("askVolume".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "askVolume"))); __m.insert("open".to_string(), Value::from(self.parse_number_f64(&(open)))); __m.insert("close".to_string(), Value::from(self.parse_number_f64(&(close)))); __m.insert("last".to_string(), Value::from(self.parse_number_f64(&(last)))); __m.insert("change".to_string(), Value::from(self.parse_number_f64(&(change)))); __m.insert("percentage".to_string(), Value::from(self.parse_number_f64(&(percentage)))); __m.insert("average".to_string(), Value::from(self.parse_number_f64(&(average)))); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "baseVolume"))); __m.insert("quoteVolume".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "quoteVolume"))); __m.insert("openInterest".to_string(), Value::from(self.safe_number_k_f64(&(ticker), "openInterest"))); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "market", &[]))); __m.insert("event".to_string(), Value::from(self.safe_string_k_opt(&(ticker), "event", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(ticker), "info", (ticker).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
         return result;
     }
 
     fn safe_prediction_position(&self, mut position: Value) -> Dict {
         // build the prediction position directly (no crypto safePosition, which carries the whole
         // leverage/marginMode/liquidation block the prediction type omits)
-        let timestamp: Option<i64> = self.safe_integer_k(&(position), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(position), "timestamp");
         let mut datetime: Option<String> = self.safe_string_k_opt(&(position), "datetime", &[]);
         if (datetime).is_none() {
             datetime = (self.iso8601(&(timestamp))).as_text().map(Cow::into_owned);
         }
-        let mut result: Dict = { let mut __m = IndexMap::with_capacity(24); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(position), "id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("contracts".to_string(), Value::from(self.safe_number_k(&(position), "contracts", &[]).as_f64())); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k(&(position), "contractSize", &[]).as_f64())); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(&(position), "side", &[]))); __m.insert("notional".to_string(), Value::from(self.safe_number_k(&(position), "notional", &[]).as_f64())); __m.insert("unrealizedPnl".to_string(), Value::from(self.safe_number_k(&(position), "unrealizedPnl", &[]).as_f64())); __m.insert("realizedPnl".to_string(), Value::from(self.safe_number_k(&(position), "realizedPnl", &[]).as_f64())); __m.insert("collateral".to_string(), Value::from(self.safe_number_k(&(position), "collateral", &[]).as_f64())); __m.insert("entryPrice".to_string(), Value::from(self.safe_number_k(&(position), "entryPrice", &[]).as_f64())); __m.insert("markPrice".to_string(), Value::from(self.safe_number_k(&(position), "markPrice", &[]).as_f64())); __m.insert("lastPrice".to_string(), Value::from(self.safe_number_k(&(position), "lastPrice", &[]).as_f64())); __m.insert("percentage".to_string(), Value::from(self.safe_number_k(&(position), "percentage", &[]).as_f64())); __m.insert("resolved".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(position), "resolved", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("won".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(position), "won", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("settleFraction".to_string(), Value::from(self.safe_number_k(&(position), "settleFraction", &[]).as_f64())); __m.insert("payout".to_string(), Value::from(self.safe_number_k(&(position), "payout", &[]).as_f64())); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(position), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(position), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(position), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(position), "market", &[]))); __m.insert("event".to_string(), Value::from(self.safe_string_k_opt(&(position), "event", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(position), "info", (position).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
+        let mut result: Dict = { let mut __m = IndexMap::with_capacity(24); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(position), "id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("contracts".to_string(), Value::from(self.safe_number_k_f64(&(position), "contracts"))); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k_f64(&(position), "contractSize"))); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(&(position), "side", &[]))); __m.insert("notional".to_string(), Value::from(self.safe_number_k_f64(&(position), "notional"))); __m.insert("unrealizedPnl".to_string(), Value::from(self.safe_number_k_f64(&(position), "unrealizedPnl"))); __m.insert("realizedPnl".to_string(), Value::from(self.safe_number_k_f64(&(position), "realizedPnl"))); __m.insert("collateral".to_string(), Value::from(self.safe_number_k_f64(&(position), "collateral"))); __m.insert("entryPrice".to_string(), Value::from(self.safe_number_k_f64(&(position), "entryPrice"))); __m.insert("markPrice".to_string(), Value::from(self.safe_number_k_f64(&(position), "markPrice"))); __m.insert("lastPrice".to_string(), Value::from(self.safe_number_k_f64(&(position), "lastPrice"))); __m.insert("percentage".to_string(), Value::from(self.safe_number_k_f64(&(position), "percentage"))); __m.insert("resolved".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(position), "resolved", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("won".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(position), "won", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("settleFraction".to_string(), Value::from(self.safe_number_k_f64(&(position), "settleFraction"))); __m.insert("payout".to_string(), Value::from(self.safe_number_k_f64(&(position), "payout"))); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(position), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(&(position), "outcomeId", &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(position), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(position), "market", &[]))); __m.insert("event".to_string(), Value::from(self.safe_string_k_opt(&(position), "event", &[]))); __m.insert("info".to_string(), (if let Some(__d) = self.safe_dict_k_or_o(&(position), "info", (position).clone()) { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) };
         return result;
     }
 

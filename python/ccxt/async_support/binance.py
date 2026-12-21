@@ -9208,7 +9208,7 @@ class binance(Exchange, ImplicitAPI):
         isOptionType = type == 'option'
         isLinearType = self.is_linear(type, subType)
         isInverseType = self.is_inverse(type, subType)
-        isContractConditional = (isLinearType or isInverseType) and (isConditional is True) and (not isPortfolioMargin)
+        isContractConditional = (isLinearType or isInverseType) and (isConditional is True) and not (isInverseType and isPortfolioMargin)
         clientOrderId = self.safe_string_n(paramsPapi, ['origClientOrderId', 'clientOrderId', 'clientAlgoId'])
         if clientOrderId is not None:
             if isOptionType:
@@ -9226,6 +9226,8 @@ class binance(Exchange, ImplicitAPI):
             return await self.eapiPrivateGetOrder(self.extend(request, paramsStock))
         elif isLinearType:
             if isPortfolioMargin:
+                if isContractConditional:
+                    return await self.papiGetUmAlgoAlgoOrder(self.extend(request, paramsStock))
                 return await self.papiGetUmOrder(self.extend(request, paramsStock))
             elif isConditional is True:
                 return await self.fapiPrivateGetAlgoOrder(self.extend(request, paramsStock))

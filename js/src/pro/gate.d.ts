@@ -177,6 +177,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#watchTicker
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -189,6 +190,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#watchTickers
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -201,6 +203,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#unWatchTicker
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -213,6 +216,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#unWatchTickers
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -226,6 +230,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#watchBidsAsks
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -238,6 +243,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#unWatchBidsAsks
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
      * @description unWatches best bid & ask for symbols
@@ -315,6 +321,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#watchOHLCV
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -330,6 +337,7 @@ export default class gate extends gateRest {
     /**
      * @method
      * @name gate#unWatchOHLCV
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -441,7 +449,23 @@ export default class gate extends gateRest {
     handleBalanceSubscription(client: Client, message: Dict, subscription?: Dict | undefined): void;
     handleSubscriptionStatus(client: Client, message: Dict): void;
     handleUnSubscribe(client: Client, message: Dict): void;
+    /**
+     * @ignore
+     * @description route public CrossEx updates and acknowledgments by the full stock identifier
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/
+     */
+    handleStockMessage(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
+    /**
+     * @ignore
+     * @description CrossEx uses the USDT suffix even when prices are in the native listing currency
+     */
+    stockWsId(market: Market): string;
+    /**
+     * @ignore
+     * @description a single subscription cannot span the spot and CrossEx sockets
+     */
+    wsMarketIds(symbols: string[], stock: boolean): string[];
     getUrlByMarket(market: Market): string;
     getTypeByMarket(market: Market): string;
     getUrlByMarketType(type: Str, isInverse?: Bool): Str;

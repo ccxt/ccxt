@@ -127,7 +127,7 @@ impl Dydx {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -147,7 +147,7 @@ impl Dydx {
 
     pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -194,7 +194,7 @@ impl Dydx {
             stored = Option::<Cache>::from(((tradesBySymbol).get((symbol).as_str()).unwrap_or(&NULL)).clone());
         }
         if (stored).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             stored = Some(ArrayCache::new(limit));
             { let __key = (symbol).clone(); let __item = (if let Some(__x) = (stored).as_ref() { Value::from(__x) } else { Value::Null }); Arc::make_mut(&mut tradesBySymbol).insert(__key, __item); }
             { let __d = tradesBySymbol; let mut __drop: Vec<String> = Vec::new(); for __k in self.trades.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.trades.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __c = Cache::from_ref(__v); CacheStore::put(&mut self.trades, __k, __c); } }
@@ -232,7 +232,7 @@ impl Dydx {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -248,7 +248,7 @@ impl Dydx {
 
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -303,7 +303,7 @@ impl Dydx {
         let mut bids: List = self.safe_list_k_t(&(content), "bids");
         self.handle_deltas(Side::of((orderbookDict).book_field("asks")), (asks).as_slice());
         self.handle_deltas(Side::of((orderbookDict).book_field("bids")), (bids).as_slice());
-        orderbookDict.set_book_meta("nonce", Value::from(self.safe_integer_k(message, "message_id", &[]).as_i64()));
+        orderbookDict.set_book_meta("nonce", Value::from(self.safe_integer_k_i64(message, "message_id")));
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
         { let __key = symbol; let __item = (if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }); Arc::make_mut(&mut orderbooks).insert(__key, __item); }
         { let __d = orderbooks; let mut __drop: Vec<String> = Vec::new(); for __k in self.orderbooks.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.orderbooks.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __b = Book::from_ref(__v); CacheStore::put(&mut self.orderbooks, __k, __b); } }
@@ -312,8 +312,8 @@ impl Dydx {
 
     pub fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         if matches!(delta, Value::Arr(_)) {
-            let price: Option<f64> = self.safe_float(delta, Value::from(0i64), &[]).as_f64();
-            let amount: Option<f64> = self.safe_float(delta, Value::from(1i64), &[]).as_f64();
+            let price: Option<f64> = self.safe_float_f64(delta, Value::from(0i64));
+            let amount: Option<f64> = self.safe_float_f64(delta, Value::from(1i64));
             { (bookside).store(price, amount); };
         } else {
             let mut bidAsk: List = self.parse_order_book_bid_ask((delta).clone(), &[Value::from("price"), Value::from("size")]);
@@ -326,7 +326,7 @@ impl Dydx {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -348,7 +348,7 @@ impl Dydx {
     pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -433,7 +433,7 @@ impl Dydx {
             stored = Option::<Cache>::from(((symbolOhlcvs).get((timeframe).as_deref().unwrap_or("")).unwrap_or(&NULL)).clone());
         }
         if (stored).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             stored = Some(ArrayCacheByTimestamp::new(limit));
             let mut updatedSymbolOhlcvs: Dict = self.extend_t(symbolOhlcvs, &[&(Dict::default())]);
             { let __key = ((timeframe)).unwrap_or_default(); let __item = (if let Some(__x) = (stored).as_ref() { Value::from(__x) } else { Value::Null }); Arc::make_mut(&mut updatedSymbolOhlcvs).insert(__key, __item); }

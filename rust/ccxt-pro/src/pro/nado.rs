@@ -228,7 +228,7 @@ impl Nado {
     }
 
     pub fn request_id(&mut self) -> i64 {
-        let requestId: i64 = ((self.safe_integer_k(&(self.options), "requestId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
+        let requestId: i64 = ((self.safe_integer_k_i64(&(self.options), "requestId").unwrap_or(0i64)) + (1i64));
         { let __key = ("requestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return requestId;
     }
@@ -237,7 +237,7 @@ impl Nado {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -253,7 +253,7 @@ impl Nado {
 
     pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             return IntoRaw::into_raw(self.un_watch_trades_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, Params::from(Value::Dict(params))).await);
@@ -264,7 +264,7 @@ impl Nado {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let symbolsLength: i64 = ((symbols).len() as i64);
@@ -298,7 +298,7 @@ impl Nado {
 
     pub async fn un_watch_trades_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let symbolsLength: i64 = ((symbols).len() as i64);
@@ -326,7 +326,7 @@ impl Nado {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -342,7 +342,7 @@ impl Nado {
 
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             return IntoRaw::into_raw(self.un_watch_order_book_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, Params::from(Value::Dict(params))).await);
@@ -352,7 +352,7 @@ impl Nado {
     pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let symbolsLength: i64 = ((symbols).len() as i64);
@@ -386,7 +386,7 @@ impl Nado {
 
     pub async fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let symbolsLength: i64 = ((symbols).len() as i64);
@@ -416,12 +416,12 @@ impl Nado {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut messageHash: String = format!("{}{}{}{}", "ohlcv:", timeframe, ":", (market).symbol);
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("granularity".to_string(), Value::from(self.safe_integer(&(self.timeframes), &(timeframe), &[]).as_i64().unwrap_or(self.parse_timeframe(&(timeframe))))); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("granularity".to_string(), Value::from(self.safe_integer_i64(&(self.timeframes), &(timeframe)).unwrap_or(self.parse_timeframe(&(timeframe))))); __m };
             let mut result: List = <List as EndpointBody>::from_body({ let __ca3: Dict = self.extend_t(Value::Map(request), &[&(params)]); self.watch_public(Some("latest_candlestick"), Some(&(market)), (messageHash).as_str(), &(__ca3)).await }).unwrap_or_default();
             let stored: &Value = (result).get(2usize).unwrap_or(&NULL);
             let mut limitResolved: Option<i64> = limit;
@@ -436,7 +436,7 @@ impl Nado {
         let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let symbolsLength: i64 = ((symbolsAndTimeframes).len() as i64);
             if ((((symbolsLength) == (0i64))) || (!(matches!((symbolsAndTimeframes).get(0usize).unwrap_or(&NULL), Value::Arr(_))))) {
@@ -458,7 +458,7 @@ impl Nado {
                     let mut market: Market = match self.market((marketSymbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
                     Arc::make_mut(&mut markets).push((market).raw.clone());
                     Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}{}{}", "ohlcv:", timeframe, ":", (market).symbol)));
-                    Arc::make_mut(&mut subscriptionParams).push(Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("granularity".to_string(), Value::from(self.safe_integer(&(self.timeframes), &(timeframe), &[]).as_i64().unwrap_or(self.parse_timeframe(&(timeframe))))); Arc::new(__m) }, &[&(params)])));
+                    Arc::make_mut(&mut subscriptionParams).push(Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("granularity".to_string(), Value::from(self.safe_integer_i64(&(self.timeframes), &(timeframe)).unwrap_or(self.parse_timeframe(&(timeframe))))); Arc::new(__m) }, &[&(params)])));
                 }
             }
             let mut __destr_4 = (Arc::unwrap_or_clone(<List as EndpointBody>::from_body(self.watch_public_multiple(Some("latest_candlestick"), &(markets), &(messageHashes), Some(&(subscriptionParams)), &(params)).await).unwrap_or_default())).into_iter();
@@ -477,7 +477,7 @@ impl Nado {
     pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             return IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols((Value::Arr(Arc::new(vec![Value::Arr(Arc::new(vec![Value::from(symbol), Value::from(timeframe)]))]))).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), Params::from(Value::Dict(params))).await);
@@ -486,7 +486,7 @@ impl Nado {
 
     pub async fn un_watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let symbolsLength: i64 = ((symbolsAndTimeframes).len() as i64);
             if ((((symbolsLength) == (0i64))) || (!(matches!((symbolsAndTimeframes).get(0usize).unwrap_or(&NULL), Value::Arr(_))))) {
@@ -508,7 +508,7 @@ impl Nado {
                     let mut market: Market = match self.market((marketSymbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
                     Arc::make_mut(&mut markets).push((market).raw.clone());
                     Arc::make_mut(&mut messageHashes).push(Value::from(format!("{}{}{}{}", "ohlcv:", timeframe, ":", (market).symbol)));
-                    Arc::make_mut(&mut subscriptionParams).push(Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("granularity".to_string(), Value::from(self.safe_integer(&(self.timeframes), &(timeframe), &[]).as_i64().unwrap_or(self.parse_timeframe(&(timeframe))))); Arc::new(__m) }, &[&(params)])));
+                    Arc::make_mut(&mut subscriptionParams).push(Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("granularity".to_string(), Value::from(self.safe_integer_i64(&(self.timeframes), &(timeframe)).unwrap_or(self.parse_timeframe(&(timeframe))))); Arc::new(__m) }, &[&(params)])));
                 }
             }
             return Value::from(self.un_watch_public_multiple(Some("latest_candlestick"), &(markets), &(messageHashes), Some(&(subscriptionParams)), &(params)).await);
@@ -517,7 +517,7 @@ impl Nado {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolValue: String = self.symbol(Some((symbol).as_str()));
@@ -528,7 +528,7 @@ impl Nado {
 
     pub async fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             return IntoRaw::into_raw(self.un_watch_tickers({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }, Params::from(Value::Dict(params))).await);
@@ -537,7 +537,7 @@ impl Nado {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
@@ -571,7 +571,7 @@ impl Nado {
 
     pub async fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
@@ -593,7 +593,7 @@ impl Nado {
 
     pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
@@ -627,7 +627,7 @@ impl Nado {
 
     pub async fn un_watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
@@ -651,7 +651,7 @@ impl Nado {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -685,7 +685,7 @@ impl Nado {
 
     pub async fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -714,7 +714,7 @@ impl Nado {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -748,7 +748,7 @@ impl Nado {
 
     pub async fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -777,7 +777,7 @@ impl Nado {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -811,7 +811,7 @@ impl Nado {
 
     pub async fn un_watch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -845,7 +845,7 @@ impl Nado {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -883,7 +883,7 @@ impl Nado {
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -916,7 +916,7 @@ impl Nado {
     pub async fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut orders: List = <List as EndpointBody>::from_body(IntoRaw::into_raw(self.cancel_orders_ws({ let __src = &(Arc::new(vec![Value::from(id)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, (symbol).as_deref(), Params::from(Value::Dict(params))).await)).unwrap_or_default();
             return (if let Some(__d) = self.safe_dict_or_o(&(orders), &(0i64), Value::Null) { Value::Dict(__d) } else { Value::Null });
@@ -926,7 +926,7 @@ impl Nado {
     pub async fn cancel_orders_ws(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             if (symbol).is_none() {
@@ -974,7 +974,7 @@ impl Nado {
 
     pub async fn cancel_all_orders_ws(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1186,7 +1186,7 @@ impl Nado {
         if (((((value).as_deref().unwrap_or("")).chars().count() as i64)) > (13i64)) {
             return self.parse_to_int(&({ let __chars: Vec<char> = ((value).as_deref().unwrap_or("")).chars().collect(); let __len = __chars.len() as i64; let __st = 0i64; let __a = (if __st < 0 { (__len + __st).max(0) } else { __st.min(__len) }) as usize; let __b = if let Some(__en) = Some((((((value).as_deref().unwrap_or("")).chars().count() as i64)) - (6i64))) { (if __en < 0 { (__len + __en).max(0) } else { __en.min(__len) }) as usize } else { __chars.len() }; if __a < __b { __chars[__a..__b].iter().collect::<String>() } else { String::new() } }));
         }
-        return self.safe_integer(message, key, &[]).as_i64();
+        return self.safe_integer_i64(message, key);
     }
 
     pub fn parse_ws_trade(&mut self, trade: &Dict, market: Option<&Market>) -> Dict {
@@ -1259,7 +1259,7 @@ impl Nado {
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         let mut messageHash: String = format!("{}{}", "trade:", symbol);
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut trades: Option<Cache> = self.trades.lookup(&(symbol));
@@ -1271,7 +1271,7 @@ impl Nado {
     pub fn handle_my_trade(&mut self, client: &ClientHandle, message: &Dict) {
         let mut trade: Dict = self.parse_ws_my_trade(message, None);
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut trades: Option<Cache> = (self.myTrades).clone();
@@ -1304,7 +1304,7 @@ impl Nado {
         }
         let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), &(symbol), Value::Null);
         if !((symbolOhlcvs).contains_key((timeframe).as_deref().unwrap_or(""))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
             { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
@@ -1359,7 +1359,7 @@ impl Nado {
     pub fn handle_order(&mut self, client: &ClientHandle, message: &Dict) {
         let mut order: Dict = self.parse_ws_order(message, None);
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut orders: Option<Cache> = (self.orders).clone();
@@ -1398,10 +1398,10 @@ impl Nado {
             let mut absoluteAmount: Option<String> = (if let Value::Str(__s) = Precise::stringAbs(&(amountString)) { Some(__s.into_owned()) } else { None });
             contracts = self.parent.parse_x18((absoluteAmount).as_deref());
             if (((vQuoteAmount).is_some()) && (!((Precise::stringEquals(&(absoluteAmount), "0")).as_bool().unwrap_or(false)))) {
-                entryPrice = self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAbs(&(vQuoteAmount)) { Some(__s.into_owned()) } else { None })), &(absoluteAmount)) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                entryPrice = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAbs(&(vQuoteAmount)) { Some(__s.into_owned()) } else { None })), &(absoluteAmount)) { Some(__s.into_owned()) } else { None })));
             }
         }
-        return self.safe_position({ let mut __m = IndexMap::with_capacity(24); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("isolated".to_string(), (if let Some(__b) = self.safe_bool_k_opt(position, "isolated", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("hedged".to_string(), Value::from(false)); __m.insert("side".to_string(), Value::from(side)); __m.insert("contracts".to_string(), Value::from(contracts)); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k(&(marketResolved), "contractSize", &[]).as_f64())); __m.insert("entryPrice".to_string(), Value::from(entryPrice)); __m.insert("markPrice".to_string(), Value::Null); __m.insert("notional".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::Null); __m.insert("collateral".to_string(), Value::Null); __m.insert("initialMargin".to_string(), Value::Null); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("maintenanceMargin".to_string(), Value::Null); __m.insert("maintenanceMarginPercentage".to_string(), Value::Null); __m.insert("unrealizedPnl".to_string(), Value::Null); __m.insert("liquidationPrice".to_string(), Value::Null); __m.insert("marginMode".to_string(), Value::Null); __m.insert("marginRatio".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); Arc::new(__m) });
+        return self.safe_position({ let mut __m = IndexMap::with_capacity(24); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("isolated".to_string(), (if let Some(__b) = self.safe_bool_k_opt(position, "isolated", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("hedged".to_string(), Value::from(false)); __m.insert("side".to_string(), Value::from(side)); __m.insert("contracts".to_string(), Value::from(contracts)); __m.insert("contractSize".to_string(), Value::from(self.safe_number_k_f64(&(marketResolved), "contractSize"))); __m.insert("entryPrice".to_string(), Value::from(entryPrice)); __m.insert("markPrice".to_string(), Value::Null); __m.insert("notional".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::Null); __m.insert("collateral".to_string(), Value::Null); __m.insert("initialMargin".to_string(), Value::Null); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("maintenanceMargin".to_string(), Value::Null); __m.insert("maintenanceMarginPercentage".to_string(), Value::Null); __m.insert("unrealizedPnl".to_string(), Value::Null); __m.insert("liquidationPrice".to_string(), Value::Null); __m.insert("marginMode".to_string(), Value::Null); __m.insert("marginRatio".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); Arc::new(__m) });
     }
 
     pub fn handle_position(&mut self, client: &ClientHandle, message: &Dict) {
@@ -1487,7 +1487,7 @@ impl Nado {
         //         }
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(message, "time", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "time");
         let mut bbos: Dict = self.safe_dict_k_t(message, "bbos");
         let mut marketIds: List = { let __d = &(bbos); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
         let mut result: IndexMap<String, Value> = IndexMap::new();
@@ -1790,7 +1790,7 @@ impl Nado {
         //     }
         //
         let mut result: Dict = self.safe_dict_k_t(message, "result");
-        let _ = self.safe_integer_k(&(result), "server_time", &[]).as_i64().unwrap_or(self.milliseconds());
+        let _ = self.safe_integer_k_i64(&(result), "server_time").unwrap_or(self.milliseconds());
         return Arc::clone(message);
     }
 

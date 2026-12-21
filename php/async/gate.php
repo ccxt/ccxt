@@ -14,6 +14,7 @@ use ccxt\NotSupported;
 use ccxt\ExchangeError;
 use ccxt\NullResponse;
 use ccxt\InvalidOrder;
+use ccxt\OrderNotFound;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -37,6 +38,8 @@ class gate extends Exchange {
                 'www' => 'https://gate.com',
                 'api' => array(
                     'public' => array(
+                        'stock' => 'https://api.gateio.ws/api/v4',
+                        'crossex' => 'https://api.gateio.ws/api/v4',
                         'wallet' => 'https://api.gateio.ws/api/v4',
                         'futures' => 'https://api.gateio.ws/api/v4',
                         'margin' => 'https://api.gateio.ws/api/v4',
@@ -48,6 +51,8 @@ class gate extends Exchange {
                     ),
                     'private' => array(
                         'withdrawals' => 'https://api.gateio.ws/api/v4',
+                        'stock' => 'https://api.gateio.ws/api/v4',
+                        'crossex' => 'https://api.gateio.ws/api/v4',
                         'wallet' => 'https://api.gateio.ws/api/v4',
                         'futures' => 'https://api.gateio.ws/api/v4',
                         'margin' => 'https://api.gateio.ws/api/v4',
@@ -120,10 +125,13 @@ class gate extends Exchange {
                 'createTakeProfitOrder' => true,
                 'createTriggerOrder' => true,
                 'editOrder' => true,
+                'editOrders' => true,
                 'fetchBalance' => true,
                 'fetchBorrowInterest' => true,
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
+                'fetchCanceledAndClosedOrders' => true,
+                'fetchCanceledOrders' => true,
                 'fetchClosedOrders' => true,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
@@ -197,6 +205,41 @@ class gate extends Exchange {
             'api' => array(
                 'public' => array(
                     // all public endpoints 200r/10s per endpoint
+                    'stock' => array(
+                        'get' => array(
+                            'symbols' => array(
+                                'cost' => 4,
+                            ),
+                            'symbols/detail' => array(
+                                'cost' => 4,
+                            ),
+                            'market/{symbol}/orderbook' => array(
+                                'cost' => 4,
+                            ),
+                            'exchanges' => array(
+                                'cost' => 4,
+                            ),
+                            'fee-rate' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                    ),
+                    'crossex' => array(
+                        'get' => array(
+                            'rule/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'rule/open_capacity' => array(
+                                'cost' => 1,
+                            ),
+                            'rule/risk_limits' => array(
+                                'cost' => 1,
+                            ),
+                            'transfers/coin' => array(
+                                'cost' => 1,
+                            ),
+                        ),
+                    ),
                     'wallet' => array(
                         'get' => array(
                             'currency_chains' => array(
@@ -452,6 +495,206 @@ class gate extends Exchange {
                 ),
                 'private' => array(
                     // private endpoints default is 150r/10s per endpoint
+                    'stock' => array(
+                        'get' => array(
+                            'users/assets' => array(
+                                'cost' => 4,
+                            ),
+                            'orders' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/history' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/deals' => array(
+                                'cost' => 4,
+                            ),
+                            'positions' => array(
+                                'cost' => 4,
+                            ),
+                            'transactions' => array(
+                                'cost' => 4,
+                            ),
+                            'users/balance-records' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                        'post' => array(
+                            'orders' => array(
+                                'cost' => 4,
+                            ),
+                            'positions/close' => array(
+                                'cost' => 4,
+                            ),
+                            'transactions' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                        'put' => array(
+                            'users/margin-feature' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                        'delete' => array(
+                            'orders' => array(
+                                'cost' => 4,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 4,
+                            ),
+                        ),
+                    ),
+                    'crossex' => array(
+                        'get' => array(
+                            'transfers' => array(
+                                'cost' => 1,
+                            ),
+                            'orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'positions/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            'margin_positions/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            'positions/margin_mode' => array(
+                                'cost' => 1,
+                            ),
+                            'interest_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'fee' => array(
+                                'cost' => 1,
+                            ),
+                            'positions' => array(
+                                'cost' => 1,
+                            ),
+                            'security_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'margin_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'adl_rank' => array(
+                                'cost' => 1,
+                            ),
+                            'open_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'history_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'history_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'history_margin_positions' => array(
+                                'cost' => 1,
+                            ),
+                            'history_margin_interests' => array(
+                                'cost' => 1,
+                            ),
+                            'history_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'account_book' => array(
+                                'cost' => 1,
+                            ),
+                            'coin_discount_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'market/tickers' => array(
+                                'cost' => 20,
+                            ),
+                            'market/funding_info' => array(
+                                'cost' => 20,
+                            ),
+                            'prediction/rule/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'fund_accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'fund_account_book' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/orders/{order_id}' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/open_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/history_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/history_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'prediction/history_positions' => array(
+                                'cost' => 1,
+                            ),
+                        ),
+                        'post' => array(
+                            'transfers' => array(
+                                'cost' => 20,
+                            ),
+                            'orders' => array(
+                                'cost' => 2,
+                            ),
+                            'batch_cancel_orders' => array(
+                                'cost' => 2,
+                            ),
+                            'convert/quote' => array(
+                                'cost' => 20,
+                            ),
+                            'convert/orders' => array(
+                                'cost' => 20,
+                            ),
+                            'positions/leverage' => array(
+                                'cost' => 2,
+                            ),
+                            'margin_positions/leverage' => array(
+                                'cost' => 2,
+                            ),
+                            'position' => array(
+                                'cost' => 20,
+                            ),
+                            'positions/margin_mode' => array(
+                                'cost' => 2,
+                            ),
+                            'positions/margin' => array(
+                                'cost' => 2,
+                            ),
+                            'prediction/orders' => array(
+                                'cost' => 2,
+                            ),
+                        ),
+                        'put' => array(
+                            'orders/{order_id}' => array(
+                                'cost' => 2,
+                            ),
+                            'accounts' => array(
+                                'cost' => 12,
+                            ),
+                        ),
+                        'delete' => array(
+                            'orders/{order_id}' => array(
+                                'cost' => 2,
+                            ),
+                            'prediction/orders/{order_id}' => array(
+                                'cost' => 2,
+                            ),
+                        ),
+                    ),
                     'withdrawals' => array(
                         'post' => array(
                             'withdrawals' => array(
@@ -1055,6 +1298,9 @@ class gate extends Exchange {
                             '{settle}/orders/{order_id}' => array(
                                 'cost' => 1,
                             ),
+                            '{settle}/price_orders/amend/{order_id}' => array(
+                                'cost' => 1,
+                            ),
                             '{settle}/price_orders/{order_id}' => array(
                                 'cost' => 1,
                             ),
@@ -1495,6 +1741,9 @@ class gate extends Exchange {
                                 'cost' => 1,
                             ),
                             'order/list' => array(
+                                'cost' => 1,
+                            ),
+                            'stable_coin/order/detail' => array(
                                 'cost' => 1,
                             ),
                             'stable_coin/order/list' => array(
@@ -2012,6 +2261,7 @@ class gate extends Exchange {
                     'TOO_BUSY' => '\\ccxt\\ExchangeNotAvailable',
                     'CROSS_ACCOUNT_NOT_FOUND' => '\\ccxt\\ExchangeError',
                     'RISK_LIMIT_TOO_LOW' => '\\ccxt\\BadRequest',
+                    'APIOrderNotSupportUpdateTouchOrder' => '\\ccxt\\NotSupported',
                     'AUTO_TRIGGER_PRICE_LESS_LAST' => '\\ccxt\\InvalidOrder',
                     'AUTO_TRIGGER_PRICE_GREATE_LAST' => '\\ccxt\\InvalidOrder',
                     'POSITION_HOLDING' => '\\ccxt\\BadRequest',
@@ -2182,8 +2432,9 @@ class gate extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all markets for gate
+         * retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
          *
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
@@ -2191,10 +2442,19 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params.stock] load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+         * @param {string} [$params.exchange] stock exchange code us, hk, jp or kr
+         * @param {string} [$params.symbols] comma-separated stock symbols
+         * @param {int} [$params.page] fetch a single stock page instead of all pages
+         * @param {int} [$params.page_size] stock page size, maximum 500
          * @return {array[]} an array of objects representing market data
          */
         if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
+        }
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchMarkets', 'stock', false);
+        if ($stock) {
+            return Async\await($this->fetch_stock_markets($query));
         }
         if ($this->check_required_credentials(false)) {
             Async\await($this->load_unified_status());
@@ -2205,19 +2465,124 @@ class gate extends Exchange {
         for ($i = 0; $i < count($types); $i++) {
             $marketType = $this->safe_string($types, $i);
             if ($marketType === 'spot') {
-                // if (!sandboxMode) {
-                // gate doesn't have a sandbox for spot markets
-                $rawPromises[] = $this->fetch_spot_markets($params);
+                $rawPromises[] = $this->fetch_spot_markets($query);
             } elseif ($marketType === 'swap') {
-                $rawPromises[] = $this->fetch_swap_markets($params);
+                $rawPromises[] = $this->fetch_swap_markets($query);
             } elseif ($marketType === 'future') {
-                $rawPromises[] = $this->fetch_future_markets($params);
+                $rawPromises[] = $this->fetch_future_markets($query);
             } elseif ($marketType === 'option') {
-                $rawPromises[] = $this->fetch_option_markets($params);
+                $rawPromises[] = $this->fetch_option_markets($query);
             }
         }
         $results = Async\await(Promise\all($rawPromises));
-        return $this->arrays_concat($results);
+        $markets = $this->arrays_concat($results);
+        if (in_array('stock', $types, true)) {
+            $stockMarkets = Async\await($this->fetch_stock_markets($query));
+            return array_merge($markets, $stockMarkets);
+        }
+        return $markets;
+    }
+
+    public function fetch_stock_markets($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_stock_markets(...))($params);
+    }
+
+    private function do_fetch_stock_markets($params = array()) {
+        /**
+         * @ignore
+         * load stock and ETF listings with share increments and order limits
+         */
+        $requestedPage = $this->safe_integer($params, 'page');
+        $page = $this->safe_integer($params, 'page', 1);
+        $result = array();
+        while (true) {
+            $request = array(
+                'page_size' => 500,
+                'page' => $page,
+            );
+            $response = Async\await($this->public_stock_get_symbols_detail($this->extend($request, $params)));
+            $data = $this->safe_dict($response, 'data', array());
+            $rows = $this->safe_list($data, 'list', array());
+            for ($i = 0; $i < count($rows); $i++) {
+                $item = $this->safe_dict($rows, $i, array());
+                $marketId = $this->safe_string($item, 'symbol');
+                $base = $this->gate_stock_base($item);
+                $quote = $this->safe_string($item, 'quote_currency');
+                if (($base === null) || ($quote === null)) {
+                    continue;
+                }
+                $mode = $this->safe_integer($item, 'trade_mode');
+                $active = ($mode === 1) || ($mode === 2) || ($mode === 4);
+                $step = $this->safe_string($item, 'step_order_volume', $this->parse_precision($this->safe_string($item, 'volume_precision')));
+                $marginMode = $this->safe_integer($item, 'margin_mode', 0);
+                $result[] = $this->safe_market_structure(array(
+                    'id' => $marketId,
+                    'symbol' => $base . '/' . $quote,
+                    'base' => $base,
+                    'baseId' => $base,
+                    'quote' => $quote,
+                    'quoteId' => $quote,
+                    'type' => 'spot',
+                    'spot' => true,
+                    'stock' => true,
+                    'tokenized' => false,
+                    'product' => $this->safe_string_lower($item, 'asset_type', 'stock'),
+                    'margin' => !in_array($marginMode, array(0, 0.0), true),
+                    'active' => $active,
+                    'precision' => array(
+                        'price' => $this->parse_number($this->parse_precision($this->safe_string($item, 'price_precision'))),
+                        'amount' => $this->parse_number($step),
+                    ),
+                    'limits' => array(
+                        'amount' => array(
+                            'min' => $this->safe_number($item, 'min_order_volume'),
+                            'max' => $this->safe_number($item, 'max_order_volume'),
+                        ),
+                        'cost' => array(
+                            'min' => $this->safe_number($item, 'min_order_amount'),
+                            'max' => null,
+                        ),
+                        'price' => array(
+                            'min' => null,
+                            'max' => null,
+                        ),
+                        'leverage' => array(
+                            'min' => null,
+                            'max' => null,
+                        ),
+                    ),
+                    'info' => $item,
+                ));
+            }
+            $totalPages = $this->safe_integer($data, 'total_page', 1);
+            $count = count($rows);
+            if (($requestedPage !== null) || ($page >= $totalPages) || ($count === 0)) {
+                break;
+            }
+            $page++;
+        }
+        return $result;
+    }
+
+    public function gate_stock_base(array $item): ?string {
+        /**
+         * @ignore
+         * qualify stock tickers by exchange to keep BTC.US/USD distinct from BTC/USD
+         */
+        $ticker = $this->safe_string($item, 'symbol');
+        $exchangeCode = $this->safe_string_upper($item, 'exchange');
+        if (($ticker === null) || ($exchangeCode === null)) {
+            return null;
+        }
+        return $ticker . '.' . $exchangeCode;
+    }
+
+    public function is_gate_stock(?array $market): bool {
+        /**
+         * @ignore
+         * only native shares use the stock API, tokens and perpetuals keep their own endpoints
+         */
+        return $this->safe_bool($market, 'stock', false) && $this->safe_bool($market, 'spot', false) && !$this->safe_bool($market, 'tokenized', false);
     }
 
     public function fetch_spot_markets($params = array()): PromiseInterface {
@@ -2278,6 +2643,7 @@ class gate extends Exchange {
         //         }
         //     ]
         //
+        $currencies = $this->safe_dict($this->options, 'cachedCurrencies', array());
         $result = array();
         for ($i = 0; $i < count($spotMarkets); $i++) {
             $spotMarket = $this->safe_dict($spotMarkets, $i, array());
@@ -2292,6 +2658,9 @@ class gate extends Exchange {
             if (($base === null) || ($quote === null)) {
                 continue;
             }
+            $currency = $this->safe_dict($currencies, $base, array());
+            $currencyInfo = $this->safe_dict($currency, 'info', array());
+            $tokenized = $this->safe_dict($currencyInfo, 'tokenized_security_info') !== null;
             $takerPercent = $this->safe_string($market, 'fee');
             $makerPercent = $this->safe_string($market, 'maker_fee_rate', $takerPercent);
             $amountPrecision = $this->parse_number($this->parse_precision($this->safe_string($market, 'amount_precision')));
@@ -2312,6 +2681,8 @@ class gate extends Exchange {
                 'quoteId' => $quoteId,
                 'settleId' => null,
                 'type' => 'spot',
+                'stock' => $tokenized,
+                'tokenized' => $tokenized,
                 'spot' => true,
                 'margin' => $margin,
                 'swap' => false,
@@ -2568,6 +2939,7 @@ class gate extends Exchange {
             'quoteId' => $quoteId,
             'settleId' => $settleId,
             'type' => $marketType,
+            'stock' => $this->safe_string($market, 'contract_type') === 'stocks',
             'spot' => false,
             'margin' => false,
             'swap' => $swap,
@@ -3765,6 +4137,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
@@ -3783,6 +4156,9 @@ class gate extends Exchange {
         //         'with_id': true, // return order book ID
         //     };
         //
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' stock quotes have no sizes, use fetchTicker() for bid and ask prices');
+        }
         list($request, $query) = $this->prepare_request($market, $market['type'], $params);
         if ($limit !== null) {
             // gateeu returns an empty book for a spot limit above 100
@@ -3901,6 +4277,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -3910,6 +4287,23 @@ class gate extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            $stockResponse = Async\await($this->public_stock_get_market_symbol_orderbook($this->extend($this->omit($params, 'stock'), array(
+                'symbol' => $market['id'],
+            ))));
+            $data = $this->safe_dict($stockResponse, 'data', array());
+            $bid = $this->safe_dict($this->safe_list($data, 'bids', array()), 0);
+            $ask = $this->safe_dict($this->safe_list($data, 'asks', array()), 0);
+            $timestamp = $this->safe_integer($stockResponse, 'timestamp');
+            return $this->safe_ticker(array(
+                'symbol' => $symbol,
+                'timestamp' => $timestamp,
+                'datetime' => $this->iso8601($timestamp),
+                'bid' => $this->safe_number($bid, 'p'),
+                'ask' => $this->safe_number($ask, 'p'),
+                'info' => $data,
+            ), $market);
+        }
         list($request, $query) = $this->prepare_request($market, null, $params);
         $response = Async\await($this->request_tickers($market, $request, $query));
         $ticker = null;
@@ -4082,9 +4476,11 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params.stock] fetch stock quotes for the specified symbols
          * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
@@ -4095,6 +4491,17 @@ class gate extends Exchange {
         $market = null;
         if ($first !== null) {
             $market = $this->market($first);
+        }
+        if ($this->is_gate_stock($market) || $this->safe_bool($params, 'stock', false)) {
+            if ($symbolsNormalized === null) {
+                throw new ArgumentsRequired($this->id . ' fetchTickers() requires symbols for stock markets');
+            }
+            $tickers = array();
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $stockSymbol = $this->safe_string($symbolsNormalized, $i);
+                $tickers[$stockSymbol] = Async\await($this->fetch_ticker($stockSymbol, $this->omit($params, 'stock')));
+            }
+            return $tickers;
         }
         list($type, $query) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
         list($request, $requestParams) = $this->prepare_request(null, $type, $query);
@@ -4142,6 +4549,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {array} [$params] exchange specific parameters
          * @param {string} [$params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
@@ -4149,10 +4557,26 @@ class gate extends Exchange {
          * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
          * @param {string} [$params.symbol] margin only - unified ccxt symbol
          * @param {boolean} [$params.unifiedAccount] default false, set to true for fetching the unified account balance
+         * @param {boolean} [$params.stock] query the stock account
          * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
+        }
+        list($stock, $stockParams) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'stock', false);
+        if ($stock) {
+            $assets = Async\await($this->private_stock_get_users_assets($stockParams));
+            $stockData = $this->safe_dict($assets, 'data', array());
+            $stockBalance = array(
+                'info' => $assets,
+                'timestamp' => $this->safe_integer($assets, 'timestamp'),
+                'USDT' => array(
+                    'total' => $this->safe_string($stockData, 'balance'),
+                    'free' => $this->safe_string($stockData, 'available'),
+                    'debt' => $this->safe_string($stockData, 'loan_amount'),
+                ),
+            );
+            return $this->safe_balance($stockBalance);
         }
         Async\await($this->load_unified_status());
         $symbol = $this->safe_string($params, 'symbol');
@@ -4456,6 +4880,9 @@ class gate extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' fetchOHLCV() is not supported for stock markets');
+        }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
             return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 1000));
@@ -4667,6 +5094,7 @@ class gate extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
          * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
@@ -4677,6 +5105,9 @@ class gate extends Exchange {
             return Async\await($this->fetch_paginated_call_dynamic('fetchTrades', $symbol, $since, $limit, $paramsPaginate));
         }
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' fetchTrades() is not supported for stock markets');
+        }
         //
         // spot
         //
@@ -4773,6 +5204,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $id order id
          * @param {string} $symbol unified market symbol
@@ -4806,6 +5238,44 @@ class gate extends Exchange {
         //          }
         //      ]
         //
+        $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            if ($since !== null) {
+                throw new NotSupported($this->id . ' stock fills have no timestamps, use params.page instead of since');
+            }
+            $request = array(
+                'order_id' => $id,
+            );
+            if ($limit !== null) {
+                $request['page_size'] = min($limit, 100);
+            }
+            $response = Async\await($this->private_stock_get_orders_deals($this->extend($this->omit($params, 'stock'), $request)));
+            $data = $this->safe_dict($response, 'data', array());
+            $rows = $this->safe_list($data, 'list', array());
+            $result = array();
+            for ($i = 0; $i < count($rows); $i++) {
+                $deal = $this->safe_dict($rows, $i, array());
+                $side = $this->safe_integer($deal, 'side');
+                $tradeSide = ($side === 2) ? 'buy' : 'sell';
+                $trade = $this->safe_trade(array(
+                    'id' => $this->safe_string_2($deal, 'deal_id', 'id'),
+                    'order' => $this->safe_string($deal, 'order_id', $id),
+                    'symbol' => $symbol,
+                    'side' => $tradeSide,
+                    'takerOrMaker' => $this->safe_string($deal, 'role'),
+                    'price' => $this->safe_string($deal, 'price'),
+                    'amount' => $this->safe_string($deal, 'quantity'),
+                    'cost' => $this->safe_string($deal, 'value'),
+                    'fee' => array(
+                        'currency' => $market['quote'],
+                        'cost' => $this->safe_number($deal, 'fee'),
+                    ),
+                    'info' => $deal,
+                ), $market);
+                $result[] = $trade;
+            }
+            return $result;
+        }
         return Async\await($this->fetch_my_trades($symbol, $since, $limit, array(
             'order_id' => $id,
         )));
@@ -4823,6 +5293,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
@@ -4839,12 +5310,16 @@ class gate extends Exchange {
          * @param {int} [$params.count_total] *contract only* whether to return total number matched, default to 0(no return)
          * @param {bool} [$params.unifiedAccount] set to true for fetching trades in a unified account
          * @param {bool} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
          * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->load_unified_status());
+        if (($symbol === null) && $this->safe_bool($params, 'stock', false)) {
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol and order_id for stocks');
+        }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
             return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate));
@@ -4855,6 +5330,13 @@ class gate extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+        }
+        if ($this->is_gate_stock($market)) {
+            $orderId = $this->safe_string_2($paramsPaginate, 'order_id', 'order');
+            if ($orderId === null) {
+                throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires params.order_id for stocks');
+            }
+            return Async\await($this->fetch_order_trades($orderId, $symbol, $since, $limit, $this->omit($paramsPaginate, array('order_id', 'order'))));
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
         $paramsOmitted = $this->omit($paramsPaginate, array('until'));
@@ -5421,11 +5903,12 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol Unified CCXT market symbol
          * @param {string} $type 'limit' or 'market' *"market" is contract only*
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount the amount of currency to trade
+         * @param {float} $amount the amount of currency to trade, specified in shares for stock orders
          * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params]  extra parameters specific to the exchange API endpoint
          * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
@@ -5445,6 +5928,7 @@ class gate extends Exchange {
          * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
          * @param {bool} [$params.unifiedAccount] set to true for creating an order in the unified account
          * @param {string} [$params.clientOrderId] the clientOrderId of the order
+         * @param {bool} [$params.trigger] require a trigger price for this order
          * @return {array|undefined} {@link https://docs.ccxt.com/?id=order-structure An order structure}
          */
         if ($this->markets === null) {
@@ -5452,15 +5936,14 @@ class gate extends Exchange {
         }
         Async\await($this->load_unified_status());
         $market = $this->market($symbol);
-        $trigger = $this->safe_bool($params, 'trigger');
-        $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
-        $stopLossPrice = $this->safe_number($params, 'stopLossPrice', $triggerPrice);
-        $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
-        $isStopLossOrder = $stopLossPrice !== null;
-        $isTakeProfitOrder = $takeProfitPrice !== null;
-        $isTpsl = $isStopLossOrder || $isTakeProfitOrder;
-        $nonTriggerOrder = !$isTpsl && ($trigger === null);
+        if ($this->is_gate_stock($market)) {
+            $request = $this->stock_order_request($symbol, $type, $side, $amount, $price, $params);
+            $response = Async\await($this->private_stock_post_orders($request));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_stock_order($this->extend($request, $data), $market);
+        }
         $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+        $nonTriggerOrder = !(is_array($orderRequest) && array_key_exists('trigger', $orderRequest));
         // const response = await this[method] (this.deepExtend (request, params));
         //
         // spot
@@ -5551,6 +6034,151 @@ class gate extends Exchange {
         return $this->parse_order($optionOrder, $market);
     }
 
+    public function stock_order_request(string $symbol, string $type, string $side, float $amount, ?float $price, array $orderParams): array {
+        /**
+         * @ignore
+         * build a day order in shares for the Gate stock account
+         */
+        if ((is_array($orderParams) && array_key_exists('cost', $orderParams)) || (is_array($orderParams) && array_key_exists('quoteOrderQty', $orderParams))) {
+            throw new NotSupported($this->id . ' stock orders require a share quantity');
+        }
+        if ((is_array($orderParams) && array_key_exists('stopLoss', $orderParams)) || (is_array($orderParams) && array_key_exists('takeProfit', $orderParams)) || (is_array($orderParams) && array_key_exists('trailing', $orderParams))) {
+            throw new NotSupported($this->id . ' stock orders do not support attached or trailing orders');
+        }
+        $trigger = $this->safe_bool_2($orderParams, 'trigger', 'stop', false);
+        $triggerPrice = $this->safe_string_n($orderParams, array(
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingPercent',
+            'trailingAmount',
+        ));
+        if ($trigger || ($triggerPrice !== null) || $this->safe_bool($orderParams, 'postOnly', false) || $this->safe_bool($orderParams, 'reduceOnly', false)) {
+            throw new NotSupported($this->id . ' stock orders do not support trigger, post-only or reduce-only instructions');
+        }
+        $tif = $this->safe_string_lower_2($orderParams, 'timeInForce', 'time_in_force', 'day');
+        if (($tif !== 'day') || (($type !== 'market') && ($type !== 'limit'))) {
+            throw new InvalidOrder($this->id . ' stocks support only day market or limit orders');
+        }
+        if (($side !== 'buy') && ($side !== 'sell')) {
+            throw new InvalidOrder($this->id . ' stock orders require a buy or sell side');
+        }
+        $orderSide = ($side === 'buy') ? 2 : 1;
+        $session = ($type === 'limit') ? 'all' : 'regular';
+        $request = array(
+            'symbol' => $this->market_id($symbol),
+            'volume' => $this->amount_to_precision($symbol, $amount),
+            'side' => $orderSide,
+            'price_type' => $type,
+            'trading_session' => $session,
+            'time_in_force' => 'day',
+        );
+        if ($type === 'limit') {
+            if ($price === null) {
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a price for stock limit orders');
+            }
+            $request['price'] = $this->price_to_precision($symbol, $price);
+        }
+        $clientOrderId = $this->safe_string_2($orderParams, 'clientOrderId', 'client_order_id');
+        if ($clientOrderId !== null) {
+            $request['client_order_id'] = $clientOrderId;
+        }
+        return $request;
+    }
+
+    public function parse_stock_order(array $order, ?array $market): array {
+        /**
+         * @ignore
+         * normalize Gate stock acknowledgements and orders
+         */
+        $statuses = array(
+            '1' => 'open',
+            '2' => 'open',
+            '3' => 'closed',
+            '4' => 'canceled',
+            '5' => 'rejected',
+            '6' => 'open',
+            '7' => 'open',
+            '8' => 'open',
+        );
+        $sides = array(
+            '1' => 'sell',
+            '2' => 'buy',
+        );
+        $timestamp = $this->safe_timestamp($order, 'time_setup');
+        $base = $this->gate_stock_base($order);
+        $quote = $this->safe_string($order, 'quote_currency');
+        $symbol = $this->safe_string($market, 'symbol');
+        if (($base !== null) && ($quote !== null)) {
+            $symbol = $base . '/' . $quote;
+        }
+        $commission = $this->safe_number($order, 'commission');
+        $fee = null;
+        if ($commission !== null) {
+            $fee = array(
+                'cost' => $commission,
+                'currency' => $quote,
+            );
+        }
+        return $this->safe_order(array(
+            'id' => $this->safe_string_2($order, 'order_id', 'id'),
+            'clientOrderId' => $this->safe_string($order, 'client_order_id'),
+            'symbol' => $symbol,
+            'side' => $this->safe_string($sides, $this->safe_string($order, 'side')),
+            'status' => $this->safe_string($statuses, $this->safe_string($order, 'status')),
+            'type' => $this->safe_string($order, 'price_type'),
+            'timeInForce' => $this->safe_string_upper($order, 'time_in_force'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'lastUpdateTimestamp' => $this->safe_timestamp_2($order, 'time_update', 'time_done'),
+            'price' => $this->safe_string($order, 'price'),
+            'average' => $this->safe_string($order, 'avg_fill_price'),
+            'amount' => $this->safe_string($order, 'volume'),
+            'filled' => $this->safe_string($order, 'fill_volume'),
+            'fee' => $fee,
+            'info' => $order,
+        ), $market);
+    }
+
+    public function fetch_stock_orders(?array $market, bool $openOnly, ?int $since, ?int $limit, array $orderParams): PromiseInterface {
+        return Async\async(self::do_fetch_stock_orders(...))($market, $openOnly, $since, $limit, $orderParams);
+    }
+
+    private function do_fetch_stock_orders(?array $market, bool $openOnly, ?int $since, ?int $limit, array $orderParams) {
+        /**
+         * @ignore
+         * fetch open or historical orders for the stock account
+         */
+        $request = array();
+        $symbol = $this->safe_string($market, 'symbol');
+        if ($market !== null) {
+            $request['symbol'] = $market['id'];
+        }
+        if (!$openOnly) {
+            if ($since !== null) {
+                $request['begin_time'] = $this->parse_to_int($since / 1000);
+            }
+            $until = $this->safe_integer($orderParams, 'until');
+            if ($until !== null) {
+                $request['end_time'] = $this->parse_to_int($until / 1000);
+            }
+            if ($limit !== null) {
+                $request['page_size'] = min($limit, 500);
+            }
+        }
+        $query = $this->omit($orderParams, array('stock', 'until', 'type'));
+        $extendedRequest = $this->extend($request, $query);
+        $response = $openOnly ? Async\await($this->private_stock_get_orders($extendedRequest)) : Async\await($this->private_stock_get_orders_history($extendedRequest));
+        $data = $this->safe_dict($response, 'data', array());
+        $rows = $this->safe_list($data, 'list', array());
+        $orders = array();
+        for ($i = 0; $i < count($rows); $i++) {
+            $orders[] = $this->parse_stock_order($this->safe_dict($rows, $i, array()), $market);
+        }
+        return $this->filter_by_symbol_since_limit($this->sort_by($orders, 'timestamp'), $symbol, $since, $limit);
+    }
+
     public function create_orders_request(array $orders, $params = array()): array {
         $ordersRequests = array();
         $orderSymbols = array();
@@ -5564,6 +6192,9 @@ class gate extends Exchange {
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
+            if ($this->is_gate_stock($this->market($marketId))) {
+                throw new NotSupported($this->id . ' createOrders() is not supported for stock markets');
+            }
             $orderSymbols[] = $marketId;
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
@@ -5571,8 +6202,8 @@ class gate extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $extendedParams = $this->extend($orderParams, $params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
-            $triggerValue = $this->safe_string_n($orderParams, array('triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'));
-            if ($triggerValue !== null) {
+            $triggerValue = $this->safe_string_n($extendedParams, array('triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'));
+            if (($triggerValue !== null) || $this->safe_bool($extendedParams, 'trigger', false)) {
                 throw new NotSupported($this->id . ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)');
             }
             $extendedParams['textIsRequired'] = true; // the exchange requires a text parameter for each order here
@@ -5646,7 +6277,7 @@ class gate extends Exchange {
         }
         $market = $this->market($symbol);
         $contract = $market['contract'];
-        $trigger = $this->safe_bool($params, 'trigger');
+        $trigger = $this->safe_bool($params, 'trigger', false);
         $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
         $stopLossPrice = $this->safe_number($params, 'stopLossPrice', $triggerPrice);
         $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
@@ -5667,6 +6298,9 @@ class gate extends Exchange {
         // this is because the other params will get extended into the request
         $clientOrderIdRaw = $this->safe_string_2($paramsPostOnly, 'text', 'clientOrderId');
         $clientOrderId = $clientOrderIdRaw;
+        if ($clientOrderIdRaw !== null) {
+            $clientOrderId = $this->gate_client_order_id($clientOrderIdRaw);
+        }
         $query = $this->omit($paramsPostOnly, array(
             'stopPrice',
             'triggerPrice',
@@ -5676,7 +6310,13 @@ class gate extends Exchange {
             'timeInForce',
             'postOnly',
             'clientOrderId',
+            'text',
+            'trigger',
+            'textIsRequired',
         ));
+        if ($trigger && !$isTpsl) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires triggerPrice, stopLossPrice or takeProfitPrice for trigger orders');
+        }
         $isLimitOrder = ($type === 'limit');
         $isMarketOrder = ($type === 'market');
         if ($isLimitOrder && $price === null) {
@@ -5716,8 +6356,7 @@ class gate extends Exchange {
             $sizeRequest = $signedAmount;
         }
         $request = array();
-        $nonTriggerOrder = !$isTpsl && ($trigger === null);
-        if ($nonTriggerOrder) {
+        if (!$isTpsl) {
             if ($contract === true) {
                 // contract order
                 $request = array(
@@ -5780,22 +6419,9 @@ class gate extends Exchange {
                     $request['time_in_force'] = $timeInForce;
                 }
             }
-            $textIsRequired = $this->safe_bool($query, 'textIsRequired', false);
-            if ($clientOrderIdRaw !== null) {
-                // user-defined, must follow the rules if not empty
-                //     prefixed with t-
-                //     no longer than 28 bytes without t- prefix
-                //     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-                if (strlen($clientOrderIdRaw) > 28) {
-                    throw new BadRequest($this->id . ' createOrder () clientOrderId or text param must be up to 28 characters');
-                }
-                $query = $this->omit($query, 'textIsRequired');
-                if (!str_starts_with($clientOrderIdRaw, 't')) {
-                    $clientOrderId = 't-' . $clientOrderIdRaw;
-                }
+            if ($clientOrderId !== null) {
                 $request['text'] = $clientOrderId;
-            } elseif ($textIsRequired) {
-                // batchOrders requires text in the request
+            } elseif ($this->safe_bool($paramsPostOnly, 'textIsRequired', false)) {
                 $request['text'] = 't-' . $this->uuid16();
             }
         } else {
@@ -5830,30 +6456,28 @@ class gate extends Exchange {
                     'initial' => $initial,
                     'settle' => $market['settleId'],
                 );
-                if ($trigger === null) {
-                    $rule = null;
-                    $triggerOrderPrice = null;
-                    if ($isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        $rule = ($side === 'buy') ? 1 : 2;
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
-                    } elseif ($isTakeProfitOrder) {
-                        $rule = ($side === 'buy') ? 2 : 1;
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
-                    }
-                    $priceType = $this->safe_integer($query, 'price_type', 0);
-                    if ($priceType < 0 || $priceType > 2) {
-                        throw new BadRequest($this->id . ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
-                    }
-                    $query = $this->omit($query, array('price_type'));
-                    $request['trigger'] = array(
-                        // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
-                        'price_type' => $priceType,
-                        'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
-                        'rule' => $rule,
-                    );
+                $rule = null;
+                $triggerOrderPrice = null;
+                if ($isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    $rule = ($side === 'buy') ? 1 : 2;
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
+                } elseif ($isTakeProfitOrder) {
+                    $rule = ($side === 'buy') ? 2 : 1;
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
                 }
+                $priceType = $this->safe_integer($query, 'price_type', 0);
+                if ($priceType < 0 || $priceType > 2) {
+                    throw new BadRequest($this->id . ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
+                }
+                $query = $this->omit($query, array('price_type'));
+                $request['trigger'] = array(
+                    // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
+                    'price_type' => $priceType,
+                    'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
+                    'rule' => $rule,
+                );
             } else {
                 // spot conditional order
                 $options = $this->options['createOrder'];
@@ -5873,30 +6497,28 @@ class gate extends Exchange {
                     ),
                     'market' => $market['id'],
                 );
-                if ($trigger === null) {
-                    $defaultExpiration = $this->safe_integer($options, 'expiration');
-                    $expiration = $this->safe_integer($query, 'expiration', $defaultExpiration);
-                    $rule = null;
-                    $triggerOrderPrice = null;
-                    if ($isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        $rule = ($side === 'buy') ? '>=' : '<=';
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
-                    } elseif ($isTakeProfitOrder) {
-                        $rule = ($side === 'buy') ? '<=' : '>=';
-                        $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
-                    }
-                    $triggerRequest = array(
-                        'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
-                        'rule' => $rule,
-                        'expiration' => $expiration,
-                    );
-                    if ($clientOrderId !== null) {
-                        $triggerRequest['text'] = $clientOrderId;
-                    }
-                    $request['trigger'] = $triggerRequest;
+                $defaultExpiration = $this->safe_integer($options, 'expiration');
+                $expiration = $this->safe_integer($query, 'expiration', $defaultExpiration);
+                $rule = null;
+                $triggerOrderPrice = null;
+                if ($isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    $rule = ($side === 'buy') ? '>=' : '<=';
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $stopLossPrice);
+                } elseif ($isTakeProfitOrder) {
+                    $rule = ($side === 'buy') ? '<=' : '>=';
+                    $triggerOrderPrice = $this->price_to_precision($symbol, $takeProfitPrice);
                 }
+                $triggerRequest = array(
+                    'price' => $this->price_to_precision($symbol, $triggerOrderPrice),
+                    'rule' => $rule,
+                    'expiration' => $expiration,
+                );
+                if ($clientOrderId !== null) {
+                    $triggerRequest['text'] = $clientOrderId;
+                }
+                $request['trigger'] = $triggerRequest;
             }
         }
         return $this->extend($request, $query);
@@ -5923,6 +6545,9 @@ class gate extends Exchange {
         }
         Async\await($this->load_unified_status());
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            throw new NotSupported($this->id . ' stock market buys require a share quantity');
+        }
         if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
@@ -5934,6 +6559,9 @@ class gate extends Exchange {
 
     public function edit_order_request(string $id, ?string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         $market = $this->market($symbol);
+        if (!$market['spot'] && !$market['swap']) {
+            throw new NotSupported($this->id . ' editOrder() only supports spot and swap markets');
+        }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('editOrder', $market, $params);
         $accountParsed = null;
         if ($marketType !== null) {
@@ -5980,10 +6608,11 @@ class gate extends Exchange {
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade order, gate currently only supports the modification of the price or amount fields
+         * edit a spot or perpetual order
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
          * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $id order id
          * @param {string} $symbol unified symbol of the market to create an order in
@@ -5992,6 +6621,8 @@ class gate extends Exchange {
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
          * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [$params.trigger] amend a pending perpetual take-profit or stop-loss order
+         * @param {float} [$params.triggerPrice] new trigger price for a perpetual trigger order
          * @param {bool} [$params.unifiedAccount] set to true for editing an order in a unified account
          * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
@@ -6000,7 +6631,43 @@ class gate extends Exchange {
         }
         Async\await($this->load_unified_status());
         $market = $this->market($symbol);
-        $extendedRequest = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $params);
+        if ($this->is_gate_stock($market)) {
+            if (($type !== 'limit') || ($amount === null) || ($price === null)) {
+                throw new ArgumentsRequired($this->id . ' editOrder() requires a limit order, amount and price for stocks');
+            }
+            $request = $this->stock_order_request($symbol, $type, $side, $amount, $price, $params);
+            $update = array(
+                'order_id' => $id,
+                'volume' => $request['volume'],
+                'price' => $request['price'],
+            );
+            $response = Async\await($this->private_stock_put_orders_order_id($update));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_stock_order($this->extend($request, $data), $market);
+        }
+        $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'trigger_price');
+        $trigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
+        $query = $this->omit($params, array('trigger', 'stop', 'triggerPrice', 'trigger_price'));
+        $extendedRequest = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $query);
+        if ($trigger || ($triggerPrice !== null)) {
+            if (!$market['swap']) {
+                throw new NotSupported($this->id . ' editOrder() only supports trigger orders on swap markets');
+            }
+            $triggerRequest = $this->omit($extendedRequest, array('currency_pair', 'account'));
+            if ($triggerPrice !== null) {
+                $triggerRequest['trigger_price'] = $this->price_to_precision($symbol, $triggerPrice);
+            }
+            if ($this->is_gate_futures_contract_with_decimal_size($market) && ($amount !== null)) {
+                $triggerRequest['amount'] = $this->safe_string($triggerRequest, 'size');
+                $triggerRequest = $this->omit($triggerRequest, 'size');
+            }
+            $response = Async\await($this->private_futures_put_settle_price_orders_amend_order_id($triggerRequest));
+            // Gate also returns the trigger order id directly on testnet.
+            $triggerOrder = $this->safe_dict(array($response), 0, array(
+                'id' => $response,
+            ));
+            return $this->parse_order($triggerOrder, $market);
+        }
         //
         //     {
         //         "id": "243233276443",
@@ -6040,13 +6707,102 @@ class gate extends Exchange {
         return $this->parse_order($swapOrder, $market);
     }
 
+    public function edit_orders(array $orders, $params = array()): PromiseInterface {
+        return Async\async(self::do_edit_orders(...))($orders, $params);
+    }
+
+    private function do_edit_orders(array $orders, $params = array()) {
+        /**
+         * amend up to five spot orders or ten perpetual orders with the same settlement currency
+         *
+         * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+         * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+         *
+         * @param {array[]} $orders orders with id, symbol, type, side, amount or price and optional params
+         * @param {array} [$params] extra parameters applied to each order
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+         */
+        $ordersLength = count($orders);
+        if ($ordersLength === 0) {
+            throw new ArgumentsRequired($this->id . ' editOrders() requires at least one order');
+        }
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        Async\await($this->load_unified_status());
+        $firstMarket = $this->market($this->safe_string($orders[0], 'symbol'));
+        $spot = $this->safe_bool($firstMarket, 'spot');
+        $settle = $this->safe_string($firstMarket, 'settleId');
+        $maxOrders = $spot ? 5 : 10;
+        if ($ordersLength > $maxOrders) {
+            throw new BadRequest($this->id . ' editOrders() accepts at most ' . ((string) $maxOrders) . ' orders');
+        }
+        $requests = array();
+        if (!$spot) {
+            $requests[] = array(
+                'settle' => $settle,
+            );
+        }
+        for ($i = 0; $i < count($orders); $i++) {
+            $order = $this->safe_dict($orders, $i);
+            $symbol = $this->safe_string($order, 'symbol');
+            $market = $this->market($symbol);
+            if ($this->is_gate_stock($market)) {
+                throw new NotSupported($this->id . ' editOrders() is not supported for stock markets');
+            }
+            if (($this->safe_bool($market, 'spot') !== $spot) || ($this->safe_string($market, 'settleId') !== $settle)) {
+                throw new BadRequest($this->id . ' editOrders() requires the same market type and settlement currency');
+            }
+            $id = $this->safe_string($order, 'id');
+            if ($id === null) {
+                throw new ArgumentsRequired($this->id . ' editOrders() requires an id for each order');
+            }
+            $orderParams = $this->extend($params, $this->safe_dict($order, 'params', array()));
+            $trigger = $this->safe_bool_2($orderParams, 'trigger', 'stop', false);
+            if ($trigger || ($this->safe_string_2($orderParams, 'triggerPrice', 'trigger_price') !== null)) {
+                throw new NotSupported($this->id . ' editOrders() does not support trigger orders');
+            }
+            $amount = $this->safe_number($order, 'amount');
+            $price = $this->safe_number($order, 'price');
+            if ($spot && ($amount !== null) && ($price !== null)) {
+                throw new BadRequest($this->id . ' editOrders() can only change one of amount or price per spot order');
+            }
+            $orderType = $this->safe_string($order, 'type');
+            $side = $this->safe_string($order, 'side');
+            $request = $this->edit_order_request($id, $symbol, $orderType, $side, $amount, $price, $this->omit($orderParams, array('trigger', 'stop')));
+            if ($spot) {
+                $requests[] = $request;
+            } else {
+                $item = $this->omit($request, array('settle', 'currency_pair', 'account'));
+                if ($amount !== null) {
+                    $item['size'] = $this->safe_string($request, 'size');
+                }
+                $requests[] = $item;
+            }
+        }
+        $response = $spot ? Async\await($this->privateSpotPostAmendBatchOrders($requests)) : Async\await($this->privateFuturesPostSettleBatchAmendOrders($requests));
+        return $this->parse_gate_batch_orders($response, false);
+    }
+
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'open' => 'open',
             '_new' => 'open',
             'filled' => 'closed',
             'cancelled' => 'canceled',
-            'liquidated' => 'closed',
+            'liquidated' => 'canceled',
+            'liquidate_cancelled' => 'canceled',
+            'depth_not_enough' => 'canceled',
+            'trader_not_enough' => 'canceled',
+            'price_protect_cancelled' => 'canceled',
+            'small' => 'rejected',
+            'poc' => 'rejected',
+            'fok' => 'canceled',
+            'stp' => 'canceled',
+            'auto_deleveraged' => 'closed',
+            'reduce_only' => 'canceled',
+            'position_closed' => 'canceled',
+            'reduce_out' => 'canceled',
             'ioc' => 'canceled',
             'failed' => 'canceled',
             'expired' => 'canceled',
@@ -6058,6 +6814,9 @@ class gate extends Exchange {
     }
 
     public function parse_order(array $order, ?array $market = null): array {
+        if ($this->is_gate_stock($market)) {
+            return $this->parse_stock_order($order, $market);
+        }
         //
         // SPOT
         // createOrder/cancelOrder/fetchOrder/editOrder
@@ -6296,15 +7055,16 @@ class gate extends Exchange {
             $type = $isMarketOrder ? 'market' : 'limit';
             $side = Precise::string_gt($amount, '0') ? 'buy' : 'sell';
         }
-        $rawStatus = $this->safe_string_n($order, array('finish_as', 'status', 'open'));
+        $finishAs = $this->safe_string($order, 'finish_as');
+        $rawStatus = (($finishAs === null) || ($finishAs === 'unknown') || ($finishAs === '')) ? $this->safe_string($order, 'status') : $finishAs;
         $timestampStr = $this->safe_string($order, 'create_time_ms');
         if ($timestampStr === null) {
             $timestampStr = $this->safe_string_2($order, 'create_time', 'ctime');
             if ($timestampStr !== null) {
-                if (strlen($timestampStr) === 10 || mb_strpos($timestampStr, '.') !== false) {
+                if (mb_strlen($timestampStr) === 10 || mb_strpos($timestampStr, '.') !== false) {
                     // ts in seconds, multiply to ms
                     $timestampStr = Precise::string_mul($timestampStr, '1000');
-                } elseif (strlen($timestampStr) === 16) {
+                } elseif (mb_strlen($timestampStr) === 16) {
                     // ts in microseconds, divide to ms
                     $timestampStr = Precise::string_div($timestampStr, '1000');
                 }
@@ -6314,10 +7074,10 @@ class gate extends Exchange {
         if ($lastTradeTimestampStr === null) {
             $lastTradeTimestampStr = $this->safe_string_2($order, 'update_time', 'finish_time');
             if ($lastTradeTimestampStr !== null) {
-                if (strlen($lastTradeTimestampStr) === 10 || mb_strpos($lastTradeTimestampStr, '.') !== false) {
+                if (mb_strlen($lastTradeTimestampStr) === 10 || mb_strpos($lastTradeTimestampStr, '.') !== false) {
                     // ts in seconds, multiply to ms
                     $lastTradeTimestampStr = Precise::string_mul($lastTradeTimestampStr, '1000');
-                } elseif (strlen($lastTradeTimestampStr) === 16) {
+                } elseif (mb_strlen($lastTradeTimestampStr) === 16) {
                     // ts in microseconds, divide to ms
                     $lastTradeTimestampStr = Precise::string_div($lastTradeTimestampStr, '1000');
                 }
@@ -6420,6 +7180,25 @@ class gate extends Exchange {
         ), $market);
     }
 
+    public function gate_client_order_id(string $clientOrderId): string {
+        /**
+         * @ignore
+         * normalize the Gate text field for order creation and lookup
+         */
+        $text = str_starts_with($clientOrderId, 't-') ? $clientOrderId : ('t-' . $clientOrderId);
+        $textLength = mb_strlen($text);
+        if ($textLength > 30) {
+            throw new BadRequest($this->id . ' clientOrderId must be at most 28 bytes excluding the t- prefix');
+        }
+        $allowed = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-.';
+        for ($i = 2; $i < $textLength; $i++) {
+            if (mb_strpos($allowed, mb_substr($text, $i, $i + 1 - $i)) === false) {
+                throw new BadRequest($this->id . ' clientOrderId can only contain ASCII letters, digits, underscores, hyphens and dots');
+            }
+        }
+        return $text;
+    }
+
     public function fetch_order_request(string $id, ?string $symbol = null, $params = array()): array {
         $market = null;
         if ($symbol !== null) {
@@ -6430,11 +7209,7 @@ class gate extends Exchange {
         $clientOrderIdRaw = $this->safe_string_2($paramsOmitted, 'text', 'clientOrderId');
         $orderId = $id;
         if ($clientOrderIdRaw !== null) {
-            if (!str_starts_with($clientOrderIdRaw, 't')) {
-                $orderId = 't-' . $clientOrderIdRaw;
-            } else {
-                $orderId = $clientOrderIdRaw;
-            }
+            $orderId = $this->gate_client_order_id($clientOrderIdRaw);
         }
         $paramsOrder = ($clientOrderIdRaw !== null) ? $this->omit($paramsOmitted, array('text', 'clientOrderId')) : $paramsOmitted;
         list($type, $query) = $this->handle_market_type_and_params('fetchOrder', $market, $paramsOrder);
@@ -6468,6 +7243,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $id Order id
          * @param {string} $symbol Unified market symbol, *required for spot and margin*
@@ -6477,6 +7253,7 @@ class gate extends Exchange {
          * @param {string} [$params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
          * @param {string} [$params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
          * @param {bool} [$params.unifiedAccount] set to true for fetching a unified account order
+         * @param {boolean} [$params.stock] select the stock account when no symbol is supplied
          * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
@@ -6486,6 +7263,21 @@ class gate extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+        }
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            $history = Async\await($this->fetch_stock_orders($market, false, null, null, $this->extend($params, array(
+                'order_ids' => $id,
+            ))));
+            $found = $this->index_by($history, 'id');
+            if (is_array($found) && array_key_exists($id ?? '', $found)) {
+                return $found[$id];
+            }
+            $pending = Async\await($this->fetch_stock_orders($market, true, null, null, $params));
+            $openOrders = $this->index_by($pending, 'id');
+            if (is_array($openOrders) && array_key_exists($id ?? '', $openOrders)) {
+                return $openOrders[$id];
+            }
+            throw new OrderNotFound($this->id . ' fetchOrder() stock order not found ' . $id);
         }
         $type = $this->handle_market_type_and_params('fetchOrder', $market, $params)[0];
         $trigger = $this->safe_bool_n($params, array('trigger', 'is_stop_order', 'stop'), false);
@@ -6528,6 +7320,7 @@ class gate extends Exchange {
          * fetch all unfilled currently open orders
          *
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
@@ -6537,6 +7330,7 @@ class gate extends Exchange {
          * @param {string} [$params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
          * @param {string} [$params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
          * @param {bool} [$params.unifiedAccount] set to true for fetching unified account orders
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
          * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_status('open', $symbol, $since, $limit, $params));
@@ -6548,7 +7342,7 @@ class gate extends Exchange {
 
     private function do_fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on multiple closed orders made by the user
+         * fetch Gate's finished history, including canceled and partially filled orders
          *
          * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
          * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
@@ -6558,6 +7352,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
          * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -6569,16 +7364,87 @@ class gate extends Exchange {
          * @param {boolean} [$params.historical] *swap only* true for using historical endpoint
          * @param {bool} [$params.unifiedAccount] set to true for fetching unified account orders
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
          * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
+         */
+        return Async\await($this->fetch_finished_orders('fetchClosedOrders', $symbol, $since, $limit, $params));
+    }
+
+    public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_canceled_and_closed_orders(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch filled and canceled orders together
+         *
+         * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+         * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+         *
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] earliest order timestamp in milliseconds
+         * @param {int} [$limit] maximum number of finished orders to search
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [$params.trigger] fetch trigger orders
+         * @param {int} [$params.until] latest order timestamp in milliseconds
+         * @param {bool} [$params.historical] use perpetual order history by time range
+         * @param {bool} [$params.paginate] paginate results
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+         */
+        return Async\await($this->fetch_finished_orders('fetchCanceledAndClosedOrders', $symbol, $since, $limit, $params));
+    }
+
+    public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_canceled_orders(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch canceled orders from Gate's finished order history
+         *
+         * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+         * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+         *
+         * @param {string} [$symbol] unified market symbol
+         * @param {int} [$since] earliest order timestamp in milliseconds
+         * @param {int} [$limit] maximum number of finished orders to search
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [$params.trigger] fetch trigger orders
+         * @param {int} [$params.until] latest order timestamp in milliseconds
+         * @param {bool} [$params.historical] use perpetual order history by time range
+         * @param {bool} [$params.paginate] paginate results
+         * @param {boolean} [$params.stock] query the stock account when no symbol is supplied
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+         */
+        $orders = Async\await($this->fetch_finished_orders('fetchCanceledOrders', $symbol, $since, $limit, $params));
+        $canceled = $this->filter_by($orders, 'status', 'canceled');
+        return $this->filter_by_limit($canceled, $limit, 'timestamp', $since !== null);
+    }
+
+    public function fetch_finished_orders(string $method, ?string $symbol, ?int $since, ?int $limit, array $orderParams): PromiseInterface {
+        return Async\async(self::do_fetch_finished_orders(...))($method, $symbol, $since, $limit, $orderParams);
+    }
+
+    private function do_fetch_finished_orders(string $method, ?string $symbol, ?int $since, ?int $limit, array $orderParams) {
+        /**
+         * @ignore
+         * Gate lists filled and canceled orders together
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->load_unified_status());
-        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchClosedOrders', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($orderParams, $method, 'paginate', false);
         if ($paginate) {
-            // see https://github.com/ccxt/ccxt/issues/22825
-            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsPaginate));
+            // Advance on every finished order, even when a page contains no cancellations.
+            $pageParams = $this->extend($paramsPaginate, array(
+                'paginate' => false,
+            ));
+            $historyLimit = ($method === 'fetchCanceledOrders') ? null : $limit;
+            return Async\await($this->fetch_paginated_call_dynamic('fetchCanceledAndClosedOrders', $symbol, $since, $historyLimit, $pageParams));
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
         $market = null;
@@ -6586,9 +7452,10 @@ class gate extends Exchange {
             $market = $this->market($symbol);
         }
         $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
-        $type = $this->handle_market_type_and_params('fetchClosedOrders', $market, $paramsPaginate)[0];
-        list($useHistorical, $paramsHistorical) = $this->handle_option_bool_and_params($paramsPaginate, 'fetchClosedOrders', 'historical', false);
-        if (!$useHistorical && (($since === null && $until === null) || ($type !== 'swap'))) {
+        $type = $this->handle_market_type_and_params($method, $market, $paramsPaginate)[0];
+        list($useHistorical, $paramsHistorical) = $this->handle_option_bool_and_params($paramsPaginate, $method, 'historical', false);
+        $trigger = $this->safe_bool_2($paramsHistorical, 'trigger', 'stop', false);
+        if ($trigger || ($type !== 'swap') || (!$useHistorical && ($since === null) && ($until === null))) {
             return Async\await($this->fetch_orders_by_status('finished', $symbolResolved, $since, $limit, $paramsHistorical));
         }
         list($request, $paramsRequest) = $this->prepare_request($market, $type, $this->omit($paramsHistorical, 'type'));
@@ -6656,6 +7523,9 @@ class gate extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+        }
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            return Async\await($this->fetch_stock_orders($market, $status === 'open', $since, $limit, $params));
         }
         $symbolResolved = ($market !== null) ? $market['symbol'] : null;
         $triggerValue = $this->safe_bool_2($params, 'trigger', 'stop');
@@ -6865,12 +7735,14 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $id Order id
          * @param {string} $symbol Unified market symbol
          * @param {array} [$params] Parameters specified by the exchange api
          * @param {bool} [$params.trigger] True if the order to be cancelled is a trigger order
          * @param {bool} [$params.unifiedAccount] set to true for canceling unified account orders
+         * @param {boolean} [$params.stock] select the stock account when no symbol is supplied
          * @return An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
@@ -6880,6 +7752,19 @@ class gate extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+        }
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            if ($this->safe_bool_2($params, 'trigger', 'stop', false)) {
+                throw new NotSupported($this->id . ' cancelOrder() does not support stock trigger orders');
+            }
+            $response = Async\await($this->private_stock_delete_orders_order_id(array(
+                'order_id' => $id,
+            )));
+            return $this->safe_order(array(
+                'id' => $id,
+                'symbol' => $symbol,
+                'info' => $response,
+            ), $market);
         }
         $trigger = $this->safe_bool_n($params, array('is_stop_order', 'stop', 'trigger'), false);
         $paramsOmitted = $this->omit($params, array('is_stop_order', 'stop', 'trigger'));
@@ -7022,14 +7907,20 @@ class gate extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
+        if ($this->is_gate_stock($market) || (($symbol === null) && $this->safe_bool($params, 'stock', false))) {
+            throw new NotSupported($this->id . ' cancelOrders() does not support stocks, use cancelOrder() for each order');
+        }
         $defaultSettle = null;
         if ($market === null) {
             $defaultSettle = 'usdt';
         } else {
-            $defaultSettle = $this->safe_string($market, 'settle');
+            $defaultSettle = $this->safe_string($market, 'settleId');
         }
         $settle = $this->safe_string_lower($params, 'settle', $defaultSettle);
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrders', $market, $params);
+        if (($type !== 'spot') && ($type !== 'swap')) {
+            throw new NotSupported($this->id . ' cancelOrders() only supports spot and swap markets');
+        }
         $isSpot = ($type === 'spot');
         if ($isSpot && ($symbol === null)) {
             throw new ArgumentsRequired($this->id . ' cancelOrders requires a symbol argument for spot markets');
@@ -7055,7 +7946,7 @@ class gate extends Exchange {
             $finalList[] = $this->safe_string($ids, $i, '');
         }
         $response = Async\await($this->privateFuturesPostSettleBatchCancelOrders($finalList));
-        return $this->parse_orders($response);
+        return $this->parse_gate_batch_orders($response, true);
     }
 
     public function cancel_orders_for_symbols(array $orders, $params = array()): PromiseInterface {
@@ -7083,6 +7974,9 @@ class gate extends Exchange {
             $order = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($order, 'symbol');
             $market = $this->market($symbol);
+            if ($this->is_gate_stock($market)) {
+                throw new NotSupported($this->id . ' cancelOrdersForSymbols() does not support stocks');
+            }
             if (!$market['spot']) {
                 throw new NotSupported($this->id . ' cancelOrdersForSymbols() supports only spot markets');
             }
@@ -7102,7 +7996,24 @@ class gate extends Exchange {
         //     }
         // ]
         //
-        return $this->parse_orders($response);
+        return $this->parse_gate_batch_orders($response, true);
+    }
+
+    public function parse_gate_batch_orders(array $response, bool $canceled): array {
+        /**
+         * @ignore
+         * preserve batch result order and normalize successful cancellation acknowledgements
+         */
+        $orders = array();
+        for ($i = 0; $i < count($response); $i++) {
+            $item = $this->safe_dict($response, $i, array());
+            $order = $this->parse_order($item);
+            if ($canceled && $this->safe_bool($item, 'succeeded', false)) {
+                $order['status'] = 'canceled';
+            }
+            $orders[] = $order;
+        }
+        return $orders;
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -7120,10 +8031,12 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
          * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {bool} [$params.unifiedAccount] set to true for canceling unified account orders
+         * @param {boolean} [$params.stock] cancel all orders in the stock account when no symbol is supplied
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
@@ -7133,6 +8046,18 @@ class gate extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+        }
+        if ($this->is_gate_stock($market)) {
+            // Gate's stock bulk cancel endpoint cannot be scoped to one symbol.
+            throw new NotSupported($this->id . ' cancelAllOrders() cannot cancel stocks by symbol');
+        }
+        if (($symbol === null) && $this->safe_bool($params, 'stock', false)) {
+            $filters = $this->omit($params, 'stock');
+            if (count($filters) > 0) {
+                throw new NotSupported($this->id . ' stock order cancellation cannot be filtered');
+            }
+            Async\await($this->private_stock_delete_orders());
+            return array();
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
         $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
@@ -7531,6 +8456,7 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -7540,6 +8466,14 @@ class gate extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        if ($this->is_gate_stock($market)) {
+            $holdings = Async\await($this->fetch_positions(array($symbol), $params));
+            $count = count($holdings);
+            if ($count === 0) {
+                throw new NullResponse($this->id . ' fetchPosition() no stock holding for ' . $symbol);
+            }
+            return $holdings[0];
+        }
         if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchPosition() supports contract markets only');
         }
@@ -7631,11 +8565,13 @@ class gate extends Exchange {
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
          * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
          * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+         * @see https://www.gate.com/docs/developers/apiv4/en/stock/
          *
          * @param {string[]|undefined} $symbols Not used by gate, but parsed internally by CCXT
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
          * @param {string} [$params.type] swap, future or option, if not provided this.options['defaultType'] is used
+         * @param {boolean} [$params.stock] query the stock account
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
@@ -7648,6 +8584,45 @@ class gate extends Exchange {
             if ($symbolsLength > 0) {
                 $market = $this->market($symbolsNormalized[0]);
             }
+        }
+        if ($this->is_gate_stock($market) || (($market === null) && $this->safe_bool($params, 'stock', false))) {
+            $stockRequest = $this->omit($params, 'stock');
+            if ($symbolsNormalized !== null) {
+                $count = count($symbolsNormalized);
+                if (($count === 1) && ($market !== null)) {
+                    $stockRequest['symbol'] = $market['id'];
+                }
+            }
+            $holdings = Async\await($this->private_stock_get_positions($stockRequest));
+            $stockData = $this->safe_dict($holdings, 'data', array());
+            $rows = $this->safe_list($stockData, 'list', array());
+            $positions = array();
+            for ($i = 0; $i < count($rows); $i++) {
+                $row = $this->safe_dict($rows, $i, array());
+                $base = $this->gate_stock_base($row);
+                $quote = $this->safe_string($row, 'quote_currency');
+                if (($base === null) || ($quote === null)) {
+                    continue;
+                }
+                $stockSymbol = $base . '/' . $quote;
+                if (($symbolsNormalized !== null) && !in_array($stockSymbol, $symbolsNormalized, true)) {
+                    continue;
+                }
+                $volume = $this->safe_string($row, 'volume');
+                $side = Precise::string_lt($volume, '0') ? 'short' : 'long';
+                $positions[] = $this->safe_position(array(
+                    'symbol' => $stockSymbol,
+                    'timestamp' => $this->safe_integer($holdings, 'timestamp'),
+                    'side' => $side,
+                    'contracts' => $this->parse_number(Precise::string_abs($volume)),
+                    'contractSize' => 1,
+                    'entryPrice' => $this->safe_number($row, 'avg_cost_price'),
+                    'markPrice' => $this->safe_number($row, 'last_price'),
+                    'unrealizedPnl' => $this->safe_number($row, 'position_pnl'),
+                    'info' => $row,
+                ));
+            }
+            return $positions;
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPositions', $market, $params);
         $type = $marketType;
@@ -8263,17 +9238,40 @@ class gate extends Exchange {
         return $this->milliseconds() - $timeDifference;
     }
 
+    public function gate_amendment_json(array $request): string {
+        /**
+         * @ignore
+         * Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+         */
+        $orderId = $this->safe_string($request, 'order_id', '');
+        $digits = '0123456789';
+        if (($orderId === '') || str_starts_with($orderId, '0')) {
+            throw new InvalidOrder($this->id . ' requires a positive numeric order id');
+        }
+        for ($i = 0; $i < mb_strlen($orderId); $i++) {
+            if (mb_strpos($digits, mb_substr($orderId, $i, $i + 1 - $i)) === false) {
+                throw new InvalidOrder($this->id . ' requires a numeric order id');
+            }
+        }
+        $fields = $this->json($this->omit($request, 'order_id'));
+        $suffix = ($fields === '{}') ? '}' : (',' . mb_substr($fields, 1));
+        return '{"order_id":' . $orderId . $suffix;
+    }
+
     public function sign(string $path, array $api = array(), string $method = 'GET', $params = array()): array {
         $authentication = $api[0]; // public, private
         $type = $api[1]; // spot, margin, future, delivery
         $query = $this->omit($params, $this->extract_params($path));
+        if (!(gettype($params) === 'array' && array_is_list($params)) && (is_array($params) && array_key_exists('stock', $params))) {
+            $query = $this->omit($query, 'stock');
+        }
         $pathImploded = '';
         $bodyJson = null;
         $signedHeaders = null;
         $containsSettle = mb_strpos($path, 'settle') !== false;
-        if ($containsSettle && (str_ends_with($path, 'batch_cancel_orders'))) {
+        if ($containsSettle && (str_ends_with($path, 'batch_cancel_orders') || str_ends_with($path, 'batch_amend_orders'))) {
             // special case where we need to extract the settle from the path
-            // but the body is an array of strings
+            // keep the settlement currency out of the batch body
             $settle = $this->safe_dict($params, 0);
             $pathImploded = $this->implode_params($path, $settle);
             // remove the first element from params
@@ -8298,6 +9296,13 @@ class gate extends Exchange {
         $baseUrl = $this->safe_string($this->urls['api'][$authentication], $type);
         if ($baseUrl === null) {
             throw new NotSupported($this->id . ' does not have a testnet for the ' . $type . ' market type.');
+        }
+        $timeUnit = null;
+        if (($type === 'futures') && (($path === '{settle}/trades') || ($path === '{settle}/my_trades') || ($path === '{settle}/my_trades_timerange'))) {
+            $timeUnit = $this->safe_string($query, 'timeUnit');
+            if ($timeUnit !== null) {
+                $query = $this->omit($query, 'timeUnit');
+            }
         }
         $url = $baseUrl . $entirePath;
         if ($authentication === 'public') {
@@ -8338,7 +9343,19 @@ class gate extends Exchange {
                     $url .= '?' . $queryString;
                 }
                 $query = $this->omit($query, 'query');
-                $bodyJson = $this->json($query);
+                if (str_ends_with($path, 'batch_amend_orders')) {
+                    $amendments = array_slice($query, 0);
+                    $items = array();
+                    for ($i = 0; $i < count($amendments); $i++) {
+                        $items[] = $this->gate_amendment_json($this->safe_dict($amendments, $i, array()));
+                    }
+                    $bodyJson = '[' . implode(',', $items) . ']';
+                } elseif (str_ends_with($path, 'price_orders/amend/{order_id}')) {
+                    $query['order_id'] = $this->safe_string($params, 'order_id');
+                    $bodyJson = $this->gate_amendment_json($query);
+                } else {
+                    $bodyJson = $this->json($query);
+                }
             }
             $bodyPayload = ($bodyJson === null) ? '' : $bodyJson;
             $bodySignature = $this->hash($this->encode($bodyPayload), 'sha512');
@@ -8363,6 +9380,9 @@ class gate extends Exchange {
                 $headersResolved = array();
             }
             $headersResolved['X-Gate-Size-Decimal'] = '1';
+            if ($timeUnit !== null) {
+                $headersResolved['timeUnit'] = $timeUnit;
+            }
         }
         $bodyResolved = $bodyJson;
         return array(
@@ -8998,7 +10018,7 @@ class gate extends Exchange {
         $currencyResolved = $this->safe_currency($currencyId, $currency);
         $type = $this->safe_string($item, 'type');
         $rawTimestamp = $this->safe_string($item, 'time', '');
-        $rawTimestampLength = strlen($rawTimestamp);
+        $rawTimestampLength = mb_strlen($rawTimestamp);
         $timestamp = null;
         if ($rawTimestampLength > 10) {
             $timestamp = $this->safe_integer($item, 'time');
@@ -9959,7 +10979,7 @@ class gate extends Exchange {
         //    {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
         //
         $label = $this->safe_string($response, 'label');
-        if ($label !== null) {
+        if (($label !== null) && ($label !== '')) {
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $label, $feedback);
             throw new ExchangeError($feedback);

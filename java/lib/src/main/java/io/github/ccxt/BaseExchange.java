@@ -862,7 +862,7 @@ public class BaseExchange implements SharedExchangeSurface {
                     List<String> completePaths = new ArrayList<>();
                     for (String part : pathParts) {
                         if (part.isEmpty()) continue;
-                        String normalized = part.substring(0, 1).toUpperCase() +
+                        String normalized = part.substring(0, 1).toUpperCase(Locale.ROOT) +
                                             (part.length() > 1 ? part.substring(1) : "");
                         completePaths.add(normalized);
                     }
@@ -873,12 +873,12 @@ public class BaseExchange implements SharedExchangeSurface {
                     }
                     String path = sb.toString();
                     // lowercase first letter
-                    path = path.substring(0, 1).toLowerCase() + path.substring(1);
+                    path = path.substring(0, 1).toLowerCase(Locale.ROOT) + path.substring(1);
 
                     List<String> apiObj = new ArrayList<>(paths);
 
                     Map<String, Object> entry = new HashMap<>();
-                    entry.put("method", key.toUpperCase());
+                    entry.put("method", key.toUpperCase(Locale.ROOT));
                     entry.put("path", endpoint);
                     entry.put("api", apiObj);
                     entry.put("cost", cost);
@@ -3086,9 +3086,136 @@ public class BaseExchange implements SharedExchangeSurface {
         return message instanceof byte[];
     }
 
-    /** Decode a protobuf message. Override in exchange-specific classes if needed. */
-    public Object decodeProtoMsg(Object data) {
-        throw new RuntimeException(this.id + " decodeProtoMsg is not supported in Java yet");
+    /** Decode a MEXC PushDataV3ApiWrapper from raw bytes or a one-byte-per-character binary string. */
+    public Map<String, Object> decodeProtoMsg(Object data) {
+        if (data instanceof String text) {
+            data = text.getBytes(StandardCharsets.ISO_8859_1);
+        }
+        if (!(data instanceof byte[] bytes)) {
+            throw new IllegalArgumentException("decodeProtoMsg expects a byte[] or binary string");
+        }
+        return new MexcProtoReader(bytes).read(MexcProtoReader.WRAPPER, bytes.length);
+    }
+
+    private static final class MexcProtoReader {
+        private enum Kind { STRING, INT32, INT64, BOOL, MESSAGE, REPEATED }
+        private record Field(String name, Kind kind, Field[] children) {}
+        private static Field text(String name) { return new Field(name, Kind.STRING, null); }
+        private static Field int32(String name) { return new Field(name, Kind.INT32, null); }
+        private static Field int64(String name) { return new Field(name, Kind.INT64, null); }
+        private static Field bool(String name) { return new Field(name, Kind.BOOL, null); }
+        private static Field message(String name, Field[] children) { return new Field(name, Kind.MESSAGE, children); }
+        private static Field repeated(String name, Field[] children) { return new Field(name, Kind.REPEATED, children); }
+
+        // Index by protobuf field number. All nested schemas use consecutive tags starting at 1.
+        private static Field[] fields(Field... values) {
+            Field[] result = new Field[values.length + 1];
+            System.arraycopy(values, 0, result, 1, values.length);
+            return result;
+        }
+
+        private static final Field[] WRAPPER = new Field[316];
+        static {
+            Field[] level = fields(text("price"), text("quantity"));
+            Field[] depths = fields(repeated("asks", level), repeated("bids", level), text("eventType"), text("version"));
+            Field[] deal = fields(text("price"), text("quantity"), int32("tradeType"), int64("time"));
+            Field[] deals = fields(repeated("deals", deal), text("eventType"));
+            Field[] book = fields(text("bidPrice"), text("bidQuantity"), text("askPrice"), text("askQuantity"));
+            Field[] mini = fields(text("symbol"), text("price"), text("rate"), text("zonedRate"), text("high"), text("low"),
+                text("volume"), text("quantity"), text("lastCloseRate"), text("lastCloseZonedRate"), text("lastCloseHigh"), text("lastCloseLow"));
+            WRAPPER[1] = text("channel");
+            WRAPPER[3] = text("symbol");
+            WRAPPER[4] = text("symbolId");
+            WRAPPER[5] = int64("createTime");
+            WRAPPER[6] = int64("sendTime");
+            WRAPPER[301] = message("publicDeals", deals);
+            WRAPPER[302] = message("publicIncreaseDepths", depths);
+            WRAPPER[303] = message("publicLimitDepths", depths);
+            WRAPPER[304] = message("privateOrders", fields(
+                text("id"), text("clientId"), text("price"), text("quantity"), text("amount"), text("avgPrice"),
+                int32("orderType"), int32("tradeType"), bool("isMaker"), text("remainAmount"), text("remainQuantity"),
+                text("lastDealQuantity"), text("cumulativeQuantity"), text("cumulativeAmount"), int32("status"), int64("createTime"),
+                text("market"), int32("triggerType"), text("triggerPrice"), int32("state"), text("ocoId"), text("routeFactor"),
+                text("symbolId"), text("marketId"), text("marketCurrencyId"), text("currencyId")));
+            WRAPPER[305] = message("publicBookTicker", book);
+            WRAPPER[306] = message("privateDeals", fields(
+                text("price"), text("quantity"), text("amount"), int32("tradeType"), bool("isMaker"), bool("isSelfTrade"),
+                text("tradeId"), text("clientOrderId"), text("orderId"), text("feeAmount"), text("feeCurrency"), int64("time")));
+            WRAPPER[307] = message("privateAccount", fields(text("vcoinName"), text("coinId"), text("balanceAmount"),
+                text("balanceAmountChange"), text("frozenAmount"), text("frozenAmountChange"), text("type"), int64("time")));
+            WRAPPER[308] = message("publicSpotKline", fields(text("interval"), int64("windowStart"), text("openingPrice"),
+                text("closingPrice"), text("highestPrice"), text("lowestPrice"), text("volume"), text("amount"), int64("windowEnd")));
+            WRAPPER[309] = message("publicMiniTicker", mini);
+            WRAPPER[310] = message("publicMiniTickers", fields(repeated("items", mini)));
+            WRAPPER[311] = message("publicBookTickerBatch", fields(repeated("items", book)));
+            WRAPPER[312] = message("publicIncreaseDepthsBatch", fields(repeated("items", depths), text("eventType")));
+            WRAPPER[313] = message("publicAggreDepths", fields(repeated("asks", level), repeated("bids", level),
+                text("eventType"), text("fromVersion"), text("toVersion")));
+            WRAPPER[314] = message("publicAggreDeals", deals);
+            WRAPPER[315] = message("publicAggreBookTicker", book);
+        }
+
+        private final byte[] data;
+        private int pos;
+
+        MexcProtoReader(byte[] data) { this.data = data; }
+
+        private long varint(int end) {
+            long value = 0;
+            for (int shift = 0; pos < end; shift += 7) {
+                int b = data[pos++] & 0xff;
+                if (shift == 63 && b > 1) break;
+                value |= (long) (b & 0x7f) << shift;
+                if (b < 0x80) return value;
+            }
+            throw new BadResponse("Invalid MEXC protobuf varint");
+        }
+
+        // A single cursor walks the frame. Bound every read by the enclosing message, including unknown fields.
+        @SuppressWarnings("unchecked")
+        private Map<String, Object> read(Field[] fields, int end) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            if (fields != WRAPPER) {
+                for (int i = 1; i < fields.length; i++) {
+                    if (fields[i].kind == Kind.REPEATED) result.put(fields[i].name, new ArrayList<>());
+                }
+            }
+            while (pos < end) {
+                long tag = varint(end);
+                if (tag < 8 || tag > 0xffffffffL) throw new BadResponse("Invalid MEXC protobuf tag");
+                int number = (int) (tag >>> 3);
+                int wire = (int) tag & 7;
+                Field field = number < fields.length ? fields[number] : null;
+                if (wire == 0) {
+                    long value = varint(end);
+                    if (field != null) {
+                        switch (field.kind) {
+                            case INT32 -> result.put(field.name, (int) value);
+                            case INT64 -> result.put(field.name, value);
+                            case BOOL -> result.put(field.name, value != 0);
+                        }
+                    }
+                    continue;
+                }
+                long size = switch (wire) {
+                    case 1 -> 8;
+                    case 2 -> varint(end);
+                    case 5 -> 4;
+                    default -> throw new BadResponse("Invalid MEXC protobuf wire type");
+                };
+                if (size < 0 || size > end - pos) throw new BadResponse("Invalid MEXC protobuf field length");
+                int next = pos + (int) size;
+                if (wire == 2 && field != null) {
+                    switch (field.kind) {
+                        case STRING -> result.put(field.name, new String(data, pos, (int) size, StandardCharsets.UTF_8));
+                        case MESSAGE -> result.put(field.name, read(field.children, next));
+                        case REPEATED -> ((List<Object>) result.get(field.name)).add(read(field.children, next));
+                    }
+                }
+                pos = next;
+            }
+            return result;
+        }
     }
 
     // OrderBook factory methods — varargs for flexible calling from transpiled code
@@ -3288,7 +3415,7 @@ public class BaseExchange implements SharedExchangeSurface {
         }
 
         for (String key : headerKeys) {
-            if (!key.toLowerCase().equals("content-type")) {
+            if (!key.toLowerCase(Locale.ROOT).equals("content-type")) {
                 Object v = headers.get(key);
                 if (v != null) {
                     requestBuilder.header(key, v.toString());
@@ -3347,7 +3474,7 @@ public class BaseExchange implements SharedExchangeSurface {
         List<String> encHeader = response.headers().allValues("Content-Encoding");
         boolean gzip = false;
         for (String encVal : encHeader) {
-            if (encVal.toLowerCase().contains("gzip")) {
+            if (encVal.toLowerCase(Locale.ROOT).contains("gzip")) {
                 gzip = true;
                 break;
             }
@@ -4788,7 +4915,7 @@ public class BaseExchange implements SharedExchangeSurface {
 
         String name = className.trim();
 
-        name = name.substring(0, 1).toUpperCase() + name.substring(1);
+        name = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
 
         String fqcn = (isWs ? EXCHANGES_PKG_PRO : EXCHANGES_PKG) + name;
 
@@ -5283,7 +5410,7 @@ public class BaseExchange implements SharedExchangeSurface {
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
     public Map<String, Object> describe() {
-        return new HashMap<String, Object>() {{ put("id", BaseExchange.this.id); put("name", BaseExchange.this.name); put("countries", BaseExchange.this.countries); put("enableRateLimit", BaseExchange.this.enableRateLimit); put("rateLimit", BaseExchange.this.rateLimit); put("rateLimiterAlgorithm", BaseExchange.this.rateLimiterAlgorithm); put("timeout", BaseExchange.this.timeout); put("certified", BaseExchange.this.certified); put("pro", BaseExchange.this.pro); put("alias", BaseExchange.this.alias); put("dex", false); put("has", new HashMap<String, Object>() {{ put("publicAPI", true); put("privateAPI", true); put("CORS", null); put("sandbox", null); put("spot", null); put("margin", null); put("swap", null); put("future", null); put("option", null); put("index", null); put("addMargin", null); put("borrowCrossMargin", null); put("borrowIsolatedMargin", null); put("borrowMargin", null); put("cancelAllOrders", null); put("cancelAllOrdersWs", null); put("cancelOrder", null); put("cancelOrderWithClientOrderId", null); put("cancelOrderWs", null); put("cancelOrders", null); put("cancelOrdersWithClientOrderId", null); put("cancelOrdersWs", null); put("closeAllPositions", null); put("closePosition", null); put("createDepositAddress", null); put("createLimitBuyOrder", null); put("createLimitBuyOrderWs", null); put("createLimitOrder", null); put("createLimitOrderWs", null); put("createLimitSellOrder", null); put("createLimitSellOrderWs", null); put("createMarketBuyOrder", null); put("createMarketBuyOrderWs", null); put("createMarketBuyOrderWithCost", null); put("createMarketBuyOrderWithCostWs", null); put("createMarketOrder", null); put("createMarketOrderWs", null); put("createMarketOrderWithCost", null); put("createMarketOrderWithCostWs", null); put("createMarketSellOrder", null); put("createMarketSellOrderWs", null); put("createMarketSellOrderWithCost", null); put("createMarketSellOrderWithCostWs", null); put("createOrder", null); put("createOrderWs", null); put("createOrders", null); put("createOrderWithTakeProfitAndStopLoss", null); put("createOrderWithTakeProfitAndStopLossWs", null); put("createPostOnlyOrder", null); put("createPostOnlyOrderWs", null); put("createReduceOnlyOrder", null); put("createReduceOnlyOrderWs", null); put("createStopLimitOrder", null); put("createStopLimitOrderWs", null); put("createStopLossOrder", null); put("createStopLossOrderWs", null); put("createStopMarketOrder", null); put("createStopMarketOrderWs", null); put("createStopOrder", null); put("createStopOrderWs", null); put("createTakeProfitOrder", null); put("createTakeProfitOrderWs", null); put("createTrailingAmountOrder", null); put("createTrailingAmountOrderWs", null); put("createTrailingPercentOrder", null); put("createTrailingPercentOrderWs", null); put("createTriggerOrder", null); put("createTriggerOrderWs", null); put("deposit", null); put("editOrder", "emulated"); put("editOrderWithClientOrderId", null); put("editOrders", null); put("editOrderWs", null); put("fetchAccounts", null); put("fetchADLRank", null); put("fetchBalance", null); put("fetchBalanceWs", null); put("fetchBidsAsks", null); put("fetchBorrowInterest", null); put("fetchBorrowRate", null); put("fetchBorrowRateHistories", null); put("fetchBorrowRateHistory", null); put("fetchBorrowRates", null); put("fetchBorrowRatesPerSymbol", null); put("fetchCanceledAndClosedOrders", null); put("fetchCanceledOrders", null); put("fetchClosedOrder", null); put("fetchClosedOrders", null); put("fetchClosedOrdersWs", null); put("fetchConvertCurrencies", null); put("fetchConvertQuote", null); put("fetchConvertTrade", null); put("fetchConvertTradeHistory", null); put("fetchCrossBorrowRate", null); put("fetchCrossBorrowRates", null); put("fetchCurrencies", "emulated"); put("fetchCurrenciesWs", "emulated"); put("fetchDeposit", null); put("fetchDepositAddress", null); put("fetchDepositAddresses", null); put("fetchDepositAddressesByNetwork", null); put("fetchDeposits", null); put("fetchDepositsWithdrawals", null); put("fetchDepositsWs", null); put("fetchDepositWithdrawFee", null); put("fetchDepositWithdrawFees", null); put("fetchFundingHistory", null); put("fetchFundingRate", null); put("fetchFundingRateHistory", null); put("fetchFundingInterval", null); put("fetchFundingIntervals", null); put("fetchFundingRates", null); put("fetchGreeks", null); put("fetchIndexOHLCV", null); put("fetchIsolatedBorrowRate", null); put("fetchIsolatedBorrowRates", null); put("fetchMarginAdjustmentHistory", null); put("fetchIsolatedPositions", null); put("fetchL2OrderBook", null); put("fetchL3OrderBook", null); put("fetchLastPrices", null); put("fetchLedger", null); put("fetchLedgerEntry", null); put("fetchLeverage", null); put("fetchLeverages", null); put("fetchLeverageTiers", null); put("fetchLiquidations", null); put("fetchLongShortRatio", null); put("fetchLongShortRatioHistory", null); put("fetchMarginMode", null); put("fetchMarginModes", null); put("fetchMarketLeverageTiers", null); put("fetchMarkets", true); put("fetchMarketsWs", null); put("fetchMarkOHLCV", null); put("fetchMyLiquidations", null); put("fetchMySettlementHistory", null); put("fetchMyTrades", null); put("fetchMyTradesWs", null); put("fetchOHLCV", null); put("fetchOHLCVWs", null); put("fetchOpenInterest", null); put("fetchOpenInterests", null); put("fetchOpenInterestHistory", null); put("fetchOpenOrder", null); put("fetchOpenOrders", null); put("fetchOpenOrdersWs", null); put("fetchOption", null); put("fetchOptionChain", null); put("fetchOrder", null); put("fetchOrderWithClientOrderId", null); put("fetchOrderBook", null); put("fetchOrderBooks", null); put("fetchOrderBookWs", null); put("fetchOrders", null); put("fetchOrdersByStatus", null); put("fetchOrdersWs", null); put("fetchOrderTrades", null); put("fetchOrderWs", null); put("fetchPosition", null); put("fetchPositionADLRank", null); put("fetchPositionsADLRank", null); put("fetchPositionHistory", null); put("fetchPositionsHistory", null); put("fetchPositionWs", null); put("fetchPositionMode", null); put("fetchPositions", null); put("fetchPositionsWs", null); put("fetchPositionsForSymbol", null); put("fetchPositionsForSymbolWs", null); put("fetchPositionsRisk", null); put("fetchPremiumIndexOHLCV", null); put("fetchSettlementHistory", null); put("fetchStatus", null); put("fetchTicker", "emulated"); put("fetchTickerWs", null); put("fetchTickers", null); put("fetchMarkPrices", null); put("fetchTickersWs", null); put("fetchTime", null); put("fetchTrades", null); put("fetchTradesWs", null); put("fetchTradingFee", null); put("fetchTradingFees", null); put("fetchTradingFeesWs", null); put("fetchTradingLimits", null); put("fetchTransactionFee", null); put("fetchTransactionFees", null); put("fetchTransactions", null); put("fetchTransfer", null); put("fetchTransfers", null); put("fetchUnderlyingAssets", null); put("fetchVolatilityHistory", null); put("fetchWithdrawAddresses", null); put("fetchWithdrawal", null); put("fetchWithdrawals", null); put("fetchWithdrawalsWs", null); put("fetchWithdrawalWhitelist", null); put("reduceMargin", null); put("repayCrossMargin", null); put("repayIsolatedMargin", null); put("setLeverage", null); put("setMargin", null); put("setMarginMode", null); put("setPositionMode", null); put("signIn", null); put("transfer", null); put("watchBalance", null); put("watchMyTrades", null); put("watchOHLCV", null); put("watchOHLCVForSymbols", null); put("watchOrderBook", null); put("watchBidsAsks", null); put("watchOrderBookForSymbols", null); put("watchOrders", null); put("watchOrdersForSymbols", null); put("watchPosition", null); put("watchPositions", null); put("watchStatus", null); put("watchTicker", null); put("watchTickers", null); put("watchTrades", null); put("watchTradesForSymbols", null); put("watchLiquidations", null); put("watchLiquidationsForSymbols", null); put("watchMyLiquidations", null); put("unWatchOrders", null); put("unWatchTrades", null); put("unWatchTradesForSymbols", null); put("unWatchOHLCVForSymbols", null); put("unWatchOrderBookForSymbols", null); put("unWatchPositions", null); put("unWatchOrderBook", null); put("unWatchTickers", null); put("unWatchMyTrades", null); put("unWatchTicker", null); put("unWatchOHLCV", null); put("watchMyLiquidationsForSymbols", null); put("withdraw", null); put("ws", null); }}); put("urls", new HashMap<String, Object>() {{ put("logo", null); put("api", null); put("test", null); put("www", null); put("doc", null); put("api_management", null); put("fees", null); put("referral", null); }}); put("api", null); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("uid", false); put("accountId", false); put("login", false); put("password", false); put("twofa", false); put("privateKey", false); put("walletAddress", false); put("token", false); }}); put("markets", null); put("currencies", new HashMap<String, Object>()); put("timeframes", null); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("taker", null); put("maker", null); }}); put("funding", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("withdraw", new HashMap<String, Object>()); put("deposit", new HashMap<String, Object>()); }}); }}); put("status", new HashMap<String, Object>() {{ put("status", "ok"); put("updated", null); put("eta", null); put("url", null); put("info", null); }}); put("exceptions", null); put("httpExceptions", new HashMap<String, Object>() {{ put("422", ExchangeError.class); put("418", DDoSProtection.class); put("429", RateLimitExceeded.class); put("404", ExchangeNotAvailable.class); put("409", ExchangeNotAvailable.class); put("410", ExchangeNotAvailable.class); put("451", ExchangeNotAvailable.class); put("500", ExchangeNotAvailable.class); put("501", ExchangeNotAvailable.class); put("502", ExchangeNotAvailable.class); put("520", ExchangeNotAvailable.class); put("521", ExchangeNotAvailable.class); put("522", ExchangeNotAvailable.class); put("525", ExchangeNotAvailable.class); put("526", ExchangeNotAvailable.class); put("400", ExchangeNotAvailable.class); put("403", ExchangeNotAvailable.class); put("405", ExchangeNotAvailable.class); put("503", ExchangeNotAvailable.class); put("530", ExchangeNotAvailable.class); put("408", RequestTimeout.class); put("504", RequestTimeout.class); put("401", AuthenticationError.class); put("407", AuthenticationError.class); put("511", AuthenticationError.class); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("XBT", "BTC"); put("BCHSV", "BSV"); }}); put("precisionMode", TICK_SIZE); put("paddingMode", NO_PADDING); put("limits", new HashMap<String, Object>() {{ put("leverage", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("amount", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("price", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("cost", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); }}); put("rollingWindowSize", 60000L); }};
+        return new HashMap<String, Object>() {{ put("id", BaseExchange.this.id); put("name", BaseExchange.this.name); put("countries", BaseExchange.this.countries); put("enableRateLimit", BaseExchange.this.enableRateLimit); put("rateLimit", BaseExchange.this.rateLimit); put("rateLimiterAlgorithm", BaseExchange.this.rateLimiterAlgorithm); put("timeout", BaseExchange.this.timeout); put("certified", BaseExchange.this.certified); put("pro", BaseExchange.this.pro); put("alias", BaseExchange.this.alias); put("dex", false); put("has", new HashMap<String, Object>() {{ put("publicAPI", true); put("privateAPI", true); put("CORS", null); put("sandbox", null); put("spot", null); put("margin", null); put("swap", null); put("cfd", null); put("future", null); put("option", null); put("index", null); put("addMargin", null); put("borrowCrossMargin", null); put("borrowIsolatedMargin", null); put("borrowMargin", null); put("cancelAllOrders", null); put("cancelAllOrdersWs", null); put("cancelOrder", null); put("cancelOrderWithClientOrderId", null); put("cancelOrderWs", null); put("cancelOrders", null); put("cancelOrdersWithClientOrderId", null); put("cancelOrdersWs", null); put("closeAllPositions", null); put("closePosition", null); put("createDepositAddress", null); put("createLimitBuyOrder", null); put("createLimitBuyOrderWs", null); put("createLimitOrder", null); put("createLimitOrderWs", null); put("createLimitSellOrder", null); put("createLimitSellOrderWs", null); put("createMarketBuyOrder", null); put("createMarketBuyOrderWs", null); put("createMarketBuyOrderWithCost", null); put("createMarketBuyOrderWithCostWs", null); put("createMarketOrder", null); put("createMarketOrderWs", null); put("createMarketOrderWithCost", null); put("createMarketOrderWithCostWs", null); put("createMarketSellOrder", null); put("createMarketSellOrderWs", null); put("createMarketSellOrderWithCost", null); put("createMarketSellOrderWithCostWs", null); put("createOrder", null); put("createOrderWs", null); put("createOrders", null); put("createOrderWithTakeProfitAndStopLoss", null); put("createOrderWithTakeProfitAndStopLossWs", null); put("createPostOnlyOrder", null); put("createPostOnlyOrderWs", null); put("createReduceOnlyOrder", null); put("createReduceOnlyOrderWs", null); put("createStopLimitOrder", null); put("createStopLimitOrderWs", null); put("createStopLossOrder", null); put("createStopLossOrderWs", null); put("createStopMarketOrder", null); put("createStopMarketOrderWs", null); put("createStopOrder", null); put("createStopOrderWs", null); put("createTakeProfitOrder", null); put("createTakeProfitOrderWs", null); put("createTrailingAmountOrder", null); put("createTrailingAmountOrderWs", null); put("createTrailingPercentOrder", null); put("createTrailingPercentOrderWs", null); put("createTriggerOrder", null); put("createTriggerOrderWs", null); put("deposit", null); put("editOrder", "emulated"); put("editOrderWithClientOrderId", null); put("editOrders", null); put("editOrderWs", null); put("fetchAccounts", null); put("fetchADLRank", null); put("fetchBalance", null); put("fetchBalanceWs", null); put("fetchBidsAsks", null); put("fetchBorrowInterest", null); put("fetchBorrowRate", null); put("fetchBorrowRateHistories", null); put("fetchBorrowRateHistory", null); put("fetchBorrowRates", null); put("fetchBorrowRatesPerSymbol", null); put("fetchCanceledAndClosedOrders", null); put("fetchCanceledOrders", null); put("fetchClosedOrder", null); put("fetchClosedOrders", null); put("fetchClosedOrdersWs", null); put("fetchConvertCurrencies", null); put("fetchConvertQuote", null); put("fetchConvertTrade", null); put("fetchConvertTradeHistory", null); put("fetchCrossBorrowRate", null); put("fetchCrossBorrowRates", null); put("fetchCurrencies", "emulated"); put("fetchCurrenciesWs", "emulated"); put("fetchDeposit", null); put("fetchDepositAddress", null); put("fetchDepositAddresses", null); put("fetchDepositAddressesByNetwork", null); put("fetchDeposits", null); put("fetchDepositsWithdrawals", null); put("fetchDepositsWs", null); put("fetchDepositWithdrawFee", null); put("fetchDepositWithdrawFees", null); put("fetchFundingHistory", null); put("fetchFundingRate", null); put("fetchFundingRateHistory", null); put("fetchFundingInterval", null); put("fetchFundingIntervals", null); put("fetchFundingRates", null); put("fetchGreeks", null); put("fetchIndexOHLCV", null); put("fetchIsolatedBorrowRate", null); put("fetchIsolatedBorrowRates", null); put("fetchMarginAdjustmentHistory", null); put("fetchIsolatedPositions", null); put("fetchL2OrderBook", null); put("fetchL3OrderBook", null); put("fetchLastPrices", null); put("fetchLedger", null); put("fetchLedgerEntry", null); put("fetchLeverage", null); put("fetchLeverages", null); put("fetchLeverageTiers", null); put("fetchLiquidations", null); put("fetchLongShortRatio", null); put("fetchLongShortRatioHistory", null); put("fetchMarginMode", null); put("fetchMarginModes", null); put("fetchMarketLeverageTiers", null); put("fetchMarkets", true); put("fetchMarketsWs", null); put("fetchMarkOHLCV", null); put("fetchMyLiquidations", null); put("fetchMySettlementHistory", null); put("fetchMyTrades", null); put("fetchMyTradesWs", null); put("fetchOHLCV", null); put("fetchOHLCVWs", null); put("fetchOpenInterest", null); put("fetchOpenInterests", null); put("fetchOpenInterestHistory", null); put("fetchOpenOrder", null); put("fetchOpenOrders", null); put("fetchOpenOrdersWs", null); put("fetchOption", null); put("fetchOptionChain", null); put("fetchOrder", null); put("fetchOrderWithClientOrderId", null); put("fetchOrderBook", null); put("fetchOrderBooks", null); put("fetchOrderBookWs", null); put("fetchOrders", null); put("fetchOrdersByStatus", null); put("fetchOrdersWs", null); put("fetchOrderTrades", null); put("fetchOrderWs", null); put("fetchPosition", null); put("fetchPositionADLRank", null); put("fetchPositionsADLRank", null); put("fetchPositionHistory", null); put("fetchPositionsHistory", null); put("fetchPositionWs", null); put("fetchPositionMode", null); put("fetchPositions", null); put("fetchPositionsWs", null); put("fetchPositionsForSymbol", null); put("fetchPositionsForSymbolWs", null); put("fetchPositionsRisk", null); put("fetchPremiumIndexOHLCV", null); put("fetchSettlementHistory", null); put("fetchStatus", null); put("fetchTicker", "emulated"); put("fetchTickerWs", null); put("fetchTickers", null); put("fetchMarkPrices", null); put("fetchTickersWs", null); put("fetchTime", null); put("fetchTrades", null); put("fetchTradesWs", null); put("fetchTradingFee", null); put("fetchTradingFees", null); put("fetchTradingFeesWs", null); put("fetchTradingLimits", null); put("fetchTransactionFee", null); put("fetchTransactionFees", null); put("fetchTransactions", null); put("fetchTransfer", null); put("fetchTransfers", null); put("fetchUnderlyingAssets", null); put("fetchVolatilityHistory", null); put("fetchWithdrawAddresses", null); put("fetchWithdrawal", null); put("fetchWithdrawals", null); put("fetchWithdrawalsWs", null); put("fetchWithdrawalWhitelist", null); put("reduceMargin", null); put("repayCrossMargin", null); put("repayIsolatedMargin", null); put("setLeverage", null); put("setMargin", null); put("setMarginMode", null); put("setPositionMode", null); put("signIn", null); put("transfer", null); put("watchBalance", null); put("watchMyTrades", null); put("watchOHLCV", null); put("watchOHLCVForSymbols", null); put("watchOrderBook", null); put("watchBidsAsks", null); put("watchOrderBookForSymbols", null); put("watchOrders", null); put("watchOrdersForSymbols", null); put("watchPosition", null); put("watchPositions", null); put("watchStatus", null); put("watchTicker", null); put("watchTickers", null); put("watchTrades", null); put("watchTradesForSymbols", null); put("watchLiquidations", null); put("watchLiquidationsForSymbols", null); put("watchMyLiquidations", null); put("unWatchOrders", null); put("unWatchTrades", null); put("unWatchTradesForSymbols", null); put("unWatchOHLCVForSymbols", null); put("unWatchOrderBookForSymbols", null); put("unWatchPositions", null); put("unWatchOrderBook", null); put("unWatchTickers", null); put("unWatchMyTrades", null); put("unWatchTicker", null); put("unWatchOHLCV", null); put("watchMyLiquidationsForSymbols", null); put("withdraw", null); put("ws", null); }}); put("urls", new HashMap<String, Object>() {{ put("logo", null); put("api", null); put("test", null); put("www", null); put("doc", null); put("api_management", null); put("fees", null); put("referral", null); }}); put("api", null); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("uid", false); put("accountId", false); put("login", false); put("password", false); put("twofa", false); put("privateKey", false); put("walletAddress", false); put("token", false); }}); put("markets", null); put("currencies", new HashMap<String, Object>()); put("timeframes", null); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("taker", null); put("maker", null); }}); put("funding", new HashMap<String, Object>() {{ put("tierBased", null); put("percentage", null); put("withdraw", new HashMap<String, Object>()); put("deposit", new HashMap<String, Object>()); }}); }}); put("status", new HashMap<String, Object>() {{ put("status", "ok"); put("updated", null); put("eta", null); put("url", null); put("info", null); }}); put("exceptions", null); put("httpExceptions", new HashMap<String, Object>() {{ put("422", ExchangeError.class); put("418", DDoSProtection.class); put("429", RateLimitExceeded.class); put("404", ExchangeNotAvailable.class); put("409", ExchangeNotAvailable.class); put("410", ExchangeNotAvailable.class); put("451", ExchangeNotAvailable.class); put("500", ExchangeNotAvailable.class); put("501", ExchangeNotAvailable.class); put("502", ExchangeNotAvailable.class); put("520", ExchangeNotAvailable.class); put("521", ExchangeNotAvailable.class); put("522", ExchangeNotAvailable.class); put("525", ExchangeNotAvailable.class); put("526", ExchangeNotAvailable.class); put("400", ExchangeNotAvailable.class); put("403", ExchangeNotAvailable.class); put("405", ExchangeNotAvailable.class); put("503", ExchangeNotAvailable.class); put("530", ExchangeNotAvailable.class); put("408", RequestTimeout.class); put("504", RequestTimeout.class); put("401", AuthenticationError.class); put("407", AuthenticationError.class); put("511", AuthenticationError.class); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("XBT", "BTC"); put("BCHSV", "BSV"); }}); put("precisionMode", TICK_SIZE); put("paddingMode", NO_PADDING); put("limits", new HashMap<String, Object>() {{ put("leverage", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("amount", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("price", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); put("cost", new HashMap<String, Object>() {{ put("min", null); put("max", null); }}); }}); put("rollingWindowSize", 60000L); }};
     }
 
     public void cleanRestData() {
@@ -6260,7 +6387,7 @@ public class BaseExchange implements SharedExchangeSurface {
         // reconstruct
         Map<String, Object> initialFeatures = this.features;
         this.features = new HashMap<String, Object>();
-        List<String> unifiedMarketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option"));
+        List<String> unifiedMarketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "cfd", "future", "option"));
         List<String> subTypes = new ArrayList<String>(Arrays.asList("linear", "inverse"));
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for (int i = 0; i < (int) ((long) (unifiedMarketTypes).size()); i++) {

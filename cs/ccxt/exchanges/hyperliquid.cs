@@ -3815,7 +3815,6 @@ public partial class hyperliquid : Exchange
             size = Precise.stringAbs(size);
         }
         string rawUnrealizedPnl = this.safeString(entry, "unrealizedPnl");
-        string absRawUnrealizedPnl = Precise.stringAbs(rawUnrealizedPnl);
         string marginUsed = this.safeString(entry, "marginUsed");
         string initialMargin = null;
         if (isIsolated)
@@ -3826,7 +3825,7 @@ public partial class hyperliquid : Exchange
         {
             initialMargin = marginUsed;
         }
-        string percentage = Precise.stringMul(Precise.stringDiv(absRawUnrealizedPnl, marginUsed), "100");
+        string percentage = Precise.stringMul(Precise.stringDiv(rawUnrealizedPnl, marginUsed), "100");
         string positionValueString = this.safeString(entry, "positionValue");
         string markPriceString = Precise.stringDiv(positionValueString, size);
         string marginString = null;

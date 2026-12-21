@@ -5229,6 +5229,7 @@ Most of the time you can query orders by an id or by a symbol, though not all ex
 
 The list of methods for querying orders consists of the following:
 
+- `fetchCanceledAndClosedOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchCanceledOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`
 - `fetchClosedOrder (id, symbol = undefined, params = {})`
 - `fetchClosedOrders (symbol = undefined, since = undefined, limit = undefined, params = {})`

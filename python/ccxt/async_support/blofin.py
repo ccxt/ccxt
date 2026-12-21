@@ -3442,6 +3442,7 @@ class blofin(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
             'marginMode': marginMode,
+            'brokerId': self.safe_string(self.options, 'brokerId', 'ec6dd3a7dd982d0b'),
         }
         if clientOrderId is not None:
             request['clientOrderId'] = clientOrderId

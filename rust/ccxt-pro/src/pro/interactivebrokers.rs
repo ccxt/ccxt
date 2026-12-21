@@ -183,7 +183,7 @@ impl Interactivebrokers {
             url = format!("{}{}{}", wsUrl, "?oauth_token=", (self.apiKey).as_deref().unwrap_or(""));
         }
         if !({ let __t: &Value = &(self.clients); let __k = (url).clone(); if let Value::Dict(__d) = __t { __d.contains_key(__k.as_str()) } else if let Value::Arr(__a) = __t { if let Ok(__i) = __k.parse::<usize>() { __i < __a.len() } else { false } } else { false } }) {
-            let mut response: Dict = <Dict as EndpointBody>::from_body(self.call_method(Value::Str("webapi_post_v1_api_tickle".into()), &[]).await).unwrap_or_default();
+            let mut response: Dict = (self.call_method_as::<crate::value::Dict>("webapi_post_v1_api_tickle", &[]).await).unwrap_or_default();
             //
             //     { "session": "bb665d0f55b6289d70bc8a7f4fd2d3d0", "iserver": { "authStatus": { "authenticated": true, ... } }, ... }
             //
@@ -208,7 +208,7 @@ impl Interactivebrokers {
             { let __key = ("ws").to_string(); let __item = Value::Dict(wsOptions); Arc::make_mut(&mut self.options).insert(__key, __item); }
             // A replacement connection can reuse the same URL while an old timer is still pending.
             client.add_subscription("ibkrConnectionId", Value::from(self.uuid(&[])));
-            let tickleInterval: i64 = self.safe_integer_k(&(self.options), "tickleInterval", &[]).as_i64().unwrap_or(240000i64);
+            let tickleInterval: i64 = self.safe_integer_k_i64(&(self.options), "tickleInterval").unwrap_or(240000i64);
             let _ = { let __scheduled = [Value::from("ibkr_keep_alive_session"), (client).as_value()]; self.delay(Value::from(tickleInterval), &__scheduled).await };
         }
         let mut activeClient: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
@@ -282,7 +282,7 @@ impl Interactivebrokers {
                 }
             }
         }
-        let tickleInterval: i64 = self.safe_integer_k(&(self.options), "tickleInterval", &[]).as_i64().unwrap_or(240000i64);
+        let tickleInterval: i64 = self.safe_integer_k_i64(&(self.options), "tickleInterval").unwrap_or(240000i64);
         let _ = { let __scheduled = [Value::from("ibkr_keep_alive_session"), (client).as_value()]; self.delay(Value::from(tickleInterval), &__scheduled).await };
         return Value::Null;
     }
@@ -365,7 +365,7 @@ impl Interactivebrokers {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut ticker: Dict = self.ibkr_watch_market_data("ticker", (symbols).as_ref(), &(params)).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
@@ -380,7 +380,7 @@ impl Interactivebrokers {
 
     pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut ticker: Dict = self.ibkr_watch_market_data("bidask", (symbols).as_ref(), &(params)).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
@@ -440,7 +440,7 @@ impl Interactivebrokers {
 
     pub async fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return Value::from(self.ibkr_un_watch_market_data("ticker", (symbols).as_ref(), &(params)).await);
         }).await?))
@@ -448,7 +448,7 @@ impl Interactivebrokers {
 
     pub async fn un_watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return Value::from(self.ibkr_un_watch_market_data("bidask", (symbols).as_ref(), &(params)).await);
         }).await?))
@@ -512,7 +512,7 @@ impl Interactivebrokers {
         }
         let mut previousInfo: Dict = self.safe_dict_k_t(&(previous), "info");
         let mut merged: Dict = self.extend_t(previousInfo, &[message]);
-        if (self.safe_integer_k(message, "_updated", &[]).as_i64()).is_none() {
+        if (self.safe_integer_k_i64(message, "_updated")).is_none() {
             { let __key = ("_updated").to_string(); let __item = Value::from(self.milliseconds()); Arc::make_mut(&mut merged).insert(__key, __item); }
         }
         let mut ticker: Dict = (crate::exchange::DerivedExchange::parse_ticker(&self.parent, Some(&(merged)), Some(&(market)))).unwrap_or_default();
@@ -548,7 +548,7 @@ impl Interactivebrokers {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -570,7 +570,7 @@ impl Interactivebrokers {
                 if !(self.ohlcvs.has(&(unifiedSymbol))) {
                     CacheShelves::ensure(&mut self.ohlcvs, &(unifiedSymbol));
                 }
-                let ohlcvLimit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+                let ohlcvLimit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
                 if !(self.ohlcvs.shelf_text(&(unifiedSymbol)).has(&(timeframe))) {
                     { let __k0 = &(unifiedSymbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(ohlcvLimit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
                 }
@@ -597,7 +597,7 @@ impl Interactivebrokers {
     pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -635,7 +635,7 @@ impl Interactivebrokers {
             // the history is sent once, the request must be cancelled to free one of the 5 concurrent slots
             let _ = self.spawn(&[Value::from("ibkr_cancel_history"), (client).as_value(), Value::from(serverId)]);
         }
-        let barLength: Option<i64> = self.safe_integer_k(message, "barLength", &[]).as_i64();
+        let barLength: Option<i64> = self.safe_integer_k_i64(message, "barLength");
         // several timeframes of a market share the topic, they are told apart by the bar length
         let subscriptionsByHash: &Dict = &((client).subscriptions);
         let mut keys: List = { let __d = subscriptionsByHash; let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
@@ -651,7 +651,7 @@ impl Interactivebrokers {
                 // subscription hash, which is a None dict key in python, so it cannot be assumed a string
                 if ((true) && (((key).as_str()).starts_with((format!("{}{}{}", "smh::", marketId, "::")).as_str()))) {
                     let mut candidate: Value = (client).get_subscription(Some((key).as_str()));
-                    let duration: Option<i64> = self.safe_integer_k(&(candidate), "duration", &[]).as_i64();
+                    let duration: Option<i64> = self.safe_integer_k_i64(&(candidate), "duration");
                     if (((subscription).is_none()) || (((duration) == (barLength)))) {
                         subscription = EndpointBody::from_body(candidate);
                     }
@@ -683,13 +683,13 @@ impl Interactivebrokers {
             let mut __first_6 = true;
             while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
                 let mut parsed: List = (crate::exchange::DerivedExchange::parse_ohlcv(&self.parent, ({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone(), Some(&(market)))).unwrap_or_default();
-                if (self.safe_integer(&(parsed), &(0i64), &[]).as_i64()).is_none() {
+                if (self.safe_integer_i64(&(parsed), &(0i64))).is_none() {
                     continue;
                 }
-                let mut timestamp: i64 = self.safe_integer(&(parsed), &(0i64), &[]).as_i64().unwrap_or(0i64);
+                let mut timestamp: i64 = self.safe_integer_i64(&(parsed), &(0i64)).unwrap_or(0i64);
                 if ((timestamp) < (100000000000i64)) {
                     timestamp = ((timestamp) * (1000i64));
-                    parsed = Arc::new(vec![Value::from(timestamp), Value::from(self.safe_number(&(parsed), Value::from(1i64), &[]).as_f64()), Value::from(self.safe_number(&(parsed), Value::from(2i64), &[]).as_f64()), Value::from(self.safe_number(&(parsed), Value::from(3i64), &[]).as_f64()), Value::from(self.safe_number(&(parsed), Value::from(4i64), &[]).as_f64()), Value::from(self.safe_number(&(parsed), Value::from(5i64), &[]).as_f64())]);
+                    parsed = Arc::new(vec![Value::from(timestamp), Value::from(self.safe_number_f64(&(parsed), Value::from(1i64))), Value::from(self.safe_number_f64(&(parsed), Value::from(2i64))), Value::from(self.safe_number_f64(&(parsed), Value::from(3i64))), Value::from(self.safe_number_f64(&(parsed), Value::from(4i64))), Value::from(self.safe_number_f64(&(parsed), Value::from(5i64)))]);
                 }
                 Arc::make_mut(&mut bars).push(Value::Arr(parsed));
                 if (lastHistoryTimestamp).is_none() {
@@ -707,14 +707,14 @@ impl Interactivebrokers {
             let mut __first_9 = true;
             while { if !__first_9 { i += __step_8; } __first_9 = false; i < __end_7 } {
                 let mut candle: Option<List> = self.safe_list_o(&(stored), &(i));
-                let candleTimestamp: i64 = self.safe_integer(&(candle), &(0i64), &[]).as_i64().unwrap_or(0i64);
+                let candleTimestamp: i64 = self.safe_integer_i64(&(candle), &(0i64)).unwrap_or(0i64);
                 if (((lastHistoryTimestamp).is_none()) || (matches!((Some(candleTimestamp), lastHistoryTimestamp), (Some(__a), Some(__b)) if __a > __b))) {
                     Arc::make_mut(&mut bars).push((if let Some(__a) = candle { Value::Arr(__a) } else { Value::Null }));
                 }
             }
         }
         let mut sorted: List = self.sort_by_t(bars, Value::from(0i64), &[]);
-        let ohlcvLimit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+        let ohlcvLimit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
         let mut cache: Option<Cache> = Some(ArrayCacheByTimestamp::new(ohlcvLimit));
         { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = (cache).clone(); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         {
@@ -775,13 +775,13 @@ impl Interactivebrokers {
         if (ohlcvsBySymbol).is_none() {
             return;
         }
-        let price: Option<f64> = self.parse_number(&(lastString), &[]).as_f64();
+        let price: Option<f64> = self.parse_number_f64(&(lastString));
         let mut sizeString: Option<String> = { let __ca0 = self.safe_string_k_opt(delta, "7059", &[]); self.parent.ibkr_parse_value(__ca0.as_deref()) };
         let mut size: f64 = ((0i64) as f64);
         if (sizeString).is_some() {
-            size = (self.parse_number(&(sizeString), &[]).as_f64()).unwrap_or(0.0);
+            size = (self.parse_number_f64(&(sizeString))).unwrap_or(0.0);
         }
-        let timestamp: i64 = self.safe_integer_k(delta, "_updated", &[]).as_i64().unwrap_or(self.milliseconds());
+        let timestamp: i64 = self.safe_integer_k_i64(delta, "_updated").unwrap_or(self.milliseconds());
         let mut timeframes: List = { let mut __ks: Vec<Value> = Vec::new(); if let Some(__d) = (ohlcvsBySymbol).as_ref() { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } Arc::new(__ks) };
         {
             let mut i: i64 = 0i64;
@@ -797,23 +797,23 @@ impl Interactivebrokers {
                 let length: i64 = (candles).size();
                 if ((length) > (0i64)) {
                     let mut candle: Option<List> = self.safe_list_o((if let Some(__x) = (candles).as_ref() { Value::from(__x) } else { Value::Null }), &(((length) - (1i64))));
-                    let lastTimestamp: i64 = self.safe_integer(&(candle), &(0i64), &[]).as_i64().unwrap_or(0i64);
+                    let lastTimestamp: i64 = self.safe_integer_i64(&(candle), &(0i64)).unwrap_or(0i64);
                     if ((lastTimestamp) > (candleTimestamp)) {
                         continue;
                     }
                     if ((lastTimestamp) == (candleTimestamp)) {
                         let mut high: Option<f64> = price;
-                        let prevHigh: Option<f64> = self.safe_number(&(candle), Value::from(2i64), &[]).as_f64();
+                        let prevHigh: Option<f64> = self.safe_number_f64(&(candle), Value::from(2i64));
                         if (((((prevHigh).is_some()) && ((price).is_some()))) && (matches!((prevHigh, price), (Some(__a), Some(__b)) if __a > __b))) {
                             high = prevHigh;
                         }
                         let mut low: Option<f64> = price;
-                        let prevLow: Option<f64> = self.safe_number(&(candle), Value::from(3i64), &[]).as_f64();
+                        let prevLow: Option<f64> = self.safe_number_f64(&(candle), Value::from(3i64));
                         if (((((prevLow).is_some()) && ((price).is_some()))) && (matches!((price, prevLow), (Some(__a), Some(__b)) if __a > __b))) {
                             low = prevLow;
                         }
-                        let volume: Option<f64> = (if let (Some(__n0), Some(__n1),) = (self.safe_number(&(candle), Value::from(5i64), &[]).as_f64(), Some(size),) { Some(__n0 + __n1) } else { None });
-                        { (stored).append(Value::Arr(Arc::new(vec![Value::from(candleTimestamp), Value::from(self.safe_number(&(candle), Value::from(1i64), &[]).as_f64()), Value::from(high), Value::from(low), Value::from(price), Value::from(volume)]))); };
+                        let volume: Option<f64> = (if let (Some(__n0), Some(__n1),) = (self.safe_number_f64(&(candle), Value::from(5i64)), Some(size),) { Some(__n0 + __n1) } else { None });
+                        { (stored).append(Value::Arr(Arc::new(vec![Value::from(candleTimestamp), Value::from(self.safe_number_f64(&(candle), Value::from(1i64))), Value::from(high), Value::from(low), Value::from(price), Value::from(volume)]))); };
                         { (client).resolve(Value::from(stored), Some((format!("{}{}{}{}", "ohlcv::", symbol, "::", timeframe)).as_str())); };
                         continue;
                     }
@@ -827,7 +827,7 @@ impl Interactivebrokers {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -854,7 +854,7 @@ impl Interactivebrokers {
 
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -975,10 +975,10 @@ impl Interactivebrokers {
             let isTopOfBookOnly: bool = (((((bidsLength) <= (1i64)))) && ((((asksLength) <= (1i64)))));
             if ((skipFirstItem) && (isTopOfBookOnly)) {
                 let now: i64 = self.milliseconds();
-                let firstFilled: i64 = self.safe_integer_k(&(subscription), "firstFilled", &[]).as_i64().unwrap_or(now);
+                let firstFilled: i64 = self.safe_integer_k_i64(&(subscription), "firstFilled").unwrap_or(now);
                 subscription = Some(self.extend_t(subscription, &[&({ let mut __m = IndexMap::new(); __m.insert("firstFilled".to_string(), Value::from(firstFilled)); Arc::new(__m) })]));
                 client.add_subscription((messageHash).as_str(), (if let Some(__d) = (subscription).as_ref() { Value::from(__d) } else { Value::Null }));
-                let skipTimeout: i64 = self.safe_integer_k(&(options), "skipFirstItemTimeout", &[]).as_i64().unwrap_or(10000i64);
+                let skipTimeout: i64 = self.safe_integer_k_i64(&(options), "skipFirstItemTimeout").unwrap_or(10000i64);
                 if (((((now) - (firstFilled)))) < (skipTimeout)) {
                     return;
                 }
@@ -1000,7 +1000,7 @@ impl Interactivebrokers {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let mut messageHash: String = ("orders").to_string();
@@ -1060,7 +1060,7 @@ impl Interactivebrokers {
 
     pub async fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut url: String = self.ibkr_connect().await;
             let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
@@ -1099,7 +1099,7 @@ impl Interactivebrokers {
             return;
         }
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut orders: Option<Cache> = (self.orders).clone();
@@ -1150,7 +1150,7 @@ impl Interactivebrokers {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let mut messageHash: String = ("myTrades").to_string();
@@ -1168,7 +1168,7 @@ impl Interactivebrokers {
             // the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
             // sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
             // realtimeUpdatesOnly=false and the executions older than the subscription are dropped on the client side instead
-            let mut requestParams: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("realtimeUpdatesOnly".to_string(), Value::from(false)); __m.insert("days".to_string(), Value::from(self.safe_integer_k(&(params), "days", &[]).as_i64().unwrap_or(self.safe_integer_k(&(options), "days", &[]).as_i64().unwrap_or(1i64)))); __m };
+            let mut requestParams: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("realtimeUpdatesOnly".to_string(), Value::from(false)); __m.insert("days".to_string(), Value::from(self.safe_integer_k_i64(&(params), "days").unwrap_or(self.safe_integer_k_i64(&(options), "days").unwrap_or(1i64)))); __m };
             let mut subscription: Dict = { let mut __m = IndexMap::new(); __m.insert("realtimeUpdatesOnly".to_string(), Value::from(realtimeUpdatesOnly)); __m.insert("subscribedAt".to_string(), Value::from(self.milliseconds())); Arc::new(__m) };
             let _ = { let __ca2 = format!("{}{}", "str+", { let __v = &(self.json(requestParams)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }); self.ibkr_subscribe(client, "str", __ca2.as_str(), &(subscription)).await };
             let mut trades: Value = ws_await_flight(future).await;
@@ -1182,7 +1182,7 @@ impl Interactivebrokers {
 
     pub async fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut url: String = self.ibkr_connect().await;
             let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
@@ -1219,7 +1219,7 @@ impl Interactivebrokers {
             return;
         }
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut trades: Option<Cache> = (self.myTrades).clone();
@@ -1228,7 +1228,7 @@ impl Interactivebrokers {
         let realtimeUpdatesOnly: bool = self.safe_bool_k_opt(&(subscription), "realtimeUpdatesOnly", &[]).unwrap_or(false);
         let mut threshold: Option<i64> = None;
         if realtimeUpdatesOnly {
-            let subscribedAt: Option<i64> = self.safe_integer_k(&(subscription), "subscribedAt", &[]).as_i64();
+            let subscribedAt: Option<i64> = self.safe_integer_k_i64(&(subscription), "subscribedAt");
             if (subscribedAt).is_some() {
                 threshold = Some((((self.parse_to_int(&(((((subscribedAt).unwrap_or(0) as f64)) / (((1000i64) as f64)))))).unwrap_or(0)) * (1000i64)));
             }
@@ -1246,7 +1246,7 @@ impl Interactivebrokers {
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let rawTrade: &Value = { let __i = i; if __i >= 0 { (args).get(__i as usize).unwrap_or(&NULL) } else { &NULL } };
                 let mut trade: Dict = (crate::exchange::DerivedExchange::parse_trade(&self.parent, Value::Dict(self.safe_dict_or(&(args), &(i), Value::Null)), None::<&Market>)).unwrap_or_default();
-                let tradeTimestamp: Option<i64> = self.safe_integer_k(&(trade), "timestamp", &[]).as_i64();
+                let tradeTimestamp: Option<i64> = self.safe_integer_k_i64(&(trade), "timestamp");
                 if (((((threshold).is_some()) && ((tradeTimestamp).is_some()))) && (matches!((tradeTimestamp, threshold), (Some(__a), Some(__b)) if __a < __b))) {
                     continue;
                 }
@@ -1283,7 +1283,7 @@ impl Interactivebrokers {
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = {  self.parent.call_dynamic("load_markets", &[]).await };
             let (__d0_1, __d1_2) = self.parent.load_account_id(&(params)).await;
@@ -1346,7 +1346,7 @@ impl Interactivebrokers {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let entry: &Value = { let __i = i; if __i >= 0 { (result).get(__i as usize).unwrap_or(&NULL) } else { &NULL } };
-                timestamp = self.safe_timestamp_k(entry, "timestamp", &[]).as_i64().or(timestamp);
+                timestamp = self.safe_timestamp_k_i64(entry, "timestamp").or(timestamp);
                 let mut cash: Option<String> = self.safe_string_k_opt(entry, "cashbalance", &[]);
                 if (cash).is_none() {
                     continue;

@@ -1368,7 +1368,7 @@ class BaseExchange(object):
     @staticmethod
     def ymd(timestamp, infix='-', fullYear=True):
         year_format = '%Y' if fullYear else '%y'
-        utc_datetime = datetime.datetime.fromtimestamp(int(round(timestamp / 1000)), datetime.timezone.utc)
+        utc_datetime = datetime.datetime.fromtimestamp(int(timestamp // 1000), datetime.timezone.utc)
         return utc_datetime.strftime(year_format + infix + '%m' + infix + '%d')
 
     @staticmethod
@@ -1381,7 +1381,7 @@ class BaseExchange(object):
 
     @staticmethod
     def ymdhms(timestamp, infix=' '):
-        utc_datetime = datetime.datetime.fromtimestamp(int(round(timestamp / 1000)), datetime.timezone.utc)
+        utc_datetime = datetime.datetime.fromtimestamp(int(timestamp // 1000), datetime.timezone.utc)
         return utc_datetime.strftime('%Y-%m-%d' + infix + '%H:%M:%S')
 
     @staticmethod
@@ -2861,6 +2861,7 @@ class BaseExchange(object):
                 'spot': None,
                 'margin': None,
                 'swap': None,
+                'cfd': None,
                 'future': None,
                 'option': None,
                 'index': None,
@@ -4009,7 +4010,7 @@ class BaseExchange(object):
         # reconstruct
         initialFeatures = self.features
         self.features = {}
-        unifiedMarketTypes = ['spot', 'swap', 'future', 'option']
+        unifiedMarketTypes = ['spot', 'swap', 'cfd', 'future', 'option']
         subTypes = ['linear', 'inverse']
         # atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for i in range(0, len(unifiedMarketTypes)):

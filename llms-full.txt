@@ -1014,6 +1014,8 @@ await exchange.fetchTicker('ETH/USDT')
 
 ## Common Pitfalls
 
+On Gate, `fetchClosedOrders` and `fetchCanceledAndClosedOrders` include cancellations. Check the filled amount even when the status is `canceled`.
+
 ### All Languages
 1. **Not enabling rate limiter** — always set `enableRateLimit: true`
 2. **Multiple instances with same API keys** — causes nonce conflicts, reuse one instance

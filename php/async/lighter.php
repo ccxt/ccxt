@@ -210,6 +210,9 @@ class lighter extends Exchange {
                         'recentTrades' => array(
                             'cost' => 1,
                         ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
                         // transaction
                         'blockTxs' => array(
                             'cost' => 1,
@@ -549,7 +552,7 @@ class lighter extends Exchange {
         }
         $privateKeyIsSet = ($this->privateKey !== null) && ($this->privateKey !== '');
         if ($privateKeyIsSet && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
-            if (strlen($this->privateKey) > 66) {
+            if (mb_strlen($this->privateKey) > 66) {
                 throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
@@ -641,7 +644,7 @@ class lighter extends Exchange {
         if ($accountIndex === null) {
             $walletAddress = $this->walletAddress;
             if ($this->privateKey !== null) {
-                if (strlen($this->privateKey) > 66) {
+                if (mb_strlen($this->privateKey) > 66) {
                     throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
                 }
                 $walletAddress = $this->eth_get_address_from_private_key($this->privateKey);
@@ -3312,10 +3315,6 @@ class lighter extends Exchange {
             return Async\await($this->fetch_paginated_call_cursor('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate, 'next_cursor', 'cursor', null, 50));
         }
         list($accountIndex, $paramsAccountIndex) = Async\await($this->handle_account_index($paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index'));
-        list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
-        $strAccountIndex = $this->number_to_string($accountIndex);
-        $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        Async\await($this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex));
         $request = array(
             'sort_by' => 'timestamp',
             'limit' => 100,
@@ -3324,7 +3323,8 @@ class lighter extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 100);
         }
-        list($until, $paramsUntil) = $this->handle_option_integer_and_params_2($paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from');
+        $paramsOmitted = $this->omit($paramsAccountIndex, array('apiKeyIndex', 'api_key_index'));
+        list($until, $paramsUntil) = $this->handle_option_integer_and_params_2($paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if ($until !== null) {
             $request['from'] = $until;
         }
@@ -3333,7 +3333,7 @@ class lighter extends Exchange {
             $market = $this->market($symbol);
             $request['market_id'] = $market['id'];
         }
-        $response = Async\await($this->privateGetTrades($this->extend($request, $paramsUntil)));
+        $response = Async\await($this->publicGetTrades($this->extend($request, $paramsUntil)));
         //
         //     {
         //         "code": 200,

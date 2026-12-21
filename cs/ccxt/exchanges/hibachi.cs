@@ -1889,13 +1889,14 @@ public partial class hibachi : Exchange
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         IDictionary<string, object> funding = this.safeDict(response, "fundingRateEstimation", new Dictionary<string, object>() {});
-        Int64 timestamp = this.milliseconds();
+        Int64? timestamp = this.safeInteger(response, "timestampMs");
         Int64? nextFundingTimestamp = this.safeIntegerProduct(funding, "nextFundingTimestamp", 1000);
-        return new ccxt.FundingRate(new Dictionary<string, object>() { { "info", funding }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "markPrice", null }, { "indexPrice", null }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", "8h" } });
+        return new ccxt.FundingRate(new Dictionary<string, object>() { { "info", response }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "markPrice", this.safeNumber(response, "markPrice") }, { "indexPrice", this.safeNumber(response, "spotPrice") }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", "1h" } });
     }
 
     /**

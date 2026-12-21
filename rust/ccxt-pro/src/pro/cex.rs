@@ -195,14 +195,14 @@ impl Cex {
 
     pub fn request_id(&mut self) -> i64 {
         let _ = self.lock_id(&[]);
-        let requestId: i64 = ((self.safe_integer_k(&(self.options), "requestId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
+        let requestId: i64 = ((self.safe_integer_k_i64(&(self.options), "requestId").unwrap_or(0i64)) + (1i64));
         { let __key = ("requestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
         let _ = self.unlock_id(&[]);
         return requestId;
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.authenticate(&(params)).await;
             let mut messageHash: String = (self.request_id()).to_string();
@@ -272,7 +272,7 @@ impl Cex {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut currentSymbol: String = self.safe_string_k_opt(self.options.get("watchTrades").unwrap_or(&NULL), "symbol", &[]).unwrap_or_default();
             if (((((currentSymbol).as_str()) != (""))) && (((currentSymbol) != (symbol)))) {
@@ -347,7 +347,7 @@ impl Cex {
             tradeParts = Value::Arr({ let __to = { let __v: &Value = (trade); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; let __t: &str = __to.as_str(); let __s: &str = ":"; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) });
         }
         let mut side: Option<String> = self.safe_string_opt(&(tradeParts), &(0i64), &[]);
-        let timestamp: Option<i64> = self.safe_integer(&(tradeParts), &(1i64), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_i64(&(tradeParts), &(1i64));
         let mut amount: Option<String> = self.safe_string_opt(&(tradeParts), &(2i64), &[]);
         let mut price: Option<String> = self.safe_string_opt(&(tradeParts), &(3i64), &[]);
         let mut id: Option<String> = self.safe_string_opt(&(tradeParts), &(4i64), &[]);
@@ -374,7 +374,7 @@ impl Cex {
             return;
         }
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbol));
@@ -403,7 +403,7 @@ impl Cex {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -427,7 +427,7 @@ impl Cex {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -455,7 +455,7 @@ impl Cex {
 
     pub async fn fetch_ticker_ws(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -536,12 +536,12 @@ impl Cex {
         if (((base).is_some()) && ((quote).is_some())) {
             symbol = Some(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")));
         }
-        let timestamp: Option<i64> = self.safe_timestamp_k(ticker, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_timestamp_k_i64(ticker, "timestamp");
         return self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(20); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::from(self.safe_string_k_opt(ticker, "high", &[]))); __m.insert("low".to_string(), Value::from(self.safe_string_k_opt(ticker, "low", &[]))); __m.insert("bid".to_string(), Value::from(self.safe_string_k_opt(ticker, "bid", &[]))); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::from(self.safe_string_k_opt(ticker, "ask", &[]))); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(self.safe_string_k_opt(ticker, "open24", &[]))); __m.insert("close".to_string(), Value::Null); __m.insert("last".to_string(), Value::from(self.safe_string2_opt(ticker, Value::from("price"), Value::from("last"), &[]))); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::from(self.safe_string_k_opt(ticker, "priceChange", &[]))); __m.insert("percentage".to_string(), Value::from(self.safe_string_k_opt(ticker, "priceChangePercentage", &[]))); __m.insert("average".to_string(), Value::Null); __m.insert("baseVolume".to_string(), Value::Null); __m.insert("quoteVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "volume", &[]))); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }), market);
     }
 
     pub async fn fetch_balance_ws(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -558,7 +558,7 @@ impl Cex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrders() requires a symbol argument")));
@@ -586,7 +586,7 @@ impl Cex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchMyTrades() requires a symbol argument")));
@@ -662,7 +662,7 @@ impl Cex {
         //     }
         let mut data: Dict = self.safe_dict_k_t(message, "data");
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut stored: Option<Cache> = (self.myTrades).clone();
@@ -812,7 +812,7 @@ impl Cex {
         let mut market: Market = self.safe_market(Some((symbol).as_str()), None::<&Market>, &[]);
         let mut remains: Option<String> = self.currency_from_precision((base).as_deref().unwrap_or(""), (remainsPrecision).as_deref());
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut storedOrders: Option<Cache> = (self.orders).clone();
@@ -831,11 +831,11 @@ impl Cex {
         if isTransaction {
             { let __key = ("status").to_string(); let __item = Value::from("closed"); orderUpdate.insert(__key, __item); }
         }
-        let fee: Option<f64> = self.safe_number_k(&(data), "fee", &[]).as_f64();
+        let fee: Option<f64> = self.safe_number_k_f64(&(data), "fee");
         if (fee).is_some() {
             { let __key = ("fee").to_string(); let __item = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(fee)); __m.insert("currency".to_string(), Value::from(quote)); __m.insert("rate".to_string(), Value::Null); Arc::new(__m) }); orderUpdate.insert(__key, __item); }
         }
-        let timestamp: Option<i64> = self.safe_integer_k(&(data), "time", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(data), "time");
         { let __key = ("timestamp").to_string(); let __item = Value::from(timestamp); orderUpdate.insert(__key, __item); }
         { let __key = ("datetime").to_string(); let __item = self.iso8601(&(timestamp)); orderUpdate.insert(__key, __item); }
         let mut parsedOrder: Dict = self.safe_order(self.extend_t(order, &[&(orderUpdate)]), None::<&Market>);
@@ -913,7 +913,7 @@ impl Cex {
             symbol = Some(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")));
         }
         let mut marketResolved: Market = self.safe_market((symbol).as_deref(), market, &[]);
-        let time: Option<i64> = self.safe_integer_k(order, "time", &[]).as_i64();
+        let time: Option<i64> = self.safe_integer_k_i64(order, "time");
         let mut timestamp: Option<i64> = time;
         if isTransaction {
             timestamp = self.parse8601(&(time));
@@ -925,7 +925,7 @@ impl Cex {
         } else if isTransaction {
             status = ("closed").to_string();
         }
-        let mut parsedOrder: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(22); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(order, Value::from("id"), Value::from("order"), &[]))); __m.insert("clientOrderId".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(order)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(status)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::Null); __m.insert("timeInForce".to_string(), Value::Null); __m.insert("postOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(order, "type", &[]))); __m.insert("price".to_string(), Value::from(self.safe_number_k(order, "price", &[]).as_f64())); __m.insert("stopPrice".to_string(), Value::Null); __m.insert("triggerPrice".to_string(), Value::Null); __m.insert("average".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::Null); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_number2(order, Value::from("fee"), Value::from("fee_amount"), &[]).as_f64())); __m.insert("currency".to_string(), Value::from(quote)); __m.insert("rate".to_string(), Value::Null); Arc::new(__m) })); __m.insert("trades".to_string(), Value::Null); __m };
+        let mut parsedOrder: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(22); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(order, Value::from("id"), Value::from("order"), &[]))); __m.insert("clientOrderId".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(order)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(status)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::Null); __m.insert("timeInForce".to_string(), Value::Null); __m.insert("postOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(self.safe_string_k_opt(order, "type", &[]))); __m.insert("price".to_string(), Value::from(self.safe_number_k_f64(order, "price"))); __m.insert("stopPrice".to_string(), Value::Null); __m.insert("triggerPrice".to_string(), Value::Null); __m.insert("average".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::Null); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_number2_f64(order, Value::from("fee"), Value::from("fee_amount")))); __m.insert("currency".to_string(), Value::from(quote)); __m.insert("rate".to_string(), Value::Null); Arc::new(__m) })); __m.insert("trades".to_string(), Value::Null); __m };
         if isTransaction {
             { let __key = ("trades").to_string(); let __item = Value::Dict(self.parse_ws_trade(order, Some(&(marketResolved)))); parsedOrder.insert(__key, __item); }
         }
@@ -937,13 +937,13 @@ impl Cex {
             return (Value::Null).as_text().map(Cow::into_owned);
         }
         let mut precise: Precise = Precise::new(Value::from(amount));
-        precise.decimals = (((precise).decimals) + (self.safe_integer(&(Arc::new(vec![Value::from(scale)])), &(0i64), &[]).as_i64().unwrap_or(0i64)));
+        precise.decimals = (((precise).decimals) + (self.safe_integer_i64(&(Arc::new(vec![Value::from(scale)])), &(0i64)).unwrap_or(0i64)));
         { precise.reduce(); };
         return Some((precise).to_string());
     }
 
     pub fn currency_from_precision(&mut self, currency: &str, amount: Option<&str>) -> Option<String> {
-        let scale: i64 = self.safe_integer_k(&(self.safe_dict_or_o(&(self.currencies), currency, Value::Null)), "precision", &[]).as_i64().unwrap_or(0i64);
+        let scale: i64 = self.safe_integer_k_i64(&(self.safe_dict_or_o(&(self.currencies), currency, Value::Null)), "precision").unwrap_or(0i64);
         return self.from_precision(amount, Some(scale));
     }
 
@@ -966,7 +966,7 @@ impl Cex {
         let mut symbol: String = self.safe_string_k_opt(message, "oid", &[]).unwrap_or_default();
         let mut rawOrders: List = self.safe_list_k_t(message, "data");
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut myOrders: Option<Cache> = (self.orders).clone();
@@ -993,7 +993,7 @@ impl Cex {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1041,8 +1041,8 @@ impl Cex {
             return;
         }
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
-        let timestamp: Option<i64> = self.safe_integer2(&(data), Value::from("timestamp_ms"), Value::from("timestamp"), &[]).as_i64();
-        let incrementalId: Option<i64> = self.safe_integer_k(&(data), "id", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer2_i64(&(data), Value::from("timestamp_ms"), Value::from("timestamp"));
+        let incrementalId: Option<i64> = self.safe_integer_k_i64(&(data), "id");
         // reset the existing orderbook instead of replacing it: a consumer
         // holds a reference to the old object and would never see updates
         // after a re-subscription snapshot
@@ -1088,7 +1088,7 @@ impl Cex {
         //     }
         //
         let mut data: Dict = self.safe_dict_k_t(message, "data");
-        let incrementalId: Option<i64> = self.safe_integer_k(&(data), "id", &[]).as_i64();
+        let incrementalId: Option<i64> = self.safe_integer_k_i64(&(data), "id");
         let mut pair: String = self.safe_string_k_opt(&(data), "pair", &[]).unwrap_or_default();
         let mut symbol: String = self.pair_to_symbol(Some((pair).as_str()));
         if (((symbol).as_str()) == ("")) {
@@ -1097,9 +1097,9 @@ impl Cex {
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
         if self.orderbooks.has(&(symbol)) {
             let mut storedOrderBook: Option<Book> = self.orderbooks.lookup(&(symbol));
-            let nonce: Option<i64> = self.safe_integer_k((if let Some(__x) = (storedOrderBook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64();
+            let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (storedOrderBook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
             if (((nonce).is_some()) && (((incrementalId) == Some(((nonce).unwrap_or(0) + (1i64)))))) {
-                let timestamp: Option<i64> = self.safe_integer_k(&(data), "time", &[]).as_i64();
+                let timestamp: Option<i64> = self.safe_integer_k_i64(&(data), "time");
                 let mut asks: List = self.safe_list_k_t(&(data), "asks");
                 let mut bids: List = self.safe_list_k_t(&(data), "bids");
                 self.handle_deltas(Side::of((storedOrderBook).book_field("asks")), &(asks));
@@ -1138,7 +1138,7 @@ impl Cex {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1163,7 +1163,7 @@ impl Cex {
         // Keep the existing cache so holders see updates after a re-subscription.
         let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), symbol, Value::Null);
         if !((symbolOhlcvs).contains_key("unknown")) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
             { let __k0 = &(symbol); let __k1 = &("unknown"); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
@@ -1261,7 +1261,7 @@ impl Cex {
         if (((symbol).as_str()) == ("")) {
             return;
         }
-        let mut ohlcv: Vec<Value> = vec![Value::from(self.safe_timestamp_k(&(data), "time", &[]).as_i64()), Value::from(self.safe_number_k(&(data), "o", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "h", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "l", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "c", &[]).as_f64()), Value::from(self.safe_number_k(&(data), "v", &[]).as_f64())];
+        let mut ohlcv: Vec<Value> = vec![Value::from(self.safe_timestamp_k_i64(&(data), "time")), Value::from(self.safe_number_k_f64(&(data), "o")), Value::from(self.safe_number_k_f64(&(data), "h")), Value::from(self.safe_number_k_f64(&(data), "l")), Value::from(self.safe_number_k_f64(&(data), "c")), Value::from(self.safe_number_k_f64(&(data), "v"))];
         { let __ca2: List = Arc::new(vec![Value::Array(ohlcv)]); self.handle_ohlcv_updates(client, (symbol).as_str(), &(__ca2)) };
     }
 
@@ -1288,7 +1288,7 @@ impl Cex {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                let mut ohlcv: Vec<Value> = vec![Value::from(self.safe_timestamp({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64), &[]).as_i64()), Value::from(self.safe_number({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64), &[]).as_f64()), Value::from(self.safe_number({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(2i64), &[]).as_f64()), Value::from(self.safe_number({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(3i64), &[]).as_f64()), Value::from(self.safe_number({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(4i64), &[]).as_f64()), Value::from(self.safe_number({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(5i64), &[]).as_f64())];
+                let mut ohlcv: Vec<Value> = vec![Value::from(self.safe_timestamp_i64({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64))), Value::from(self.safe_number_f64({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64))), Value::from(self.safe_number_f64({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(2i64))), Value::from(self.safe_number_f64({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(3i64))), Value::from(self.safe_number_f64({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(4i64))), Value::from(self.safe_number_f64({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(5i64)))];
                 Arc::make_mut(&mut candles).push(Value::Array(ohlcv));
             }
         }
@@ -1301,7 +1301,7 @@ impl Cex {
     pub async fn fetch_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1324,7 +1324,7 @@ impl Cex {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrdersWs requires a symbol.")));
@@ -1349,7 +1349,7 @@ impl Cex {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (price).is_none() {
                 panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs requires a price argument")));
@@ -1375,7 +1375,7 @@ impl Cex {
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (amount).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editOrder() requires a amount argument")));
@@ -1400,7 +1400,7 @@ impl Cex {
     pub async fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1422,7 +1422,7 @@ impl Cex {
     pub async fn cancel_orders_ws(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (symbol).is_some() {
                 panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrderWs does not allow filtering by symbol")));

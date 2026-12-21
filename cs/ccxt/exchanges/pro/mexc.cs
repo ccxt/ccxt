@@ -771,7 +771,8 @@ public partial class mexc : ccxt.mexc
         for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
-            Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "fromVersion" });
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "toVersion" });
             if ((deltaNonce == null))
             {
                 continue;
@@ -927,7 +928,8 @@ public partial class mexc : ccxt.mexc
     public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
     {
         Int64? existingNonce = this.safeInteger(orderbook, "nonce");
-        Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "fromVersion" });
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "toVersion" });
         if (((((deltaNonce != null)) && ((existingNonce != null))) && ((deltaNonce < existingNonce))))
         {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809

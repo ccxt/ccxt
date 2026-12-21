@@ -5691,7 +5691,6 @@ func (this *Hyperliquid) ParsePosition(position map[string]any, optionalArgs ...
 		size = Precise.StringAbs(size)
 	}
 	var rawUnrealizedPnl *string = this.SafeString(entry, "unrealizedPnl")
-	var absRawUnrealizedPnl *string = Precise.StringAbs(rawUnrealizedPnl)
 	var marginUsed *string = this.SafeString(entry, "marginUsed")
 	var initialMargin *string = nil
 	if isIsolated {
@@ -5699,7 +5698,7 @@ func (this *Hyperliquid) ParsePosition(position map[string]any, optionalArgs ...
 	} else {
 		initialMargin = marginUsed
 	}
-	var percentage *string = Precise.StringMul(Precise.StringDiv(absRawUnrealizedPnl, marginUsed), "100")
+	var percentage *string = Precise.StringMul(Precise.StringDiv(rawUnrealizedPnl, marginUsed), "100")
 	var positionValueString *string = this.SafeString(entry, "positionValue")
 	var markPriceString *string = Precise.StringDiv(positionValueString, size)
 	var marginString *string = nil

@@ -1207,7 +1207,7 @@ func (this *Hollaex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch (max 500)
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Hollaex) FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
@@ -1248,15 +1248,35 @@ func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		return
 	}
 	var now int64 = this.Milliseconds()
-	// the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-	var until int64 = *this.SafeInteger(paramsPaginate, "until", now)
-	var timeDelta int64 = this.ParseTimeframe(timeframe) * maxLimit * 1000
-	if since == nil {
-		request["from"] = int64((until - timeDelta) / 1000) // convert to seconds
+	var until *int64 = this.SafeInteger(paramsPaginate, "until")
+	var tern2 int64
+	if until != nil {
+		tern2 = *until
 	} else {
-		request["from"] = int64(*since / 1000) // convert to seconds
+		tern2 = now
 	}
-	request["to"] = int64(until / 1000) // convert to seconds
+	var untilResolved int64 = tern2
+	var duration int64 = this.ParseTimeframe(timeframe) * 1000
+	var toSeconds int64 = int64(untilResolved / 1000)
+	if since == nil {
+		// without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+		request["from"] = int64((untilResolved - duration*maxLimit) / 1000)
+	} else {
+		request["from"] = int64(*since / 1000)
+		// preserve an explicit since-until range unless the caller or paginator supplies a limit
+		if (until == nil) || (limit != nil) {
+			var tern3 int64
+			if limit == nil {
+				tern3 = maxLimit
+			} else {
+				tern3 = min(*limit, maxLimit)
+			}
+			var limitValue int64 = tern3
+			var windowEnd int64 = (*since + duration*limitValue - 1)
+			toSeconds = int64(min(untilResolved, windowEnd) / 1000)
+		}
+	}
+	request["to"] = toSeconds
 	var paramsOmitted map[string]any = this.OmitDict(paramsPaginate, "until")
 	r2 := <-this.PublicGetChart(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -2997,7 +3017,7 @@ func (this *Hollaex) FetchTradingFees(params ...any) (TradingFees, error) {
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch (max 500)
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Hollaex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]OHLCV, error) {

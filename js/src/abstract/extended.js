@@ -5,7 +5,7 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 // -------------------------------------------------------------------------------
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { StarknetExchange as _Exchange } from '../base/StarknetExchange.js';
 class Exchange extends _Exchange {
     v1PublicGetInfoMarkets(params = {}) {
         return this.request('info/markets', ['v1', 'public'], 'GET', params, { 'cost': 1 });

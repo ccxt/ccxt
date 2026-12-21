@@ -210,7 +210,7 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#depth-of-market
      * @param {int} [limit] 1-100, default=100
-     * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+     * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
@@ -224,10 +224,13 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         Map<String, Object> market = this.market(symbol);
         String name = "depth.subscribe";
         String messageHash = ("orderbook::" + ((market) == null ? null : (market).get("symbol")));
-        String interval = this.safeString(params, "interval", "0.001");
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "watchOrderBook", "interval", null));
+        Object intervalOption = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
+        Map<String, Object> paramsOmitted = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        String interval = (((((intervalOption) == null))) ? ("0") : (this.numberToString(intervalOption)));
         Long limitResolved = (((((limit) == null))) ? (Long.valueOf(100L)) : (limit));
         List<Object> request = new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")), limitResolved, interval));
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe(name, messageHash, request, params)).join());
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe(name, messageHash, request, paramsOmitted)).join());
         return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 

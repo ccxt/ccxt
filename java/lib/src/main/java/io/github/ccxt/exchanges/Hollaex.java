@@ -704,7 +704,7 @@ public class Hollaex extends HollaexApi {
      * @description hollaex has large gaps between candles, so it's recommended to specify since
      * @see https://apidocs.hollaex.com/#chart
      * @param {int} [limit] the maximum amount of candles to fetch (max 500)
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
@@ -730,15 +730,23 @@ public class Hollaex extends HollaexApi {
             return BaseExchange.toArray((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join(), OHLCV.class, OHLCV::new);
         }
         Long now = this.milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        Long until = this.safeInteger(paramsPaginate, "until", now);
-        Long timeDelta = Long.valueOf((((long) (this.parseTimeframe(timeframe)) * java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()) * 1000L));
+        Long until = this.safeInteger(paramsPaginate, "until");
+        Long untilResolved = (((((until) != null))) ? (until) : (now));
+        Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
+        Long toSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(untilResolved, 0L).doubleValue() / 1000.0));
         if (((since) == null)) {
-            (request).put("from", this.parseToInt(((double) (((java.util.Objects.requireNonNullElse(until, 0L).longValue() - java.util.Objects.requireNonNullElse(timeDelta, 0L).longValue()))) / 1000.0)));
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            (request).put("from", this.parseToInt(((double) (((java.util.Objects.requireNonNullElse(untilResolved, 0L).longValue() - (java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue())))) / 1000.0)));
         } else {
             (request).put("from", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if ((((((until) == null))) || ((((limit) != null))))) {
+                Long limitValue = (((((limit) == null))) ? (maxLimit) : (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()))));
+                Long windowEnd = this.sum(since, Long.valueOf(((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(limitValue, 0L).longValue()) - 1L)));
+                toSeconds = this.parseToInt(((double) (Math.min(java.util.Objects.requireNonNullElse(untilResolved, 0L).longValue(), java.util.Objects.requireNonNullElse(windowEnd, 0L).longValue())) / 1000.0));
+            }
         }
-        (request).put("to", this.parseToInt((java.util.Objects.requireNonNullElse(until, 0L).doubleValue() / 1000.0)));
+        (request).put("to", toSeconds);
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, "until");
         List<Object> response = (this.publicGetChart(this.extend(request, paramsOmitted))).join();
         //

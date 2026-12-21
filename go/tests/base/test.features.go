@@ -10,7 +10,7 @@ func TestFeaturesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		marketTypes := []string{"spot", "swap", "future", "option"}
+		marketTypes := []string{"spot", "swap", "cfd", "future", "option"}
 		subTypes := []string{"linear", "inverse"}
 		features := exchange.GetFeatures()
 		keys1 := []string{}

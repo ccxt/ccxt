@@ -872,7 +872,8 @@ class mexc extends \ccxt\async\mexc {
         }
         for ($i = 0; $i < count($cache); $i++) {
             $delta = $this->safe_dict($cache, $i);
-            $deltaNonce = $this->safe_integer_n($delta, array('r', 'version', 'fromVersion'));
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            $deltaNonce = $this->safe_integer_n($delta, array('r', 'version', 'toVersion'));
             if ($deltaNonce === null) {
                 continue;
             }
@@ -1012,7 +1013,8 @@ class mexc extends \ccxt\async\mexc {
 
     public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         $existingNonce = $this->safe_integer($orderbook, 'nonce');
-        $deltaNonce = $this->safe_integer_n($delta, array('r', 'version', 'fromVersion'));
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        $deltaNonce = $this->safe_integer_n($delta, array('r', 'version', 'toVersion'));
         if (($deltaNonce !== null) && ($existingNonce !== null) && ($deltaNonce < $existingNonce)) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             // so, we just skip old updates

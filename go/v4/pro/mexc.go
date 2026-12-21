@@ -1098,7 +1098,8 @@ func (this *Mexc) GetCacheIndex(orderbook map[string]any, cache []any) int64 {
 	}
 	for i := int64(0); i < int64(len(cache)); i++ {
 		delta, _ := cache[i].(map[string]any)
-		var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "fromVersion"})
+		// a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+		var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "toVersion"})
 		if deltaNonce == nil {
 			continue
 		}
@@ -1253,7 +1254,8 @@ func (this *Mexc) HandleBooksideDelta(bookside ccxt.IOrderBookSide, bidasks []an
 
 func (this *Mexc) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) {
 	var existingNonce *int64 = this.SafeInteger(orderbook, "nonce")
-	var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "fromVersion"})
+	// compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+	var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "toVersion"})
 	if ((deltaNonce != nil) && (existingNonce != nil)) && (*deltaNonce < *existingNonce) {
 		// even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
 		// so, we just skip old updates

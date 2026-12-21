@@ -656,7 +656,8 @@ class krakenfutures(Exchange, ImplicitAPI):
                     },
                     'amount': {
                         'min': None,
-                        'max': None,
+                        # the venue caps the position size, it has no per-order maximum
+                        'max': self.safe_number(market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': None,

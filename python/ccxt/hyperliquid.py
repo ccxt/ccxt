@@ -4135,14 +4135,13 @@ class hyperliquid(Exchange, ImplicitAPI):
             side = 'long' if Precise.string_gt(rawSize, '0') else 'short'
             size = Precise.string_abs(size)
         rawUnrealizedPnl = self.safe_string(entry, 'unrealizedPnl')
-        absRawUnrealizedPnl = Precise.string_abs(rawUnrealizedPnl)
         marginUsed = self.safe_string(entry, 'marginUsed')
         initialMargin = None
         if isIsolated:
             initialMargin = Precise.string_sub(marginUsed, rawUnrealizedPnl)
         else:
             initialMargin = marginUsed
-        percentage = Precise.string_mul(Precise.string_div(absRawUnrealizedPnl, marginUsed), '100')
+        percentage = Precise.string_mul(Precise.string_div(rawUnrealizedPnl, marginUsed), '100')
         positionValueString = self.safe_string(entry, 'positionValue')
         markPriceString = Precise.string_div(positionValueString, size)
         marginString = None

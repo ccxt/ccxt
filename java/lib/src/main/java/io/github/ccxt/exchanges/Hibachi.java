@@ -2123,17 +2123,18 @@ public class Hibachi extends HibachiApi {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         Map<String, Object> funding = this.safeDict(response, "fundingRateEstimation", new HashMap<String, Object>());
-        Long timestamp = this.milliseconds();
+        Long timestamp = this.safeInteger(response, "timestampMs");
         Long nextFundingTimestamp = this.safeIntegerProduct(funding, "nextFundingTimestamp", 1000L);
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("info", funding);
+        _m0.put("info", response);
         _m0.put("symbol", ((market) == null ? null : (market).get("symbol")));
-        _m0.put("markPrice", null);
-        _m0.put("indexPrice", null);
+        _m0.put("markPrice", this.safeNumber(response, "markPrice", null));
+        _m0.put("indexPrice", this.safeNumber(response, "spotPrice", null));
         _m0.put("interestRate", this.parseNumber("0"));
         _m0.put("estimatedSettlePrice", null);
         _m0.put("timestamp", timestamp);
@@ -2147,7 +2148,7 @@ public class Hibachi extends HibachiApi {
         _m0.put("previousFundingRate", null);
         _m0.put("previousFundingTimestamp", null);
         _m0.put("previousFundingDatetime", null);
-        _m0.put("interval", "8h");
+        _m0.put("interval", "1h");
         return new FundingRate(_m0);
     }
 

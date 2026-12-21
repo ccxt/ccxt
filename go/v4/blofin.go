@@ -4769,6 +4769,7 @@ func (this *Blofin) closePositionBody(ch chan AsyncResult[Order], symbol string,
 	var request map[string]any = map[string]any{
 		"instId":     market["id"],
 		"marginMode": marginMode,
+		"brokerId":   this.SafeString(this.Options, "brokerId", "ec6dd3a7dd982d0b"),
 	}
 	if clientOrderId != nil {
 		request["clientOrderId"] = *clientOrderId

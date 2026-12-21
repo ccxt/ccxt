@@ -1415,7 +1415,11 @@
         }
     },
     "gate": {
+        "until": "2027-03-21",
         "skipMethods": {
+            "fetchTrades": {
+                "sideSequence": "Gate spot trades can have distinct fractional create_time_ms values within one unified millisecond. Consecutive buys 243581541 and 243581542 had increasing sequence IDs but decreasing prices."
+            },
             "loadMarkets": {
                 "currencyIdAndCode": "messed codes",
                 "limits": "max should be above min",
@@ -1669,7 +1673,8 @@
                 "sideSequence": "todo check"
             },
             "fetchOHLCV": {
-                "compareDuration": "todo review - exchange api might be broken"
+                "compareDuration": "todo review - exchange api might be broken",
+                "compareTimestampToLimit": "the venue ignores to on windows far in the past and returns up to 1000 bars after it"
             }
         }
     },

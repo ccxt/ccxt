@@ -7,6 +7,33 @@
 // -------------------------------------------------------------------------------
 import { Exchange as _Exchange } from '../base/Exchange.js';
 class Exchange extends _Exchange {
+    publicStockGetSymbols(params = {}) {
+        return this.request('symbols', ['public', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    publicStockGetSymbolsDetail(params = {}) {
+        return this.request('symbols/detail', ['public', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    publicStockGetMarketSymbolOrderbook(params = {}) {
+        return this.request('market/{symbol}/orderbook', ['public', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    publicStockGetExchanges(params = {}) {
+        return this.request('exchanges', ['public', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    publicStockGetFeeRate(params = {}) {
+        return this.request('fee-rate', ['public', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    publicCrossexGetRuleSymbols(params = {}) {
+        return this.request('rule/symbols', ['public', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    publicCrossexGetRuleOpenCapacity(params = {}) {
+        return this.request('rule/open_capacity', ['public', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    publicCrossexGetRuleRiskLimits(params = {}) {
+        return this.request('rule/risk_limits', ['public', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    publicCrossexGetTransfersCoin(params = {}) {
+        return this.request('transfers/coin', ['public', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
     publicWalletGetCurrencyChains(params = {}) {
         return this.request('currency_chains', ['public', 'wallet'], 'GET', params, { 'cost': 1 });
     }
@@ -216,6 +243,186 @@ class Exchange extends _Exchange {
     }
     publicLoanGetMultiCollateralCurrentRate(params = {}) {
         return this.request('multi_collateral/current_rate', ['public', 'loan'], 'GET', params, { 'cost': 1 });
+    }
+    privateStockGetUsersAssets(params = {}) {
+        return this.request('users/assets', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockGetOrders(params = {}) {
+        return this.request('orders', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockGetOrdersHistory(params = {}) {
+        return this.request('orders/history', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockGetOrdersDeals(params = {}) {
+        return this.request('orders/deals', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockGetPositions(params = {}) {
+        return this.request('positions', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockGetTransactions(params = {}) {
+        return this.request('transactions', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockGetUsersBalanceRecords(params = {}) {
+        return this.request('users/balance-records', ['private', 'stock'], 'GET', params, { 'cost': 4 });
+    }
+    privateStockPostOrders(params = {}) {
+        return this.request('orders', ['private', 'stock'], 'POST', params, { 'cost': 4 });
+    }
+    privateStockPostPositionsClose(params = {}) {
+        return this.request('positions/close', ['private', 'stock'], 'POST', params, { 'cost': 4 });
+    }
+    privateStockPostTransactions(params = {}) {
+        return this.request('transactions', ['private', 'stock'], 'POST', params, { 'cost': 4 });
+    }
+    privateStockPutUsersMarginFeature(params = {}) {
+        return this.request('users/margin-feature', ['private', 'stock'], 'PUT', params, { 'cost': 4 });
+    }
+    privateStockPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', ['private', 'stock'], 'PUT', params, { 'cost': 4 });
+    }
+    privateStockDeleteOrders(params = {}) {
+        return this.request('orders', ['private', 'stock'], 'DELETE', params, { 'cost': 4 });
+    }
+    privateStockDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', ['private', 'stock'], 'DELETE', params, { 'cost': 4 });
+    }
+    privateCrossexGetTransfers(params = {}) {
+        return this.request('transfers', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetAccounts(params = {}) {
+        return this.request('accounts', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetInterestRate(params = {}) {
+        return this.request('interest_rate', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetFee(params = {}) {
+        return this.request('fee', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPositions(params = {}) {
+        return this.request('positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetSecurityPositions(params = {}) {
+        return this.request('security_positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetMarginPositions(params = {}) {
+        return this.request('margin_positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetAdlRank(params = {}) {
+        return this.request('adl_rank', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetOpenOrders(params = {}) {
+        return this.request('open_orders', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetHistoryOrders(params = {}) {
+        return this.request('history_orders', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetHistoryPositions(params = {}) {
+        return this.request('history_positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetHistoryMarginPositions(params = {}) {
+        return this.request('history_margin_positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetHistoryMarginInterests(params = {}) {
+        return this.request('history_margin_interests', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetHistoryTrades(params = {}) {
+        return this.request('history_trades', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetAccountBook(params = {}) {
+        return this.request('account_book', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetCoinDiscountRate(params = {}) {
+        return this.request('coin_discount_rate', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetMarketTickers(params = {}) {
+        return this.request('market/tickers', ['private', 'crossex'], 'GET', params, { 'cost': 20 });
+    }
+    privateCrossexGetMarketFundingInfo(params = {}) {
+        return this.request('market/funding_info', ['private', 'crossex'], 'GET', params, { 'cost': 20 });
+    }
+    privateCrossexGetPredictionRuleSymbols(params = {}) {
+        return this.request('prediction/rule/symbols', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetFundAccounts(params = {}) {
+        return this.request('fund_accounts', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetFundAccountBook(params = {}) {
+        return this.request('fund_account_book', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPredictionOpenOrders(params = {}) {
+        return this.request('prediction/open_orders', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPredictionHistoryOrders(params = {}) {
+        return this.request('prediction/history_orders', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPredictionHistoryTrades(params = {}) {
+        return this.request('prediction/history_trades', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPredictionPositions(params = {}) {
+        return this.request('prediction/positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexGetPredictionHistoryPositions(params = {}) {
+        return this.request('prediction/history_positions', ['private', 'crossex'], 'GET', params, { 'cost': 1 });
+    }
+    privateCrossexPostTransfers(params = {}) {
+        return this.request('transfers', ['private', 'crossex'], 'POST', params, { 'cost': 20 });
+    }
+    privateCrossexPostOrders(params = {}) {
+        return this.request('orders', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPostBatchCancelOrders(params = {}) {
+        return this.request('batch_cancel_orders', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPostConvertQuote(params = {}) {
+        return this.request('convert/quote', ['private', 'crossex'], 'POST', params, { 'cost': 20 });
+    }
+    privateCrossexPostConvertOrders(params = {}) {
+        return this.request('convert/orders', ['private', 'crossex'], 'POST', params, { 'cost': 20 });
+    }
+    privateCrossexPostPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPostMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPostPosition(params = {}) {
+        return this.request('position', ['private', 'crossex'], 'POST', params, { 'cost': 20 });
+    }
+    privateCrossexPostPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPostPositionsMargin(params = {}) {
+        return this.request('positions/margin', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPostPredictionOrders(params = {}) {
+        return this.request('prediction/orders', ['private', 'crossex'], 'POST', params, { 'cost': 2 });
+    }
+    privateCrossexPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', ['private', 'crossex'], 'PUT', params, { 'cost': 2 });
+    }
+    privateCrossexPutAccounts(params = {}) {
+        return this.request('accounts', ['private', 'crossex'], 'PUT', params, { 'cost': 12 });
+    }
+    privateCrossexDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', ['private', 'crossex'], 'DELETE', params, { 'cost': 2 });
+    }
+    privateCrossexDeletePredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', ['private', 'crossex'], 'DELETE', params, { 'cost': 2 });
     }
     privateWithdrawalsPostWithdrawals(params = {}) {
         return this.request('withdrawals', ['private', 'withdrawals'], 'POST', params, { 'cost': 20 });
@@ -757,6 +964,9 @@ class Exchange extends _Exchange {
     privateFuturesPutSettleOrdersOrderId(params = {}) {
         return this.request('{settle}/orders/{order_id}', ['private', 'futures'], 'PUT', params, { 'cost': 1 });
     }
+    privateFuturesPutSettlePriceOrdersAmendOrderId(params = {}) {
+        return this.request('{settle}/price_orders/amend/{order_id}', ['private', 'futures'], 'PUT', params, { 'cost': 1 });
+    }
     privateFuturesPutSettlePriceOrdersOrderId(params = {}) {
         return this.request('{settle}/price_orders/{order_id}', ['private', 'futures'], 'PUT', params, { 'cost': 1 });
     }
@@ -1146,6 +1356,9 @@ class Exchange extends _Exchange {
     }
     privateOtcGetOrderList(params = {}) {
         return this.request('order/list', ['private', 'otc'], 'GET', params, { 'cost': 1 });
+    }
+    privateOtcGetStableCoinOrderDetail(params = {}) {
+        return this.request('stable_coin/order/detail', ['private', 'otc'], 'GET', params, { 'cost': 1 });
     }
     privateOtcGetStableCoinOrderList(params = {}) {
         return this.request('stable_coin/order/list', ['private', 'otc'], 'GET', params, { 'cost': 1 });

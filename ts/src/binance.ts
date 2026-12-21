@@ -7827,7 +7827,7 @@ export default class binance extends Exchange {
         const isOptionType = type === 'option';
         const isLinearType = this.isLinear (type, subType);
         const isInverseType = this.isInverse (type, subType);
-        const isContractConditional = (isLinearType || isInverseType) && (isConditional === true) && (!isPortfolioMargin);
+        const isContractConditional = (isLinearType || isInverseType) && (isConditional === true) && !(isInverseType && isPortfolioMargin);
         const clientOrderId = this.safeStringN (paramsPapi, [ 'origClientOrderId', 'clientOrderId', 'clientAlgoId' ]);
         if (clientOrderId !== undefined) {
             if (isOptionType) {
@@ -7847,6 +7847,9 @@ export default class binance extends Exchange {
             return await this.eapiPrivateGetOrder (this.extend (request, paramsStock));
         } else if (isLinearType) {
             if (isPortfolioMargin) {
+                if (isContractConditional) {
+                    return await this.papiGetUmAlgoAlgoOrder (this.extend (request, paramsStock));
+                }
                 return await this.papiGetUmOrder (this.extend (request, paramsStock));
             } else if (isConditional === true) {
                 return await this.fapiPrivateGetAlgoOrder (this.extend (request, paramsStock));
