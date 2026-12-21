@@ -1359,9 +1359,9 @@ export default class bigone extends Exchange {
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [limit] the maximum number of candles to fetch, capped at 500
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the earliest candle to fetch
+     * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -1375,19 +1375,18 @@ export default class bigone extends Exchange {
         const until = this.safeInteger (params, 'until');
         const untilIsDefined = (until !== undefined);
         const sinceIsDefined = (since !== undefined);
-        // default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+        // Use the same limit for the request and its time window because BigONE counts back from time.
         let defaultLimit = 100;
         if (sinceIsDefined && untilIsDefined) {
             defaultLimit = 500;
         }
-        const limitResolved: Int = (limit === undefined) ? defaultLimit : limit;
+        const limitResolved: Int = (limit === undefined) ? defaultLimit : Math.min (limit, 500);
         const request: Dict = {
             'asset_pair_name': market['id'],
             'period': this.safeString (this.timeframes, timeframe, timeframe),
             'limit': limitResolved,
         };
         if (since !== undefined) {
-            // const start = this.parseToInt (since / 1000);
             const duration = this.parseTimeframe (timeframe);
             const endByLimit = this.parseToInt (this.sum (since, limitResolved * duration * 1000));
             if (until !== undefined) {
